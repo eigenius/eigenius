@@ -97,7 +97,7 @@ interface ArgNode {
   chain_anchor: string;
   premise: string;
   leaves: string[];
-  plot_id: string;
+  plot_id: string | null;
   sha256: string;
   metrics: { label: string; value: string }[];
   lanes: SupportLane[];
@@ -164,6 +164,19 @@ interface SampleSetRecord {
   mean_b?: number;
 }
 
+interface LexiconEntry {
+  kind: "umls" | "wn" | "hpo" | "doc";
+  source: string;
+  code: string;
+  label: string;
+  pos: string;
+  gloss: string;
+  url?: string;
+  url_label?: string;
+  alt_url?: string;
+  alt_label?: string;
+}
+
 interface ReaderBundle {
   schema_version: string;
   publication: {
@@ -192,9 +205,13 @@ interface ReaderBundle {
   samplesets: Record<string, SampleSetRecord>;
   cell_lines: any[];
   entities: Record<string, any>;
+  lexicon: Record<string, LexiconEntry>;
   bibliography: any[];
   pinned_files: any[];
 }
+
+const LEXICON_TOKEN_RE =
+  /\b(?:C\d{7,8}|HP_\d{7}|(?:deg_|std_)?[nvasr]\d{8}(?:_[a-z0-9_]+)?|(?:ni|class|unk)_[a-z0-9_]+)\b/g;
 
 type TabKey = "pub" | "dag" | "data";
 type FormalMode = "cnl" | "eigentt" | "esl";
@@ -218,6 +235,49 @@ const WARRANT_LABEL: Record<string, string> = {
   exempt: "Exempt (D103)",
   cut: "Open Cut",
   unsupported: "Unsupported",
+};
+
+const CARD_HELP: Record<string, { title: string; body: string }> = {
+  disc: {
+    title: "Machine-Checked Audit Finding",
+    body: "Eigenius re-executes the paper's statistical analyses directly on the SHA-256-pinned data slices (SampleSet + StatisticalAnalysisPlan). When a recomputed p-value, sample size, or threshold differs from—or exposes an ambiguity in—the published manuscript text, this box shows the side-by-side comparison.",
+  },
+  exempt: {
+    title: "Certification Boundary · Exempt Unit",
+    body: "Non-empirical statements (ethics/IRB approvals, code and data availability links, reagent sourcing, or navigational labels) are explicitly placed outside factual warranting via an align:ExemptionRecord with a stated reason and accountable attribution, rather than being silently skipped or treated as proven science.",
+  },
+  comp: {
+    title: "Non-Droppable Qualifier Compression Gate",
+    body: "In standard logic, dropping a caveat is valid (A ∧ Q → A), which would let an Abstract sentence or Figure title over-generalize by omitting scope limits. An align:CompressionRecord binds this summary claim to the detailed body claims it compresses and verifies (--check-compression-gate) that every required scope caveat (such as tested cancer lineages or MSS dispensability) is preserved or accounted for.",
+  },
+  formal: {
+    title: "Formalization (CNL, EigenTT & ESL Bridge)",
+    body: "Shows how the published English sentence is translated into a machine-checked proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion proving this prose claim from the evidence chain).",
+  },
+  arg: {
+    title: "Argument Position & Counterfactual Sandbox",
+    body: "Shows where this claim sits in the 6-stage scientific argument DAG (upstream premises ▲ and downstream conclusions ▼) and lets you run live survives_without counterfactuals. Toggle individual warrants off to see whether a conclusion breaks or survives via an independent parallel evidence lane (for example, CRISPR vs. RNAi screening).",
+  },
+  grounded: {
+    title: "Grounded Publication Sentences",
+    body: "Lists every sentence across the Abstract, main text, Figure legends, and Methods whose EigenTT claims depend on the selected argument node. Click any sentence to jump directly to its location in the Publication reader.",
+  },
+  plot: {
+    title: "Empirical Grounding & Plot",
+    body: "Displays the quantitative summary metrics, interactive SVG plot (computed directly from the paper's pinned CSV/TSV data slices), and SHA-256 content hash of the underlying dataset leaf that anchors this evidence thread. Click 'Data & Recomputations →' to inspect the full SampleSet and provenance manifest.",
+  },
+  sampleset: {
+    title: "In-Kernel SampleSet Inputs",
+    body: "Lists the typed statistical SampleSet resources extracted from SHA-256-pinned data slices and evaluated inside the Eigenius statistics institution to warrant this node's quantitative conclusions.",
+  },
+  lit: {
+    title: "Literature Reference Warrants (CiTO)",
+    body: "Shows the exact published reference(s) cited by this sentence, typed with Citation Typing Ontology (CiTO) roles (such as obtains_background_from, uses_data_from, or uses_method_in) and linked to PubMed and DOI records. Literature-backed claims carry a Declared warrant attributable to the cited work rather than an in-paper experimental plot.",
+  },
+  declared_summary: {
+    title: "Declared Evidence Summary",
+    body: "Summarizes non-plot Declared nodes—such as the study's motivating hypothesis or qualitative microscopy readouts (e.g., metaphase Telomere PNA-FISH) where raw per-cell numeric tables were not deposited in the supplements—recording the author-declared parameters without attaching an unrelated statistical plot.",
+  },
 };
 
 function esc(s: string | null | undefined): string {
@@ -264,6 +324,9 @@ export async function initWrnReader(): Promise<void> {
 
   const discById = new Map<string, DiscrepancyRecord>();
   bundle.discrepancies.forEach((d) => discById.set(d.id, d));
+
+  const bibByRid = new Map<string, any>();
+  bundle.bibliography.forEach((b) => bibByRid.set(b.rid, b));
 
   // Precompute upstream / downstream adjacency on the 28-node argument graph
   const nodeUpstream = new Map<string, Set<string>>();
@@ -321,6 +384,11 @@ export async function initWrnReader(): Promise<void> {
     dataFilter: "warrants" as DataCatFilter,
     selectedDataItemId: "wrn_selective_recomputed",
     showAllAuthors: false,
+    collapsedCards: new Set<string>(),
+    openHelpCards: new Set<string>(),
+    showAllGroundedUnits: false,
+    splitMode: "auto" as "auto" | "side" | "stack",
+    welcomeOpen: true,
   };
 
   // Fixed-point counterfactual evaluation (`survives_without`)
@@ -438,6 +506,12 @@ export async function initWrnReader(): Promise<void> {
         <button id="er-btn-paper-theme" class="er-pill-btn" type="button" title="Switch publication surface between Warm Journal Paper and Dark Navy">
           <span id="er-paper-theme-label">Dark Paper</span>
         </button>
+        <button id="er-btn-split" class="er-pill-btn" type="button" title="Cycle split layout orientation (Auto / Side-by-Side / Top-Bottom)">
+          <span id="er-split-label">Split: Auto</span>
+        </button>
+        <button id="er-btn-welcome" class="er-pill-btn" type="button" title="Open the Epistemic Reader overview guide">
+          <span>? Guide</span>
+        </button>
         <button id="er-btn-reset-cf" class="er-pill-btn er-hidden" type="button">
           <span id="er-reset-cf-label">Reset Counterfactuals</span>
         </button>
@@ -454,7 +528,7 @@ export async function initWrnReader(): Promise<void> {
         .join("")}
     </div>
 
-    <div class="er-workspace">
+    <div class="er-workspace" id="er-workspace">
       <!-- TAB 1 LEFT: Publication Reader + Scrollbar Minimap -->
       <div class="er-pub-pane" id="er-pub-pane">
         <div class="er-pub-scroll" id="er-pub-scroll">
@@ -481,6 +555,8 @@ export async function initWrnReader(): Promise<void> {
           <div class="er-dag-stage-list" id="er-dag-stages"></div>
         </div>
       </div>
+
+      <div class="er-splitter" id="er-splitter" role="separator" aria-label="Resize Inspector pane (double-click to reset)" title="Drag to resize Inspector (double-click to reset)"></div>
 
       <!-- SHARED RIGHT INSPECTOR (Tabs 1 & 2) -->
       <aside class="er-inspector" id="er-inspector" aria-label="Eigenius Epistemic Inspector">
@@ -513,7 +589,77 @@ export async function initWrnReader(): Promise<void> {
 
     <div class="er-hover-pill" id="er-hover-pill"></div>
     <div class="er-plot-tip" id="er-plot-tip"></div>
+    <div class="er-help-pop" id="er-help-pop" role="tooltip"></div>
     <div class="er-toast" id="er-toast"></div>
+
+    <div class="er-welcome-backdrop" id="er-welcome-backdrop" role="dialog" aria-modal="true" aria-labelledby="er-welcome-title">
+      <div class="er-welcome-dialog">
+        <div class="er-welcome-head">
+          <div>
+            <div class="er-welcome-eyebrow">Eigenius Epistemic Reader · Full-Publication Verification</div>
+            <h2 class="er-welcome-title" id="er-welcome-title">How every claim in this <em>Nature</em> paper is justified</h2>
+          </div>
+          <button class="er-welcome-close" id="er-welcome-close" type="button" aria-label="Close welcome guide">✕</button>
+        </div>
+        <div class="er-welcome-body">
+          <p class="er-welcome-lead">
+            This interactive viewer presents a complete, machine-checked epistemic encoding of
+            <strong>Chan et al., <em>Nature</em> 568, 551–556 (2019)</strong>
+            (<em>“WRN helicase is a synthetic lethal target in microsatellite unstable cancers”</em>).
+            All <strong>${bundle.metrics.discourse_units}</strong> sentences across the Abstract, main text,
+            14 Figures &amp; Extended Data Figures, and 25 Methods subsections have been decomposed into
+            Controlled-English claims, parsed into dependent-type <strong>EigenTT</strong> propositions, and
+            bridged across <strong>23 ESL layers</strong> back to SHA-256-pinned data slices, statistical
+            recomputations, and literature citations.
+          </p>
+
+          <div class="er-welcome-grid">
+            <button class="er-welcome-card" data-welcome-tab="pub" type="button">
+              <span class="er-welcome-card-step">Tab 1</span>
+              <span class="er-welcome-card-title">Publication</span>
+              <span class="er-welcome-card-desc">
+                Read the full paper with color-coded warrant bars alongside the <strong>Context Inspector</strong>.
+                Click any sentence (or press <code>j</code>/<code>k</code>) to inspect its Controlled-English,
+                EigenTT, and ESL formalization, summary caveat gates, and <strong>${bundle.discrepancies.length} recomputation audit discrepancies</strong>.
+              </span>
+            </button>
+
+            <button class="er-welcome-card" data-welcome-tab="dag" type="button">
+              <span class="er-welcome-card-step">Tab 2</span>
+              <span class="er-welcome-card-title">Argument Map</span>
+              <span class="er-welcome-card-desc">
+                Explore the <strong>6-stage, ${bundle.argument_nodes.length}-node scientific argument DAG</strong> from genome-scale screens to therapeutic synthesis.
+                Toggle upstream warrants off in the Inspector to run live <code>survives_without</code> counterfactuals across parallel evidence lanes.
+              </span>
+            </button>
+
+            <button class="er-welcome-card" data-welcome-tab="data" type="button">
+              <span class="er-welcome-card-step">Tab 3</span>
+              <span class="er-welcome-card-title">Data and Recomputations</span>
+              <span class="er-welcome-card-desc">
+                Inspect the underlying <strong>${bundle.argument_nodes.length} Warrants</strong>,
+                <strong>${bundle.discrepancies.length} Audit Findings</strong>,
+                <strong>${Object.keys(bundle.samplesets).length} in-kernel SampleSets</strong>,
+                <strong>${bundle.cell_lines.length} cell-line profiles</strong>, and
+                <strong>${bundle.pinned_files.length} SHA-256-pinned source files</strong> with interactive plots.
+              </span>
+            </button>
+          </div>
+
+          <div class="er-welcome-foot">
+            <div class="er-welcome-warrants">
+              <strong style="color:var(--eigenius-grey-2);">Warrant colors:</strong>
+              <span><i class="er-dot er-dot-verified"></i> Verified</span>
+              <span><i class="er-dot er-dot-derived"></i> Derived</span>
+              <span><i class="er-dot er-dot-observed"></i> Observed</span>
+              <span><i class="er-dot er-dot-declared"></i> Declared</span>
+              <span><i class="er-dot er-dot-exempt"></i> Exempt</span>
+            </div>
+            <button class="er-welcome-cta" id="er-welcome-start" type="button">Close &amp; Explore →</button>
+          </div>
+        </div>
+      </div>
+    </div>
   `;
 
   // ── Toast & Clipboard Helpers ───────────────────────────────────────────
@@ -559,7 +705,11 @@ export async function initWrnReader(): Promise<void> {
       <header class="er-masthead">
         <div class="er-journal-meta">
           <span>${esc(pub.journal)} · Vol. ${esc(pub.volume)}, pp. ${esc(pub.pages)} (${pub.year})</span>
-          <span style="font-family:var(--er-mono);">DOI: ${esc(pub.doi)} · ${esc(pub.pmcid)}</span>
+          <span style="font-family:var(--er-mono);text-transform:none;letter-spacing:0.02em;">
+            <a class="er-ext-link" href="https://doi.org/${esc(pub.doi)}" target="_blank" rel="noopener noreferrer" title="Open publisher DOI record in a new tab">DOI: ${esc(pub.doi)} ↗</a>
+            <span> · </span>
+            <a class="er-ext-link" href="https://pmc.ncbi.nlm.nih.gov/articles/${esc(pub.pmcid)}/" target="_blank" rel="noopener noreferrer" title="Open PubMed Central full-text article in a new tab">${esc(pub.pmcid)} ↗</a>
+          </span>
         </div>
         <h1 class="er-pub-title">${esc(pub.title)}</h1>
         <p class="er-pub-authors" id="er-authors-line" title="Click to toggle full 41-author list" style="cursor:pointer;">
@@ -847,7 +997,8 @@ export async function initWrnReader(): Promise<void> {
   }
 
   // ── SVG Interactive Plot Renderers (100% Real Data) ─────────────────────
-  function renderPlotSVG(plotId: string, height = 195): string {
+  function renderPlotSVG(plotId: string | null | undefined, height = 195): string {
+    if (!plotId) return `<div style="font-size:0.75rem;color:var(--eigenius-grey-4);">Declared literature / qualitative warrant (no numeric dataset plot).</div>`;
     const p = bundle.plots[plotId];
     if (!p) return `<div style="font-size:0.75rem;color:var(--eigenius-grey-4);">No plot attached.</div>`;
 
@@ -1115,9 +1266,96 @@ export async function initWrnReader(): Promise<void> {
     `;
   }
 
-  // Delegate SVG plot point tooltips across the entire app
+  // Delegate SVG plot point tooltips and interactive [?] / lexicon popovers across the entire app
+  let helpPopTimer: number | undefined;
+  function cancelHideHelpPop(): void {
+    if (helpPopTimer !== undefined) {
+      window.clearTimeout(helpPopTimer);
+      helpPopTimer = undefined;
+    }
+  }
+  function hideHelpPopNow(): void {
+    cancelHideHelpPop();
+    const pop = document.getElementById("er-help-pop");
+    if (pop) pop.style.display = "none";
+  }
+  function scheduleHideHelpPop(): void {
+    cancelHideHelpPop();
+    helpPopTimer = window.setTimeout(() => {
+      const pop = document.getElementById("er-help-pop");
+      if (pop) pop.style.display = "none";
+    }, 180);
+  }
+
+  function showHelpPopForButton(btn: HTMLElement): void {
+    const hk = btn.dataset.cardHelp || "";
+    const ck = btn.dataset.cardKey || "";
+    if (ck && state.openHelpCards.has(ck)) return;
+    const help = CARD_HELP[hk];
+    if (!help) return;
+    cancelHideHelpPop();
+    const pop = document.getElementById("er-help-pop")!;
+    pop.innerHTML = `<div class="er-help-pop-title">${esc(help.title)}</div><div>${esc(help.body)}</div>`;
+    positionPopoverNear(pop, btn);
+  }
+
+  function positionPopoverNear(pop: HTMLElement, anchor: HTMLElement): void {
+    pop.style.display = "block";
+    const br = anchor.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    let left = br.left + br.width / 2 - pr.width / 2;
+    if (left < 12) left = 12;
+    if (left + pr.width > window.innerWidth - 12) left = window.innerWidth - pr.width - 12;
+    let top = br.bottom + 5;
+    if (top + pr.height > window.innerHeight - 12) {
+      top = Math.max(12, br.top - pr.height - 5);
+    }
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+
+  function showLexPopForToken(el: HTMLElement): void {
+    const tok = el.dataset.lexTok || "";
+    const lex = bundle.lexicon?.[tok];
+    if (!lex) return;
+    cancelHideHelpPop();
+    const pop = document.getElementById("er-help-pop")!;
+    const primaryLink = lex.url
+      ? `<a class="er-lex-link" href="${esc(lex.url)}" target="_blank" rel="noopener noreferrer">${esc(lex.url_label || lex.source)} ↗</a>`
+      : "";
+    const altLink = lex.alt_url
+      ? `<a class="er-lex-link" href="${esc(lex.alt_url)}" target="_blank" rel="noopener noreferrer">${esc(lex.alt_label || "External")} ↗</a>`
+      : "";
+    const linksRow =
+      primaryLink || altLink
+        ? `<div class="er-lex-links" style="margin-top:0.45rem;padding-top:0.38rem;border-top:1px solid var(--eigenius-navy-5);">${primaryLink}${altLink}</div>`
+        : "";
+    pop.innerHTML = `
+      <div class="er-help-pop-title">${esc(lex.source)} · ${esc(lex.code)} <span style="opacity:0.75;text-transform:none;letter-spacing:0;">(${esc(lex.pos)})</span></div>
+      <div style="font-weight:700;color:#FFFFFF;margin-bottom:0.2rem;">${esc(lex.label)}</div>
+      <div style="color:var(--eigenius-grey-3);">${esc(lex.gloss)}</div>
+      ${linksRow}
+    `;
+    positionPopoverNear(pop, el);
+  }
+
   root.addEventListener("mouseover", (ev) => {
-    const pt = (ev.target as HTMLElement).closest?.(".er-svg-pt") as HTMLElement | null;
+    const target = ev.target as HTMLElement;
+    if (target.closest?.("#er-help-pop")) {
+      cancelHideHelpPop();
+      return;
+    }
+    const lexEl = target.closest?.("[data-lex-tok]") as HTMLElement | null;
+    if (lexEl) {
+      showLexPopForToken(lexEl);
+      return;
+    }
+    const hBtn = target.closest?.("[data-card-help]") as HTMLElement | null;
+    if (hBtn) {
+      showHelpPopForButton(hBtn);
+      return;
+    }
+    const pt = target.closest?.(".er-svg-pt") as HTMLElement | null;
     if (pt?.dataset.tip) {
       const tip = document.getElementById("er-plot-tip")!;
       tip.textContent = pt.dataset.tip;
@@ -1131,9 +1369,39 @@ export async function initWrnReader(): Promise<void> {
     }
   });
   root.addEventListener("mouseout", (ev) => {
-    if ((ev.target as HTMLElement).closest?.(".er-svg-pt")) {
+    const target = ev.target as HTMLElement;
+    const popZone = target.closest?.("[data-card-help], [data-lex-tok], #er-help-pop") as HTMLElement | null;
+    if (popZone) {
+      const rel = (ev as MouseEvent).relatedTarget as HTMLElement | null;
+      if (rel && (popZone.contains(rel) || rel.closest?.("#er-help-pop") || rel.closest?.("[data-lex-tok], [data-card-help]"))) {
+        cancelHideHelpPop();
+      } else {
+        scheduleHideHelpPop();
+      }
+    }
+    if (target.closest?.(".er-svg-pt")) {
       document.getElementById("er-plot-tip")!.style.display = "none";
     }
+  });
+  root.addEventListener("focusin", (ev) => {
+    const lexEl = (ev.target as HTMLElement).closest?.("[data-lex-tok]") as HTMLElement | null;
+    if (lexEl) {
+      showLexPopForToken(lexEl);
+      return;
+    }
+    const hBtn = (ev.target as HTMLElement).closest?.("[data-card-help]") as HTMLElement | null;
+    if (hBtn) showHelpPopForButton(hBtn);
+  });
+  root.addEventListener("focusout", (ev) => {
+    const rel = (ev as FocusEvent).relatedTarget as HTMLElement | null;
+    if ((ev.target as HTMLElement).closest?.("[data-card-help], [data-lex-tok], #er-help-pop")) {
+      if (!rel || !rel.closest?.("#er-help-pop")) {
+        scheduleHideHelpPop();
+      }
+    }
+  });
+  document.getElementById("er-insp-body")?.addEventListener("scroll", () => {
+    hideHelpPopNow();
   });
 
   // ── Render Shared Right Inspector (Tabs 1 & 2) ──────────────────────────
@@ -1175,16 +1443,41 @@ export async function initWrnReader(): Promise<void> {
 
     let bodyHtml = "";
 
+    const resolveHelpKey = (cardKey: string) => (cardKey.startsWith("comp_") ? "comp" : cardKey);
+    const renderCardToggle = (cardKey: string, titleHtml: string, titleStyle = "") => {
+      const collapsed = state.collapsedCards.has(cardKey);
+      const helpKey = resolveHelpKey(cardKey);
+      const helpOpen = state.openHelpCards.has(cardKey);
+      return `<div class="er-card-title-group">
+        <button class="er-card-toggle" data-toggle-card="${esc(cardKey)}" type="button" aria-expanded="${!collapsed}">
+          <span class="er-card-chev">▾</span>
+          <span class="er-card-title" ${titleStyle ? `style="${titleStyle}"` : ""}>${titleHtml}</span>
+        </button>
+        <button class="er-help-btn ${helpOpen ? "is-active" : ""}" data-card-help="${esc(helpKey)}" data-card-key="${esc(cardKey)}" type="button" aria-label="Explain this inspector box" aria-expanded="${helpOpen}">?</button>
+      </div>`;
+    };
+    const renderCardHelpBanner = (cardKey: string) => {
+      if (!state.openHelpCards.has(cardKey)) return "";
+      const help = CARD_HELP[resolveHelpKey(cardKey)];
+      if (!help) return "";
+      return `<div class="er-card-help-banner"><strong style="color:#FFFFFF;">${esc(help.title)}:</strong> ${esc(help.body)}</div>`;
+    };
+    const cardCls = (cardKey: string, extra = "") =>
+      `er-card ${extra} ${state.collapsedCards.has(cardKey) ? "is-collapsed" : ""} ${state.openHelpCards.has(cardKey) ? "has-help-open" : ""}`
+        .replace(/\s+/g, " ")
+        .trim();
+
     // 1. Audit Discrepancy Card (if active unit or node carries F1/F3/F4/F7/F14b)
     const discId = state.tab === "dag" ? node?.discrepancy_id : u.disc || node?.discrepancy_id;
     const disc = discId ? discById.get(discId) : undefined;
     if (disc) {
       bodyHtml += `
-        <div class="er-card er-card-disc">
+        <div class="${cardCls("disc", "er-card-disc")}">
           <div class="er-card-head">
-            <span class="er-card-title" style="color:#FCD34D;">⚠ Machine-Checked Audit Finding · ${esc(disc.code)}</span>
+            ${renderCardToggle("disc", `⚠ Machine-Checked Audit Finding · ${esc(disc.code)}`, "color:#FCD34D;")}
             <span style="font-size:0.68rem;font-weight:700;color:#FDE68A;">${esc(disc.severity)}</span>
           </div>
+          ${renderCardHelpBanner("disc")}
           <div class="er-card-body">
             <div style="font-size:0.8rem;font-weight:700;color:#FFFFFF;">${esc(disc.title)}</div>
             <div class="er-diff-grid">
@@ -1206,11 +1499,12 @@ export async function initWrnReader(): Promise<void> {
     if (state.tab === "pub") {
       if (u.exemption) {
         bodyHtml += `
-          <div class="er-card">
+          <div class="${cardCls("exempt")}">
             <div class="er-card-head">
-              <span class="er-card-title">D103 §7.2 Certification Boundary · Exempt Unit</span>
+              ${renderCardToggle("exempt", "D103 §7.2 Certification Boundary · Exempt Unit")}
               <span style="font-family:var(--er-mono);font-size:0.68rem;color:#CBD5E1;">${esc(u.exemption.exemption_curie)}</span>
             </div>
+            ${renderCardHelpBanner("exempt")}
             <div class="er-card-body" style="font-size:0.78rem;color:var(--eigenius-grey-3);">
               ${esc(u.exemption.reason)}
             </div>
@@ -1220,17 +1514,19 @@ export async function initWrnReader(): Promise<void> {
       const compClaims = u.claims.filter((c) => Boolean(c.compression));
       for (const cc of compClaims) {
         const comp = cc.compression!;
+        const compKey = `comp_${comp.record_curie}`;
         const renderOrdBtn = (curie: string, tag: string) => {
           const ord = Number(curie.split("_").pop());
           const targetU = unitByOrd.get(ord);
           return `<button class="er-node-pill" data-jump-unit="${esc(targetU?.id || "")}" type="button" title="${esc(targetU?.prose || curie)}">${esc(tag)} #${ord} (${esc(targetU?.loc || "")})</button>`;
         };
         bodyHtml += `
-          <div class="er-card er-card-comp">
+          <div class="${cardCls(compKey, "er-card-comp")}">
             <div class="er-card-head">
-              <span class="er-card-title" style="color:#6EE7B7;">✓ D103 Non-Droppable Qualifier Compression Gate</span>
+              ${renderCardToggle(compKey, "✓ D103 Non-Droppable Qualifier Compression Gate", "color:#6EE7B7;")}
               <span style="font-family:var(--er-mono);font-size:0.68rem;color:#6EE7B7;">${esc(comp.record_curie)}</span>
             </div>
+            ${renderCardHelpBanner(compKey)}
             <div class="er-card-body">
               <div style="font-size:0.76rem;color:var(--eigenius-grey-3);">${esc(comp.description)}</div>
               <div>
@@ -1258,24 +1554,94 @@ export async function initWrnReader(): Promise<void> {
           .map(
             (c) => `
             <div class="er-cnl-item">
-              <div style="display:flex;justify-content:space-between;gap:0.4rem;margin-bottom:0.25rem;">
+              <div style="display:flex;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem;">
                 <span style="font-family:var(--er-mono);font-size:0.68rem;font-weight:700;color:var(--eigenius-brand-bright);">${esc(c.curie || `cut_${c.ord}`)}</span>
                 <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
               </div>
-              <div style="font-size:0.8rem;color:#F8FAFC;line-height:1.45;">“${esc(c.cnl)}”</div>
-              ${c.gloss ? `<div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.28rem;"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
+              <div style="font-size:0.8rem;color:#F8FAFC;line-height:1.48;">“${esc(c.cnl)}”</div>
+              ${c.gloss ? `<div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.28rem;line-height:1.45;"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
             </div>
           `,
           )
           .join("");
       } else if (state.formalMode === "eigentt") {
-        const semBlocks = u.claims
-          .map(
-            (c) =>
-              `// CNL #${c.ord}: ${c.cnl}\n${c.sem || "(OPEN D62/D47 cut item — hypothetical proof obligation)"}\n${c.rank ? `// ${c.rank}` : ""}`,
-          )
+        const seenLex = new Map<string, LexiconEntry>();
+        const highlightSem = (sem: string): string => {
+          let out = "";
+          let lastIdx = 0;
+          LEXICON_TOKEN_RE.lastIndex = 0;
+          let m: RegExpExecArray | null;
+          while ((m = LEXICON_TOKEN_RE.exec(sem)) !== null) {
+            out += esc(sem.slice(lastIdx, m.index));
+            const tok = m[0];
+            const lex = bundle.lexicon?.[tok];
+            if (lex) {
+              if (!seenLex.has(tok)) seenLex.set(tok, lex);
+              if (lex.url) {
+                out += `<a class="er-lex-tok is-${esc(lex.kind)}" href="${esc(lex.url)}" target="_blank" rel="noopener noreferrer" data-lex-tok="${esc(tok)}">${esc(tok)}</a>`;
+              } else {
+                out += `<span class="er-lex-tok is-${esc(lex.kind)}" tabindex="0" data-lex-tok="${esc(tok)}">${esc(tok)}</span>`;
+              }
+            } else {
+              out += esc(tok);
+            }
+            lastIdx = m.index + tok.length;
+          }
+          out += esc(sem.slice(lastIdx));
+          return out;
+        };
+
+        const semBlocksHtml = u.claims
+          .map((c) => {
+            const hdr = `<span class="er-code-comment">// CNL #${c.ord}: ${esc(c.cnl)}</span>`;
+            const body = c.sem
+              ? highlightSem(c.sem)
+              : `<span class="er-code-comment">(OPEN D62/D47 cut item — hypothetical proof obligation)</span>`;
+            const ftr = c.rank ? `\n<span class="er-code-comment">// ${esc(c.rank)}</span>` : "";
+            return `${hdr}\n${body}${ftr}`;
+          })
           .join("\n\n");
-        formalContent = `<pre class="er-code-box">${esc(semBlocks)}</pre>`;
+
+        const srcShort: Record<string, string> = {
+          umls: "UMLS",
+          wn: "WordNet",
+          hpo: "HPO",
+          doc: "Doc / Entity",
+        };
+        const lexRowsHtml =
+          seenLex.size > 0
+            ? `<div>
+                <div class="er-mini-label">Lexicon References (${seenLex.size} · hover inline IDs or open external records)</div>
+                <div class="er-lex-list">
+                  ${Array.from(seenLex.entries())
+                    .map(([tok, lex]) => {
+                      const primaryLink = lex.url
+                        ? `<a class="er-lex-link" href="${esc(lex.url)}" target="_blank" rel="noopener noreferrer">${esc(lex.url_label || lex.source)} ↗</a>`
+                        : "";
+                      const altLink = lex.alt_url
+                        ? `<a class="er-lex-link" href="${esc(lex.alt_url)}" target="_blank" rel="noopener noreferrer">${esc(lex.alt_label || "Alt")} ↗</a>`
+                        : "";
+                      return `
+                        <div class="er-lex-item">
+                          <div class="er-lex-top">
+                            <div class="er-lex-ident">
+                              <span class="er-lex-src is-${esc(lex.kind)}">${esc(srcShort[lex.kind] || lex.source)}</span>
+                              <code style="font-family:var(--er-mono);font-size:0.7rem;color:#CBD5E1;">${esc(tok)}</code>
+                              <strong style="font-size:0.77rem;color:#FFFFFF;">${esc(lex.label)}</strong>
+                              <span style="font-size:0.68rem;color:var(--eigenius-grey-5);">(${esc(lex.pos)})</span>
+                            </div>
+                            ${primaryLink || altLink ? `<div class="er-lex-links">${primaryLink}${altLink}</div>` : ""}
+                          </div>
+                          <div class="er-lex-gloss">${esc(lex.gloss)}</div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              </div>`
+            : "";
+
+        formalContent = `<pre class="er-code-box">${semBlocksHtml}</pre>${lexRowsHtml}`;
       } else {
         const eslBlocks = u.claims
           .map((c) => {
@@ -1290,15 +1656,16 @@ export async function initWrnReader(): Promise<void> {
       }
 
       bodyHtml += `
-        <div class="er-card">
+        <div class="${cardCls("formal")}">
           <div class="er-card-head">
-            <span class="er-card-title">Formalization (${u.claims.length} CNL Claim${u.claims.length === 1 ? "" : "s"})</span>
+            ${renderCardToggle("formal", `Formalization (${u.claims.length} CNL Claim${u.claims.length === 1 ? "" : "s"})`)}
             <div class="er-seg-group">
               <button class="er-seg-btn ${state.formalMode === "cnl" ? "is-active" : ""}" data-fmode="cnl" type="button">CNL &amp; Gloss</button>
               <button class="er-seg-btn ${state.formalMode === "eigentt" ? "is-active" : ""}" data-fmode="eigentt" type="button">EigenTT</button>
               <button class="er-seg-btn ${state.formalMode === "esl" ? "is-active" : ""}" data-fmode="esl" type="button">ESL Bridge</button>
             </div>
           </div>
+          ${renderCardHelpBanner("formal")}
           <div class="er-card-body">
             <div style="font-family:var(--er-serif);font-size:0.84rem;line-height:1.55;color:var(--eigenius-grey-2);padding:0.45rem 0.6rem;background:var(--eigenius-navy-1);border-left:3px solid ${WARRANT_HEX[effWarrant]};border-radius:0.25rem;">
               ${esc(u.prose)}
@@ -1313,7 +1680,13 @@ export async function initWrnReader(): Promise<void> {
                         .map((e) => {
                           const fullEnt = bundle.entities[e.entity_curie];
                           const desc = fullEnt?.description || e.primary_class;
-                          return `<span class="er-ent-chip" title="${esc(`${e.doc_token} -> ${e.entity_curie}: ${desc}`)}">${esc(e.short_name)} <span style="opacity:0.6;">(${esc(e.primary_class.split(":")[1] || e.primary_class)})</span></span>`;
+                          const dtok = (e.doc_token || "").replace(/^doc:/, "");
+                          const lexEnt = bundle.lexicon?.[dtok];
+                          const clsShort = e.primary_class.split(":")[1] || e.primary_class;
+                          if (lexEnt?.url) {
+                            return `<a class="er-ent-chip" href="${esc(lexEnt.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${e.doc_token} -> ${e.entity_curie}: ${desc} (Open in ${lexEnt.url_label || "external database"})`)}">${esc(e.short_name)} <span style="opacity:0.6;">(${esc(clsShort)})</span> ↗</a>`;
+                          }
+                          return `<span class="er-ent-chip" title="${esc(`${e.doc_token} -> ${e.entity_curie}: ${desc}`)}">${esc(e.short_name)} <span style="opacity:0.6;">(${esc(clsShort)})</span></span>`;
                         })
                         .join("")}
                     </div>
@@ -1325,23 +1698,109 @@ export async function initWrnReader(): Promise<void> {
       `;
     }
 
+    // 3b. Cited Literature Reference Warrant(s) Card (exact per-sentence [N] citations, or node-level refs on non-plot DAG nodes)
+    const citedRids: string[] = [];
+    if (state.tab === "pub") {
+      for (const xr of u.xrefs) {
+        if (xr.ref_type === "bibr" && xr.rid && !citedRids.includes(xr.rid)) {
+          citedRids.push(xr.rid);
+        }
+      }
+    } else if (node && !node.plot_id) {
+      for (const gu of node.units) {
+        const fullU = unitsById.get(gu.unit_curie);
+        if (!fullU) continue;
+        for (const xr of fullU.xrefs) {
+          if (xr.ref_type === "bibr" && xr.rid && !citedRids.includes(xr.rid)) {
+            citedRids.push(xr.rid);
+          }
+        }
+      }
+      citedRids.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+    }
+    const citedBibs = citedRids.map((rid) => bibByRid.get(rid)).filter(Boolean);
+
+    if (citedBibs.length > 0) {
+      const litHeader =
+        citedBibs.length === 1
+          ? `Literature Reference Warrant ([${citedBibs[0].label}])`
+          : `Literature Reference Warrants (${citedBibs.map((b) => `[${b.label}]`).join(", ")})`;
+      bodyHtml += `
+        <div class="${cardCls("lit")}">
+          <div class="er-card-head">
+            ${renderCardToggle("lit", esc(litHeader))}
+            <span class="er-badge er-badge-declared" style="font-size:0.62rem;padding:0.1rem 0.42rem;">CiTO Warrant</span>
+          </div>
+          ${renderCardHelpBanner("lit")}
+          <div class="er-card-body">
+            ${citedBibs
+              .map((b) => {
+                const citoRole = (b.citation_type || "reference:cites").replace("reference:", "").replace(/_/g, " ");
+                const pmidLink = b.pmid
+                  ? `<a class="er-lex-link" href="https://pubmed.ncbi.nlm.nih.gov/${esc(b.pmid)}/" target="_blank" rel="noopener noreferrer">PMID:${esc(b.pmid)} ↗</a>`
+                  : "";
+                const doiLink = b.doi
+                  ? `<a class="er-lex-link" href="https://doi.org/${esc(b.doi)}" target="_blank" rel="noopener noreferrer">DOI:${esc(b.doi)} ↗</a>`
+                  : "";
+                const jumpRefBtn = `<button class="er-node-pill" data-jump-bib="${esc(b.rid)}" type="button">Ref [${b.label}] ↓</button>`;
+                return `
+                  <div class="er-lex-item">
+                    <div class="er-lex-top">
+                      <div class="er-lex-ident">
+                        <span class="er-lex-src is-doc">[${b.label}]</span>
+                        <strong style="font-size:0.78rem;color:#FFFFFF;">${esc(b.creator)} (${esc(String(b.issued_year || ""))})</strong>
+                        <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">· ${esc(citoRole)}</span>
+                      </div>
+                      <div class="er-lex-links">${pmidLink}${doiLink}${jumpRefBtn}</div>
+                    </div>
+                    <div style="font-size:0.77rem;color:var(--eigenius-grey-2);line-height:1.45;">
+                      <em>${esc(b.title)}</em>. <span style="color:var(--eigenius-grey-4);">${esc(b.container_title)}.</span>
+                    </div>
+                    <div style="font-family:var(--er-mono);font-size:0.67rem;color:#D8B4FE;">
+                      ESL Warrant: ${esc(b.citation_curie || b.doc_work_curie)}
+                    </div>
+                    ${b.rationale ? `<div class="er-lex-gloss"><strong>Role in argument:</strong> ${esc(b.rationale)}</div>` : ""}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
     // 4. Argument Position & Counterfactual Sandbox (`survives_without`)
+    const plotNode: ArgNode | undefined =
+      state.tab === "dag"
+        ? node?.plot_id
+          ? node
+          : undefined
+        : u.threads.map((tid) => nodesById.get(tid)).find((n): n is ArgNode => Boolean(n?.plot_id));
+
     if (node) {
       const ups = Array.from(nodeUpstream.get(node.id) ?? []);
       const downs = Array.from(nodeDownstream.get(node.id) ?? []);
       const activeLanes = node.lanes.filter((l) => cf.laneValid[l.id]).length;
+      const sentenceCiteBanner =
+        state.tab === "pub" && !plotNode && citedBibs.length > 0
+          ? `<div style="font-size:0.73rem;line-height:1.45;color:#E9D5FF;background:rgba(139,92,176,0.14);border:1px solid rgba(139,92,176,0.38);padding:0.42rem 0.6rem;border-radius:0.35rem;">
+              <strong>Sentence citation warrant:</strong> ${citedBibs.map((b) => `[${b.label}] ${esc(b.creator)} (${esc(String(b.issued_year || ""))}) · <code>${esc(b.citation_curie || b.doc_work_curie)}</code>`).join(" ; ")}
+            </div>`
+          : "";
 
       bodyHtml += `
-        <div class="er-card">
+        <div class="${cardCls("arg")}">
           <div class="er-card-head">
-            <span class="er-card-title">Argument &amp; Counterfactuals (${esc(node.code)})</span>
-            <div style="display:flex;align-items:center;gap:0.45rem;">
+            ${renderCardToggle("arg", `Argument &amp; Counterfactuals (${esc(node.code)})`)}
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
               <span style="font-family:var(--er-mono);font-size:0.7rem;font-weight:700;color:${activeLanes > 0 ? "#6EE7B7" : "#FDA4AF"};">${activeLanes}/${node.lanes.length} lanes active</span>
               ${state.tab === "pub" ? `<button class="er-link-btn" data-open-dag="${esc(node.id)}" type="button">Argument Map →</button>` : ""}
             </div>
           </div>
+          ${renderCardHelpBanner("arg")}
           <div class="er-card-body">
-            <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">
+            ${sentenceCiteBanner}
+            <div style="font-family:var(--er-mono);font-size:0.74rem;line-height:1.5;overflow-wrap:anywhere;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">
               ${esc(node.premise)}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
@@ -1374,7 +1833,7 @@ export async function initWrnReader(): Promise<void> {
                 const ok = cf.laneValid[lane.id];
                 return `
                   <div class="er-lane ${ok ? "" : "is-broken"}">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                       <span style="font-size:0.74rem;font-weight:700;color:${ok ? "#E2E8F0" : "#FDA4AF"};">${esc(lane.label)}</span>
                       <span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>
                     </div>
@@ -1384,8 +1843,8 @@ export async function initWrnReader(): Promise<void> {
                         return `
                           <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
                             <div style="min-width:0;">
-                              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)}</div>
-                              <div style="font-size:0.68rem;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
+                              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)}</div>
+                              <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
                             </div>
                             <div class="er-switch ${isOn ? "is-on" : ""}"></div>
                           </div>
@@ -1400,64 +1859,104 @@ export async function initWrnReader(): Promise<void> {
         </div>
       `;
 
-      // In Tab 2 (Argument Map), show the clickable list of grounded prose sentences!
+      // In Tab 2 (Argument Map), show the clickable list of grounded prose sentences (natural height, expandable)
       if (state.tab === "dag") {
+        const shownUnits = state.showAllGroundedUnits ? node.units : node.units.slice(0, 10);
+        const hiddenCount = node.units.length - shownUnits.length;
         bodyHtml += `
-          <div class="er-card">
+          <div class="${cardCls("grounded")}">
             <div class="er-card-head">
-              <span class="er-card-title">Grounded Publication Sentences (${node.unit_count})</span>
+              ${renderCardToggle("grounded", `Grounded Publication Sentences (${node.unit_count})`)}
               <span style="font-size:0.68rem;color:var(--eigenius-grey-4);">Click to open in Publication</span>
             </div>
-            <div class="er-card-body" style="max-height:230px;overflow-y:auto;">
-              ${node.units
+            ${renderCardHelpBanner("grounded")}
+            <div class="er-card-body">
+              ${shownUnits
                 .map(
                   (gu) => `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
                     <div style="font-family:var(--er-mono);font-size:0.68rem;color:var(--eigenius-brand-bright);margin-bottom:0.15rem;">${esc(gu.locator)} (${esc(gu.unit_curie)})</div>
-                    <div style="font-size:0.75rem;line-height:1.4;color:var(--eigenius-grey-2);">${esc(gu.prose)}</div>
+                    <div style="font-size:0.75rem;line-height:1.45;color:var(--eigenius-grey-2);">${esc(gu.prose)}</div>
                   </button>
                 `,
                 )
                 .join("")}
+              ${
+                node.units.length > 10
+                  ? `<button class="er-link-btn" data-toggle-all-units="1" type="button" style="align-self:flex-start;">
+                      ${state.showAllGroundedUnits ? "Show first 10 sentences" : `Show all ${node.units.length} sentences (+${hiddenCount} more)`}
+                    </button>`
+                  : ""
+              }
             </div>
           </div>
         `;
       }
 
-      // 5. Empirical Grounding & Interactive Mini-Plot Card
-      bodyHtml += `
-        <div class="er-card">
-          <div class="er-card-head">
-            <span class="er-card-title">Empirical Grounding &amp; Plot</span>
-            <button class="er-link-btn" data-open-data="${esc(node.id)}" type="button">Data &amp; Recomputations →</button>
-          </div>
-          <div class="er-card-body">
-            <div class="er-metrics-grid">
-              ${node.metrics
-                .map(
-                  (m) => `
-                  <div class="er-metric-cell">
-                    <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
-                    <div class="er-metric-val">${esc(m.value)}</div>
-                  </div>
-                `,
-                )
-                .join("")}
+      // 5. Empirical Grounding & Interactive Mini-Plot Card (ONLY when backed by an empirical dataset/plot)
+      if (plotNode && plotNode.plot_id) {
+        bodyHtml += `
+          <div class="${cardCls("plot")}">
+            <div class="er-card-head">
+              ${renderCardToggle("plot", "Empirical Grounding &amp; Plot")}
+              <button class="er-link-btn" data-open-data="${esc(plotNode.id)}" type="button">Data &amp; Recomputations →</button>
             </div>
-            <div class="er-plot-frame">
-              ${renderPlotSVG(node.plot_id, 185)}
+            ${renderCardHelpBanner("plot")}
+            <div class="er-card-body">
+              <div class="er-metrics-grid">
+                ${plotNode.metrics
+                  .map(
+                    (m) => `
+                    <div class="er-metric-cell">
+                      <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
+                      <div class="er-metric-val">${esc(m.value)}</div>
+                    </div>
+                  `,
+                  )
+                  .join("")}
+              </div>
+              <div class="er-plot-frame">
+                ${renderPlotSVG(plotNode.plot_id, 185)}
+              </div>
+              ${
+                plotNode.sha256
+                  ? `<div class="er-hash-bar">
+                      <span>SHA-256: <strong style="color:#6EE7B7;">${esc(plotNode.sha256)}</strong></span>
+                      <button class="er-node-pill" data-copy-hash="${esc(plotNode.sha256)}" type="button">Copy</button>
+                    </div>`
+                  : ""
+              }
             </div>
-            ${
-              node.sha256
-                ? `<div class="er-hash-bar">
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">SHA-256: <strong style="color:#6EE7B7;">${esc(node.sha256.slice(0, 26))}…</strong></span>
-                    <button class="er-node-pill" data-copy-hash="${esc(node.sha256)}" type="button">Copy</button>
-                  </div>`
-                : ""
-            }
           </div>
-        </div>
-      `;
+        `;
+      } else if (citedBibs.length === 0) {
+        bodyHtml += `
+          <div class="${cardCls("declared_summary")}">
+            <div class="er-card-head">
+              ${renderCardToggle("declared_summary", "Declared Evidence Summary")}
+              <span class="er-badge er-badge-declared" style="font-size:0.62rem;padding:0.1rem 0.42rem;">No Numeric Plot</span>
+            </div>
+            ${renderCardHelpBanner("declared_summary")}
+            <div class="er-card-body">
+              <div class="er-metrics-grid">
+                ${node.metrics
+                  .map(
+                    (m) => `
+                    <div class="er-metric-cell">
+                      <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
+                      <div class="er-metric-val">${esc(m.value)}</div>
+                    </div>
+                  `,
+                  )
+                  .join("")}
+              </div>
+              <div style="font-size:0.75rem;line-height:1.48;color:var(--eigenius-grey-4);">
+                This claim carries an explicit <strong>Declared</strong> warrant (${esc(node.chain_anchor)})—either a motivating study hypothesis or a qualitative microscopy readout without a deposited numeric supplement table—so no empirical dataset plot is attached.
+              </div>
+            </div>
+          </div>
+        `;
+      }
     }
 
     document.getElementById("er-insp-body")!.innerHTML = bodyHtml;
@@ -1610,9 +2109,19 @@ export async function initWrnReader(): Promise<void> {
             ${n.metrics.map((m) => `<div class="er-metric-cell"><div class="er-mini-label">${esc(m.label)}</div><div class="er-metric-val" style="font-size:0.88rem;">${esc(m.value)}</div></div>`).join("")}
           </div>
 
-          <div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">
-            ${renderPlotSVG(n.plot_id, 240)}
-          </div>
+          ${
+            n.plot_id
+              ? `<div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">
+                  ${renderPlotSVG(n.plot_id, 240)}
+                </div>`
+              : `<div class="er-card" style="margin-bottom:1rem;">
+                  <div class="er-card-head"><span class="er-card-title">Declared Warrant Basis (Literature / Hypothesis / Qualitative Readout)</span></div>
+                  <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
+                    <div><strong>${esc(n.code)}</strong> carries a <strong>Declared</strong> warrant (<code>${esc(n.chain_anchor)}</code>) rather than an in-paper numeric dataset plot.</div>
+                    <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
+                  </div>
+                </div>`
+          }
 
           ${
             relatedSS.length > 0
@@ -1638,16 +2147,23 @@ export async function initWrnReader(): Promise<void> {
 
           <div class="er-card">
             <div class="er-card-head"><span class="er-card-title">Prose Sentences Grounded by ${esc(n.code)} (${n.unit_count})</span></div>
-            <div class="er-card-body" style="max-height:280px;overflow-y:auto;">
-              ${n.units
+            <div class="er-card-body">
+              ${(state.showAllGroundedUnits ? n.units : n.units.slice(0, 12))
                 .map(
                   (gu) => `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
-                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);">${esc(gu.locator)}</span> — <span style="font-size:0.77rem;">${esc(gu.prose)}</span>
+                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);">${esc(gu.locator)}</span> — <span style="font-size:0.77rem;line-height:1.45;">${esc(gu.prose)}</span>
                   </button>
                 `,
                 )
                 .join("")}
+              ${
+                n.units.length > 12
+                  ? `<button class="er-link-btn" data-toggle-all-units="1" type="button" style="align-self:flex-start;">
+                      ${state.showAllGroundedUnits ? "Show first 12 sentences" : `Show all ${n.units.length} sentences (+${n.units.length - 12} more)`}
+                    </button>`
+                  : ""
+              }
             </div>
           </div>
         </div>
@@ -1696,7 +2212,7 @@ export async function initWrnReader(): Promise<void> {
           return `
             <button class="er-cat-item ${state.selectedDataItemId === k ? "is-active" : ""}" data-data-id="${esc(k)}" type="button">
               <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;color:#6EE7B7;">${esc(s.curie)}</div>
-              <div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.12rem;">${esc(s.kind)} · ${esc(s.columns.slice(0, 48))}</div>
+              <div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.12rem;line-height:1.38;">${esc(s.kind)} · ${esc(s.columns)}</div>
             </button>
           `;
         })
@@ -1704,7 +2220,7 @@ export async function initWrnReader(): Promise<void> {
 
       const s = bundle.samplesets[state.selectedDataItemId];
       const rawJson = s.pairs
-        ? JSON.stringify(s.pairs.slice(0, 20), null, 2) + (s.pairs.length > 20 ? `\n// … +${s.pairs.length - 20} more pairs` : "")
+        ? JSON.stringify(s.pairs, null, 2)
         : `Group A (n=${s.n_a}, mean=${s.mean_a}):\n[${(s.group_a || []).join(", ")}]\n\nGroup B (n=${s.n_b}, mean=${s.mean_b}):\n[${(s.group_b || []).join(", ")}]`;
 
       detailEl.innerHTML = `
@@ -1748,6 +2264,7 @@ export async function initWrnReader(): Promise<void> {
         <div style="max-width:58rem;">
           <h2 style="margin:0 0 0.8rem 0;font-size:1.25rem;color:#FFFFFF;">Experimental Cancer Cell Line Panel (wrn-domain-entities.esl)</h2>
           <div class="er-card">
+            <div class="er-table-wrap">
             <table class="er-table">
               <thead>
                 <tr>
@@ -1781,6 +2298,7 @@ export async function initWrnReader(): Promise<void> {
                   .join("")}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       `;
@@ -1803,6 +2321,7 @@ export async function initWrnReader(): Promise<void> {
       <div style="max-width:60rem;">
         <h2 style="margin:0 0 0.75rem 0;font-size:1.25rem;color:#FFFFFF;">Content-Addressed Data Manifest (${bundle.pinned_files.length} Pinned Files · data/sources.tsv)</h2>
         <div class="er-card">
+          <div class="er-table-wrap">
           <table class="er-table">
             <thead>
               <tr><th>Local Slice / Artifact</th><th>Role</th><th>SHA-256 Content Hash (click to copy)</th></tr>
@@ -1821,6 +2340,7 @@ export async function initWrnReader(): Promise<void> {
                 .join("")}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     `;
@@ -1834,6 +2354,7 @@ export async function initWrnReader(): Promise<void> {
     });
     document.getElementById("er-pub-pane")!.classList.toggle("er-hidden", tab !== "pub");
     document.getElementById("er-dag-pane")!.classList.toggle("er-hidden", tab !== "dag");
+    document.getElementById("er-splitter")!.classList.toggle("er-hidden", tab === "data");
     document.getElementById("er-inspector")!.classList.toggle("er-hidden", tab === "data");
     document.getElementById("er-data-catalog")!.classList.toggle("er-hidden", tab !== "data");
     document.getElementById("er-data-detail")!.classList.toggle("er-hidden", tab !== "data");
@@ -1892,6 +2413,17 @@ export async function initWrnReader(): Promise<void> {
     document.getElementById("er-btn-focus")!.classList.toggle("is-active", state.focusMode);
     document.getElementById("er-pub-pane")!.classList.toggle("is-dark-paper", state.darkPaper);
     document.getElementById("er-paper-theme-label")!.textContent = state.darkPaper ? "Warm Paper" : "Dark Paper";
+
+    const ws = document.getElementById("er-workspace")!;
+    ws.classList.toggle("is-stacked", state.splitMode === "stack");
+    ws.classList.toggle("is-side-forced", state.splitMode === "side");
+    const splitLbl =
+      state.splitMode === "auto"
+        ? "Split: Auto"
+        : state.splitMode === "stack"
+          ? "Split: Top/Bottom"
+          : "Split: Side-by-Side";
+    document.getElementById("er-split-label")!.textContent = splitLbl;
   }
 
   function syncAll(): void {
@@ -1917,6 +2449,41 @@ export async function initWrnReader(): Promise<void> {
       return;
     }
 
+    const welcomeTabBtn = el.closest("[data-welcome-tab]") as HTMLElement | null;
+    if (welcomeTabBtn?.dataset.welcomeTab) {
+      setWelcomeOpen(false);
+      switchTab(welcomeTabBtn.dataset.welcomeTab as TabKey);
+      return;
+    }
+
+    const helpBtnClick = el.closest("[data-card-help]") as HTMLElement | null;
+    if (helpBtnClick?.dataset.cardKey) {
+      const ck = helpBtnClick.dataset.cardKey;
+      if (state.openHelpCards.has(ck)) state.openHelpCards.delete(ck);
+      else state.openHelpCards.add(ck);
+      const pop = document.getElementById("er-help-pop");
+      if (pop) pop.style.display = "none";
+      renderInspector();
+      return;
+    }
+
+    const cardTog = el.closest("[data-toggle-card]") as HTMLElement | null;
+    if (cardTog?.dataset.toggleCard) {
+      const ck = cardTog.dataset.toggleCard;
+      if (state.collapsedCards.has(ck)) state.collapsedCards.delete(ck);
+      else state.collapsedCards.add(ck);
+      renderInspector();
+      return;
+    }
+
+    const allUnitsBtn = el.closest("[data-toggle-all-units]") as HTMLElement | null;
+    if (allUnitsBtn) {
+      state.showAllGroundedUnits = !state.showAllGroundedUnits;
+      if (state.tab === "data") renderDataWorkbench();
+      else renderInspector();
+      return;
+    }
+
     const fmodeBtn = el.closest("[data-fmode]") as HTMLElement | null;
     if (fmodeBtn?.dataset.fmode) {
       state.formalMode = fmodeBtn.dataset.fmode as FormalMode;
@@ -1933,6 +2500,16 @@ export async function initWrnReader(): Promise<void> {
     const jumpPubU = el.closest("[data-jump-pub-unit]") as HTMLElement | null;
     if (jumpPubU?.dataset.jumpPubUnit) {
       selectUnit(jumpPubU.dataset.jumpPubUnit, true);
+      return;
+    }
+
+    const jumpBib = el.closest("[data-jump-bib]") as HTMLElement | null;
+    if (jumpBib?.dataset.jumpBib) {
+      const rid = jumpBib.dataset.jumpBib;
+      if (state.tab !== "pub") switchTab("pub");
+      window.requestAnimationFrame(() => {
+        document.getElementById(`bib-${rid}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       return;
     }
 
@@ -1954,6 +2531,7 @@ export async function initWrnReader(): Promise<void> {
     const dagNodeBtn = el.closest("[data-dag-node]") as HTMLElement | null;
     if (dagNodeBtn?.dataset.dagNode) {
       state.selectedNodeId = dagNodeBtn.dataset.dagNode;
+      state.showAllGroundedUnits = false;
       syncAll();
       return;
     }
@@ -1962,6 +2540,7 @@ export async function initWrnReader(): Promise<void> {
     if (selNodeBtn?.dataset.selectNode) {
       const nid = selNodeBtn.dataset.selectNode;
       state.selectedNodeId = nid;
+      state.showAllGroundedUnits = false;
       if (state.tab === "pub") {
         const firstU = nodesById.get(nid)?.units[0]?.unit_curie;
         if (firstU) selectUnit(firstU, true);
@@ -2043,6 +2622,58 @@ export async function initWrnReader(): Promise<void> {
     syncToolbar();
   });
 
+  document.getElementById("er-btn-split")?.addEventListener("click", () => {
+    state.splitMode =
+      state.splitMode === "auto" ? "stack" : state.splitMode === "stack" ? "side" : "auto";
+    syncToolbar();
+    if (state.tab === "dag") window.requestAnimationFrame(drawArgumentEdges);
+  });
+
+  // Draggable split divider between primary pane and Inspector
+  const splitter = document.getElementById("er-splitter")!;
+  const workspaceEl = document.getElementById("er-workspace")!;
+  let draggingSplit = false;
+
+  function isWorkspaceStacked(): boolean {
+    return getComputedStyle(workspaceEl).flexDirection === "column";
+  }
+
+  splitter.addEventListener("pointerdown", (ev) => {
+    draggingSplit = true;
+    splitter.classList.add("is-dragging");
+    splitter.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+
+  splitter.addEventListener("pointermove", (ev) => {
+    if (!draggingSplit) return;
+    const rect = workspaceEl.getBoundingClientRect();
+    if (isWorkspaceStacked()) {
+      const inspPct = Math.min(76, Math.max(20, ((rect.bottom - ev.clientY) / Math.max(1, rect.height)) * 100));
+      workspaceEl.style.setProperty("--er-insp-vsize", `${inspPct.toFixed(1)}%`);
+    } else {
+      const inspPct = Math.min(68, Math.max(26, ((rect.right - ev.clientX) / Math.max(1, rect.width)) * 100));
+      workspaceEl.style.setProperty("--er-insp-size", `${inspPct.toFixed(1)}%`);
+    }
+    if (state.tab === "dag") window.requestAnimationFrame(drawArgumentEdges);
+  });
+
+  const endSplitDrag = (ev: PointerEvent) => {
+    if (!draggingSplit) return;
+    draggingSplit = false;
+    splitter.classList.remove("is-dragging");
+    if (splitter.hasPointerCapture(ev.pointerId)) {
+      splitter.releasePointerCapture(ev.pointerId);
+    }
+  };
+  splitter.addEventListener("pointerup", endSplitDrag);
+  splitter.addEventListener("pointercancel", endSplitDrag);
+  splitter.addEventListener("dblclick", () => {
+    workspaceEl.style.setProperty("--er-insp-size", "42%");
+    workspaceEl.style.setProperty("--er-insp-vsize", "46%");
+    if (state.tab === "dag") window.requestAnimationFrame(drawArgumentEdges);
+  });
+
   document.getElementById("er-btn-reset-cf")?.addEventListener("click", () => {
     state.disabledWarrants.clear();
     syncAll();
@@ -2060,10 +2691,36 @@ export async function initWrnReader(): Promise<void> {
     updatePublicationHighlights();
   });
 
-  // Keyboard navigation (`j` / `k` or `ArrowDown` / `ArrowUp` when not typing in input)
+  function setWelcomeOpen(open: boolean): void {
+    state.welcomeOpen = open;
+    document.getElementById("er-welcome-backdrop")?.classList.toggle("er-hidden", !open);
+  }
+
+  document.getElementById("er-btn-welcome")?.addEventListener("click", () => {
+    setWelcomeOpen(true);
+  });
+  document.getElementById("er-welcome-close")?.addEventListener("click", () => {
+    setWelcomeOpen(false);
+  });
+  document.getElementById("er-welcome-start")?.addEventListener("click", () => {
+    setWelcomeOpen(false);
+  });
+  document.getElementById("er-welcome-backdrop")?.addEventListener("click", (ev) => {
+    if (ev.target === ev.currentTarget) {
+      setWelcomeOpen(false);
+    }
+  });
+
+  // Keyboard navigation (`Escape` closes welcome modal; `j` / `k` or `ArrowDown` / `ArrowUp` steps sentences)
   window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && state.welcomeOpen) {
+      ev.preventDefault();
+      setWelcomeOpen(false);
+      return;
+    }
     const tag = (ev.target as HTMLElement)?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    if (state.welcomeOpen) return;
     if (state.tab !== "pub") return;
     if (ev.key === "j" || ev.key === "ArrowDown") {
       ev.preventDefault();

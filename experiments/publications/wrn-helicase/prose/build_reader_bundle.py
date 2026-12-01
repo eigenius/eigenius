@@ -13,6 +13,7 @@ import csv
 import json
 import math
 import re
+import urllib.parse
 from pathlib import Path
 
 PROSE_DIR = Path(__file__).resolve().parent
@@ -22,10 +23,18 @@ SLICES_DIR = PUB_DIR / "data" / "slices"
 CHAIN_DIR = PUB_DIR / "chain"
 
 GROUNDING_INDEX_JSON = PROSE_DIR / "grounding-index.json"
+PROSE_CLAIMS_ESL = PROSE_DIR / "wrn-prose-claims.esl"
 PLANS_ESL = CHAIN_DIR / "03-phase1-recompute-plans.esl"
 PROG_INPUTS_ESL = PROSE_DIR / "wrn-program-inputs.esl"
+WORDNET_DIR = REPO_ROOT / "wordnet-chain"
+UMLS_DIR = REPO_ROOT / "umls-chain"
+HPO_JSON = REPO_ROOT / "references" / "hpo" / "hp.json"
 
 OUT_WEBSITE_JSON = REPO_ROOT / "website" / "public" / "data" / "wrn-epistemic-reader.json"
+
+LEXICON_TOKEN_RE = re.compile(
+    r"\b(?:C\d{7,8}|HP_\d{7}|(?:deg_|std_)?[nvasr]\d{8}(?:_[a-z0-9_]+)?|(?:ni|class|unk)_[a-z0-9_]+)\b"
+)
 
 
 def safe_float(val: str | None) -> float | None:
@@ -489,40 +498,57 @@ STAGE_DEFS: list[dict] = [
 NODE_SPECS: dict[str, dict] = {
     "lit_synthetic_lethality": {
         "code": "L-SL",
-        "title": "Synthetic Lethality Strategy",
+        "title": "Synthetic Lethality & Clinical Rationale",
         "stage": "stage1",
         "warrant_category": "declared",
-        "plot_id": "volcano_achilles",
+        "plot_id": None,
         "metrics": [
-            {"label": "Citation", "value": "Chan & Giaccia [1]"},
-            {"label": "CiTO Role", "value": "Background"},
-            {"label": "Precedent", "value": "PARP1 / HRD [3]"},
+            {"label": "SL Precedent", "value": "Refs [1-3] (PARP1/HRD)"},
+            {"label": "ICB Non-Resp.", "value": "45-60% (Refs [8-9])"},
+            {"label": "CiTO Role", "value": "Background Warrant"},
         ],
         "lanes": [
             {
                 "id": "lane_lit_sl",
-                "label": "Lane 1 · CiTO Literature Warrant [1]",
-                "warrants": [{"id": "w_lit_sl", "label": "wrnlit:lit_synthetic_lethality", "desc": "SyntheticLethalityExploitable('anticancer_therapy')"}],
+                "label": "Lane 1 · CiTO Background Literature Warrants ([1-3, 8-9])",
+                "warrants": [
+                    {
+                        "id": "w_lit_sl",
+                        "label": "wrnlit:lit_synthetic_lethality + cite_R2..R9",
+                        "desc": "Synthetic-lethal DNA-repair precedent [1-3] and unmet clinical need in ICB-refractory MSI cancers [8-9]",
+                    }
+                ],
                 "requires": [],
             }
         ],
     },
     "h1_msi_vulnerability": {
         "code": "H1-MSI",
-        "title": "dMMR / MSI Vulnerability Hypothesis",
+        "title": "dMMR / MSI Biology & Study Hypothesis",
         "stage": "stage1",
         "warrant_category": "declared",
-        "plot_id": "ngs_msi_scatter",
+        "plot_id": None,
         "metrics": [
-            {"label": "CRC MSI Rate", "value": "15%"},
-            {"label": "Endometrial", "value": "20-30%"},
-            {"label": "ICB Non-Resp.", "value": "45-60%"},
+            {"label": "MSI Etiology", "value": "dMMR / Lynch [4]"},
+            {"label": "Tumor Rates", "value": "CRC/Endo/Gast/Ov [4-7]"},
+            {"label": "Hypothesis", "value": "wrn:h1 (Declared)"},
         ],
         "lanes": [
             {
                 "id": "lane_h1",
-                "label": "Lane 1 · Declared Study Hypothesis (wrn:h1)",
-                "warrants": [{"id": "w_h1", "label": "wrn:h1", "desc": "SelectivelyEssential('some_gene', 'MSI') motivated by refs [1,4,8]"}],
+                "label": "Lane 1 · dMMR/MSI Literature [4-7] + Declared Hypothesis (wrn:h1)",
+                "warrants": [
+                    {
+                        "id": "w_lit_msi_bg",
+                        "label": "wrnlit:cite_kim + wrn_align:cite_R5..R7",
+                        "desc": "Kim et al. 2013 [4] & epidemiology [5-7]: dMMR drives MSI hypermutation in CRC, endometrial, gastric, and ovarian cancers",
+                    },
+                    {
+                        "id": "w_h1",
+                        "label": "wrn:h1",
+                        "desc": "Declared study hypothesis: dMMR/MSI creates a selective synthetic-lethal genetic dependency",
+                    },
+                ],
                 "requires": ["lit_synthetic_lethality"],
             }
         ],
@@ -842,7 +868,7 @@ NODE_SPECS: dict[str, dict] = {
         "title": "In Vivo C911 Seed-Matched Control",
         "stage": "stage3",
         "warrant_category": "declared",
-        "plot_id": "xenograft_fig2d",
+        "plot_id": None,
         "metrics": [
             {"label": "Control", "value": "shWRN1-C911"},
             {"label": "Mutated nt", "value": "Positions 9-11"},
@@ -1017,7 +1043,7 @@ NODE_SPECS: dict[str, dict] = {
         "stage": "stage4",
         "warrant_category": "declared",
         "is_rejected_hypothesis": True,
-        "plot_id": "ed8_nucleolar_coloc",
+        "plot_id": None,
         "metrics": [
             {"label": "Assay", "value": "Telomere PNA-FISH"},
             {"label": "Metaphases", "value": "30-60 / cond."},
@@ -1465,6 +1491,306 @@ def build_plots(
     }
 
 
+def entity_external_links(ent: dict) -> tuple[str | None, str | None, str | None, str | None]:
+    """Derive primary and secondary external URLs for an aligned wrn_ent:* entity."""
+    desc = ent.get("description", "") or ""
+    short = ent.get("short_name", "") or ""
+    if ent.get("entrez"):
+        u1 = f"https://www.ncbi.nlm.nih.gov/gene/{ent['entrez']}"
+        l1 = "NCBI Gene"
+        u2 = f"https://www.uniprot.org/uniprotkb/{ent['uniprot']}" if ent.get("uniprot") else None
+        l2 = "UniProt" if u2 else None
+        return u1, l1, u2, l2
+    if ent.get("uniprot"):
+        return f"https://www.uniprot.org/uniprotkb/{ent['uniprot']}", "UniProt", None, None
+    if "Q14191" in desc or "Q14191" in short:
+        return "https://www.uniprot.org/uniprotkb/Q14191", "UniProt", None, None
+    if ent.get("cell_line_id"):
+        u1 = f"https://depmap.org/portal/cell_line/{ent['cell_line_id']}"
+        l1 = "DepMap"
+        u2 = f"https://www.cellosaurus.org/{ent['cellosaurus']}" if ent.get("cellosaurus") else None
+        l2 = "Cellosaurus" if u2 else None
+        return u1, l1, u2, l2
+    m_addgene = re.search(r"Addgene #(\d+)", desc)
+    if m_addgene:
+        return f"https://www.addgene.org/{m_addgene.group(1)}/", "Addgene", None, None
+    if short.startswith("HALLMARK_"):
+        return f"https://www.gsea-msigdb.org/gsea/msigdb/human/geneset/{short}.html", "MSigDB", None, None
+    if ent.get("curie") == "wrn_ent:portal_depmap":
+        return "https://depmap.org/portal/", "DepMap Portal", None, None
+    return None, None, None, None
+
+
+def lookup_umls_cuis(needed_cuis: set[str]) -> dict[str, dict]:
+    """Binary-search sorted umls-chain shards for the exact needed UMLS CUIs."""
+    if not needed_cuis or not UMLS_DIR.exists():
+        return {}
+
+    sty_names: dict[str, str] = {}
+    base_esl = UMLS_DIR / "umls-000-base.esl"
+    if base_esl.exists():
+        for m in re.finditer(
+            r'class\s+umlssty:(T\d+)\s*:[^{]*\{\s*description\s*=\s*"UMLS Semantic Type T\d+\s*—\s*([^."]+)',
+            base_esl.read_text(),
+        ):
+            sty_names[m.group(1)] = m.group(2).strip()
+
+    shards: list[tuple[int, int, Path, int]] = []
+    cui_re = re.compile(r"umlscui:(C\d{7,8})\b")
+    for p in sorted(UMLS_DIR.glob("umls-0[0-9][0-9].esl")):
+        sz = p.stat().st_size
+        with p.open("rb") as f:
+            head = f.read(8192).decode("utf-8", "ignore")
+            f.seek(max(0, sz - 16384))
+            tail = f.read(16384).decode("utf-8", "ignore")
+        c1 = cui_re.findall(head)
+        c2 = cui_re.findall(tail)
+        if c1 and c2:
+            shards.append((int(c1[0][1:]), int(c2[-1][1:]), p, sz))
+
+    out: dict[str, dict] = {}
+    for cui in sorted(needed_cuis):
+        target = int(cui[1:])
+        shard_info = next(((lo_c, hi_c, p, sz) for lo_c, hi_c, p, sz in shards if lo_c <= target <= hi_c), None)
+        if not shard_info:
+            continue
+        _, _, path, sz = shard_info
+        with path.open("rb") as f:
+            lo, hi = 0, sz
+            while hi - lo > 49152:
+                mid = (lo + hi) // 2
+                f.seek(max(0, mid - 2048))
+                chunk = f.read(12288).decode("utf-8", "ignore")
+                found = cui_re.findall(chunk)
+                if not found:
+                    hi = mid
+                    continue
+                first_num = int(found[0][1:])
+                if first_num < target:
+                    lo = mid
+                else:
+                    hi = mid
+            f.seek(max(0, lo - 24576))
+            window = f.read(131072).decode("utf-8", "ignore")
+
+        cls_m = re.search(
+            rf'class\s+umlscui:{cui}\s*:\s*([^{{]+)\{{\s*description\s*=\s*"((?:[^"\\]|\\.)*)"\s*;\s*\}}',
+            window,
+        )
+        form_m = re.search(
+            rf'resource\s+umlscui:e_{cui}_0\s*:\s*lexicon:LexicalEntry\s*\{{[^}}]*?lexicon:form\s*=\s*"((?:[^"\\]|\\.)*)"',
+            window,
+        )
+        raw_desc = cls_m.group(2).replace('\\"', '"').strip() if cls_m else ""
+        stys = re.findall(r"umlssty:(T\d+)", cls_m.group(1)) if cls_m else []
+        sty_label = " · ".join(sty_names.get(t, t) for t in stys[:2])
+        clean_desc = re.sub(rf"\s*UMLS CUI {cui}\.?$", "", raw_desc).strip()
+        label = form_m.group(1).replace('\\"', '"').strip() if form_m else ""
+        if not label and clean_desc:
+            label = re.split(r"\s+—\s+|\.\s+", clean_desc)[0].strip()
+
+        out[cui] = {
+            "kind": "umls",
+            "source": "UMLS",
+            "code": cui,
+            "label": label or cui,
+            "pos": sty_label or "UMLS Concept",
+            "gloss": clean_desc or label or f"UMLS Metathesaurus concept {cui}.",
+            "url": f"https://ncim.nci.nih.gov/ncimbrowser/ConceptReport.jsp?dictionary=NCI%20Metathesaurus&code={cui}",
+            "url_label": "NCI Metathesaurus",
+            "alt_url": f"https://uts.nlm.nih.gov/uts/umls/concept/{cui}",
+            "alt_label": "NLM UTS",
+        }
+    return out
+
+
+def lookup_wordnet_tokens(needed_wn: set[str]) -> dict[str, dict]:
+    """Extract WordNet 3.0 lemmas, POS/frame tags, and glosses for referenced tokens."""
+    if not needed_wn or not WORDNET_DIR.exists():
+        return {}
+
+    def base_synset(tok: str) -> str:
+        t = tok[4:] if tok.startswith(("deg_", "std_")) else tok
+        return t[:9]
+
+    needed_bases = {base_synset(t) for t in needed_wn}
+    gloss_by_id: dict[str, str] = {}
+
+    base_path = WORDNET_DIR / "wordnet-000-base.esl"
+    if base_path.exists():
+        base_txt = base_path.read_text()
+        for m in re.finditer(
+            r'class\s+wn:([nvasr]\d{8})\s*:[^{]*\{\s*description\s*=\s*"((?:[^"\\]|\\.)*)"',
+            base_txt,
+        ):
+            if m.group(1) in needed_bases or m.group(1) in needed_wn:
+                gloss_by_id[m.group(1)] = m.group(2).replace('\\"', '"').strip()
+        for m in re.finditer(
+            r'axiom\s+wn:([A-Za-z0-9_]+)\s*:[^\n]*?\bdesc:\s*"((?:[^"\\]|\\.)*)"',
+            base_txt,
+        ):
+            wid = m.group(1)
+            b = base_synset(wid)
+            if wid in needed_wn or b in needed_bases:
+                gloss_by_id[wid] = m.group(2).replace('\\"', '"').strip()
+                gloss_by_id.setdefault(b, gloss_by_id[wid])
+
+    lemmas_by_base: dict[str, list[str]] = {b: [] for b in needed_bases}
+    sense_re = re.compile(r'lexicon:sense\s*=\s*"wn:([^."]+)\.([nvasr])\.(\d{8})"')
+    for shard in sorted(WORDNET_DIR.glob("wordnet-00[1-3].esl")):
+        txt = shard.read_text()
+        for m in sense_re.finditer(txt):
+            b = m.group(2) + m.group(3)
+            if b in lemmas_by_base:
+                lem = m.group(1).replace("_", " ")
+                if lem not in lemmas_by_base[b]:
+                    lemmas_by_base[b].append(lem)
+
+    pos_map = {"n": "noun", "v": "verb", "a": "adj", "s": "adj", "r": "adv"}
+    out: dict[str, dict] = {}
+    for tok in sorted(needed_wn):
+        b = base_synset(tok)
+        pos_ch = b[0]
+        pos_str = pos_map.get(pos_ch, "synset")
+        role_note = ""
+        if tok.startswith("deg_"):
+            role_note = " · degree measure"
+        elif tok.startswith("std_"):
+            role_note = " · comparison standard"
+        elif "_t" in tok[9:]:
+            role_note = " · transitive"
+        elif "_i" in tok[9:]:
+            role_note = " · intransitive"
+        elif "_p_" in tok[9:]:
+            prep = tok.split("_p_", 1)[1]
+            role_note = f" · prep ({prep})"
+
+        lems = lemmas_by_base.get(b, [])
+        primary = lems[0] if lems else b
+        label = ", ".join(lems[:3]) if lems else tok
+        gloss = gloss_by_id.get(tok) or gloss_by_id.get(b) or f"WordNet 3.0 {pos_str} synset {b}."
+        q_lem = urllib.parse.quote(primary)
+        out[tok] = {
+            "kind": "wn",
+            "source": "WordNet 3.0",
+            "code": f"wn:{tok}",
+            "label": label,
+            "pos": f"{pos_str}{role_note}",
+            "gloss": gloss,
+            "url": f"https://en-word.net/lemma/{q_lem}",
+            "url_label": "Open English WordNet",
+        }
+    return out
+
+
+def build_lexicon_catalog(compact_units: list[dict], gi: dict) -> dict[str, dict]:
+    """Build metadata & external links for every lexicon token appearing in EigenTT `sem`."""
+    needed: set[str] = set()
+    doc_to_entity: dict[str, dict] = {}
+    for u in compact_units:
+        for c in u["claims"]:
+            sem = c.get("sem")
+            if sem:
+                for m in LEXICON_TOKEN_RE.finditer(sem):
+                    needed.add(m.group(0))
+            for ent_ref in c.get("entities", []):
+                dtok = (ent_ref.get("doc_token") or "").replace("doc:", "")
+                ecurie = ent_ref.get("entity_curie")
+                if dtok and ecurie and ecurie in gi["entities"]:
+                    doc_to_entity[dtok] = gi["entities"][ecurie]
+
+    umls_toks = {t for t in needed if t.startswith("C") and t[1:].isdigit()}
+    hpo_toks = {t for t in needed if t.startswith("HP_")}
+    doc_toks = {t for t in needed if t.startswith(("ni_", "class_", "unk_"))}
+    wn_toks = needed - umls_toks - hpo_toks - doc_toks
+
+    catalog: dict[str, dict] = {}
+    catalog.update(lookup_umls_cuis(umls_toks))
+    catalog.update(lookup_wordnet_tokens(wn_toks))
+
+    # HPO lookup
+    if hpo_toks and HPO_JSON.exists():
+        hp_data = json.loads(HPO_JSON.read_text())
+        for g in hp_data.get("graphs", []):
+            for node in g.get("nodes", []):
+                nid = (node.get("id") or "").rsplit("/", 1)[-1]
+                if nid in hpo_toks:
+                    hp_code = nid.replace("_", ":")
+                    defn = ((node.get("meta") or {}).get("definition") or {}).get("val") or ""
+                    catalog[nid] = {
+                        "kind": "hpo",
+                        "source": "HPO",
+                        "code": hp_code,
+                        "label": node.get("lbl") or hp_code,
+                        "pos": "Human Phenotype",
+                        "gloss": defn or f"Human Phenotype Ontology term {hp_code}.",
+                        "url": f"https://hpo.jax.org/browse/term/{hp_code}",
+                        "url_label": "HPO Browser",
+                    }
+
+    # Document-local (`doc:ni_*`, `doc:class_*`, `doc:unk_*`) + post-parse aligned domain entities
+    doc_forms: dict[str, tuple[str, str]] = {}
+    if PROSE_CLAIMS_ESL.exists():
+        esl_txt = PROSE_CLAIMS_ESL.read_text()
+        for blk in esl_txt.split("\nresource doc:"):
+            if "lexicon:LexicalEntry" not in blk:
+                continue
+            sem_m = re.search(r'urn:eigenius:doc:([A-Za-z0-9_]+)', blk)
+            if not sem_m:
+                continue
+            dtok = sem_m.group(1)
+            if dtok not in doc_toks:
+                continue
+            form_m = re.search(r'lexicon:form\s*=\s*"((?:[^"\\]|\\.)*)"', blk)
+            desc_m = re.search(r'core:description\s*=\s*"((?:[^"\\]|\\.)*)"', blk)
+            form = form_m.group(1).replace('\\"', '"') if form_m else ""
+            desc = desc_m.group(1).replace('\\"', '"') if desc_m else ""
+            prev_f, prev_d = doc_forms.get(dtok, ("", ""))
+            doc_forms[dtok] = (form or prev_f, desc or prev_d)
+
+    for dtok in sorted(doc_toks):
+        form, desc = doc_forms.get(dtok, ("", ""))
+        ent = doc_to_entity.get(dtok)
+        if ent:
+            u1, l1, u2, l2 = entity_external_links(ent)
+            cls_list = [c for c in ent.get("classes", []) if c != "lexicon:Entity"]
+            cls_lbl = (cls_list[0].split(":")[-1] if cls_list else "Entity")
+            entry: dict = {
+                "kind": "doc",
+                "source": "Domain Entity",
+                "code": ent["curie"],
+                "label": ent.get("short_name") or form or dtok,
+                "pos": cls_lbl,
+                "gloss": ent.get("description") or desc or f"Aligned domain entity {ent['curie']}.",
+            }
+            if u1 and l1:
+                entry["url"] = u1
+                entry["url_label"] = l1
+            if u2 and l2:
+                entry["alt_url"] = u2
+                entry["alt_label"] = l2
+            catalog[dtok] = entry
+        else:
+            fallback_lbl = form or re.sub(r"^(?:ni|class|unk)_", "", dtok).replace("_", " ")
+            kind_tag = (
+                "abbreviation"
+                if dtok.startswith("class_")
+                else "named individual"
+                if dtok.startswith("ni_")
+                else "scientific term"
+            )
+            catalog[dtok] = {
+                "kind": "doc",
+                "source": "Document Glossary",
+                "code": f"doc:{dtok}",
+                "label": fallback_lbl,
+                "pos": kind_tag,
+                "gloss": desc or f"Document-scoped {kind_tag} (“{fallback_lbl}”) in Chan et al. (2019).",
+            }
+
+    return catalog
+
+
 def main() -> None:
     gi = json.loads(GROUNDING_INDEX_JSON.read_text())
     supp_by_ccle, supp_rows = load_supp_table_1()
@@ -1595,7 +1921,7 @@ def main() -> None:
                 if edge not in arg_edges:
                     arg_edges.append(edge)
 
-        plot_obj = plots.get(spec["plot_id"], {})
+        plot_obj = plots.get(spec["plot_id"], {}) if spec.get("plot_id") else {}
         arg_nodes.append(
             {
                 "id": tid,
@@ -1631,8 +1957,10 @@ def main() -> None:
         ec["ms_deletions"] = safe_float(row.get("ms_deletions_normed"))
         enriched_cells.append(ec)
 
+    lexicon_catalog = build_lexicon_catalog(compact_units, gi)
+
     bundle = {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "publication": gi["publication"],
         "metrics": gi["metrics"],
         "default_unit": "wdoc:u0019",  # Flagship two-screen WRN #1 discovery paragraph (#body.p2.s0)
@@ -1648,6 +1976,7 @@ def main() -> None:
         "samplesets": samplesets,
         "cell_lines": enriched_cells,
         "entities": gi["entities"],
+        "lexicon": lexicon_catalog,
         "bibliography": gi["bibliography"],
         "pinned_files": gi["pinned_files"],
     }
@@ -1660,6 +1989,7 @@ def main() -> None:
     print(f"  Discrepancies  : {len(DISCREPANCIES)} ({', '.join(d['id'] for d in DISCREPANCIES)})")
     print(f"  Plots          : {len(plots)} real empirical datasets")
     print(f"  SampleSets     : {len(samplesets)} in-kernel SampleSetResources")
+    print(f"  Lexicon entries: {len(lexicon_catalog)} resolved symbols (UMLS, WordNet 3.0, HPO, Document)")
     print(f"  Units          : {len(compact_units)} ({sum(len(u['claims']) for u in compact_units)} CNL claims)")
 
 
