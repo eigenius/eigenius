@@ -41,6 +41,15 @@ Unlike XIAP, Chan et al. (2019) is open-access JATS XML (`../data/slices/PMC6580
      - **`22` D103 `align:ExemptionRecord`s (`wrn_bridge:exempt_*`)** for IRB/IACUC compliance statements, repository/portal availability notes, and supplementary material navigation labels.
    - Exports `grounding-index.json` (`2.04 MiB`) joining the full 50-section / 531-unit document tree, 740 CNL sentences, EigenTT surface terms and glosses, post-parse resolved entities, 49 CiTO references, cell-line DepMap profiles, and SHA-256-pinned data leaves for interactive exploration.
 
+### Phase 3 — Interactive Epistemic Reader (`./website` → `/examples/wrn-helicase/`)
+
+9. **Reader & Counterfactual Data Bundle (`build_reader_bundle.py` → `../../../../website/public/data/wrn-epistemic-reader.json`):**
+   - Joins `grounding-index.json`, the 28-node / 6-stage Argument DAG (`33` directed edges, `51` toggleable atomic warrants, including multi-lane redundancy on `C-WRN`, `C-VAL`, `C-APOP`, and `C-DSB`), `5` machine-checked recomputation audit findings (`F1`, `F4`, `F7`, `F14b`, `F3`) from `../docs/03-recompute-findings.md`, `14` real interactive plot datasets computed directly from the SHA-256-pinned CSV slices (`achilles_18Q4_gene_effect.csv`, `drive_D2_DRIVE_gene_dep_scores.csv`, `wrn_supplementary_table_1.csv`, `if_ed5_long.csv`, `gh2ax_intensity_long.csv`, `foci_53bp1_long.csv`, `patm_foci_long.csv`), `21` in-kernel `SampleSet`s, `12` cell-line profiles, `49` CiTO bibliography entries, and `47` SHA-256-pinned files into a single `1.50 MiB` static JSON bundle.
+10. **3-Tab Interactive Epistemic Reader (`website/src/pages/examples/wrn-helicase.astro`, `website/src/scripts/wrn-reader.ts`, `website/src/styles/wrn-reader.css`):**
+    - **Tab 1 (`1. Publication`)**: Split-view journal reader (`~58%`) with `3px` warrant gutter bars, scrollbar minimap tick track, compact Section Jump dropdown, Discrepancy Lens (`5` audit findings), D103 Compression Gate inspector, and shared Context Inspector (`~42%`) with `CNL & Gloss` / `EigenTT` / `ESL Bridge` view modes and embedded SVG evidence plots.
+    - **Tab 2 (`2. Argument Map`)**: 6-stage horizontal/vertical swimlane Argument DAG (`~58%`) with live SVG dependency wires, multi-lane `survives_without` counterfactual propagation, and shared Context Inspector (`~42%`).
+    - **Tab 3 (`3. Data & Recomputations`)**: Filterable catalog (`~35%`) across `28` Warrants, `5` Audit Findings, `21` `SampleSet`s, `12` Cell Lines, and `47` SHA-256-pinned files paired with a full interactive SVG plot & provenance workbench (`~65%`).
+
 ## Phase 1 & Phase 2 Metrics
 
 | Section / Role | Source Units (Fully Encoded) | CNL Sentences Landed (`enc:EncodedClaim`) | D103 Certification Status |
@@ -103,4 +112,9 @@ python3 experiments/publications/wrn-helicase/prose/build_grounding_index.py
 
 # Live statistical recomputations over pinned SampleSets
 cargo test -p eigenius-statistics --test wrn_phase1_recompute
+
+# Phase 3: Regenerate Epistemic Reader bundle & build website (/examples/wrn-helicase/)
+python3 experiments/publications/wrn-helicase/prose/build_reader_bundle.py
+npm --prefix website run build
+npm --prefix website run audit-links
 ```
