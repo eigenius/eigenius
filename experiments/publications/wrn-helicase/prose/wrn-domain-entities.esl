@@ -1,0 +1,1413 @@
+// Phase-2 typed domain entities & per-cell-line DepMap measurements for Chan et al. (2019),
+// generated deterministically by `build_entity_alignment.py`.
+
+namespace core          = "urn:eigenius:core";
+namespace eigentt       = "urn:eigenius:eigentt";
+namespace lexicon       = "urn:eigenius:lexicon";
+namespace prov          = "urn:eigenius:prov";
+namespace justification = "urn:eigenius:justification";
+namespace variant       = "urn:eigenius:variant";
+namespace structure     = "urn:eigenius:structure";
+namespace bench         = "urn:eigenius:benchmark";
+namespace onco          = "urn:eigenius:benchmark:onco";
+namespace wrn           = "urn:eigenius:pub:wrn";
+namespace wrnact        = "urn:eigenius:pub:wrn:activity";
+namespace wdoc          = "urn:eigenius:pub:wrn-doc";
+namespace wrn_ent       = "urn:eigenius:pub:wrn-ent";
+
+// ── Domain subclasses of lexicon:Entity for post-parse alignment (D103 §6.1) ──────────
+
+class wrn_ent:PatientDerivedOrganoid : lexicon:Entity {
+    description = "A patient-derived 3D tumor organoid model.";
+}
+class wrn_ent:CrisprGuideRna : lexicon:Entity {
+    description = "A CRISPR-Cas9 single-guide RNA perturbation or control reagent.";
+}
+class wrn_ent:ProtospacerSequence : lexicon:Entity {
+    description = "A 20-nt CRISPR protospacer DNA target sequence.";
+}
+class wrn_ent:ShortHairpinRna : lexicon:Entity {
+    description = "An RNAi short-hairpin RNA perturbation or seed-matched control reagent.";
+}
+class wrn_ent:ExpressionVector : lexicon:Entity {
+    description = "A plasmid or lentiviral expression vector.";
+}
+class wrn_ent:ProteinFamily : lexicon:Entity {
+    description = "A homologous protein or enzyme family.";
+}
+class wrn_ent:Endonuclease : lexicon:Entity {
+    description = "An RNA-guided or site-specific DNA endonuclease.";
+}
+class wrn_ent:FluorescentReporter : lexicon:Entity {
+    description = "An engineered fluorescent fusion reporter construct.";
+}
+class wrn_ent:PostTranslationalMarker : lexicon:Entity {
+    description = "A site-specific post-translational modification readout marker.";
+}
+class wrn_ent:GeneSet : lexicon:Entity {
+    description = "A curated transcriptional pathway or signature gene set.";
+}
+class wrn_ent:ScreeningProject : lexicon:Entity {
+    description = "A functional-genomic or multi-omic cell-line screening consortium.";
+}
+class wrn_ent:ScreeningDataset : lexicon:Entity {
+    description = "A versioned functional-genomic dependency dataset release.";
+}
+class wrn_ent:DataPortal : lexicon:Entity {
+    description = "A public repository or web portal hosting datasets.";
+}
+class wrn_ent:SequencingAccession : lexicon:Entity {
+    description = "An archived high-throughput sequencing dataset accession.";
+}
+class wrn_ent:ReagentRepository : lexicon:Entity {
+    description = "A biological plasmid or cell-line distribution repository.";
+}
+class wrn_ent:ResearchInstitution : lexicon:Entity {
+    description = "A clinical or academic research institution.";
+}
+class wrn_ent:SoftwareTool : lexicon:Entity {
+    description = "A statistical or bioinformatic analysis software package.";
+}
+class wrn_ent:StatisticalMethod : lexicon:Entity {
+    description = "A statistical hypothesis test or correlation estimator.";
+}
+class wrn_ent:ExperimentalAssay : lexicon:Entity {
+    description = "A wet-lab cellular, cytogenetic, or molecular assay protocol.";
+}
+class wrn_ent:AssayReagent : lexicon:Entity {
+    description = "A chemical, enzymatic, or luminescent laboratory reagent.";
+}
+class wrn_ent:LaboratoryInstrument : lexicon:Entity {
+    description = "A microscopy, sequencing, or plate-reader laboratory instrument.";
+}
+
+resource wrn_ent:warrant_supp_table_1_status : prov:Source {
+    prov:was_attributed_to = wrn:authors;
+    core:short_name = "warrant_supp_table_1_status";
+    core:description = "Supplementary Table 1 (NIHMS1522798) CCLE Phase II MSI, MMR-loss, and functional TP53 classifications.";
+}
+
+// ── Genes (`onco:Gene, lexicon:Entity`) ───────────────────────────────────────────────
+
+resource wrn_ent:gene_wrn : onco:Gene, lexicon:Entity {
+    core:short_name  = "WRN";
+    core:description = "Werner syndrome RecQ like helicase (3'-5' DNA helicase and 3'-5' exonuclease).";
+    onco:symbol      = "WRN";
+    onco:entrez      = "7486";
+    onco:uniprot     = "Q14191";
+}
+resource wrn_ent:gene_recql : onco:Gene, lexicon:Entity {
+    core:short_name  = "RECQL";
+    core:description = "RecQ like helicase (RECQ1), human RecQ family paralog.";
+    onco:symbol      = "RECQL";
+    onco:entrez      = "5965";
+    onco:uniprot     = "P46063";
+}
+resource wrn_ent:gene_blm : onco:Gene, lexicon:Entity {
+    core:short_name  = "BLM";
+    core:description = "BLM RecQ like helicase, Bloom syndrome DNA helicase paralog.";
+    onco:symbol      = "BLM";
+    onco:entrez      = "641";
+    onco:uniprot     = "P54132";
+}
+resource wrn_ent:gene_recql4 : onco:Gene, lexicon:Entity {
+    core:short_name  = "RECQL4";
+    core:description = "RecQ like helicase 4, Rothmund-Thomson syndrome DNA helicase paralog.";
+    onco:symbol      = "RECQL4";
+    onco:entrez      = "9401";
+    onco:uniprot     = "O94761";
+}
+resource wrn_ent:gene_recql5 : onco:Gene, lexicon:Entity {
+    core:short_name  = "RECQL5";
+    core:description = "RecQ like helicase 5, human RecQ family paralog.";
+    onco:symbol      = "RECQL5";
+    onco:entrez      = "9400";
+    onco:uniprot     = "O94762";
+}
+resource wrn_ent:gene_sgs1 : onco:Gene, lexicon:Entity {
+    core:short_name  = "SGS1";
+    core:description = "Saccharomyces cerevisiae ATP-dependent DNA helicase Sgs1, yeast homolog of WRN and BLM.";
+    onco:symbol      = "SGS1";
+    onco:entrez      = "855228";
+    onco:uniprot     = "P35187";
+}
+resource wrn_ent:gene_mlh1 : onco:Gene, lexicon:Entity {
+    core:short_name  = "MLH1";
+    core:description = "MutL homolog 1, canonical DNA mismatch repair gene on chromosome 3.";
+    onco:symbol      = "MLH1";
+    onco:entrez      = "4292";
+    onco:uniprot     = "P40692";
+}
+resource wrn_ent:gene_msh2 : onco:Gene, lexicon:Entity {
+    core:short_name  = "MSH2";
+    core:description = "MutS homolog 2, canonical DNA mismatch repair gene.";
+    onco:symbol      = "MSH2";
+    onco:entrez      = "4436";
+    onco:uniprot     = "P43246";
+}
+resource wrn_ent:gene_msh6 : onco:Gene, lexicon:Entity {
+    core:short_name  = "MSH6";
+    core:description = "MutS homolog 6, MutSalpha DNA mismatch repair subunit.";
+    onco:symbol      = "MSH6";
+    onco:entrez      = "2956";
+    onco:uniprot     = "P52701";
+}
+resource wrn_ent:gene_pms2 : onco:Gene, lexicon:Entity {
+    core:short_name  = "PMS2";
+    core:description = "PMS1 homolog 2, MutLalpha DNA mismatch repair endonuclease subunit.";
+    onco:symbol      = "PMS2";
+    onco:entrez      = "5395";
+    onco:uniprot     = "P54278";
+}
+resource wrn_ent:gene_msh3 : onco:Gene, lexicon:Entity {
+    core:short_name  = "MSH3";
+    core:description = "MutS homolog 3, MutSbeta mismatch repair subunit on chromosome 5.";
+    onco:symbol      = "MSH3";
+    onco:entrez      = "4437";
+    onco:uniprot     = "P20585";
+}
+resource wrn_ent:gene_tp53 : onco:Gene, lexicon:Entity {
+    core:short_name  = "TP53";
+    core:description = "Tumor protein p53, DNA damage response transcription factor.";
+    onco:symbol      = "TP53";
+    onco:entrez      = "7157";
+    onco:uniprot     = "P04637";
+}
+resource wrn_ent:gene_atm : onco:Gene, lexicon:Entity {
+    core:short_name  = "ATM";
+    core:description = "ATM serine/threonine kinase, apical double-strand break response kinase.";
+    onco:symbol      = "ATM";
+    onco:entrez      = "472";
+    onco:uniprot     = "Q13315";
+}
+resource wrn_ent:gene_atr : onco:Gene, lexicon:Entity {
+    core:short_name  = "ATR";
+    core:description = "ATR serine/threonine kinase, replication stress and DNA damage kinase.";
+    onco:symbol      = "ATR";
+    onco:entrez      = "545";
+    onco:uniprot     = "Q13535";
+}
+resource wrn_ent:gene_chek2 : onco:Gene, lexicon:Entity {
+    core:short_name  = "CHEK2";
+    core:description = "Checkpoint kinase 2 (Chk2), downstream ATM phosphorylation target at Thr68.";
+    onco:symbol      = "CHEK2";
+    onco:entrez      = "11200";
+    onco:uniprot     = "O96017";
+}
+resource wrn_ent:gene_cdkn1a : onco:Gene, lexicon:Entity {
+    core:short_name  = "CDKN1A";
+    core:description = "Cyclin dependent kinase inhibitor 1A (p21), canonical transcriptional target of p53.";
+    onco:symbol      = "CDKN1A";
+    onco:entrez      = "1026";
+    onco:uniprot     = "P38936";
+}
+resource wrn_ent:gene_h2afx : onco:Gene, lexicon:Entity {
+    core:short_name  = "H2AFX";
+    core:description = "H2A.X variant histone (phosphorylated at Ser139 as gamma-H2AX at double-strand breaks).";
+    onco:symbol      = "H2AFX";
+    onco:entrez      = "3014";
+    onco:uniprot     = "P16104";
+}
+resource wrn_ent:gene_tp53bp1 : onco:Gene, lexicon:Entity {
+    core:short_name  = "TP53BP1";
+    core:description = "Tumor protein p53 binding protein 1 (53BP1), nuclear double-strand break focus marker.";
+    onco:symbol      = "TP53BP1";
+    onco:entrez      = "7158";
+    onco:uniprot     = "Q12888";
+}
+resource wrn_ent:gene_fbl : onco:Gene, lexicon:Entity {
+    core:short_name  = "FBL";
+    core:description = "Fibrillarin, canonical nucleolar rRNA methyltransferase marker.";
+    onco:symbol      = "FBL";
+    onco:entrez      = "2091";
+    onco:uniprot     = "P22087";
+}
+resource wrn_ent:gene_parp1 : onco:Gene, lexicon:Entity {
+    core:short_name  = "PARP1";
+    core:description = "Poly(ADP-ribose) polymerase 1, synthetic-lethal target in HR-deficient cancers.";
+    onco:symbol      = "PARP1";
+    onco:entrez      = "142";
+    onco:uniprot     = "P09874";
+}
+resource wrn_ent:gene_pole : onco:Gene, lexicon:Entity {
+    core:short_name  = "POLE";
+    core:description = "DNA polymerase epsilon catalytic subunit, proofreading exonuclease hypermutator control.";
+    onco:symbol      = "POLE";
+    onco:entrez      = "5426";
+    onco:uniprot     = "Q07864";
+}
+resource wrn_ent:gene_rpl22 : onco:Gene, lexicon:Entity {
+    core:short_name  = "RPL22";
+    core:description = "Ribosomal protein L22, recurrently mutated paralog in MSI cancers.";
+    onco:symbol      = "RPL22";
+    onco:entrez      = "6146";
+    onco:uniprot     = "P35268";
+}
+resource wrn_ent:gene_rpl22l1 : onco:Gene, lexicon:Entity {
+    core:short_name  = "RPL22L1";
+    core:description = "Ribosomal protein L22 like 1, paralog synthetic-lethal dependency in RPL22-mutant MSI lines.";
+    onco:symbol      = "RPL22L1";
+    onco:entrez      = "200916";
+    onco:uniprot     = "Q6P5R6";
+}
+resource wrn_ent:gene_kras : onco:Gene, lexicon:Entity {
+    core:short_name  = "KRAS";
+    core:description = "KRAS proto-oncogene GTPase, canonical oncogenic addiction biomarker comparator.";
+    onco:symbol      = "KRAS";
+    onco:entrez      = "3845";
+    onco:uniprot     = "P01116";
+}
+resource wrn_ent:gene_braf : onco:Gene, lexicon:Entity {
+    core:short_name  = "BRAF";
+    core:description = "B-Raf proto-oncogene serine/threonine kinase, canonical biomarker comparator.";
+    onco:symbol      = "BRAF";
+    onco:entrez      = "673";
+    onco:uniprot     = "P15056";
+}
+resource wrn_ent:gene_pik3ca : onco:Gene, lexicon:Entity {
+    core:short_name  = "PIK3CA";
+    core:description = "Phosphatidylinositol-4,5-bisphosphate 3-kinase catalytic subunit alpha, biomarker comparator.";
+    onco:symbol      = "PIK3CA";
+    onco:entrez      = "5290";
+    onco:uniprot     = "P42336";
+}
+resource wrn_ent:gene_mdm2 : onco:Gene, lexicon:Entity {
+    core:short_name  = "MDM2";
+    core:description = "MDM2 proto-oncogene E3 ubiquitin ligase, TP53-wild-type dependency comparator.";
+    onco:symbol      = "MDM2";
+    onco:entrez      = "4193";
+    onco:uniprot     = "Q00987";
+}
+resource wrn_ent:gene_erbb2 : onco:Gene, lexicon:Entity {
+    core:short_name  = "ERBB2";
+    core:description = "Erb-b2 receptor tyrosine kinase 2 (HER2), amplification biomarker comparator.";
+    onco:symbol      = "ERBB2";
+    onco:entrez      = "2064";
+    onco:uniprot     = "P04626";
+}
+resource wrn_ent:gene_nras : onco:Gene, lexicon:Entity {
+    core:short_name  = "NRAS";
+    core:description = "NRAS proto-oncogene GTPase, hotspot mutation biomarker comparator.";
+    onco:symbol      = "NRAS";
+    onco:entrez      = "4893";
+    onco:uniprot     = "P01111";
+}
+resource wrn_ent:gene_ctnnb1 : onco:Gene, lexicon:Entity {
+    core:short_name  = "CTNNB1";
+    core:description = "Catenin beta 1, oncogenic mutation biomarker comparator.";
+    onco:symbol      = "CTNNB1";
+    onco:entrez      = "1499";
+    onco:uniprot     = "P35222";
+}
+resource wrn_ent:gene_polr2d : onco:Gene, lexicon:Entity {
+    core:short_name  = "POLR2D";
+    core:description = "RNA polymerase II subunit D, pan-essential CRISPR positive control target.";
+    onco:symbol      = "POLR2D";
+    onco:entrez      = "5433";
+    onco:uniprot     = "O15514";
+}
+resource wrn_ent:gene_myc : onco:Gene, lexicon:Entity {
+    core:short_name  = "MYC";
+    core:description = "MYC proto-oncogene bHLH transcription factor, pan-essential CRISPR positive control target.";
+    onco:symbol      = "MYC";
+    onco:entrez      = "4609";
+    onco:uniprot     = "P01106";
+}
+resource wrn_ent:gene_psmd2 : onco:Gene, lexicon:Entity {
+    core:short_name  = "PSMD2";
+    core:description = "Proteasome 26S subunit non-ATPase 2, pan-essential shRNA positive control target.";
+    onco:symbol      = "PSMD2";
+    onco:entrez      = "5708";
+    onco:uniprot     = "Q13200";
+}
+resource wrn_ent:gene_rps6 : onco:Gene, lexicon:Entity {
+    core:short_name  = "RPS6";
+    core:description = "Ribosomal protein S6, pan-essential shRNA positive control target.";
+    onco:symbol      = "RPS6";
+    onco:entrez      = "6194";
+    onco:uniprot     = "P62753";
+}
+resource wrn_ent:gene_gapdh : onco:Gene, lexicon:Entity {
+    core:short_name  = "GAPDH";
+    core:description = "Glyceraldehyde-3-phosphate dehydrogenase, immunoblot loading control.";
+    onco:symbol      = "GAPDH";
+    onco:entrez      = "2597";
+    onco:uniprot     = "P04406";
+}
+
+// ── WRN protein structure, domains, catalytic point mutants & DDR phosphosites ────────
+
+resource wrn_ent:protein_wrn : structure:ProteinEntry {
+    core:short_name             = "WRN_Q14191";
+    core:description            = "Canonical human Werner syndrome ATP-dependent helicase isoform (UniProtKB Q14191, 1,432 aa).";
+    structure:uniprot_accession = "Q14191";
+    structure:gene_symbol       = "WRN";
+    structure:sequence_length   = 1432;
+}
+resource wrn_ent:ref_wrn_p : variant:ProteinProduct {
+    core:short_name   = "HGNC_12791_p";
+    variant:accession = "HGNC:12791:p";
+    variant:gene      = wrn_ent:gene_wrn;
+}
+resource wrn_ent:loc_wrn_exo : variant:Location {
+    core:short_name   = "WRN_aa38_236";
+    variant:reference = "HGNC:12791:p";
+    variant:start     = 38;
+    variant:end       = 236;
+}
+resource wrn_ent:dom_wrn_exonuclease : structure:ProteinDomain {
+    core:short_name           = "WRN_exonuclease_domain";
+    core:description          = "WRN 3'-5' exonuclease domain (aa 38-236; dispensable for MSI survival).";
+    structure:of_protein      = wrn_ent:protein_wrn;
+    structure:domain_name     = "3'-5' exonuclease";
+    structure:domain_location = wrn_ent:loc_wrn_exo;
+}
+resource wrn_ent:loc_wrn_hel : variant:Location {
+    core:short_name   = "WRN_aa500_859";
+    variant:reference = "HGNC:12791:p";
+    variant:start     = 500;
+    variant:end       = 859;
+}
+resource wrn_ent:dom_wrn_helicase : structure:ProteinDomain {
+    core:short_name           = "WRN_helicase_domain";
+    core:description          = "WRN ATPase / 3'-5' RecQ helicase core domain (aa 500-859; required for MSI survival).";
+    structure:of_protein      = wrn_ent:protein_wrn;
+    structure:domain_name     = "3'-5' RecQ helicase";
+    structure:domain_location = wrn_ent:loc_wrn_hel;
+}
+resource wrn_ent:allele_wrn_e84a : variant:ProteinAllele {
+    core:short_name   = "WRN_E84A";
+    core:description  = "Exonuclease-dead WRN missense variant p.Glu84Ala (Addgene #46036; rescues sgWRN-EIJ in KM12).";
+    variant:reference = "HGNC:12791:p";
+    variant:start     = 84;
+    variant:end       = 84;
+    variant:ref_state = "Glu";
+    variant:alt       = "Ala";
+    variant:hgvs      = "NP_000544.2:p.Glu84Ala";
+}
+resource wrn_ent:allele_wrn_k577m : variant:ProteinAllele {
+    core:short_name   = "WRN_K577M";
+    core:description  = "Helicase-dead Walker-A WRN missense variant p.Lys577Met (Addgene #46035; fails to rescue sgWRN-EIJ in KM12).";
+    variant:reference = "HGNC:12791:p";
+    variant:start     = 577;
+    variant:end       = 577;
+    variant:ref_state = "Lys";
+    variant:alt       = "Met";
+    variant:hgvs      = "NP_000544.2:p.Lys577Met";
+}
+resource wrn_ent:loc_tp53_ser15 : variant:Location {
+    core:short_name   = "TP53_Ser15";
+    variant:reference = "NP_000537.3";
+    variant:start     = 15;
+    variant:end       = 15;
+    variant:ref_state = "Ser";
+}
+resource wrn_ent:loc_atm_ser1981 : variant:Location {
+    core:short_name   = "ATM_Ser1981";
+    variant:reference = "NP_000042.3";
+    variant:start     = 1981;
+    variant:end       = 1981;
+    variant:ref_state = "Ser";
+}
+resource wrn_ent:loc_chek2_thr68 : variant:Location {
+    core:short_name   = "CHEK2_Thr68";
+    variant:reference = "NP_009125.1";
+    variant:start     = 68;
+    variant:end       = 68;
+    variant:ref_state = "Thr";
+}
+
+// ── Cancer cell lines (`onco:CellLine, lexicon:Entity`), DepMap scores & statuses ─────
+
+resource wrn_ent:cell_es2 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "ES2";
+    core:description  = "ES2 (ES2_OVARY, ACH-000906): MSS ovary cancer cell line, TP53_null, normalized MS deletions = 3223.7.";
+    onco:cell_line_id = "ACH-000906";
+    onco:ccle_name    = "ES2_OVARY";
+    onco:lineage      = "ovary";
+    onco:cellosaurus  = "CVCL_3509";
+}
+resource wrn_ent:dep_es2_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_es2_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_es2";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.210512;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_es2_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_es2_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_es2_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_es2_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_es2";
+    onco:screen           = "aggregate";
+    bench:value           = -0.210512;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_es2_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_es2_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_es2_mss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies ES2_OVARY (ACH-000906) as MSS (MS deletions = 3223.7).";
+    eigentt:proposition     = type_expr(onco:MSS("ES2"));
+}
+resource wrn_ent:status_es2_mss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_es2_mss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_gciy : onco:CellLine, lexicon:Entity {
+    core:short_name   = "GCIY";
+    core:description  = "GCIY (GCIY_STOMACH, ACH-000047): MSS gastric cancer cell line, TP53_null, normalized MS deletions = 3076.2.";
+    onco:cell_line_id = "ACH-000047";
+    onco:ccle_name    = "GCIY_STOMACH";
+    onco:lineage      = "gastric";
+    onco:cellosaurus  = "CVCL_1228";
+}
+resource wrn_ent:dep_gciy_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_gciy_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_gciy";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.129745;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_gciy_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_gciy_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_gciy_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_gciy_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_gciy";
+    onco:screen           = "aggregate";
+    bench:value           = -0.129745;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_gciy_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_gciy_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_gciy_mss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies GCIY_STOMACH (ACH-000047) as MSS (MS deletions = 3076.2).";
+    eigentt:proposition     = type_expr(onco:MSS("GCIY"));
+}
+resource wrn_ent:status_gciy_mss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_gciy_mss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_hct116 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "HCT116";
+    core:description  = "HCT116 (HCT116_LARGE_INTESTINE, ACH-000971): MSI colorectal cancer cell line, TP53_proficient, normalized MS deletions = 28657.8.";
+    onco:cell_line_id = "ACH-000971";
+    onco:ccle_name    = "HCT116_LARGE_INTESTINE";
+    onco:lineage      = "colorectal";
+    onco:cellosaurus  = "CVCL_0291";
+}
+resource wrn_ent:dep_hct116_rnai_demeter2 : onco:DependencyScore {
+    core:short_name       = "dep_hct116_rnai_demeter2";
+    prov:was_generated_by = wrnact:figshare_drive;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_hct116";
+    onco:screen           = "RNAi-DEMETER2";
+    bench:value           = -1.570166;
+    bench:unit            = "DEMETER2_gene_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_hct116_rnai_demeter2_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_hct116_rnai_demeter2;
+    prov:was_generated_by = wrnact:figshare_drive;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_hct116_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_hct116_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_hct116";
+    onco:screen           = "aggregate";
+    bench:value           = -1.570166;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_hct116_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_hct116_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_hct116_msi : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies HCT116_LARGE_INTESTINE (ACH-000971) as MSI (MS deletions = 28657.8).";
+    eigentt:proposition     = type_expr(onco:MSI("HCT116"));
+}
+resource wrn_ent:status_hct116_msi_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_hct116_msi;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_hct116_mmrloss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates HCT116_LARGE_INTESTINE with MMR loss (MLH1).";
+    eigentt:proposition     = type_expr(onco:MMRloss("HCT116"));
+}
+resource wrn_ent:status_hct116_mmrloss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_hct116_mmrloss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_hct116_tp53intact : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates HCT116_LARGE_INTESTINE as TP53_proficient.";
+    eigentt:proposition     = type_expr(onco:TP53intact("HCT116"));
+}
+resource wrn_ent:status_hct116_tp53intact_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_hct116_tp53intact;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_hec50b : onco:CellLine, lexicon:Entity {
+    core:short_name   = "HEC50B";
+    core:description  = "HEC50B (HEC50B_ENDOMETRIUM, ACH-000831): MSS endometrium cancer cell line, TP53_null, normalized MS deletions = 2921.8.";
+    onco:cell_line_id = "ACH-000831";
+    onco:ccle_name    = "HEC50B_ENDOMETRIUM";
+    onco:lineage      = "endometrium";
+    onco:cellosaurus  = "CVCL_2929";
+}
+resource wrn_ent:dep_hec50b_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_hec50b_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_hec50b";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.090988;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_hec50b_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_hec50b_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_hec50b_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_hec50b_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_hec50b";
+    onco:screen           = "aggregate";
+    bench:value           = -0.090988;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_hec50b_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_hec50b_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_hec50b_mss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies HEC50B_ENDOMETRIUM (ACH-000831) as MSS (MS deletions = 2921.8).";
+    eigentt:proposition     = type_expr(onco:MSS("HEC50B"));
+}
+resource wrn_ent:status_hec50b_mss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_hec50b_mss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_km12 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "KM12";
+    core:description  = "KM12 (KM12_LARGE_INTESTINE, ACH-000969): MSI colorectal cancer cell line, TP53_null, normalized MS deletions = 26190.6.";
+    onco:cell_line_id = "ACH-000969";
+    onco:ccle_name    = "KM12_LARGE_INTESTINE";
+    onco:lineage      = "colorectal";
+    onco:cellosaurus  = "CVCL_1331";
+}
+resource wrn_ent:dep_km12_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_km12_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_km12";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.955987;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_km12_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_km12_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_km12_rnai_demeter2 : onco:DependencyScore {
+    core:short_name       = "dep_km12_rnai_demeter2";
+    prov:was_generated_by = wrnact:figshare_drive;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_km12";
+    onco:screen           = "RNAi-DEMETER2";
+    bench:value           = -1.732738;
+    bench:unit            = "DEMETER2_gene_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_km12_rnai_demeter2_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_km12_rnai_demeter2;
+    prov:was_generated_by = wrnact:figshare_drive;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_km12_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_km12_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_km12";
+    onco:screen           = "aggregate";
+    bench:value           = -1.344363;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_km12_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_km12_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_km12_msi : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies KM12_LARGE_INTESTINE (ACH-000969) as MSI (MS deletions = 26190.6).";
+    eigentt:proposition     = type_expr(onco:MSI("KM12"));
+}
+resource wrn_ent:status_km12_msi_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_km12_msi;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_km12_mmrloss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates KM12_LARGE_INTESTINE with MMR loss (multiple).";
+    eigentt:proposition     = type_expr(onco:MMRloss("KM12"));
+}
+resource wrn_ent:status_km12_mmrloss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_km12_mmrloss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_ovk18 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "OVK18";
+    core:description  = "OVK18 (OVK18_OVARY, ACH-000947): MSI ovary cancer cell line, TP53_proficient, normalized MS deletions = 20059.6.";
+    onco:cell_line_id = "ACH-000947";
+    onco:ccle_name    = "OVK18_OVARY";
+    onco:lineage      = "ovary";
+    onco:cellosaurus  = "CVCL_3770";
+}
+resource wrn_ent:dep_ovk18_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_ovk18_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_ovk18";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.810157;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_ovk18_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_ovk18_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_ovk18_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_ovk18_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_ovk18";
+    onco:screen           = "aggregate";
+    bench:value           = -0.810157;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_ovk18_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_ovk18_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_ovk18_msi : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies OVK18_OVARY (ACH-000947) as MSI (MS deletions = 20059.6).";
+    eigentt:proposition     = type_expr(onco:MSI("OVK18"));
+}
+resource wrn_ent:status_ovk18_msi_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_ovk18_msi;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_ovk18_mmrloss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates OVK18_OVARY with MMR loss (MLH1).";
+    eigentt:proposition     = type_expr(onco:MMRloss("OVK18"));
+}
+resource wrn_ent:status_ovk18_mmrloss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_ovk18_mmrloss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_ovk18_tp53intact : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates OVK18_OVARY as TP53_proficient.";
+    eigentt:proposition     = type_expr(onco:TP53intact("OVK18"));
+}
+resource wrn_ent:status_ovk18_tp53intact_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_ovk18_tp53intact;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_sngm : onco:CellLine, lexicon:Entity {
+    core:short_name   = "SNGM";
+    core:description  = "SNGM (SNGM_ENDOMETRIUM, ACH-000974): MSI endometrium cancer cell line, TP53_proficient, normalized MS deletions = 19110.3.";
+    onco:cell_line_id = "ACH-000974";
+    onco:ccle_name    = "SNGM_ENDOMETRIUM";
+    onco:lineage      = "endometrium";
+    onco:cellosaurus  = "CVCL_1707";
+}
+resource wrn_ent:dep_sngm_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_sngm_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sngm";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -1.015328;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sngm_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sngm_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_sngm_rnai_demeter2 : onco:DependencyScore {
+    core:short_name       = "dep_sngm_rnai_demeter2";
+    prov:was_generated_by = wrnact:figshare_drive;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sngm";
+    onco:screen           = "RNAi-DEMETER2";
+    bench:value           = -0.340143;
+    bench:unit            = "DEMETER2_gene_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sngm_rnai_demeter2_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sngm_rnai_demeter2;
+    prov:was_generated_by = wrnact:figshare_drive;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_sngm_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_sngm_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sngm";
+    onco:screen           = "aggregate";
+    bench:value           = -0.677736;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sngm_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sngm_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_sngm_msi : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies SNGM_ENDOMETRIUM (ACH-000974) as MSI (MS deletions = 19110.3).";
+    eigentt:proposition     = type_expr(onco:MSI("SNGM"));
+}
+resource wrn_ent:status_sngm_msi_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_sngm_msi;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_sngm_tp53intact : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates SNGM_ENDOMETRIUM as TP53_proficient.";
+    eigentt:proposition     = type_expr(onco:TP53intact("SNGM"));
+}
+resource wrn_ent:status_sngm_tp53intact_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_sngm_tp53intact;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_snu1 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "SNU1";
+    core:description  = "SNU1 (SNU1_STOMACH, ACH-000932): MSI gastric cancer cell line, TP53_proficient, normalized MS deletions = 24418.9.";
+    onco:cell_line_id = "ACH-000932";
+    onco:ccle_name    = "SNU1_STOMACH";
+    onco:lineage      = "gastric";
+    onco:cellosaurus  = "CVCL_0099";
+}
+resource wrn_ent:dep_snu1_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_snu1_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_snu1";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.801795;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_snu1_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_snu1_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_snu1_rnai_demeter2 : onco:DependencyScore {
+    core:short_name       = "dep_snu1_rnai_demeter2";
+    prov:was_generated_by = wrnact:figshare_drive;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_snu1";
+    onco:screen           = "RNAi-DEMETER2";
+    bench:value           = -0.028278;
+    bench:unit            = "DEMETER2_gene_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_snu1_rnai_demeter2_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_snu1_rnai_demeter2;
+    prov:was_generated_by = wrnact:figshare_drive;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_snu1_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_snu1_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_snu1";
+    onco:screen           = "aggregate";
+    bench:value           = -0.415037;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_snu1_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_snu1_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_snu1_msi : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies SNU1_STOMACH (ACH-000932) as MSI (MS deletions = 24418.9).";
+    eigentt:proposition     = type_expr(onco:MSI("SNU1"));
+}
+resource wrn_ent:status_snu1_msi_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_snu1_msi;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_snu1_mmrloss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates SNU1_STOMACH with MMR loss (MLH1).";
+    eigentt:proposition     = type_expr(onco:MMRloss("SNU1"));
+}
+resource wrn_ent:status_snu1_mmrloss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_snu1_mmrloss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_snu1_tp53intact : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates SNU1_STOMACH as TP53_proficient.";
+    eigentt:proposition     = type_expr(onco:TP53intact("SNU1"));
+}
+resource wrn_ent:status_snu1_tp53intact_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_snu1_tp53intact;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_sw48 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "SW48";
+    core:description  = "SW48 (SW48_LARGE_INTESTINE, ACH-000958): MSI colorectal cancer cell line, TP53_proficient, normalized MS deletions = 28690.6.";
+    onco:cell_line_id = "ACH-000958";
+    onco:ccle_name    = "SW48_LARGE_INTESTINE";
+    onco:lineage      = "colorectal";
+    onco:cellosaurus  = "CVCL_1724";
+}
+resource wrn_ent:dep_sw48_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_sw48_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw48";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.962689;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw48_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw48_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_sw48_rnai_demeter2 : onco:DependencyScore {
+    core:short_name       = "dep_sw48_rnai_demeter2";
+    prov:was_generated_by = wrnact:figshare_drive;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw48";
+    onco:screen           = "RNAi-DEMETER2";
+    bench:value           = -2.049054;
+    bench:unit            = "DEMETER2_gene_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw48_rnai_demeter2_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw48_rnai_demeter2;
+    prov:was_generated_by = wrnact:figshare_drive;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_sw48_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_sw48_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw48";
+    onco:screen           = "aggregate";
+    bench:value           = -1.505872;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw48_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw48_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_sw48_msi : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies SW48_LARGE_INTESTINE (ACH-000958) as MSI (MS deletions = 28690.6).";
+    eigentt:proposition     = type_expr(onco:MSI("SW48"));
+}
+resource wrn_ent:status_sw48_msi_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_sw48_msi;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_sw48_mmrloss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates SW48_LARGE_INTESTINE with MMR loss (MLH1).";
+    eigentt:proposition     = type_expr(onco:MMRloss("SW48"));
+}
+resource wrn_ent:status_sw48_mmrloss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_sw48_mmrloss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:status_sw48_tp53intact : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 annotates SW48_LARGE_INTESTINE as TP53_proficient.";
+    eigentt:proposition     = type_expr(onco:TP53intact("SW48"));
+}
+resource wrn_ent:status_sw48_tp53intact_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_sw48_tp53intact;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_sw620 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "SW620";
+    core:description  = "SW620 (SW620_LARGE_INTESTINE, ACH-000651): MSS colorectal cancer cell line, TP53_null, normalized MS deletions = 2460.6.";
+    onco:cell_line_id = "ACH-000651";
+    onco:ccle_name    = "SW620_LARGE_INTESTINE";
+    onco:lineage      = "colorectal";
+    onco:cellosaurus  = "CVCL_0547";
+}
+resource wrn_ent:dep_sw620_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_sw620_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw620";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = 0.155453;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw620_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw620_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_sw620_rnai_demeter2 : onco:DependencyScore {
+    core:short_name       = "dep_sw620_rnai_demeter2";
+    prov:was_generated_by = wrnact:figshare_drive;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw620";
+    onco:screen           = "RNAi-DEMETER2";
+    bench:value           = -0.040793;
+    bench:unit            = "DEMETER2_gene_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw620_rnai_demeter2_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw620_rnai_demeter2;
+    prov:was_generated_by = wrnact:figshare_drive;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_sw620_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_sw620_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw620";
+    onco:screen           = "aggregate";
+    bench:value           = 0.057330;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw620_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw620_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_sw620_mss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies SW620_LARGE_INTESTINE (ACH-000651) as MSS (MS deletions = 2460.6).";
+    eigentt:proposition     = type_expr(onco:MSS("SW620"));
+}
+resource wrn_ent:status_sw620_mss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_sw620_mss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_sw837 : onco:CellLine, lexicon:Entity {
+    core:short_name   = "SW837";
+    core:description  = "SW837 (SW837_LARGE_INTESTINE, ACH-000421): MSS colorectal cancer cell line, TP53_null, normalized MS deletions = 2526.6.";
+    onco:cell_line_id = "ACH-000421";
+    onco:ccle_name    = "SW837_LARGE_INTESTINE";
+    onco:lineage      = "colorectal";
+    onco:cellosaurus  = "CVCL_1729";
+}
+resource wrn_ent:dep_sw837_crispr_ceres : onco:DependencyScore {
+    core:short_name       = "dep_sw837_crispr_ceres";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw837";
+    onco:screen           = "CRISPR-CERES";
+    bench:value           = -0.132432;
+    bench:unit            = "CERES_gene_effect";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw837_crispr_ceres_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw837_crispr_ceres;
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:dep_sw837_aggregate : onco:DependencyScore {
+    core:short_name       = "dep_sw837_aggregate";
+    prov:was_generated_by = wrnact:depmap_18q4;
+    onco:of_gene          = "urn:eigenius:pub:wrn-ent:gene_wrn";
+    onco:in_cell_line     = "urn:eigenius:pub:wrn-ent:cell_sw837";
+    onco:screen           = "aggregate";
+    bench:value           = -0.132432;
+    bench:unit            = "mean_CRISPR_RNAi_dep";
+    bench:quantity        = "WRN_dependency";
+}
+resource wrn_ent:dep_sw837_aggregate_obs : prov:ObservationTrace {
+    prov:resource         = wrn_ent:dep_sw837_aggregate;
+    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:timestamp        = "2019-01-01T00:00:00Z";
+}
+resource wrn_ent:status_sw837_mss : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:rationale          = "Supplementary Table 1 classifies SW837_LARGE_INTESTINE (ACH-000421) as MSS (MS deletions = 2526.6).";
+    eigentt:proposition     = type_expr(onco:MSS("SW837"));
+}
+resource wrn_ent:status_sw837_mss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_ent:status_sw837_mss;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn_ent:warrant_supp_table_1_status;
+    prov:timestamp          = "2019-04-10T00:00:00Z";
+}
+resource wrn_ent:cell_hek293t : onco:CellLine, lexicon:Entity {
+    core:short_name   = "HEK293T";
+    core:description  = "HEK293T human embryonic kidney packaging cell line used for lentivirus production.";
+    onco:cell_line_id = "CVCL_0063";
+    onco:ccle_name    = "HEK293T_KIDNEY";
+    onco:lineage      = "kidney";
+    onco:cellosaurus  = "CVCL_0063";
+}
+
+// ── Organoid, reagents, vectors, projects, datasets, software & instruments ───────────
+
+resource wrn_ent:organoid_cclf_core_0001_t : wrn_ent:PatientDerivedOrganoid {
+    core:short_name  = "CCLF_CORE_0001_T";
+    core:description = "Patient-derived MSI-H stage II colon cancer organoid with MLH1/PMS2 IHC loss and MLH1 promoter methylation.";
+}
+resource wrn_ent:reagent_sgwrn1 : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgWRN1";
+    core:description = "WRN-targeting CRISPR sgRNA #1 cloned in pXPR_BRD003.";
+}
+resource wrn_ent:reagent_sgwrn2 : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgWRN2";
+    core:description = "WRN-targeting CRISPR sgRNA #2 hitting both endogenous WRN and exogenous WRN cDNA.";
+}
+resource wrn_ent:reagent_sgwrn3 : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgWRN3";
+    core:description = "WRN-targeting CRISPR sgRNA #3 cloned in pXPR_BRD003.";
+}
+resource wrn_ent:reagent_sgwrn_eij : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgWRN-EIJ";
+    core:description = "Exon-intron junction CRISPR sgRNA (5'-AGCACGTACATAAGCATCAG-3') silencing endogenous WRN while sparing exogenous WRN cDNA.";
+}
+resource wrn_ent:reagent_seq_sgwrn_eij : wrn_ent:ProtospacerSequence {
+    core:short_name  = "AGCACGTACATAAGCATCAG";
+    core:description = "20-nt protospacer target sequence of exon-intron junction guide sgWRN-EIJ.";
+}
+resource wrn_ent:reagent_sgch2_2 : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgCh2-2";
+    core:description = "Chromosome 2 intergenic cutting negative-control CRISPR sgRNA #2.";
+}
+resource wrn_ent:reagent_sgch2_4 : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgCh2-4";
+    core:description = "Chromosome 2 intergenic cutting negative-control CRISPR sgRNA #4.";
+}
+resource wrn_ent:reagent_sgpolr2d : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgPolR2D";
+    core:description = "Pan-essential positive-control CRISPR sgRNA targeting POLR2D.";
+}
+resource wrn_ent:reagent_sgmyc : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgMyc";
+    core:description = "Pan-essential positive-control CRISPR sgRNA targeting MYC.";
+}
+resource wrn_ent:reagent_sgmlh1_1 : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgMLH1-1";
+    core:description = "MLH1-knockout CRISPR sgRNA #1 in pXPR_BRD051 for HCT116 Ch3+5 re-sensitization.";
+}
+resource wrn_ent:reagent_sgmlh1_2 : wrn_ent:CrisprGuideRna {
+    core:short_name  = "sgMLH1-2";
+    core:description = "MLH1-knockout CRISPR sgRNA #2 in pXPR_BRD051 for HCT116 Ch3+5 re-sensitization.";
+}
+resource wrn_ent:reagent_shwrn1 : wrn_ent:ShortHairpinRna {
+    core:short_name  = "shWRN1";
+    core:description = "WRN-targeting short hairpin RNA #1 (constitutive pLKO.1 and doxycycline-inducible Cellecta).";
+}
+resource wrn_ent:reagent_shwrn2 : wrn_ent:ShortHairpinRna {
+    core:short_name  = "shWRN2";
+    core:description = "WRN-targeting short hairpin RNA #2 selected from Project DRIVE.";
+}
+resource wrn_ent:reagent_shwrn1_c911 : wrn_ent:ShortHairpinRna {
+    core:short_name  = "shWRN1-C911";
+    core:description = "C911 seed-matched off-target control shRNA with nucleotides 9-11 of shWRN1 complemented.";
+}
+resource wrn_ent:reagent_shwrn2_c911 : wrn_ent:ShortHairpinRna {
+    core:short_name  = "shWRN2-C911";
+    core:description = "C911 seed-matched off-target control shRNA with nucleotides 9-11 of shWRN2 complemented.";
+}
+resource wrn_ent:reagent_shrfp : wrn_ent:ShortHairpinRna {
+    core:short_name  = "shRFP";
+    core:description = "Non-targeting red-fluorescent-protein negative-control shRNA.";
+}
+resource wrn_ent:reagent_shpsmd2 : wrn_ent:ShortHairpinRna {
+    core:short_name  = "shPSMD2";
+    core:description = "Pan-essential positive-control shRNA targeting PSMD2.";
+}
+resource wrn_ent:reagent_shrps6 : wrn_ent:ShortHairpinRna {
+    core:short_name  = "shRPS6";
+    core:description = "Pan-essential positive-control shRNA targeting RPS6.";
+}
+resource wrn_ent:vector_pxpr_brd111 : wrn_ent:ExpressionVector {
+    core:short_name  = "pXPR_BRD111";
+    core:description = "Cas9 lentiviral expression vector (Addgene #78166) from Project Achilles.";
+}
+resource wrn_ent:vector_pxpr_brd003 : wrn_ent:ExpressionVector {
+    core:short_name  = "pXPR_BRD003";
+    core:description = "Lentiviral sgRNA expression vector for validation CRISPR guides.";
+}
+resource wrn_ent:vector_pxpr_brd051 : wrn_ent:ExpressionVector {
+    core:short_name  = "pXPR_BRD051";
+    core:description = "All-in-one Cas9 + sgRNA lentiviral vector used for MLH1 knockout.";
+}
+resource wrn_ent:vector_plx_trc209 : wrn_ent:ExpressionVector {
+    core:short_name  = "pLX_TRC209";
+    core:description = "Lentiviral cDNA expression vector with neomycin resistance for ectopic WT/mutant WRN rescue.";
+}
+resource wrn_ent:vector_plko1_puro : wrn_ent:ExpressionVector {
+    core:short_name  = "pLKO1-puro";
+    core:description = "Constitutive U6 lentiviral shRNA vector with puromycin selection.";
+}
+resource wrn_ent:vector_cellecta_tet : wrn_ent:ExpressionVector {
+    core:short_name  = "pRSITEP-U6Tet-sh-EF1-TetRep-2A-Puro";
+    core:description = "Doxycycline-inducible Cellecta lentiviral shRNA vector used in xenografts, organoids, and PNA-FISH.";
+}
+resource wrn_ent:family_recq_helicases : wrn_ent:ProteinFamily {
+    core:short_name  = "RecQ_helicases";
+    core:description = "Human RecQ 3'-5' DNA helicase family (WRN, BLM, RECQL, RECQL4, RECQL5).";
+}
+resource wrn_ent:protein_cas9 : wrn_ent:Endonuclease {
+    core:short_name  = "Cas9";
+    core:description = "Streptococcus pyogenes Cas9 RNA-guided DNA endonuclease.";
+}
+resource wrn_ent:reporter_apple_53bp1 : wrn_ent:FluorescentReporter {
+    core:short_name  = "Apple-53BP1-trunc";
+    core:description = "mApple-tagged truncated 53BP1 live/fixed nuclear DSB focus reporter.";
+}
+resource wrn_ent:marker_phospho_tp53_ser15 : wrn_ent:PostTranslationalMarker {
+    core:short_name  = "phospho-p53_Ser15";
+    core:description = "Phosphorylated p53(Ser15) ATM/ATR DNA damage and p53 activation immunofluorescence marker.";
+}
+resource wrn_ent:geneset_hallmark_e2f_targets : wrn_ent:GeneSet {
+    core:short_name  = "HALLMARK_E2F_TARGETS";
+    core:description = "MSigDB Hallmark E2F cell-cycle target gene signature.";
+}
+resource wrn_ent:geneset_hallmark_g2m_checkpoint : wrn_ent:GeneSet {
+    core:short_name  = "HALLMARK_G2M_CHECKPOINT";
+    core:description = "MSigDB Hallmark G2/M cell-cycle checkpoint gene signature.";
+}
+resource wrn_ent:project_achilles : wrn_ent:ScreeningProject {
+    core:short_name  = "Project_Achilles";
+    core:description = "Broad Institute Project Achilles genome-scale CRISPR-Cas9 cancer dependency screen (517 lines).";
+}
+resource wrn_ent:dataset_avana_18q4 : wrn_ent:ScreeningDataset {
+    core:short_name  = "DepMap_Avana_18Q4";
+    core:description = "DepMap 18Q4 Avana CRISPR-CERES gene-dependency release.";
+}
+resource wrn_ent:project_drive : wrn_ent:ScreeningProject {
+    core:short_name  = "Project_DRIVE";
+    core:description = "Novartis Project DRIVE deep-coverage RNAi cancer dependency screen (398 lines).";
+}
+resource wrn_ent:project_ccle : wrn_ent:ScreeningProject {
+    core:short_name  = "CCLE";
+    core:description = "Cancer Cell Line Encyclopedia omics and Phase II microsatellite instability characterization.";
+}
+resource wrn_ent:portal_depmap : wrn_ent:DataPortal {
+    core:short_name  = "DepMap_Portal";
+    core:description = "Broad Institute Cancer Dependency Map portal (depmap.org).";
+}
+resource wrn_ent:dataset_gse126464 : wrn_ent:SequencingAccession {
+    core:short_name  = "GSE126464";
+    core:description = "NCBI GEO accession GSE126464: mRNA-seq of WRN knockout in SW48 and OVK18 MSI lines.";
+}
+resource wrn_ent:repo_figshare : wrn_ent:DataPortal {
+    core:short_name  = "Figshare_DepMap_WRN";
+    core:description = "Figshare repository hosting pinned DepMap 18Q4 dependency and omics datasets.";
+}
+resource wrn_ent:repo_addgene : wrn_ent:ReagentRepository {
+    core:short_name  = "Addgene";
+    core:description = "Addgene plasmid repository (#46035-46038 WRN cDNAs, #78166 pXPR_BRD111).";
+}
+resource wrn_ent:org_dfci : wrn_ent:ResearchInstitution {
+    core:short_name  = "DFCI";
+    core:description = "Dana-Farber Cancer Institute (patient organoid IRB protocol and NextSeq 500 sequencing).";
+}
+resource wrn_ent:tool_demeter2 : wrn_ent:SoftwareTool {
+    core:short_name  = "DEMETER2";
+    core:description = "DEMETER2 hierarchical model for estimating gene dependencies from Project DRIVE RNAi screens.";
+}
+resource wrn_ent:tool_limma : wrn_ent:SoftwareTool {
+    core:short_name  = "limma";
+    core:description = "Bioconductor R package limma for linear modeling and empirical-Bayes moderated t-statistics.";
+}
+resource wrn_ent:tool_voom : wrn_ent:SoftwareTool {
+    core:short_name  = "voom";
+    core:description = "Mean-variance precision-weighting transformation for RNA-seq linear modeling in limma.";
+}
+resource wrn_ent:tool_lsmeans : wrn_ent:SoftwareTool {
+    core:short_name  = "lsmeans";
+    core:description = "R package lsmeans/emmeans for least-squares mean contrast tests on nuclear IF log-intensities.";
+}
+resource wrn_ent:tool_lme4 : wrn_ent:SoftwareTool {
+    core:short_name  = "lme4";
+    core:description = "R package lme4 for maximum-likelihood linear mixed-effects models of xenograft growth.";
+}
+resource wrn_ent:tool_gsea : wrn_ent:SoftwareTool {
+    core:short_name  = "GSEA";
+    core:description = "Gene Set Enrichment Analysis (fgsea over MSigDB Hallmark v6.2).";
+}
+resource wrn_ent:tool_flowjo : wrn_ent:SoftwareTool {
+    core:short_name  = "FlowJo";
+    core:description = "FlowJo v10 cytometry gating software for EdU cell-cycle and Annexin V / PI apoptosis analyses.";
+}
+resource wrn_ent:tool_deskgen : wrn_ent:SoftwareTool {
+    core:short_name  = "DESKGEN_Cloud";
+    core:description = "DESKGEN Cloud CRISPR design tool used to design sgWRN-EIJ.";
+}
+resource wrn_ent:method_wilcoxon : wrn_ent:StatisticalMethod {
+    core:short_name  = "Wilcoxon_rank_sum";
+    core:description = "Two-sample Wilcoxon rank-sum test for non-parametric dependency and deletion-count comparisons.";
+}
+resource wrn_ent:method_pearson : wrn_ent:StatisticalMethod {
+    core:short_name  = "Pearson_colocalization";
+    core:description = "Weighted Pearson correlation coefficient for WRN-fibrillarin nucleolar colocalization.";
+}
+resource wrn_ent:assay_telomere_pna_fish : wrn_ent:ExperimentalAssay {
+    core:short_name  = "Telomere_PNA_FISH";
+    core:description = "Metaphase chromosome spread telomere peptide-nucleic-acid fluorescence in situ hybridization.";
+}
+resource wrn_ent:reagent_celltiter_glo : wrn_ent:AssayReagent {
+    core:short_name  = "CellTiter-Glo";
+    core:description = "Promega CellTiter-Glo / CellTiter-Glo 3D luminescent ATP cell viability reagent.";
+}
+resource wrn_ent:reagent_dual_glo : wrn_ent:AssayReagent {
+    core:short_name  = "Dual-Glo_Luciferase";
+    core:description = "Promega Dual-Glo Firefly/Renilla competitive growth luminescence assay.";
+}
+resource wrn_ent:reagent_tryple : wrn_ent:AssayReagent {
+    core:short_name  = "TrypLE_Express";
+    core:description = "Gibco TrypLE Express dissociation enzyme used for CRC organoid passaging.";
+}
+resource wrn_ent:reagent_alexa_fluor : wrn_ent:AssayReagent {
+    core:short_name  = "Alexa_Fluor_conjugate";
+    core:description = "Alexa Fluor 488 / 555 secondary antibody fluorophore conjugates for immunofluorescence.";
+}
+resource wrn_ent:instrument_zeiss_lsm510 : wrn_ent:LaboratoryInstrument {
+    core:short_name  = "Zeiss_LSM510";
+    core:description = "Carl Zeiss LSM510 laser-scanning confocal / Axio Imager Z2 microscopy platform.";
+}
+resource wrn_ent:instrument_perkinelmer_envision : wrn_ent:LaboratoryInstrument {
+    core:short_name  = "PerkinElmer_EnVision";
+    core:description = "PerkinElmer EnVision multi-label plate reader for luminescence and absorbance.";
+}
+resource wrn_ent:instrument_illumina_nextseq500 : wrn_ent:LaboratoryInstrument {
+    core:short_name  = "Illumina_NextSeq_500";
+    core:description = "Illumina NextSeq 500 sequencing instrument used for WRN-KO mRNA-seq.";
+}
+resource wrn_ent:instrument_nikon_eclipse : wrn_ent:LaboratoryInstrument {
+    core:short_name  = "Nikon_Eclipse_E800";
+    core:description = "Nikon Eclipse fluorescence microscope used for metaphase spread PNA-FISH capture.";
+}

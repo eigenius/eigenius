@@ -203,7 +203,8 @@ fn hash_normal_proposition(
     owner: &Iri,
     prop: &crate::nbe::term::Exp,
 ) -> Option<[u8; 32]> {
-    let env = crate::nbe::env_global::Env::of(Arc::new(layer.clone()));
+    let layer_arc = Arc::new(layer.clone());
+    let env = crate::nbe::env_global::Env::of(Arc::clone(&layer_arc));
     let normal = match crate::nbe::eval::eval_env(prop, &crate::nbe::env::Rho::Nil, &env) {
         Ok(v) => crate::nbe::readback::readback_val(0, &v),
         Err(e) => {
@@ -217,7 +218,8 @@ fn hash_normal_proposition(
             return None;
         }
     };
-    match hash_proposition_exp(&normal, &CodecNames::from_layer(layer)) {
+    let codec = CodecNames::from_layer(layer).with_typing_layer(layer_arc);
+    match hash_proposition_exp(&normal, &codec) {
         Ok(h) => Some(h),
         Err(e) => {
             tracing::warn!(
@@ -785,11 +787,12 @@ pub fn synthesize_chain_witness(
     iri: &Iri,
     proposition: &crate::nbe::term::Exp,
 ) -> Result<crate::nbe::val::Val, String> {
+    let codec = CodecNames::from_layer(layer).with_typing_layer(Arc::new(layer.clone()));
     let key = WitnessKey::from_exp(
         category,
         iri.clone(),
         proposition,
-        &CodecNames::from_layer(layer),
+        &codec,
     )
     .map_err(|e| {
         format!(
@@ -1933,5 +1936,60 @@ mod tests {
             !lookup_chain_witness(&l2, &key),
             "the class the proposition quantifies over was deleted; the credit cannot carry"
         );
+    }
+
+    #[test]
+    fn check_position_lam_proposition_admits_and_synthesizes_witness() {
+        let boot = crate::bootstrap::bootstrap().expect("bootstrap");
+        let src = r#"
+            namespace core          = "urn:eigenius:core";
+            namespace eigentt       = "urn:eigenius:eigentt";
+            namespace prov          = "urn:eigenius:prov";
+            namespace justification = "urn:eigenius:justification";
+            namespace t             = "urn:test:witness-lam";
+
+            class t:Item {
+                description = "Test item.";
+            }
+            axiom t:pred : t:Item -> Prop
+            axiom t:adv_for : forall (T : Set) => (T -> Prop) -> T -> Prop
+
+            resource t:agent : prov:Agent {
+                core:short_name = "agent";
+            }
+            resource t:src : prov:Source {
+                prov:was_attributed_to = t:agent;
+            }
+            resource t:decl : justification:Declaration {
+                prov:was_attributed_to  = t:agent;
+                prov:had_primary_source = t:src;
+                prov:rationale          = "DCG check-position lambda proposition";
+                eigentt:proposition     = type_expr(
+                    forall (x : t:Item) => t:adv_for(t:Item, (fun (y : t:Item) => t:pred(y)), x)
+                );
+            }
+            resource t:decl_trace : prov:DeclarationTrace {
+                prov:resource           = t:decl;
+                prov:was_attributed_to  = t:agent;
+                prov:had_primary_source = t:src;
+                prov:timestamp          = "2026-11-30T18:00:00Z";
+            }
+            resource t:concl : justification:Conclusion {
+                justification:grounds_judgement =
+                    holds(eigentt:logic_kernel,
+                          type_expr(declared("urn:test:witness-lam:decl",
+                              forall (x : t:Item) => t:adv_for(t:Item, (fun (y : t:Item) => t:pred(y)), x))),
+                          type_expr(justification:Grounds(
+                              forall (x : t:Item) => t:adv_for(t:Item, (fun (y : t:Item) => t:pred(y)), x))));
+            }
+        "#;
+        let compiled = crate::esl::compile(src, boot.head()).expect("compile ESL");
+        let mut b = LayerBuilder::new("lam-witness-test", Some(Arc::clone(boot.head())));
+        for r in compiled {
+            b.add_resource(r).expect("add resource");
+        }
+        let layer = Arc::new(b.build(LayerStorage::in_memory()));
+        let errs = crate::validation::Validator::new(layer).validate();
+        assert!(errs.is_empty(), "expected 0 validation errors, got: {errs:?}");
     }
 }
