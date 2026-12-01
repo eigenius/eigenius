@@ -1,0 +1,2090 @@
+/**
+ * Eigenius Epistemic Reader — WRN Helicase Case Study client runtime.
+ *
+ * Powers the 3-tab interactive workbench at `/examples/wrn-helicase/`:
+ *   1. Publication (58% journal reader + scrollbar minimap | 42% shared inspector)
+ *   2. Argument Map (60% 6-stage swimlane DAG with live SVG edges | 40% shared inspector)
+ *   3. Data & Recomputations (35% filterable warrant/audit/file catalog | 65% plot & table workbench)
+ */
+
+interface XrefItem {
+  ref_type: string;
+  rid: string;
+  surface: string;
+  citation_curie?: string;
+  citation_type?: string;
+  title?: string;
+  pmid?: string;
+  doi?: string;
+  section_curie?: string;
+}
+
+interface ResolvedEntity {
+  doc_token: string;
+  entity_curie: string;
+  short_name: string;
+  primary_class: string;
+  alignment_conclusion: string;
+}
+
+interface CompressionMeta {
+  record_curie: string;
+  summary_claim: string;
+  summary_ordinal: number;
+  compresses: string[];
+  required_qualifiers: string[];
+  discharged_qualifiers: string[];
+  description: string;
+}
+
+interface ClaimItem {
+  ord: number;
+  cnl: string;
+  status: string;
+  curie: string | null;
+  sem?: string;
+  gloss?: string;
+  rank?: string;
+  entities: ResolvedEntity[];
+  thread?: string;
+  bridge?: string;
+  concl?: string;
+  premise?: string;
+  compression?: CompressionMeta;
+  compressed_into?: string[];
+  qualifier_for?: string[];
+}
+
+interface UnitRecord {
+  id: string;
+  para: string;
+  sec: string;
+  role: string;
+  loc: string;
+  prose: string;
+  cert: string;
+  warrant: string;
+  threads: string[];
+  xrefs: XrefItem[];
+  claims: ClaimItem[];
+  disc?: string;
+  exemption?: { exemption_curie: string; reason: string };
+}
+
+interface WarrantAtom {
+  id: string;
+  label: string;
+  desc: string;
+}
+
+interface SupportLane {
+  id: string;
+  label: string;
+  warrants: WarrantAtom[];
+  requires: string[];
+}
+
+interface ArgNode {
+  id: string;
+  code: string;
+  title: string;
+  stage: string;
+  warrant: string;
+  rejected: boolean;
+  discrepancy_id?: string;
+  label: string;
+  tier: string;
+  chain_anchor: string;
+  premise: string;
+  leaves: string[];
+  plot_id: string;
+  sha256: string;
+  metrics: { label: string; value: string }[];
+  lanes: SupportLane[];
+  unit_count: number;
+  units: { unit_curie: string; locator: string; prose: string }[];
+}
+
+interface ArgEdge {
+  source: string;
+  target: string;
+  lane_id: string;
+}
+
+interface DiscrepancyRecord {
+  id: string;
+  code: string;
+  title: string;
+  severity: string;
+  primary_unit: string;
+  related_units: string[];
+  thread_id: string;
+  published_prose: string;
+  recomputed_grounding: string;
+  sampleset_curie: string | null;
+  finding_anchor: string;
+}
+
+interface SectionRecord {
+  section_iri: string;
+  title: string;
+  section_kind: string;
+  children: string[];
+  jats_id?: string;
+  short_loc?: string;
+}
+
+interface ParagraphRecord {
+  para_iri: string;
+  section_iri: string;
+  stage_id: string;
+  jats_locator: string;
+  text: string;
+  units: string[];
+}
+
+interface SampleSetRecord {
+  curie: string;
+  iri: string;
+  kind: string;
+  slice: string;
+  sha256: string;
+  columns: string;
+  filter: string;
+  recipe: string;
+  pairs?: { x: number; y: number }[];
+  n_total?: number;
+  group_a?: number[];
+  group_b?: number[];
+  sizes_a?: number[];
+  sizes_b?: number[];
+  n_a?: number;
+  n_b?: number;
+  mean_a?: number;
+  mean_b?: number;
+}
+
+interface ReaderBundle {
+  schema_version: string;
+  publication: {
+    title: string;
+    authors: string[];
+    journal: string;
+    volume: string;
+    pages: string;
+    year: number;
+    doi: string;
+    pmid: string;
+    pmcid: string;
+    source_xml_sha256: string;
+  };
+  metrics: Record<string, number>;
+  default_unit: string;
+  stages: { id: string; order: number; title: string; subtitle: string }[];
+  argument_nodes: ArgNode[];
+  argument_edges: ArgEdge[];
+  warrants: Record<string, WarrantAtom & { node_id: string }>;
+  discrepancies: DiscrepancyRecord[];
+  sections: SectionRecord[];
+  paragraphs: ParagraphRecord[];
+  units: UnitRecord[];
+  plots: Record<string, any>;
+  samplesets: Record<string, SampleSetRecord>;
+  cell_lines: any[];
+  entities: Record<string, any>;
+  bibliography: any[];
+  pinned_files: any[];
+}
+
+type TabKey = "pub" | "dag" | "data";
+type FormalMode = "cnl" | "eigentt" | "esl";
+type DataCatFilter = "warrants" | "discrepancies" | "samplesets" | "cells" | "files";
+
+const WARRANT_HEX: Record<string, string> = {
+  verified: "#2E9D5D",
+  derived: "#D98C5F",
+  observed: "#3A7CA5",
+  declared: "#8B5CB0",
+  exempt: "#64748B",
+  cut: "#94A3B8",
+  unsupported: "#F43F5E",
+};
+
+const WARRANT_LABEL: Record<string, string> = {
+  verified: "Verified",
+  derived: "Derived",
+  observed: "Observed",
+  declared: "Declared",
+  exempt: "Exempt (D103)",
+  cut: "Open Cut",
+  unsupported: "Unsupported",
+};
+
+function esc(s: string | null | undefined): string {
+  if (!s) return "";
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export async function initWrnReader(): Promise<void> {
+  const root = document.getElementById("er-app");
+  if (!root) return;
+
+  let bundle: ReaderBundle;
+  try {
+    const resp = await fetch("/data/wrn-epistemic-reader.json");
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    bundle = (await resp.json()) as ReaderBundle;
+  } catch (err) {
+    root.innerHTML = `<div style="padding:2rem;color:#FDA4AF;">Failed to load WRN Epistemic Reader bundle: ${esc(String(err))}</div>`;
+    return;
+  }
+
+  // Lookup maps
+  const unitsById = new Map<string, UnitRecord>();
+  const unitByOrd = new Map<number, UnitRecord>();
+  const unitOrder: string[] = [];
+  bundle.units.forEach((u) => {
+    unitsById.set(u.id, u);
+    unitOrder.push(u.id);
+    u.claims.forEach((c) => unitByOrd.set(c.ord, u));
+  });
+
+  const parasById = new Map<string, ParagraphRecord>();
+  bundle.paragraphs.forEach((p) => parasById.set(p.para_iri, p));
+
+  const secsById = new Map<string, SectionRecord>();
+  bundle.sections.forEach((s) => secsById.set(s.section_iri, s));
+
+  const nodesById = new Map<string, ArgNode>();
+  bundle.argument_nodes.forEach((n) => nodesById.set(n.id, n));
+
+  const discById = new Map<string, DiscrepancyRecord>();
+  bundle.discrepancies.forEach((d) => discById.set(d.id, d));
+
+  // Precompute upstream / downstream adjacency on the 28-node argument graph
+  const nodeUpstream = new Map<string, Set<string>>();
+  const nodeDownstream = new Map<string, Set<string>>();
+  bundle.argument_nodes.forEach((n) => {
+    nodeUpstream.set(n.id, new Set());
+    nodeDownstream.set(n.id, new Set());
+  });
+  bundle.argument_edges.forEach((e) => {
+    nodeUpstream.get(e.target)?.add(e.source);
+    nodeDownstream.get(e.source)?.add(e.target);
+  });
+
+  // Transitive ancestor / descendant helper for rich DAG highlighting
+  function getAncestors(nid: string): Set<string> {
+    const out = new Set<string>();
+    const stack = Array.from(nodeUpstream.get(nid) ?? []);
+    while (stack.length) {
+      const cur = stack.pop()!;
+      if (!out.has(cur)) {
+        out.add(cur);
+        (nodeUpstream.get(cur) ?? []).forEach((p) => stack.push(p));
+      }
+    }
+    return out;
+  }
+
+  function getDescendants(nid: string): Set<string> {
+    const out = new Set<string>();
+    const stack = Array.from(nodeDownstream.get(nid) ?? []);
+    while (stack.length) {
+      const cur = stack.pop()!;
+      if (!out.has(cur)) {
+        out.add(cur);
+        (nodeDownstream.get(cur) ?? []).forEach((c) => stack.push(c));
+      }
+    }
+    return out;
+  }
+
+  // Reader state
+  const state = {
+    tab: "pub" as TabKey,
+    selectedUnitId: bundle.default_unit || "wdoc:u0019",
+    selectedNodeId: "wrn_selective_recomputed",
+    hoveredUnitId: null as string | null,
+    hoveredNodeId: null as string | null,
+    formalMode: "cnl" as FormalMode,
+    discrepancyLens: false,
+    focusMode: false,
+    darkPaper: false,
+    searchQuery: "",
+    disabledWarrants: new Set<string>(),
+    breadcrumbs: [bundle.default_unit || "wdoc:u0019"] as string[],
+    dataFilter: "warrants" as DataCatFilter,
+    selectedDataItemId: "wrn_selective_recomputed",
+    showAllAuthors: false,
+  };
+
+  // Fixed-point counterfactual evaluation (`survives_without`)
+  function evaluateCounterfactuals(): {
+    nodeValid: Record<string, boolean>;
+    laneValid: Record<string, boolean>;
+    unitValid: Record<string, boolean>;
+    unsupportedUnitCount: number;
+    unsupportedNodeCount: number;
+  } {
+    const nodeValid: Record<string, boolean> = {};
+    const laneValid: Record<string, boolean> = {};
+    bundle.argument_nodes.forEach((n) => {
+      nodeValid[n.id] = false;
+    });
+
+    let changed = true;
+    let guard = 0;
+    while (changed && guard < 24) {
+      changed = false;
+      guard++;
+      for (const n of bundle.argument_nodes) {
+        let anyActive = false;
+        for (const lane of n.lanes) {
+          const wOk = lane.warrants.every((w) => !state.disabledWarrants.has(w.id));
+          const rOk = lane.requires.every((req) => nodeValid[req]);
+          const active = wOk && rOk;
+          laneValid[lane.id] = active;
+          if (active) anyActive = true;
+        }
+        if (nodeValid[n.id] !== anyActive) {
+          nodeValid[n.id] = anyActive;
+          changed = true;
+        }
+      }
+    }
+
+    const unitValid: Record<string, boolean> = {};
+    let unsupportedUnitCount = 0;
+    for (const u of bundle.units) {
+      if (u.warrant === "exempt" || u.warrant === "cut" || u.threads.length === 0) {
+        unitValid[u.id] = true;
+      } else {
+        const ok = u.threads.every((tid) => nodeValid[tid] !== false);
+        unitValid[u.id] = ok;
+        if (!ok) unsupportedUnitCount++;
+      }
+    }
+    const unsupportedNodeCount = bundle.argument_nodes.filter((n) => !nodeValid[n.id]).length;
+    return { nodeValid, laneValid, unitValid, unsupportedUnitCount, unsupportedNodeCount };
+  }
+
+  // Build static shell inside `#er-app`
+  const allChildSecs = new Set<string>();
+  bundle.sections.forEach((s) => s.children.forEach((ch) => {
+    if (secsById.has(ch)) allChildSecs.add(ch);
+  }));
+  const rootSectionIds = bundle.sections
+    .map((s) => s.section_iri)
+    .filter((id) => !allChildSecs.has(id));
+
+  // Build section jump options
+  const navSections: { id: string; label: string }[] = [];
+  function collectNavSections(sid: string, depth: number): void {
+    const sec = secsById.get(sid);
+    if (!sec) return;
+    const prefix = depth > 0 ? "  ".repeat(depth) + "↳ " : "";
+    const shortTitle = sec.title.length > 52 ? sec.title.slice(0, 50) + "…" : sec.title;
+    navSections.push({ id: sid, label: `${prefix}${shortTitle}` });
+    for (const ch of sec.children) {
+      if (secsById.has(ch)) collectNavSections(ch, depth + 1);
+    }
+  }
+  rootSectionIds.forEach((rid) => collectNavSections(rid, 0));
+  navSections.push({ id: "sec-references", label: "References (49 CiTO Warrants)" });
+
+  root.innerHTML = `
+    <div class="er-toolbar">
+      <div class="er-tabs" role="tablist" aria-label="Epistemic Reader Views">
+        <button class="er-tab-btn is-active" data-tab="pub" id="er-tab-pub" role="tab">
+          <span>1. Publication</span>
+          <span class="er-tab-count">${bundle.metrics.discourse_units} units</span>
+          <span class="er-tab-alert er-hidden" id="er-pub-cf-badge"></span>
+        </button>
+        <button class="er-tab-btn" data-tab="dag" id="er-tab-dag" role="tab">
+          <span>2. Argument Map</span>
+          <span class="er-tab-count">${bundle.argument_nodes.length} nodes</span>
+          <span class="er-tab-alert er-hidden" id="er-dag-cf-badge"></span>
+        </button>
+        <button class="er-tab-btn" data-tab="data" id="er-tab-data" role="tab">
+          <span>3. Data &amp; Recomputations</span>
+          <span class="er-tab-count">${Object.keys(bundle.plots).length} plots · ${Object.keys(bundle.samplesets).length} SAPs</span>
+        </button>
+      </div>
+
+      <div class="er-legend" aria-label="Warrant categories">
+        <span><i class="er-dot er-dot-verified"></i> Verified</span>
+        <span><i class="er-dot er-dot-derived"></i> Derived</span>
+        <span><i class="er-dot er-dot-observed"></i> Observed</span>
+        <span><i class="er-dot er-dot-declared"></i> Declared</span>
+        <span><i class="er-dot er-dot-exempt"></i> Exempt</span>
+      </div>
+
+      <div class="er-controls">
+        <select id="er-sec-jump" class="er-select" aria-label="Jump to section">
+          ${navSections.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("")}
+        </select>
+        <input id="er-search-input" class="er-search" type="search" placeholder="Search prose, gene, line…" aria-label="Search publication" />
+        <button id="er-btn-disc" class="er-pill-btn is-disc" type="button" title="Highlight machine-checked discrepancies between published prose and recomputed data">
+          <span>⚠ Discrepancies (${bundle.discrepancies.length})</span>
+        </button>
+        <button id="er-btn-focus" class="er-pill-btn is-focus" type="button" title="Dim unrelated paragraphs to highlight upstream & downstream argument flow">
+          <span>Focus Mode</span>
+        </button>
+        <button id="er-btn-paper-theme" class="er-pill-btn" type="button" title="Switch publication surface between Warm Journal Paper and Dark Navy">
+          <span id="er-paper-theme-label">Dark Paper</span>
+        </button>
+        <button id="er-btn-reset-cf" class="er-pill-btn er-hidden" type="button">
+          <span id="er-reset-cf-label">Reset Counterfactuals</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="er-subbar" id="er-disc-subbar">
+      <span style="font-size:0.72rem;font-weight:700;color:#FCD34D;white-space:nowrap;">Audit Findings (03-recompute-findings.md):</span>
+      ${bundle.discrepancies
+        .map(
+          (d) =>
+            `<button class="er-disc-chip" data-disc-unit="${esc(d.primary_unit)}" data-disc-id="${esc(d.id)}" type="button">${esc(d.code)}</button>`,
+        )
+        .join("")}
+    </div>
+
+    <div class="er-workspace">
+      <!-- TAB 1 LEFT: Publication Reader + Scrollbar Minimap -->
+      <div class="er-pub-pane" id="er-pub-pane">
+        <div class="er-pub-scroll" id="er-pub-scroll">
+          <div class="er-pub-column" id="er-pub-column"></div>
+        </div>
+        <div class="er-minimap" id="er-minimap" title="Publication epistemic minimap — click any tick to jump"></div>
+      </div>
+
+      <!-- TAB 2 LEFT: 6-Stage Argument Map -->
+      <div class="er-dag-pane er-hidden" id="er-dag-pane">
+        <div style="max-width:68rem;margin:0 auto 0.9rem auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--eigenius-brand-bright);">Hierarchical Proof &amp; Warrant Architecture</div>
+            <div style="font-size:0.82rem;color:var(--eigenius-grey-4);">Click any node to inspect its proof lanes, toggle counterfactual warrants, or jump to the prose sentences it grounds.</div>
+          </div>
+          <div style="display:flex;gap:0.75rem;font-size:0.72rem;color:var(--eigenius-grey-3);">
+            <span style="color:#38BDF8;">▲ Upstream Premise</span>
+            <span style="color:#FBBF24;">▼ Downstream Conclusion</span>
+            <span style="color:#FDA4AF;">✕ Counterfactual Broken</span>
+          </div>
+        </div>
+        <div style="position:relative;" id="er-dag-canvas-wrap">
+          <svg id="er-dag-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;"></svg>
+          <div class="er-dag-stage-list" id="er-dag-stages"></div>
+        </div>
+      </div>
+
+      <!-- SHARED RIGHT INSPECTOR (Tabs 1 & 2) -->
+      <aside class="er-inspector" id="er-inspector" aria-label="Eigenius Epistemic Inspector">
+        <div class="er-insp-header">
+          <div class="er-insp-toprow">
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+              <span class="er-insp-id" id="er-insp-id"></span>
+              <span class="er-badge" id="er-insp-badge"></span>
+            </div>
+            <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-grey-4);" id="er-insp-loc"></span>
+          </div>
+          <div class="er-breadcrumbs" id="er-breadcrumbs"></div>
+        </div>
+        <div class="er-insp-body" id="er-insp-body"></div>
+      </aside>
+
+      <!-- TAB 3: Data & Recomputations Split Workbench -->
+      <div class="er-data-catalog er-hidden" id="er-data-catalog">
+        <div class="er-cat-tabs" id="er-cat-tabs">
+          <button class="er-seg-btn is-active" data-cat="warrants" type="button">Warrants (28)</button>
+          <button class="er-seg-btn" data-cat="discrepancies" type="button">⚠ Findings (5)</button>
+          <button class="er-seg-btn" data-cat="samplesets" type="button">SampleSets (21)</button>
+          <button class="er-seg-btn" data-cat="cells" type="button">Cell Lines (12)</button>
+          <button class="er-seg-btn" data-cat="files" type="button">Pinned Files (47)</button>
+        </div>
+        <div class="er-cat-list" id="er-cat-list"></div>
+      </div>
+      <div class="er-data-detail er-hidden" id="er-data-detail"></div>
+    </div>
+
+    <div class="er-hover-pill" id="er-hover-pill"></div>
+    <div class="er-plot-tip" id="er-plot-tip"></div>
+    <div class="er-toast" id="er-toast"></div>
+  `;
+
+  // ── Toast & Clipboard Helpers ───────────────────────────────────────────
+  let toastTimer: number | undefined;
+  function showToast(msg: string): void {
+    const el = document.getElementById("er-toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = "block";
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      el.style.display = "none";
+    }, 2200);
+  }
+
+  function copyText(txt: string, label = "Copied to clipboard"): void {
+    navigator.clipboard?.writeText(txt).then(
+      () => showToast(label),
+      () => showToast("Copy unavailable"),
+    );
+  }
+
+  function positionFloating(el: HTMLElement, x: number, y: number, dy = -38): void {
+    el.style.display = "inline-flex";
+    const rect = el.getBoundingClientRect();
+    let left = x - rect.width / 2;
+    let top = y + dy;
+    if (left < 10) left = 10;
+    if (left + rect.width > window.innerWidth - 10) left = window.innerWidth - rect.width - 10;
+    if (top < 8) top = y + 20;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }
+
+  // ── Build Publication DOM Once (531 Units + 49 CiTO References) ─────────
+  function buildPublicationDOM(): void {
+    const col = document.getElementById("er-pub-column")!;
+    const pub = bundle.publication;
+    const m = bundle.metrics;
+    const authorPreview = pub.authors.slice(0, 8).join(", ") + `, … +${pub.authors.length - 10} more, ` + pub.authors.slice(-2).join(" & ");
+
+    let html = `
+      <header class="er-masthead">
+        <div class="er-journal-meta">
+          <span>${esc(pub.journal)} · Vol. ${esc(pub.volume)}, pp. ${esc(pub.pages)} (${pub.year})</span>
+          <span style="font-family:var(--er-mono);">DOI: ${esc(pub.doi)} · ${esc(pub.pmcid)}</span>
+        </div>
+        <h1 class="er-pub-title">${esc(pub.title)}</h1>
+        <p class="er-pub-authors" id="er-authors-line" title="Click to toggle full 41-author list" style="cursor:pointer;">
+          ${esc(authorPreview)}
+        </p>
+        <div class="er-cert-strip">
+          <span class="er-cert-pill">✓ 23 ESL Layers Valid · 0 Errors</span>
+          <span><strong>${m.landed_claims}/${m.cnl_sentences}</strong> CNL claims encoded (99.2%)</span>
+          <span>·</span>
+          <span><strong>${m.warranted_claims}</strong> kernel-warranted + <strong>${m.exempt_claims}</strong> D103 exempt</span>
+          <span>·</span>
+          <span><strong>${m.compression_records}</strong> compression gates passed</span>
+          <span>·</span>
+          <span>Use <kbd style="font-family:var(--er-mono);padding:0 4px;border:1px solid var(--er-paper-border);border-radius:3px;">j</kbd>/<kbd style="font-family:var(--er-mono);padding:0 4px;border:1px solid var(--er-paper-border);border-radius:3px;">k</kbd> to step sentences</span>
+        </div>
+      </header>
+    `;
+
+    function renderParagraph(pid: string): string {
+      const p = parasById.get(pid);
+      if (!p) return "";
+      const pUnits = p.units.map((uid) => unitsById.get(uid)).filter((u): u is UnitRecord => Boolean(u));
+      if (!pUnits.length) return "";
+
+      const gutterSegs = pUnits
+        .map(
+          (u) =>
+            `<span class="er-gutter-seg" id="gutter-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="background:${WARRANT_HEX[u.warrant] || WARRANT_HEX.declared};" title="${esc(u.loc)} (${esc(WARRANT_LABEL[u.warrant])})"></span>`,
+        )
+        .join("");
+
+      const unitSpans = pUnits
+        .map((u) => {
+          const hasComp = u.claims.some((c) => Boolean(c.compression));
+          const discBadge = u.disc ? `<span class="er-inline-tag is-disc">⚠ ${esc(u.disc)}</span>` : "";
+          const compBadge = hasComp ? `<span class="er-inline-tag is-comp" title="D103 CompressionRecord: non-droppable qualifiers verified">D103</span>` : "";
+          return `<span class="er-unit ${u.disc ? "has-disc" : ""}" id="unit-${esc(u.id)}" data-unit-id="${esc(u.id)}">${esc(u.prose)}${discBadge}${compBadge}</span>`;
+        })
+        .join(" ");
+
+      return `
+        <div class="er-para-row" id="para-${esc(p.para_iri)}" data-para-id="${esc(p.para_iri)}">
+          <div class="er-gutter">${gutterSegs}</div>
+          <p class="er-para-text">${unitSpans}</p>
+        </div>
+      `;
+    }
+
+    function renderSection(sid: string, depth: number): string {
+      const sec = secsById.get(sid);
+      if (!sec) return "";
+      const isFig = sid.startsWith("wdoc:fig_");
+      let inner = "";
+      for (const ch of sec.children) {
+        if (secsById.has(ch)) {
+          inner += renderSection(ch, depth + 1);
+        } else {
+          inner += renderParagraph(ch);
+        }
+      }
+
+      if (isFig) {
+        return `
+          <div class="er-fig-card" id="sec-${esc(sid)}">
+            <div class="er-fig-header">
+              <span>${esc(sec.short_loc ? sec.short_loc.toUpperCase() : "FIGURE")} · Caption &amp; Quantitative Readouts</span>
+              <span style="font-family:var(--er-mono);font-size:0.68rem;opacity:0.8;">${esc(sec.jats_id || "")}</span>
+            </div>
+            ${inner}
+          </div>
+        `;
+      }
+
+      return `
+        <section class="er-sec-block" id="sec-${esc(sid)}">
+          <h2 class="er-sec-heading" style="${depth > 0 ? "font-size:0.73rem;margin-top:1.25rem;" : ""}">
+            <span>${esc(sec.title)}</span>
+            <span style="font-family:var(--er-mono);font-size:0.66rem;font-weight:500;opacity:0.7;">${esc(sid.replace("wdoc:sec_", ""))}</span>
+          </h2>
+          ${inner}
+        </section>
+      `;
+    }
+
+    rootSectionIds.forEach((rid) => {
+      html += renderSection(rid, 0);
+    });
+
+    // Full 49-entry CiTO Bibliography section
+    html += `
+      <section class="er-sec-block" id="sec-sec-references">
+        <h2 class="er-sec-heading">
+          <span>References · 49 CiTO-Typed Bibliography Warrants</span>
+          <span style="font-family:var(--er-mono);font-size:0.66rem;">100% JATS &amp; 02-literature.esl aligned</span>
+        </h2>
+        <ol class="er-bib-list">
+          ${bundle.bibliography
+            .map(
+              (b) => `
+              <li class="er-bib-item" id="bib-${esc(b.rid)}">
+                <div><strong>[${b.label}]</strong> ${esc(b.creator)} (${esc(String(b.issued_year || ""))}). <em>${esc(b.title)}</em>. ${esc(b.container_title)}.</div>
+                <div class="er-bib-meta">
+                  <span>CiTO: ${(b.citation_type || "reference:cites").replace("reference:", "")}</span>
+                  ${b.in_core_chain ? `<span style="color:var(--er-verified);font-weight:700;">● Chain Warrant (${esc(b.citation_curie)})</span>` : `<span>● Aligned (${esc(b.citation_curie || "")})</span>`}
+                  ${b.pmid ? `<a href="https://pubmed.ncbi.nlm.nih.gov/${esc(b.pmid)}/" target="_blank" rel="noopener" style="color:var(--er-observed);">PMID:${esc(b.pmid)} ↗</a>` : ""}
+                  ${b.doi ? `<a href="https://doi.org/${esc(b.doi)}" target="_blank" rel="noopener" style="color:var(--er-observed);">DOI:${esc(b.doi)} ↗</a>` : ""}
+                </div>
+                ${b.rationale ? `<div style="font-size:0.74rem;color:var(--er-paper-muted);margin-top:0.22rem;">Warrant: ${esc(b.rationale)}</div>` : ""}
+              </li>
+            `,
+            )
+            .join("")}
+        </ol>
+      </section>
+    `;
+
+    col.innerHTML = html;
+
+    // Toggle full author list
+    document.getElementById("er-authors-line")?.addEventListener("click", () => {
+      state.showAllAuthors = !state.showAllAuthors;
+      const el = document.getElementById("er-authors-line");
+      if (el) {
+        el.textContent = state.showAllAuthors ? pub.authors.join(", ") : authorPreview;
+      }
+    });
+
+    // Event delegation on publication sentences and gutter segments
+    col.addEventListener("click", (ev) => {
+      const target = (ev.target as HTMLElement).closest("[data-unit-id]") as HTMLElement | null;
+      if (target?.dataset.unitId) {
+        selectUnit(target.dataset.unitId, false);
+      }
+    });
+
+    col.addEventListener("mouseover", (ev) => {
+      const target = (ev.target as HTMLElement).closest(".er-unit") as HTMLElement | null;
+      if (!target?.dataset.unitId) return;
+      const uid = target.dataset.unitId;
+      if (state.hoveredUnitId !== uid) {
+        state.hoveredUnitId = uid;
+        showUnitHoverPill(uid, ev as MouseEvent);
+        updatePublicationHighlights();
+      }
+    });
+
+    col.addEventListener("mousemove", (ev) => {
+      if (state.hoveredUnitId) {
+        const pill = document.getElementById("er-hover-pill")!;
+        positionFloating(pill, (ev as MouseEvent).clientX, (ev as MouseEvent).clientY, -40);
+      }
+    });
+
+    col.addEventListener("mouseout", (ev) => {
+      const rel = (ev as MouseEvent).relatedTarget as HTMLElement | null;
+      if (!rel || !rel.closest?.(".er-unit")) {
+        state.hoveredUnitId = null;
+        document.getElementById("er-hover-pill")!.style.display = "none";
+        updatePublicationHighlights();
+      }
+    });
+
+    // Build minimap ticks
+    const minimap = document.getElementById("er-minimap")!;
+    const total = bundle.units.length;
+    minimap.innerHTML = bundle.units
+      .map((u, idx) => {
+        const pct = ((idx / Math.max(1, total - 1)) * 98 + 1).toFixed(2);
+        const baseColor = u.disc ? "#F59E0B" : WARRANT_HEX[u.warrant] || "#5C7A9E";
+        return `<div class="er-minimap-tick" id="mm-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="top:${pct}%;background:${baseColor};" title="${esc(u.loc)}"></div>`;
+      })
+      .join("");
+
+    minimap.addEventListener("click", (ev) => {
+      const t = (ev.target as HTMLElement).closest("[data-unit-id]") as HTMLElement | null;
+      if (t?.dataset.unitId) {
+        selectUnit(t.dataset.unitId, true);
+      }
+    });
+  }
+
+  function showUnitHoverPill(uid: string, ev: MouseEvent): void {
+    const u = unitsById.get(uid);
+    if (!u) return;
+    const cf = evaluateCounterfactuals();
+    const isSup = cf.unitValid[uid];
+    const effWarrant = isSup ? u.warrant : "unsupported";
+    const nodeCode = u.threads[0] ? nodesById.get(u.threads[0])?.code || u.threads[0] : "—";
+    const pill = document.getElementById("er-hover-pill")!;
+    pill.innerHTML = `
+      <span class="er-dot er-dot-${esc(effWarrant)}"></span>
+      <span style="font-family:var(--er-mono);font-weight:700;">${esc(u.loc)}</span>
+      <span style="opacity:0.55;">·</span>
+      <span style="font-family:var(--er-mono);color:#93C5FD;">${esc(nodeCode)}</span>
+      <span style="opacity:0.55;">·</span>
+      <span>${esc(WARRANT_LABEL[effWarrant])}</span>
+      <span style="opacity:0.55;">·</span>
+      <span>${u.claims.length} CNL</span>
+      ${u.disc ? `<span style="color:#FCD34D;font-weight:700;">⚠ ${esc(u.disc)}</span>` : ""}
+    `;
+    positionFloating(pill, ev.clientX, ev.clientY, -40);
+  }
+
+  // ── Fast Highlighting Pass on Publication & Minimap ─────────────────────
+  function updatePublicationHighlights(): void {
+    const cf = evaluateCounterfactuals();
+    const focusUid = state.hoveredUnitId || state.selectedUnitId;
+    const focusUnit = unitsById.get(focusUid);
+    const activeTid = focusUnit?.threads[0] || state.selectedNodeId;
+    const upTids = activeTid ? nodeUpstream.get(activeTid) ?? new Set<string>() : new Set<string>();
+    const downTids = activeTid ? nodeDownstream.get(activeTid) ?? new Set<string>() : new Set<string>();
+    const q = state.searchQuery.trim().toLowerCase();
+
+    for (const u of bundle.units) {
+      const span = document.getElementById(`unit-${u.id}`);
+      const gutter = document.getElementById(`gutter-${u.id}`);
+      const mm = document.getElementById(`mm-${u.id}`);
+      const isSup = cf.unitValid[u.id];
+      const effWarrant = isSup ? u.warrant : "unsupported";
+
+      const isSelected = u.id === state.selectedUnitId;
+      const isUp = !isSelected && u.threads.some((t) => upTids.has(t));
+      const isDown = !isSelected && !isUp && u.threads.some((t) => downTids.has(t));
+      const isSearchHit = Boolean(
+        q &&
+          (u.prose.toLowerCase().includes(q) ||
+            u.loc.toLowerCase().includes(q) ||
+            u.claims.some((c) => c.cnl.toLowerCase().includes(q))),
+      );
+
+      if (span) {
+        span.classList.toggle("is-selected", isSelected);
+        span.classList.toggle("is-upstream", isUp);
+        span.classList.toggle("is-downstream", isDown);
+        span.classList.toggle("is-unsupported", !isSup);
+        span.classList.toggle("is-search-hit", isSearchHit);
+      }
+      if (gutter) {
+        gutter.style.background = WARRANT_HEX[effWarrant] || WARRANT_HEX.declared;
+        gutter.classList.toggle("is-selected", isSelected);
+      }
+      if (mm) {
+        mm.classList.toggle("is-selected", isSelected);
+        if (!isSup) {
+          mm.style.background = WARRANT_HEX.unsupported;
+          mm.style.opacity = "0.95";
+        } else if (u.disc) {
+          mm.style.background = "#F59E0B";
+          mm.style.opacity = "0.95";
+        } else if (isSearchHit) {
+          mm.style.background = "#FACC15";
+          mm.style.opacity = "1";
+        } else {
+          mm.style.background = WARRANT_HEX[u.warrant] || "#5C7A9E";
+          mm.style.opacity = state.discrepancyLens ? "0.18" : "0.62";
+        }
+      }
+    }
+
+    // Paragraph dimming in Focus Mode or Discrepancy Lens or Search
+    for (const p of bundle.paragraphs) {
+      const row = document.getElementById(`para-${p.para_iri}`);
+      if (!row) continue;
+      let relevant = true;
+      if (state.discrepancyLens) {
+        relevant = p.units.some((uid) => Boolean(unitsById.get(uid)?.disc));
+      } else if (q) {
+        relevant = p.units.some((uid) => {
+          const u = unitsById.get(uid);
+          return u && (u.prose.toLowerCase().includes(q) || u.loc.toLowerCase().includes(q));
+        });
+      } else if (state.focusMode) {
+        relevant = p.units.some((uid) => {
+          const u = unitsById.get(uid);
+          if (!u) return false;
+          return (
+            uid === state.selectedUnitId ||
+            u.threads.includes(activeTid) ||
+            u.threads.some((t) => upTids.has(t) || downTids.has(t))
+          );
+        });
+      }
+      row.classList.toggle("is-dimmed", !relevant);
+    }
+  }
+
+  // ── SVG Interactive Plot Renderers (100% Real Data) ─────────────────────
+  function renderPlotSVG(plotId: string, height = 195): string {
+    const p = bundle.plots[plotId];
+    if (!p) return `<div style="font-size:0.75rem;color:var(--eigenius-grey-4);">No plot attached.</div>`;
+
+    const W = 380;
+    const H = height;
+    const padL = 44;
+    const padR = 16;
+    const padT = 16;
+    const padB = 30;
+    const pw = W - padL - padR;
+    const ph = H - padT - padB;
+
+    if (p.kind === "volcano") {
+      const pts: any[] = p.points || [];
+      const xMin = -1.05;
+      const xMax = 0.55;
+      const yMax = Math.max(25, ...pts.map((d) => d.negLogP)) * 1.05;
+      const sx = (v: number) => padL + ((Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin)) * pw;
+      const sy = (v: number) => padT + ph - (Math.max(0, Math.min(yMax, v)) / yMax) * ph;
+      const zeroX = sx(0);
+
+      const circles = pts
+        .map((g) => {
+          const cx = sx(g.delta).toFixed(1);
+          const cy = sy(g.negLogP).toFixed(1);
+          const tip = `${g.gene} | Δ=${g.delta} | ${g.qLabel} (MSI n=${g.n_msi}, MSS n=${g.n_mss})`;
+          if (g.is_wrn) {
+            return `
+              <circle cx="${cx}" cy="${cy}" r="8.5" fill="#2E9D5D" opacity="0.25" />
+              <circle cx="${cx}" cy="${cy}" r="4.8" fill="#2E9D5D" stroke="#A7F3D0" stroke-width="1.5" class="er-svg-pt" data-tip="${esc(tip)}" style="cursor:pointer;" />
+              <text x="${Number(cx) + 8}" y="${Number(cy) + 4}" fill="#6EE7B7" font-size="10" font-family="monospace" font-weight="bold">WRN (#1)</text>
+            `;
+          }
+          const fill = g.highlight ? "#7DD3FC" : "#64748B";
+          const r = g.highlight ? "3.5" : "2.4";
+          const lbl =
+            g.gene === "RPL22L1" || g.gene === "BLM"
+              ? `<text x="${Number(cx) + 5}" y="${Number(cy) + 3}" fill="#CBD5E1" font-size="8.5" font-family="monospace">${esc(g.gene)}</text>`
+              : "";
+          return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" opacity="0.78" class="er-svg-pt" data-tip="${esc(tip)}" style="cursor:pointer;" />${lbl}`;
+        })
+        .join("");
+
+      return `
+        <div style="margin-bottom:0.35rem;">
+          <div style="font-size:0.74rem;font-weight:700;color:#F8FAFC;">${esc(p.title)}</div>
+          <div style="font-size:0.67rem;color:var(--eigenius-grey-4);">${esc(p.subtitle)}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;overflow:visible;">
+          <line x1="${padL}" y1="${padT + ph}" x2="${W - padR}" y2="${padT + ph}" stroke="#3A4257" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ph}" stroke="#3A4257" />
+          <line x1="${zeroX}" y1="${padT}" x2="${zeroX}" y2="${padT + ph}" stroke="#3A4257" stroke-dasharray="3 3" />
+          <text x="${padL + pw / 2}" y="${H - 4}" text-anchor="middle" fill="#8A95A5" font-size="8.5">${esc(p.x_label)}</text>
+          <text x="11" y="${padT + ph / 2}" text-anchor="middle" transform="rotate(-90 11 ${padT + ph / 2})" fill="#8A95A5" font-size="8.5">${esc(p.y_label)}</text>
+          <text x="${sx(-0.8)}" y="${padT + ph + 11}" text-anchor="middle" fill="#8A95A5" font-size="8" font-family="monospace">-0.8</text>
+          <text x="${zeroX}" y="${padT + ph + 11}" text-anchor="middle" fill="#8A95A5" font-size="8" font-family="monospace">0</text>
+          <text x="${sx(0.4)}" y="${padT + ph + 11}" text-anchor="middle" fill="#8A95A5" font-size="8" font-family="monospace">+0.4</text>
+          ${circles}
+        </svg>
+      `;
+    }
+
+    if (p.kind === "scatter") {
+      const pts: any[] = p.points || [];
+      const xs = pts.map((d) => d.x);
+      const ys = pts.map((d) => d.y);
+      const xMin = Math.min(0, ...xs);
+      const xMax = Math.max(1, ...xs) * 1.04;
+      const yMin = Math.min(0, ...ys) * 1.08;
+      const yMax = Math.max(0.2, ...ys) * 1.08;
+      const sx = (v: number) => padL + ((v - xMin) / (xMax - xMin || 1)) * pw;
+      const sy = (v: number) => padT + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+      const circles = pts
+        .map((pt) => {
+          const cx = sx(pt.x).toFixed(1);
+          const cy = sy(pt.y).toFixed(1);
+          let color = "#2E9D5D";
+          if (pt.msi) {
+            color = pt.msi === "MSI" ? "#2E9D5D" : pt.msi === "MSS" ? "#3A7CA5" : "#D98C5F";
+          } else if (pt.common === false) {
+            color = "#D98C5F";
+          }
+          const tip = `${pt.line} (${pt.lineage}) | x=${pt.x}, y=${pt.y}${pt.tp53 ? " | " + pt.tp53 : ""}`;
+          return `<circle cx="${cx}" cy="${cy}" r="3.1" fill="${color}" opacity="0.82" class="er-svg-pt" data-tip="${esc(tip)}" style="cursor:pointer;" />`;
+        })
+        .join("");
+
+      return `
+        <div style="margin-bottom:0.35rem;">
+          <div style="font-size:0.74rem;font-weight:700;color:#F8FAFC;">${esc(p.title)}</div>
+          <div style="font-size:0.67rem;color:var(--eigenius-grey-4);">${esc(p.subtitle)}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;overflow:visible;">
+          <line x1="${padL}" y1="${padT + ph}" x2="${W - padR}" y2="${padT + ph}" stroke="#3A4257" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ph}" stroke="#3A4257" />
+          ${yMin < 0 && yMax > 0 ? `<line x1="${padL}" y1="${sy(0)}" x2="${W - padR}" y2="${sy(0)}" stroke="#3A4257" stroke-dasharray="3 3" />` : ""}
+          <text x="${padL + pw / 2}" y="${H - 4}" text-anchor="middle" fill="#8A95A5" font-size="8.5">${esc(p.x_label)}</text>
+          <text x="11" y="${padT + ph / 2}" text-anchor="middle" transform="rotate(-90 11 ${padT + ph / 2})" fill="#8A95A5" font-size="8.5">${esc(p.y_label)}</text>
+          ${circles}
+        </svg>
+      `;
+    }
+
+    if (p.kind === "trajectories") {
+      const series: any[] = p.series || [];
+      const xMax = 21;
+      const yMax = 1680;
+      const sx = (v: number) => padL + (v / xMax) * pw;
+      const sy = (v: number) => padT + ph - (v / yMax) * ph;
+
+      const paths = series
+        .map((s) => {
+          const color = s.dox ? "#2E9D5D" : "#D98C5F";
+          const dAttr = s.points
+            .map((pt: any, i: number) => `${i === 0 ? "M" : "L"} ${sx(pt.day).toFixed(1)} ${sy(pt.volume).toFixed(1)}`)
+            .join(" ");
+          const dots = s.points
+            .map(
+              (pt: any) =>
+                `<circle cx="${sx(pt.day).toFixed(1)}" cy="${sy(pt.volume).toFixed(1)}" r="2.6" fill="${color}" class="er-svg-pt" data-tip="${esc(`${s.mouse} (${s.arm}) · Day ${pt.day}: ${pt.volume} mm³`)}" style="cursor:pointer;" />`,
+            )
+            .join("");
+          return `<path d="${dAttr}" fill="none" stroke="${color}" stroke-width="1.6" opacity="0.8" />${dots}`;
+        })
+        .join("");
+
+      return `
+        <div style="margin-bottom:0.35rem;">
+          <div style="font-size:0.74rem;font-weight:700;color:#F8FAFC;">${esc(p.title)}</div>
+          <div style="font-size:0.67rem;color:var(--eigenius-grey-4);">${esc(p.subtitle)}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;overflow:visible;">
+          <line x1="${padL}" y1="${padT + ph}" x2="${W - padR}" y2="${padT + ph}" stroke="#3A4257" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ph}" stroke="#3A4257" />
+          <text x="${W - padR - 4}" y="${padT + 10}" text-anchor="end" fill="#6EE7B7" font-size="8.5" font-family="monospace">● shWRN1 +Dox (impaired)</text>
+          <text x="${W - padR - 4}" y="${padT + 21}" text-anchor="end" fill="#FDBA74" font-size="8.5" font-family="monospace">● shWRN1 -Dox (ctrl)</text>
+          <text x="${padL + pw / 2}" y="${H - 4}" text-anchor="middle" fill="#8A95A5" font-size="8.5">${esc(p.x_label)}</text>
+          <text x="11" y="${padT + ph / 2}" text-anchor="middle" transform="rotate(-90 11 ${padT + ph / 2})" fill="#8A95A5" font-size="8.5">${esc(p.y_label)}</text>
+          ${paths}
+        </svg>
+      `;
+    }
+
+    if (p.kind === "recq_box") {
+      const pars: any[] = p.paralogs || [];
+      const yMin = -2.2;
+      const yMax = 0.8;
+      const sy = (v: number) => padT + ph - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * ph;
+      const gw = pw / Math.max(1, pars.length);
+
+      const boxes = pars
+        .map((pr, idx) => {
+          const cx = padL + gw * (idx + 0.5);
+          const drawBox = (st: any, dx: number, col: string, tag: string) => {
+            const bx = cx + dx;
+            const tip = `${pr.gene} (${tag}, n=${st.n}) | median=${st.median}, IQR=[${st.q25}, ${st.q75}]`;
+            return `
+              <line x1="${bx}" y1="${sy(st.min)}" x2="${bx}" y2="${sy(st.max)}" stroke="${col}" stroke-width="1.2" />
+              <rect x="${bx - 9}" y="${sy(st.q75)}" width="18" height="${Math.max(2, sy(st.q25) - sy(st.q75))}" fill="${col}" fill-opacity="0.28" stroke="${col}" stroke-width="1.2" class="er-svg-pt" data-tip="${esc(tip)}" style="cursor:pointer;" />
+              <line x1="${bx - 9}" y1="${sy(st.median)}" x2="${bx + 9}" y2="${sy(st.median)}" stroke="#FFFFFF" stroke-width="1.6" />
+            `;
+          };
+          return `
+            ${drawBox(pr.msi, -11, "#2E9D5D", "MSI")}
+            ${drawBox(pr.mss, 11, "#3A7CA5", "MSS")}
+            <text x="${cx}" y="${padT + ph + 13}" text-anchor="middle" fill="#CBD5E1" font-size="8.5" font-family="monospace">${esc(pr.gene)}</text>
+          `;
+        })
+        .join("");
+
+      return `
+        <div style="margin-bottom:0.35rem;">
+          <div style="font-size:0.74rem;font-weight:700;color:#F8FAFC;">${esc(p.title)}</div>
+          <div style="font-size:0.67rem;color:var(--eigenius-grey-4);">${esc(p.subtitle)}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;overflow:visible;">
+          <line x1="${padL}" y1="${padT + ph}" x2="${W - padR}" y2="${padT + ph}" stroke="#3A4257" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ph}" stroke="#3A4257" />
+          <line x1="${padL}" y1="${sy(0)}" x2="${W - padR}" y2="${sy(0)}" stroke="#3A4257" stroke-dasharray="3 3" />
+          <line x1="${padL}" y1="${sy(-1)}" x2="${W - padR}" y2="${sy(-1)}" stroke="#F43F5E" stroke-dasharray="2 3" opacity="0.55" />
+          <text x="11" y="${padT + ph / 2}" text-anchor="middle" transform="rotate(-90 11 ${padT + ph / 2})" fill="#8A95A5" font-size="8.5">${esc(p.y_label)}</text>
+          ${boxes}
+        </svg>
+      `;
+    }
+
+    if (p.kind === "cell_summary_bars") {
+      const groups: any[] = (p.summary?.groups || []).slice(0, 10);
+      const yMax = Math.max(1, ...groups.map((g) => g.mean)) * 1.15;
+      const sy = (v: number) => padT + ph - (v / yMax) * ph;
+      const bw = pw / Math.max(1, groups.length);
+      const bars = groups
+        .map((g, idx) => {
+          const cx = padL + bw * (idx + 0.5);
+          const col = g.condition === "WRN_KO" || g.condition !== "control" ? "#D98C5F" : "#3A7CA5";
+          const top = sy(g.mean);
+          const h = Math.max(2, padT + ph - top);
+          const tip = `${g.cell_line} · ${g.readout} (${g.condition}) | mean=${g.mean}, median=${g.median} (n=${g.n_cells.toLocaleString()} cells)`;
+          return `
+            <rect x="${cx - Math.min(12, bw * 0.36)}" y="${top}" width="${Math.min(24, bw * 0.72)}" height="${h}" rx="2" fill="${col}" opacity="0.85" class="er-svg-pt" data-tip="${esc(tip)}" style="cursor:pointer;" />
+            <text x="${cx}" y="${padT + ph + 11}" text-anchor="middle" fill="#94A3B8" font-size="7" font-family="monospace">${esc(g.cell_line)}</text>
+            <text x="${cx}" y="${padT + ph + 20}" text-anchor="middle" fill="#64748B" font-size="6.5">${esc(g.condition === "control" ? "ctrl" : "KO")}</text>
+          `;
+        })
+        .join("");
+
+      return `
+        <div style="margin-bottom:0.35rem;">
+          <div style="font-size:0.74rem;font-weight:700;color:#F8FAFC;">${esc(p.title)}</div>
+          <div style="font-size:0.67rem;color:var(--eigenius-grey-4);">${esc(p.subtitle)}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;overflow:visible;">
+          <line x1="${padL}" y1="${padT + ph}" x2="${W - padR}" y2="${padT + ph}" stroke="#3A4257" />
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ph}" stroke="#3A4257" />
+          <text x="11" y="${padT + ph / 2}" text-anchor="middle" transform="rotate(-90 11 ${padT + ph / 2})" fill="#8A95A5" font-size="8.5">${esc(p.y_label)}</text>
+          ${bars}
+        </svg>
+      `;
+    }
+
+    // Default: `grouped_strip`
+    const groups: any[] = p.groups || [];
+    const allVals: number[] = groups.flatMap((g) => g.points.map((pt: any) => pt.val));
+    const yMin = Math.min(0, ...allVals) * 1.08;
+    const yMax = Math.max(1.0, ...allVals) * 1.1;
+    const sy = (v: number) => padT + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+    const gw = pw / Math.max(1, groups.length);
+
+    const colsSvg = groups
+      .map((g, giIdx) => {
+        const cx = padL + gw * (giIdx + 0.5);
+        const col = WARRANT_HEX[g.color] || "#2E9D5D";
+        const vals = g.points.map((pt: any) => pt.val);
+        const avg = vals.length ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : 0;
+        const lo = vals.length ? Math.min(...vals) : 0;
+        const hi = vals.length ? Math.max(...vals) : 0;
+        const ptsSvg = g.points
+          .map((pt: any, pi: number) => {
+            const jit = ((pi % 5) - 2) * 3.4;
+            return `<circle cx="${(cx + jit).toFixed(1)}" cy="${sy(pt.val).toFixed(1)}" r="2.8" fill="${col}" opacity="0.85" class="er-svg-pt" data-tip="${esc(`${pt.name} (${pt.sub}) · ${pt.val}`)}" style="cursor:pointer;" />`;
+          })
+          .join("");
+        return `
+          <line x1="${cx}" y1="${sy(lo)}" x2="${cx}" y2="${sy(hi)}" stroke="${col}" stroke-width="1.3" opacity="0.55" />
+          <line x1="${cx - 13}" y1="${sy(avg)}" x2="${cx + 13}" y2="${sy(avg)}" stroke="#FFFFFF" stroke-width="2" />
+          ${ptsSvg}
+          <text x="${cx}" y="${padT + ph + 13}" text-anchor="middle" fill="#CBD5E1" font-size="7.8" font-family="monospace">${esc(g.label)}</text>
+        `;
+      })
+      .join("");
+
+    return `
+      <div style="margin-bottom:0.35rem;">
+        <div style="font-size:0.74rem;font-weight:700;color:#F8FAFC;">${esc(p.title)}</div>
+        <div style="font-size:0.67rem;color:var(--eigenius-grey-4);">${esc(p.subtitle)}</div>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;overflow:visible;">
+        <line x1="${padL}" y1="${padT + ph}" x2="${W - padR}" y2="${padT + ph}" stroke="#3A4257" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ph}" stroke="#3A4257" />
+        ${typeof p.threshold === "number" ? `<line x1="${padL}" y1="${sy(p.threshold)}" x2="${W - padR}" y2="${sy(p.threshold)}" stroke="#F59E0B" stroke-dasharray="3 3" opacity="0.75" />` : ""}
+        <text x="11" y="${padT + ph / 2}" text-anchor="middle" transform="rotate(-90 11 ${padT + ph / 2})" fill="#8A95A5" font-size="8.5">${esc(p.y_label)}</text>
+        ${colsSvg}
+      </svg>
+    `;
+  }
+
+  // Delegate SVG plot point tooltips across the entire app
+  root.addEventListener("mouseover", (ev) => {
+    const pt = (ev.target as HTMLElement).closest?.(".er-svg-pt") as HTMLElement | null;
+    if (pt?.dataset.tip) {
+      const tip = document.getElementById("er-plot-tip")!;
+      tip.textContent = pt.dataset.tip;
+      positionFloating(tip, (ev as MouseEvent).clientX, (ev as MouseEvent).clientY, -32);
+    }
+  });
+  root.addEventListener("mousemove", (ev) => {
+    const tip = document.getElementById("er-plot-tip")!;
+    if (tip.style.display !== "none" && (ev.target as HTMLElement).closest?.(".er-svg-pt")) {
+      positionFloating(tip, (ev as MouseEvent).clientX, (ev as MouseEvent).clientY, -32);
+    }
+  });
+  root.addEventListener("mouseout", (ev) => {
+    if ((ev.target as HTMLElement).closest?.(".er-svg-pt")) {
+      document.getElementById("er-plot-tip")!.style.display = "none";
+    }
+  });
+
+  // ── Render Shared Right Inspector (Tabs 1 & 2) ──────────────────────────
+  function renderInspector(): void {
+    const cf = evaluateCounterfactuals();
+    const u = unitsById.get(state.selectedUnitId) || bundle.units[0];
+    const activeNodeId =
+      state.tab === "dag"
+        ? state.selectedNodeId
+        : u.threads[0] || state.selectedNodeId;
+    const node = nodesById.get(activeNodeId);
+
+    const effWarrant =
+      state.tab === "dag" && node
+        ? cf.nodeValid[node.id]
+          ? node.warrant
+          : "unsupported"
+        : cf.unitValid[u.id]
+          ? u.warrant
+          : "unsupported";
+
+    document.getElementById("er-insp-id")!.textContent =
+      state.tab === "dag" && node ? `${node.code} · ${node.title}` : `${u.id} (${node ? node.code : u.warrant})`;
+    const badge = document.getElementById("er-insp-badge")!;
+    badge.className = `er-badge er-badge-${effWarrant}`;
+    badge.innerHTML = `<span class="er-dot er-dot-${effWarrant}"></span>${esc(WARRANT_LABEL[effWarrant])}`;
+    document.getElementById("er-insp-loc")!.textContent =
+      state.tab === "dag" && node ? `${node.unit_count} grounded units` : u.loc;
+
+    // Breadcrumbs
+    const bc = document.getElementById("er-breadcrumbs")!;
+    bc.innerHTML = state.breadcrumbs
+      .map((bUid, i) => {
+        const bu = unitsById.get(bUid);
+        const label = bu ? bu.loc.replace(/^#/, "") : bUid;
+        return `${i > 0 ? `<span style="opacity:0.4;">›</span>` : ""}<button class="er-crumb ${bUid === state.selectedUnitId ? "is-current" : ""}" data-jump-unit="${esc(bUid)}" type="button">${esc(label)}</button>`;
+      })
+      .join("");
+
+    let bodyHtml = "";
+
+    // 1. Audit Discrepancy Card (if active unit or node carries F1/F3/F4/F7/F14b)
+    const discId = state.tab === "dag" ? node?.discrepancy_id : u.disc || node?.discrepancy_id;
+    const disc = discId ? discById.get(discId) : undefined;
+    if (disc) {
+      bodyHtml += `
+        <div class="er-card er-card-disc">
+          <div class="er-card-head">
+            <span class="er-card-title" style="color:#FCD34D;">⚠ Machine-Checked Audit Finding · ${esc(disc.code)}</span>
+            <span style="font-size:0.68rem;font-weight:700;color:#FDE68A;">${esc(disc.severity)}</span>
+          </div>
+          <div class="er-card-body">
+            <div style="font-size:0.8rem;font-weight:700;color:#FFFFFF;">${esc(disc.title)}</div>
+            <div class="er-diff-grid">
+              <div class="er-diff-box">
+                <div class="er-mini-label">Published Manuscript</div>
+                <div>${esc(disc.published_prose)}</div>
+              </div>
+              <div class="er-diff-box is-recomputed">
+                <div class="er-mini-label" style="color:#6EE7B7;">Eigenius Recomputed</div>
+                <div>${esc(disc.recomputed_grounding)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 2. D103 Compression Record / Exemption Record Card (in Tab 1)
+    if (state.tab === "pub") {
+      if (u.exemption) {
+        bodyHtml += `
+          <div class="er-card">
+            <div class="er-card-head">
+              <span class="er-card-title">D103 §7.2 Certification Boundary · Exempt Unit</span>
+              <span style="font-family:var(--er-mono);font-size:0.68rem;color:#CBD5E1;">${esc(u.exemption.exemption_curie)}</span>
+            </div>
+            <div class="er-card-body" style="font-size:0.78rem;color:var(--eigenius-grey-3);">
+              ${esc(u.exemption.reason)}
+            </div>
+          </div>
+        `;
+      }
+      const compClaims = u.claims.filter((c) => Boolean(c.compression));
+      for (const cc of compClaims) {
+        const comp = cc.compression!;
+        const renderOrdBtn = (curie: string, tag: string) => {
+          const ord = Number(curie.split("_").pop());
+          const targetU = unitByOrd.get(ord);
+          return `<button class="er-node-pill" data-jump-unit="${esc(targetU?.id || "")}" type="button" title="${esc(targetU?.prose || curie)}">${esc(tag)} #${ord} (${esc(targetU?.loc || "")})</button>`;
+        };
+        bodyHtml += `
+          <div class="er-card er-card-comp">
+            <div class="er-card-head">
+              <span class="er-card-title" style="color:#6EE7B7;">✓ D103 Non-Droppable Qualifier Compression Gate</span>
+              <span style="font-family:var(--er-mono);font-size:0.68rem;color:#6EE7B7;">${esc(comp.record_curie)}</span>
+            </div>
+            <div class="er-card-body">
+              <div style="font-size:0.76rem;color:var(--eigenius-grey-3);">${esc(comp.description)}</div>
+              <div>
+                <div class="er-mini-label">Compresses Body Claims (${comp.compresses.length})</div>
+                <div class="er-entity-row">${comp.compresses.map((c) => renderOrdBtn(c, "Body")).join("")}</div>
+              </div>
+              <div>
+                <div class="er-mini-label" style="color:#6EE7B7;">Required &amp; Discharged Caveat Qualifiers (${comp.discharged_qualifiers.length}/${comp.required_qualifiers.length})</div>
+                <div class="er-entity-row">${comp.required_qualifiers.map((q) => renderOrdBtn(q, "Qualifier")).join("")}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // 3. Prose / CNL / EigenTT / ESL Formalization Card (in Tab 1)
+    if (state.tab === "pub") {
+      const allEnts = new Map<string, ResolvedEntity>();
+      u.claims.forEach((c) => c.entities.forEach((e) => allEnts.set(e.entity_curie, e)));
+
+      let formalContent = "";
+      if (state.formalMode === "cnl") {
+        formalContent = u.claims
+          .map(
+            (c) => `
+            <div class="er-cnl-item">
+              <div style="display:flex;justify-content:space-between;gap:0.4rem;margin-bottom:0.25rem;">
+                <span style="font-family:var(--er-mono);font-size:0.68rem;font-weight:700;color:var(--eigenius-brand-bright);">${esc(c.curie || `cut_${c.ord}`)}</span>
+                <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
+              </div>
+              <div style="font-size:0.8rem;color:#F8FAFC;line-height:1.45;">“${esc(c.cnl)}”</div>
+              ${c.gloss ? `<div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.28rem;"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
+            </div>
+          `,
+          )
+          .join("");
+      } else if (state.formalMode === "eigentt") {
+        const semBlocks = u.claims
+          .map(
+            (c) =>
+              `// CNL #${c.ord}: ${c.cnl}\n${c.sem || "(OPEN D62/D47 cut item — hypothetical proof obligation)"}\n${c.rank ? `// ${c.rank}` : ""}`,
+          )
+          .join("\n\n");
+        formalContent = `<pre class="er-code-box">${esc(semBlocks)}</pre>`;
+      } else {
+        const eslBlocks = u.claims
+          .map((c) => {
+            if (!c.curie) return `// wrn_prose:cut_${c.ord} — D62/D47 CutItem`;
+            if (!c.concl) {
+              return `resource ${c.curie} : encoding:EncodedClaim {\n  encoding:from_unit = "${u.id}";\n  // Exempted via ${u.exemption?.exemption_curie || "align:ExemptionRecord"}\n}`;
+            }
+            return `resource ${c.bridge} : justification:Declaration {\n  eigentt:proposition = type_expr(\n    (${c.premise}) -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.bridge}", ...), cert_${c.thread})),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+          })
+          .join("\n\n");
+        formalContent = `<pre class="er-code-box">${esc(eslBlocks)}</pre>`;
+      }
+
+      bodyHtml += `
+        <div class="er-card">
+          <div class="er-card-head">
+            <span class="er-card-title">Formalization (${u.claims.length} CNL Claim${u.claims.length === 1 ? "" : "s"})</span>
+            <div class="er-seg-group">
+              <button class="er-seg-btn ${state.formalMode === "cnl" ? "is-active" : ""}" data-fmode="cnl" type="button">CNL &amp; Gloss</button>
+              <button class="er-seg-btn ${state.formalMode === "eigentt" ? "is-active" : ""}" data-fmode="eigentt" type="button">EigenTT</button>
+              <button class="er-seg-btn ${state.formalMode === "esl" ? "is-active" : ""}" data-fmode="esl" type="button">ESL Bridge</button>
+            </div>
+          </div>
+          <div class="er-card-body">
+            <div style="font-family:var(--er-serif);font-size:0.84rem;line-height:1.55;color:var(--eigenius-grey-2);padding:0.45rem 0.6rem;background:var(--eigenius-navy-1);border-left:3px solid ${WARRANT_HEX[effWarrant]};border-radius:0.25rem;">
+              ${esc(u.prose)}
+            </div>
+            ${formalContent}
+            ${
+              allEnts.size > 0
+                ? `<div>
+                    <div class="er-mini-label">Post-Parse Resolved Entities (align:DenotesEntity · D103 §6.1)</div>
+                    <div class="er-entity-row">
+                      ${Array.from(allEnts.values())
+                        .map((e) => {
+                          const fullEnt = bundle.entities[e.entity_curie];
+                          const desc = fullEnt?.description || e.primary_class;
+                          return `<span class="er-ent-chip" title="${esc(`${e.doc_token} -> ${e.entity_curie}: ${desc}`)}">${esc(e.short_name)} <span style="opacity:0.6;">(${esc(e.primary_class.split(":")[1] || e.primary_class)})</span></span>`;
+                        })
+                        .join("")}
+                    </div>
+                  </div>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    // 4. Argument Position & Counterfactual Sandbox (`survives_without`)
+    if (node) {
+      const ups = Array.from(nodeUpstream.get(node.id) ?? []);
+      const downs = Array.from(nodeDownstream.get(node.id) ?? []);
+      const activeLanes = node.lanes.filter((l) => cf.laneValid[l.id]).length;
+
+      bodyHtml += `
+        <div class="er-card">
+          <div class="er-card-head">
+            <span class="er-card-title">Argument &amp; Counterfactuals (${esc(node.code)})</span>
+            <div style="display:flex;align-items:center;gap:0.45rem;">
+              <span style="font-family:var(--er-mono);font-size:0.7rem;font-weight:700;color:${activeLanes > 0 ? "#6EE7B7" : "#FDA4AF"};">${activeLanes}/${node.lanes.length} lanes active</span>
+              ${state.tab === "pub" ? `<button class="er-link-btn" data-open-dag="${esc(node.id)}" type="button">Argument Map →</button>` : ""}
+            </div>
+          </div>
+          <div class="er-card-body">
+            <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">
+              ${esc(node.premise)}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
+              <span class="er-mini-label" style="margin:0 0.25rem 0 0;">Upstream:</span>
+              ${
+                ups.length
+                  ? ups
+                      .map((id) => {
+                        const un = nodesById.get(id)!;
+                        return `<button class="er-node-pill" data-select-node="${esc(id)}" type="button" style="border-color:rgba(56,189,248,0.45);color:#7DD3FC;">▲ ${esc(un.code)}</button>`;
+                      })
+                      .join("")
+                  : `<span style="font-size:0.72rem;color:var(--eigenius-grey-5);">Root leaf / observation</span>`
+              }
+              <span class="er-mini-label" style="margin:0 0.25rem 0 0.5rem;">Downstream:</span>
+              ${
+                downs.length
+                  ? downs
+                      .map((id) => {
+                        const dn = nodesById.get(id)!;
+                        return `<button class="er-node-pill" data-select-node="${esc(id)}" type="button" style="border-color:rgba(251,191,36,0.45);color:#FDE68A;">▼ ${esc(dn.code)}</button>`;
+                      })
+                      .join("")
+                  : `<span style="font-size:0.72rem;color:var(--eigenius-grey-5);">Terminal conclusion</span>`
+              }
+            </div>
+
+            ${node.lanes
+              .map((lane) => {
+                const ok = cf.laneValid[lane.id];
+                return `
+                  <div class="er-lane ${ok ? "" : "is-broken"}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+                      <span style="font-size:0.74rem;font-weight:700;color:${ok ? "#E2E8F0" : "#FDA4AF"};">${esc(lane.label)}</span>
+                      <span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>
+                    </div>
+                    ${lane.warrants
+                      .map((w) => {
+                        const isOn = !state.disabledWarrants.has(w.id);
+                        return `
+                          <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
+                            <div style="min-width:0;">
+                              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)}</div>
+                              <div style="font-size:0.68rem;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
+                            </div>
+                            <div class="er-switch ${isOn ? "is-on" : ""}"></div>
+                          </div>
+                        `;
+                      })
+                      .join("")}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+
+      // In Tab 2 (Argument Map), show the clickable list of grounded prose sentences!
+      if (state.tab === "dag") {
+        bodyHtml += `
+          <div class="er-card">
+            <div class="er-card-head">
+              <span class="er-card-title">Grounded Publication Sentences (${node.unit_count})</span>
+              <span style="font-size:0.68rem;color:var(--eigenius-grey-4);">Click to open in Publication</span>
+            </div>
+            <div class="er-card-body" style="max-height:230px;overflow-y:auto;">
+              ${node.units
+                .map(
+                  (gu) => `
+                  <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
+                    <div style="font-family:var(--er-mono);font-size:0.68rem;color:var(--eigenius-brand-bright);margin-bottom:0.15rem;">${esc(gu.locator)} (${esc(gu.unit_curie)})</div>
+                    <div style="font-size:0.75rem;line-height:1.4;color:var(--eigenius-grey-2);">${esc(gu.prose)}</div>
+                  </button>
+                `,
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      // 5. Empirical Grounding & Interactive Mini-Plot Card
+      bodyHtml += `
+        <div class="er-card">
+          <div class="er-card-head">
+            <span class="er-card-title">Empirical Grounding &amp; Plot</span>
+            <button class="er-link-btn" data-open-data="${esc(node.id)}" type="button">Data &amp; Recomputations →</button>
+          </div>
+          <div class="er-card-body">
+            <div class="er-metrics-grid">
+              ${node.metrics
+                .map(
+                  (m) => `
+                  <div class="er-metric-cell">
+                    <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
+                    <div class="er-metric-val">${esc(m.value)}</div>
+                  </div>
+                `,
+                )
+                .join("")}
+            </div>
+            <div class="er-plot-frame">
+              ${renderPlotSVG(node.plot_id, 185)}
+            </div>
+            ${
+              node.sha256
+                ? `<div class="er-hash-bar">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">SHA-256: <strong style="color:#6EE7B7;">${esc(node.sha256.slice(0, 26))}…</strong></span>
+                    <button class="er-node-pill" data-copy-hash="${esc(node.sha256)}" type="button">Copy</button>
+                  </div>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById("er-insp-body")!.innerHTML = bodyHtml;
+  }
+
+  // ── Render Tab 2: 6-Stage Argument Map + SVG Dependency Wires ───────────
+  function renderArgumentMap(): void {
+    const cf = evaluateCounterfactuals();
+    const stagesEl = document.getElementById("er-dag-stages")!;
+    const focusNid = state.hoveredNodeId || state.selectedNodeId;
+    const ancs = getAncestors(focusNid);
+    const descs = getDescendants(focusNid);
+
+    stagesEl.innerHTML = bundle.stages
+      .map((st) => {
+        const stNodes = bundle.argument_nodes.filter((n) => n.stage === st.id);
+        return `
+          <div class="er-stage-band" data-stage-id="${esc(st.id)}">
+            <div class="er-stage-hdr">
+              <span class="er-stage-title">${esc(st.title)}</span>
+              <span class="er-stage-sub">${esc(st.subtitle)}</span>
+            </div>
+            <div class="er-stage-nodes">
+              ${stNodes
+                .map((n) => {
+                  const ok = cf.nodeValid[n.id];
+                  const effW = ok ? n.warrant : "unsupported";
+                  const isSel = n.id === state.selectedNodeId;
+                  const isUp = ancs.has(n.id);
+                  const isDown = descs.has(n.id);
+                  return `
+                    <button class="er-dag-node ${isSel ? "is-selected" : ""} ${isUp ? "is-upstream" : ""} ${isDown ? "is-downstream" : ""} ${!ok ? "is-unsupported" : ""}"
+                      id="dagnode-${esc(n.id)}" data-dag-node="${esc(n.id)}" type="button">
+                      <div class="er-dag-node-top">
+                        <span class="er-dag-code"><i class="er-dot er-dot-${esc(effW)}" style="margin-right:5px;"></i>${esc(n.code)}</span>
+                        <span style="display:flex;gap:3px;align-items:center;">
+                          ${n.lanes.length > 1 ? `<span class="er-inline-tag is-comp" style="margin:0;">${n.lanes.length} lanes</span>` : ""}
+                          ${n.discrepancy_id ? `<span class="er-inline-tag is-disc" style="margin:0;">⚠ ${esc(n.discrepancy_id)}</span>` : ""}
+                          ${n.rejected ? `<span class="er-inline-tag" style="margin:0;background:rgba(139,92,176,0.25);color:#D8B4FE;">Rejected Alt.</span>` : ""}
+                        </span>
+                      </div>
+                      <div class="er-dag-title">${esc(n.title)}</div>
+                      <div class="er-dag-meta">
+                        <span>${esc(n.metrics[0]?.value || "")}</span>
+                        <span>${n.unit_count} sent.</span>
+                      </div>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    window.requestAnimationFrame(drawArgumentEdges);
+  }
+
+  function drawArgumentEdges(): void {
+    if (state.tab !== "dag") return;
+    const svg = document.getElementById("er-dag-svg")!;
+    const wrap = document.getElementById("er-dag-canvas-wrap")!;
+    const wrapRect = wrap.getBoundingClientRect();
+    if (wrapRect.width < 10) return;
+
+    const cf = evaluateCounterfactuals();
+    const focusNid = state.hoveredNodeId || state.selectedNodeId;
+    const ancs = getAncestors(focusNid);
+    const descs = getDescendants(focusNid);
+
+    svg.setAttribute("viewBox", `0 0 ${wrapRect.width} ${wrapRect.height}`);
+    let paths = "";
+    for (const e of bundle.argument_edges) {
+      const sEl = document.getElementById(`dagnode-${e.source}`);
+      const tEl = document.getElementById(`dagnode-${e.target}`);
+      if (!sEl || !tEl) continue;
+      const sr = sEl.getBoundingClientRect();
+      const tr = tEl.getBoundingClientRect();
+      const x1 = sr.left + sr.width / 2 - wrapRect.left;
+      const y1 = sr.bottom - wrapRect.top;
+      const x2 = tr.left + tr.width / 2 - wrapRect.left;
+      const y2 = tr.top - wrapRect.top;
+      const midY = (y1 + y2) / 2;
+
+      const broken = !cf.nodeValid[e.source] || !cf.laneValid[e.lane_id];
+      const isUpEdge = (e.target === focusNid || ancs.has(e.target)) && (e.source === focusNid || ancs.has(e.source));
+      const isDownEdge = (e.source === focusNid || descs.has(e.source)) && (e.target === focusNid || descs.has(e.target));
+
+      let stroke = "rgba(92, 122, 158, 0.24)";
+      let width = "1.2";
+      if (broken) {
+        stroke = "rgba(244, 63, 94, 0.72)";
+        width = "1.8";
+      } else if (isUpEdge) {
+        stroke = "rgba(56, 189, 248, 0.82)";
+        width = "2.1";
+      } else if (isDownEdge) {
+        stroke = "rgba(251, 191, 36, 0.82)";
+        width = "2.1";
+      }
+
+      paths += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${width}" ${broken ? 'stroke-dasharray="4 3"' : ""} />`;
+    }
+    svg.innerHTML = paths;
+  }
+
+  // ── Render Tab 3: Data & Recomputations Workbench ───────────────────────
+  function renderDataWorkbench(): void {
+    const listEl = document.getElementById("er-cat-list")!;
+    const detailEl = document.getElementById("er-data-detail")!;
+
+    document.querySelectorAll("#er-cat-tabs [data-cat]").forEach((btn) => {
+      btn.classList.toggle("is-active", (btn as HTMLElement).dataset.cat === state.dataFilter);
+    });
+
+    if (state.dataFilter === "warrants") {
+      if (!nodesById.has(state.selectedDataItemId)) {
+        state.selectedDataItemId = "wrn_selective_recomputed";
+      }
+      listEl.innerHTML = bundle.argument_nodes
+        .map(
+          (n) => `
+          <button class="er-cat-item ${state.selectedDataItemId === n.id ? "is-active" : ""}" data-data-id="${esc(n.id)}" type="button">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FFFFFF;"><i class="er-dot er-dot-${esc(n.warrant)}" style="margin-right:5px;"></i>${esc(n.code)}</span>
+              <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(n.tier.replace(/_/g, " "))}</span>
+            </div>
+            <div style="font-size:0.78rem;font-weight:600;margin-top:0.18rem;">${esc(n.title)}</div>
+          </button>
+        `,
+        )
+        .join("");
+
+      const n = nodesById.get(state.selectedDataItemId)!;
+      const relatedSS = n.leaves.map((iri) => "wrn:" + iri.split(":").pop()).filter((c) => c in bundle.samplesets);
+
+      detailEl.innerHTML = `
+        <div style="max-width:56rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.8rem;">
+            <div>
+              <div style="font-family:var(--er-mono);font-size:0.75rem;color:var(--eigenius-brand-bright);">${esc(n.code)} · ${esc(n.chain_anchor)}</div>
+              <h2 style="margin:0.2rem 0 0 0;font-size:1.35rem;color:#FFFFFF;">${esc(n.title)}</h2>
+            </div>
+            <span class="er-badge er-badge-${esc(n.warrant)}">${esc(WARRANT_LABEL[n.warrant])}</span>
+          </div>
+          <p style="font-size:0.86rem;color:var(--eigenius-grey-3);margin:0 0 1rem 0;">${esc(n.label)}</p>
+
+          <div class="er-metrics-grid" style="margin-bottom:1rem;">
+            ${n.metrics.map((m) => `<div class="er-metric-cell"><div class="er-mini-label">${esc(m.label)}</div><div class="er-metric-val" style="font-size:0.88rem;">${esc(m.value)}</div></div>`).join("")}
+          </div>
+
+          <div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">
+            ${renderPlotSVG(n.plot_id, 240)}
+          </div>
+
+          ${
+            relatedSS.length > 0
+              ? `<div class="er-card" style="margin-bottom:1rem;">
+                  <div class="er-card-head"><span class="er-card-title">In-Kernel SampleSet Inputs (${relatedSS.length})</span></div>
+                  <div class="er-card-body">
+                    ${relatedSS
+                      .map((sc) => {
+                        const ss = bundle.samplesets[sc];
+                        return `
+                          <div class="er-cnl-item">
+                            <div style="font-family:var(--er-mono);font-size:0.74rem;font-weight:700;color:#6EE7B7;">${esc(ss.curie)} (${esc(ss.kind)})</div>
+                            <div style="font-size:0.74rem;color:var(--eigenius-grey-3);margin-top:0.2rem;">Slice: <code>${esc(ss.slice)}</code> · ${esc(ss.filter)}</div>
+                            ${ss.n_a !== undefined ? `<div style="font-family:var(--er-mono);font-size:0.72rem;color:#E2E8F0;margin-top:0.25rem;">Group A (n=${ss.n_a}, mean=${ss.mean_a}) vs. Group B (n=${ss.n_b}, mean=${ss.mean_b})</div>` : `<div style="font-family:var(--er-mono);font-size:0.72rem;color:#E2E8F0;margin-top:0.25rem;">Paired observations: n = ${ss.n_total}</div>`}
+                          </div>
+                        `;
+                      })
+                      .join("")}
+                  </div>
+                </div>`
+              : ""
+          }
+
+          <div class="er-card">
+            <div class="er-card-head"><span class="er-card-title">Prose Sentences Grounded by ${esc(n.code)} (${n.unit_count})</span></div>
+            <div class="er-card-body" style="max-height:280px;overflow-y:auto;">
+              ${n.units
+                .map(
+                  (gu) => `
+                  <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
+                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);">${esc(gu.locator)}</span> — <span style="font-size:0.77rem;">${esc(gu.prose)}</span>
+                  </button>
+                `,
+                )
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (state.dataFilter === "discrepancies") {
+      if (!discById.has(state.selectedDataItemId)) state.selectedDataItemId = bundle.discrepancies[0].id;
+      listEl.innerHTML = bundle.discrepancies
+        .map(
+          (d) => `
+          <button class="er-cat-item ${state.selectedDataItemId === d.id ? "is-active" : ""}" data-data-id="${esc(d.id)}" type="button">
+            <div style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FCD34D;">⚠ ${esc(d.code)}</div>
+            <div style="font-size:0.76rem;margin-top:0.18rem;">${esc(d.title)}</div>
+          </button>
+        `,
+        )
+        .join("");
+
+      const d = discById.get(state.selectedDataItemId)!;
+      const node = nodesById.get(d.thread_id);
+      detailEl.innerHTML = `
+        <div style="max-width:54rem;">
+          <span class="er-badge" style="background:rgba(245,158,11,0.2);color:#FCD34D;border-color:rgba(245,158,11,0.5);">${esc(d.severity)}</span>
+          <h2 style="margin:0.5rem 0 0.8rem 0;font-size:1.3rem;color:#FFFFFF;">${esc(d.code)} — ${esc(d.title)}</h2>
+          <div class="er-diff-grid" style="margin-bottom:1rem;">
+            <div class="er-diff-box"><div class="er-mini-label">Published Prose</div><div>${esc(d.published_prose)}</div></div>
+            <div class="er-diff-box is-recomputed"><div class="er-mini-label" style="color:#6EE7B7;">Eigenius Recomputed Grounding</div><div>${esc(d.recomputed_grounding)}</div></div>
+          </div>
+          ${node ? `<div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">${renderPlotSVG(node.plot_id, 235)}</div>` : ""}
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            ${d.related_units.map((uc) => `<button class="er-link-btn" data-jump-pub-unit="${esc(uc)}" type="button">Jump to ${esc(unitsById.get(uc)?.loc || uc)} in Publication →</button>`).join("")}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (state.dataFilter === "samplesets") {
+      const ssKeys = Object.keys(bundle.samplesets);
+      if (!bundle.samplesets[state.selectedDataItemId]) state.selectedDataItemId = ssKeys[0];
+      listEl.innerHTML = ssKeys
+        .map((k) => {
+          const s = bundle.samplesets[k];
+          return `
+            <button class="er-cat-item ${state.selectedDataItemId === k ? "is-active" : ""}" data-data-id="${esc(k)}" type="button">
+              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;color:#6EE7B7;">${esc(s.curie)}</div>
+              <div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.12rem;">${esc(s.kind)} · ${esc(s.columns.slice(0, 48))}</div>
+            </button>
+          `;
+        })
+        .join("");
+
+      const s = bundle.samplesets[state.selectedDataItemId];
+      const rawJson = s.pairs
+        ? JSON.stringify(s.pairs.slice(0, 20), null, 2) + (s.pairs.length > 20 ? `\n// … +${s.pairs.length - 20} more pairs` : "")
+        : `Group A (n=${s.n_a}, mean=${s.mean_a}):\n[${(s.group_a || []).join(", ")}]\n\nGroup B (n=${s.n_b}, mean=${s.mean_b}):\n[${(s.group_b || []).join(", ")}]`;
+
+      detailEl.innerHTML = `
+        <div style="max-width:54rem;">
+          <div style="font-family:var(--er-mono);font-size:0.75rem;color:#6EE7B7;">stats:${esc(s.kind)} SampleSetResource</div>
+          <h2 style="margin:0.2rem 0 0.7rem 0;font-size:1.3rem;color:#FFFFFF;">${esc(s.curie)}</h2>
+          <div class="er-card" style="margin-bottom:1rem;">
+            <div class="er-card-body" style="font-size:0.8rem;">
+              <div><strong>Pinned Slice:</strong> <code>${esc(s.slice)}</code></div>
+              <div><strong>Columns:</strong> ${esc(s.columns)}</div>
+              <div><strong>Filter:</strong> ${esc(s.filter)}</div>
+              <div><strong>Recipe:</strong> <code>${esc(s.recipe)}</code></div>
+              <div class="er-hash-bar">
+                <span>SHA-256: <strong style="color:#6EE7B7;">${esc(s.sha256)}</strong></span>
+                <button class="er-node-pill" data-copy-hash="${esc(s.sha256)}" type="button">Copy</button>
+              </div>
+            </div>
+          </div>
+          <pre class="er-code-box">${esc(rawJson)}</pre>
+        </div>
+      `;
+      return;
+    }
+
+    if (state.dataFilter === "cells") {
+      listEl.innerHTML = bundle.cell_lines
+        .map(
+          (cl: any) => `
+          <button class="er-cat-item ${state.selectedDataItemId === cl.curie ? "is-active" : ""}" data-data-id="${esc(cl.curie)}" type="button">
+            <div style="display:flex;justify-content:space-between;">
+              <span style="font-family:var(--er-mono);font-size:0.75rem;font-weight:700;color:#FFFFFF;">${esc(cl.short_name)}</span>
+              <span style="font-family:var(--er-mono);font-size:0.68rem;color:${cl.msi_status === "MSI" ? "#6EE7B7" : "#7DD3FC"};">${esc(cl.msi_status)}</span>
+            </div>
+            <div style="font-size:0.72rem;color:var(--eigenius-grey-4);">${esc(cl.lineage || "")} · ${esc(cl.tp53_status)}</div>
+          </button>
+        `,
+        )
+        .join("");
+
+      detailEl.innerHTML = `
+        <div style="max-width:58rem;">
+          <h2 style="margin:0 0 0.8rem 0;font-size:1.25rem;color:#FFFFFF;">Experimental Cancer Cell Line Panel (wrn-domain-entities.esl)</h2>
+          <div class="er-card">
+            <table class="er-table">
+              <thead>
+                <tr>
+                  <th>Cell Line</th>
+                  <th>Lineage</th>
+                  <th>NGS MSI</th>
+                  <th>MMR Loss</th>
+                  <th>TP53 Status</th>
+                  <th>MS Deletions</th>
+                  <th>WRN CERES / DRIVE</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bundle.cell_lines
+                  .map((cl: any) => {
+                    const deps = (cl.wrn_dependencies || [])
+                      .map((d: any) => `${d.screen.split("-")[0]}: ${d.value}`)
+                      .join(" · ");
+                    return `
+                      <tr>
+                        <td style="font-family:var(--er-mono);font-weight:700;color:#FFFFFF;">${esc(cl.short_name)}</td>
+                        <td>${esc(cl.lineage || "—")}</td>
+                        <td style="color:${cl.msi_status === "MSI" ? "#6EE7B7" : "#7DD3FC"};font-weight:700;">${esc(cl.msi_status)}</td>
+                        <td style="font-family:var(--er-mono);">${esc(cl.mmr_loss_gene || "—")}</td>
+                        <td>${esc(cl.tp53_status)}</td>
+                        <td style="font-family:var(--er-mono);">${cl.ms_deletions !== null && cl.ms_deletions !== undefined ? cl.ms_deletions : "—"}</td>
+                        <td style="font-family:var(--er-mono);font-size:0.7rem;">${esc(deps || "—")}</td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // `files` (47 SHA-256 pinned source files)
+    listEl.innerHTML = bundle.pinned_files
+      .map(
+        (f: any, idx: number) => `
+        <button class="er-cat-item" data-copy-hash="${esc(f.sha256)}" type="button">
+          <div style="font-family:var(--er-mono);font-size:0.71rem;font-weight:700;color:#7DD3FC;">#${idx + 1} · ${esc(f.local_path.split("/").pop() || f.local_path)}</div>
+          <div style="font-family:var(--er-mono);font-size:0.65rem;color:var(--eigenius-grey-5);margin-top:0.12rem;">sha256:${esc((f.sha256 || "").slice(0, 20))}…</div>
+        </button>
+      `,
+      )
+      .join("");
+
+    detailEl.innerHTML = `
+      <div style="max-width:60rem;">
+        <h2 style="margin:0 0 0.75rem 0;font-size:1.25rem;color:#FFFFFF;">Content-Addressed Data Manifest (${bundle.pinned_files.length} Pinned Files · data/sources.tsv)</h2>
+        <div class="er-card">
+          <table class="er-table">
+            <thead>
+              <tr><th>Local Slice / Artifact</th><th>Role</th><th>SHA-256 Content Hash (click to copy)</th></tr>
+            </thead>
+            <tbody>
+              ${bundle.pinned_files
+                .map(
+                  (f: any) => `
+                  <tr>
+                    <td style="font-family:var(--er-mono);font-size:0.72rem;color:#FFFFFF;">${esc(f.local_path)}</td>
+                    <td style="font-size:0.73rem;color:var(--eigenius-grey-3);">${esc(f.role)}</td>
+                    <td><button class="er-node-pill" data-copy-hash="${esc(f.sha256)}" type="button">${esc((f.sha256 || "").slice(0, 24))}…</button></td>
+                  </tr>
+                `,
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── Master State Transitions & Top-Bar Updates ──────────────────────────
+  function switchTab(tab: TabKey): void {
+    state.tab = tab;
+    document.querySelectorAll(".er-tab-btn").forEach((b) => {
+      b.classList.toggle("is-active", (b as HTMLElement).dataset.tab === tab);
+    });
+    document.getElementById("er-pub-pane")!.classList.toggle("er-hidden", tab !== "pub");
+    document.getElementById("er-dag-pane")!.classList.toggle("er-hidden", tab !== "dag");
+    document.getElementById("er-inspector")!.classList.toggle("er-hidden", tab === "data");
+    document.getElementById("er-data-catalog")!.classList.toggle("er-hidden", tab !== "data");
+    document.getElementById("er-data-detail")!.classList.toggle("er-hidden", tab !== "data");
+    document.getElementById("er-sec-jump")!.classList.toggle("er-hidden", tab !== "pub");
+    document.getElementById("er-search-input")!.classList.toggle("er-hidden", tab !== "pub");
+    document.getElementById("er-btn-paper-theme")!.classList.toggle("er-hidden", tab !== "pub");
+
+    syncAll();
+  }
+
+  function selectUnit(uid: string, scroll: boolean): void {
+    const u = unitsById.get(uid);
+    if (!u) return;
+    state.selectedUnitId = uid;
+    if (u.threads[0]) state.selectedNodeId = u.threads[0];
+    state.breadcrumbs = state.breadcrumbs.filter((x) => x !== uid);
+    state.breadcrumbs.push(uid);
+    if (state.breadcrumbs.length > 6) state.breadcrumbs.shift();
+
+    if (state.tab !== "pub") {
+      switchTab("pub");
+    } else {
+      syncAll();
+    }
+
+    if (scroll) {
+      window.requestAnimationFrame(() => {
+        document.getElementById(`unit-${uid}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+  }
+
+  function syncToolbar(): void {
+    const cf = evaluateCounterfactuals();
+    const pubBadge = document.getElementById("er-pub-cf-badge")!;
+    const dagBadge = document.getElementById("er-dag-cf-badge")!;
+    const resetBtn = document.getElementById("er-btn-reset-cf")!;
+    const resetLbl = document.getElementById("er-reset-cf-label")!;
+
+    if (state.disabledWarrants.size > 0) {
+      resetBtn.classList.remove("er-hidden");
+      resetBtn.classList.add("is-reset-active");
+      resetLbl.textContent = `Reset Counterfactuals (${state.disabledWarrants.size} off)`;
+      pubBadge.classList.toggle("er-hidden", cf.unsupportedUnitCount === 0);
+      pubBadge.textContent = `${cf.unsupportedUnitCount} unsupported`;
+      dagBadge.classList.toggle("er-hidden", cf.unsupportedNodeCount === 0);
+      dagBadge.textContent = `${cf.unsupportedNodeCount} broken`;
+    } else {
+      resetBtn.classList.add("er-hidden");
+      pubBadge.classList.add("er-hidden");
+      dagBadge.classList.add("er-hidden");
+    }
+
+    document.getElementById("er-btn-disc")!.classList.toggle("is-active", state.discrepancyLens);
+    document.getElementById("er-disc-subbar")!.classList.toggle("is-open", state.discrepancyLens);
+    document.getElementById("er-btn-focus")!.classList.toggle("is-active", state.focusMode);
+    document.getElementById("er-pub-pane")!.classList.toggle("is-dark-paper", state.darkPaper);
+    document.getElementById("er-paper-theme-label")!.textContent = state.darkPaper ? "Warm Paper" : "Dark Paper";
+  }
+
+  function syncAll(): void {
+    syncToolbar();
+    if (state.tab === "pub") {
+      updatePublicationHighlights();
+      renderInspector();
+    } else if (state.tab === "dag") {
+      renderArgumentMap();
+      renderInspector();
+    } else {
+      renderDataWorkbench();
+    }
+  }
+
+  // ── Global Click & Control Handlers ─────────────────────────────────────
+  root.addEventListener("click", (ev) => {
+    const el = ev.target as HTMLElement;
+
+    const tabBtn = el.closest("[data-tab]") as HTMLElement | null;
+    if (tabBtn?.dataset.tab) {
+      switchTab(tabBtn.dataset.tab as TabKey);
+      return;
+    }
+
+    const fmodeBtn = el.closest("[data-fmode]") as HTMLElement | null;
+    if (fmodeBtn?.dataset.fmode) {
+      state.formalMode = fmodeBtn.dataset.fmode as FormalMode;
+      renderInspector();
+      return;
+    }
+
+    const jumpU = el.closest("[data-jump-unit]") as HTMLElement | null;
+    if (jumpU?.dataset.jumpUnit) {
+      selectUnit(jumpU.dataset.jumpUnit, true);
+      return;
+    }
+
+    const jumpPubU = el.closest("[data-jump-pub-unit]") as HTMLElement | null;
+    if (jumpPubU?.dataset.jumpPubUnit) {
+      selectUnit(jumpPubU.dataset.jumpPubUnit, true);
+      return;
+    }
+
+    const discChip = el.closest("[data-disc-unit]") as HTMLElement | null;
+    if (discChip?.dataset.discUnit) {
+      selectUnit(discChip.dataset.discUnit, true);
+      return;
+    }
+
+    const togW = el.closest("[data-toggle-warrant]") as HTMLElement | null;
+    if (togW?.dataset.toggleWarrant) {
+      const wid = togW.dataset.toggleWarrant;
+      if (state.disabledWarrants.has(wid)) state.disabledWarrants.delete(wid);
+      else state.disabledWarrants.add(wid);
+      syncAll();
+      return;
+    }
+
+    const dagNodeBtn = el.closest("[data-dag-node]") as HTMLElement | null;
+    if (dagNodeBtn?.dataset.dagNode) {
+      state.selectedNodeId = dagNodeBtn.dataset.dagNode;
+      syncAll();
+      return;
+    }
+
+    const selNodeBtn = el.closest("[data-select-node]") as HTMLElement | null;
+    if (selNodeBtn?.dataset.selectNode) {
+      const nid = selNodeBtn.dataset.selectNode;
+      state.selectedNodeId = nid;
+      if (state.tab === "pub") {
+        const firstU = nodesById.get(nid)?.units[0]?.unit_curie;
+        if (firstU) selectUnit(firstU, true);
+      } else {
+        syncAll();
+      }
+      return;
+    }
+
+    const openDag = el.closest("[data-open-dag]") as HTMLElement | null;
+    if (openDag?.dataset.openDag) {
+      state.selectedNodeId = openDag.dataset.openDag;
+      switchTab("dag");
+      return;
+    }
+
+    const openData = el.closest("[data-open-data]") as HTMLElement | null;
+    if (openData?.dataset.openData) {
+      state.dataFilter = "warrants";
+      state.selectedDataItemId = openData.dataset.openData;
+      switchTab("data");
+      return;
+    }
+
+    const catBtn = el.closest("[data-cat]") as HTMLElement | null;
+    if (catBtn?.dataset.cat) {
+      state.dataFilter = catBtn.dataset.cat as DataCatFilter;
+      renderDataWorkbench();
+      return;
+    }
+
+    const dataItem = el.closest("[data-data-id]") as HTMLElement | null;
+    if (dataItem?.dataset.dataId) {
+      state.selectedDataItemId = dataItem.dataset.dataId;
+      renderDataWorkbench();
+      return;
+    }
+
+    const copyBtn = el.closest("[data-copy-hash]") as HTMLElement | null;
+    if (copyBtn?.dataset.copyHash) {
+      copyText(copyBtn.dataset.copyHash, "SHA-256 fingerprint copied");
+      return;
+    }
+  });
+
+  // Hover on DAG nodes for live ancestor/descendant wire illumination
+  const dagStagesEl = document.getElementById("er-dag-stages")!;
+  dagStagesEl.addEventListener("mouseover", (ev) => {
+    const nEl = (ev.target as HTMLElement).closest("[data-dag-node]") as HTMLElement | null;
+    const nid = nEl?.dataset.dagNode || null;
+    if (nid !== state.hoveredNodeId) {
+      state.hoveredNodeId = nid;
+      renderArgumentMap();
+    }
+  });
+  dagStagesEl.addEventListener("mouseleave", () => {
+    if (state.hoveredNodeId !== null) {
+      state.hoveredNodeId = null;
+      renderArgumentMap();
+    }
+  });
+
+  document.getElementById("er-btn-disc")?.addEventListener("click", () => {
+    state.discrepancyLens = !state.discrepancyLens;
+    if (state.discrepancyLens && !unitsById.get(state.selectedUnitId)?.disc) {
+      selectUnit(bundle.discrepancies[0].primary_unit, true);
+    } else {
+      syncAll();
+    }
+  });
+
+  document.getElementById("er-btn-focus")?.addEventListener("click", () => {
+    state.focusMode = !state.focusMode;
+    syncAll();
+  });
+
+  document.getElementById("er-btn-paper-theme")?.addEventListener("click", () => {
+    state.darkPaper = !state.darkPaper;
+    syncToolbar();
+  });
+
+  document.getElementById("er-btn-reset-cf")?.addEventListener("click", () => {
+    state.disabledWarrants.clear();
+    syncAll();
+    showToast("All warrants & bridges restored");
+  });
+
+  document.getElementById("er-sec-jump")?.addEventListener("change", (ev) => {
+    const sid = (ev.target as HTMLSelectElement).value;
+    const target = document.getElementById(`sec-${sid}`);
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  document.getElementById("er-search-input")?.addEventListener("input", (ev) => {
+    state.searchQuery = (ev.target as HTMLInputElement).value;
+    updatePublicationHighlights();
+  });
+
+  // Keyboard navigation (`j` / `k` or `ArrowDown` / `ArrowUp` when not typing in input)
+  window.addEventListener("keydown", (ev) => {
+    const tag = (ev.target as HTMLElement)?.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    if (state.tab !== "pub") return;
+    if (ev.key === "j" || ev.key === "ArrowDown") {
+      ev.preventDefault();
+      const idx = unitOrder.indexOf(state.selectedUnitId);
+      if (idx >= 0 && idx + 1 < unitOrder.length) {
+        selectUnit(unitOrder[idx + 1], true);
+      }
+    } else if (ev.key === "k" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const idx = unitOrder.indexOf(state.selectedUnitId);
+      if (idx > 0) {
+        selectUnit(unitOrder[idx - 1], true);
+      }
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (state.tab === "dag") window.requestAnimationFrame(drawArgumentEdges);
+  });
+
+  // Initial mount
+  buildPublicationDOM();
+  syncAll();
+}

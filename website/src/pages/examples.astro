@@ -6,7 +6,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 
 const description =
-  "End-to-end walkthroughs of real scientific and engineering scenarios modelled as Eigenius chains. From IC₅₀ readings to a strong-inhibitor designation; from kinetic curves to a five-institution composition with declared comorphisms.";
+  "End-to-end walkthroughs of real scientific and engineering scenarios modelled as Eigenius chains: an interactive full-publication audit of Chan et al. (Nature 2019), medicinal-chemistry IC₅₀ domain bridges, and a five-institution Julia composition.";
 ---
 
 <BaseLayout title="Examples — Eigenius" description={description} current="examples">
@@ -28,12 +28,58 @@ const description =
       </div>
     </section>
 
-    <!-- ───────── Available walkthroughs ───────── -->
+    <!-- ───────── Featured interactive publication explorer ───────── -->
     <section class="section section-tinted">
       <div class="section-inner">
-        <span class="section-eyebrow">Available walkthroughs</span>
+        <span class="section-eyebrow">Interactive publication explorer</span>
         <h2 class="section-title">
-          Two complete chains.
+          One complete <em>Nature</em> paper, audited sentence by sentence.
+        </h2>
+
+        <article class="example-card example-card-featured">
+          <header>
+            <span class="example-tag">Cancer functional genomics · Nature 2019</span>
+            <span class="example-pattern">Full-publication Epistemic Reader</span>
+            <span class="example-pattern">23 ESL layers · 7,816 resources</span>
+          </header>
+          <h3 class="example-title">
+            WRN helicase synthetic lethality in microsatellite-unstable cancers (Chan et al., PMC6580861).
+          </h3>
+          <p class="example-prose">
+            All 531 discourse units (Abstract, Letter body, 14 Figures and
+            Extended Data Figures, and 25 Methods subsections) of Chan et al.,
+            <em>Nature</em> 568, 551&ndash;556 (2019) are decomposed into
+            740 Controlled-English sentences, parsed into EigenTT claims,
+            and bridged across a 28-node statistical and mechanistic
+            evidence DAG back to SHA-256-pinned DepMap CRISPR/RNAi,
+            ChIP-seq, immunofluorescence, and xenograft tables. Inspect any
+            sentence alongside its EigenTT proposition and D103
+            compression-gate status, toggle upstream warrants to run live
+            <code>survives_without</code> counterfactuals across parallel
+            evidence lanes, and audit five machine-checked recomputation
+            discrepancies against the published text.
+          </p>
+          <div class="example-metrics">
+            <span><strong>528 / 531</strong> sentences grounded</span>
+            <span><strong>28</strong> argument warrants (6 stages)</span>
+            <span><strong>21</strong> recomputed SampleSets</span>
+            <span><strong>5</strong> audit discrepancies surfaced</span>
+          </div>
+          <p class="example-actions">
+            <a class="cta cta-primary" href="/examples/wrn-helicase/">
+              Open the Epistemic Reader →
+            </a>
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ───────── Available walkthroughs ───────── -->
+    <section class="section">
+      <div class="section-inner">
+        <span class="section-eyebrow">Step-by-step walkthroughs</span>
+        <h2 class="section-title">
+          Two focused pattern chains.
         </h2>
 
         <div class="example-grid">
@@ -102,7 +148,7 @@ const description =
     </section>
 
     <!-- ───────── Coming soon ───────── -->
-    <section class="section">
+    <section class="section section-tinted">
       <div class="section-inner">
         <span class="section-eyebrow">Coming soon</span>
         <h2 class="section-title">
@@ -120,7 +166,7 @@ const description =
     </section>
 
     <!-- ───────── Running the examples ───────── -->
-    <section class="section section-tinted">
+    <section class="section">
       <div class="section-inner">
         <span class="section-eyebrow">Run them yourself</span>
         <h2 class="section-title">
@@ -255,5 +301,25 @@ const description =
 
   .example-actions {
     margin: 0.6rem 0 0 0;
+  }
+
+  .example-card-featured {
+    margin-top: 1.5rem;
+    border-color: color-mix(in srgb, var(--eigenius-brand) 45%, var(--sl-color-hairline));
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  }
+
+  .example-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1.4rem;
+    padding-top: 0.35rem;
+    font-size: 0.84rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .example-metrics strong {
+    color: var(--sl-color-text);
+    font-family: var(--sl-font-mono, ui-monospace, monospace);
   }
 </style>

@@ -1,0 +1,17 @@
+// Accountable agents for the WRN publication prose encoding layer.
+// Kept free of `lexicon:Entity` declarations so `prose-to-esl --chain-load`
+// stays strictly on the D103 parse-chain boundary.
+
+namespace core = "urn:eigenius:core";
+namespace prov = "urn:eigenius:prov";
+namespace wdoc = "urn:eigenius:pub:wrn-doc";
+
+resource wdoc:authors : prov:Organization {
+    core:short_name  = "chan_et_al_2019";
+    core:description = "Authors of Chan EM, Shibue T, McFarland JM, et al., Nature 568, 551-556 (2019), PMC6580861.";
+}
+
+resource wdoc:encoding_agent : prov:Organization {
+    core:short_name  = "wrn_prose_encoder";
+    core:description = "Deterministic Controlled-English + EigenTT prose encoding pipeline for Chan et al. (2019).";
+}

@@ -1,0 +1,2336 @@
+// Phase-2 post-parse Stage-A entity alignment (`doc:ni_*` / `doc:unk_*` -> `wrn_ent:*`)
+// and full 49-entry CiTO bibliography alignment (`wdoc:work_R*` <-> `02-literature.esl`),
+// generated deterministically by `build_entity_alignment.py` (D103 §6.1).
+
+namespace core          = "urn:eigenius:core";
+namespace eigentt       = "urn:eigenius:eigentt";
+namespace lexicon       = "urn:eigenius:lexicon";
+namespace prov          = "urn:eigenius:prov";
+namespace justification = "urn:eigenius:justification";
+namespace reference     = "urn:eigenius:reference";
+namespace align         = "urn:eigenius:align";
+namespace doc           = "urn:eigenius:doc";
+namespace lit           = "urn:eigenius:reference:lit";
+namespace wrn           = "urn:eigenius:pub:wrn";
+namespace wdoc          = "urn:eigenius:pub:wrn-doc";
+namespace wrn_ent       = "urn:eigenius:pub:wrn-ent";
+namespace wrn_align     = "urn:eigenius:pub:wrn-align";
+
+// Cross-walk predicate equating a JATS document-model `reference:Reference` (`wdoc:work_R*`)
+// with the curated chain `reference:Reference` (`lit:*`) sharing the same DOI and PMID.
+axiom wrn_align:SamePublishedWork : reference:Reference -> reference:Reference -> Prop
+
+resource wrn_align:warrant_entity_alignment : prov:Source {
+    prov:was_attributed_to = wdoc:encoding_agent;
+    core:short_name        = "warrant_entity_alignment";
+    core:description       = "Deterministic symbol, accession, and Cellosaurus/DepMap cross-walk from Stage-A document-local tokens to typed WRN domain entities (D103 Decision D2).";
+}
+
+// ── Stage-A `doc:*` -> `wrn_ent:*` entity alignments (`align:DenotesEntity`) ──────────
+
+resource wrn_align:denotes_001_ni_line_km12 : justification:Declaration {
+    core:short_name         = "denotes_001_ni_line_km12";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line KM12 (MSI-H, TP53-null colorectal, ACH-000969).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_km12, wrn_ent:cell_km12));
+}
+resource wrn_align:denotes_001_ni_line_km12_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_001_ni_line_km12;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_001_ni_line_km12_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_001_ni_line_km12", align:DenotesEntity(doc:ni_line_km12, wrn_ent:cell_km12), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_km12, wrn_ent:cell_km12))));
+}
+resource wrn_align:denotes_002_ni_line_sw48 : justification:Declaration {
+    core:short_name         = "denotes_002_ni_line_sw48";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SW48 (MSI-H, TP53-proficient colorectal, ACH-000958).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_sw48, wrn_ent:cell_sw48));
+}
+resource wrn_align:denotes_002_ni_line_sw48_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_002_ni_line_sw48;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_002_ni_line_sw48_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_002_ni_line_sw48", align:DenotesEntity(doc:ni_line_sw48, wrn_ent:cell_sw48), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_sw48, wrn_ent:cell_sw48))));
+}
+resource wrn_align:denotes_003_ni_sw48 : justification:Declaration {
+    core:short_name         = "denotes_003_ni_sw48";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SW48 (MSI-H, TP53-proficient colorectal, ACH-000958).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sw48, wrn_ent:cell_sw48));
+}
+resource wrn_align:denotes_003_ni_sw48_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_003_ni_sw48;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_003_ni_sw48_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_003_ni_sw48", align:DenotesEntity(doc:ni_sw48, wrn_ent:cell_sw48), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sw48, wrn_ent:cell_sw48))));
+}
+resource wrn_align:denotes_004_ni_line_sw620 : justification:Declaration {
+    core:short_name         = "denotes_004_ni_line_sw620";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SW620 (MSS colorectal comparator, ACH-000651).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_sw620, wrn_ent:cell_sw620));
+}
+resource wrn_align:denotes_004_ni_line_sw620_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_004_ni_line_sw620;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_004_ni_line_sw620_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_004_ni_line_sw620", align:DenotesEntity(doc:ni_line_sw620, wrn_ent:cell_sw620), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_sw620, wrn_ent:cell_sw620))));
+}
+resource wrn_align:denotes_005_ni_sw620 : justification:Declaration {
+    core:short_name         = "denotes_005_ni_sw620";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SW620 (MSS colorectal comparator, ACH-000651).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sw620, wrn_ent:cell_sw620));
+}
+resource wrn_align:denotes_005_ni_sw620_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_005_ni_sw620;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_005_ni_sw620_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_005_ni_sw620", align:DenotesEntity(doc:ni_sw620, wrn_ent:cell_sw620), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sw620, wrn_ent:cell_sw620))));
+}
+resource wrn_align:denotes_006_ni_line_sw837 : justification:Declaration {
+    core:short_name         = "denotes_006_ni_line_sw837";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SW837 (MSS colorectal comparator, ACH-000421).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_sw837, wrn_ent:cell_sw837));
+}
+resource wrn_align:denotes_006_ni_line_sw837_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_006_ni_line_sw837;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_006_ni_line_sw837_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_006_ni_line_sw837", align:DenotesEntity(doc:ni_line_sw837, wrn_ent:cell_sw837), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_sw837, wrn_ent:cell_sw837))));
+}
+resource wrn_align:denotes_007_ni_sw837 : justification:Declaration {
+    core:short_name         = "denotes_007_ni_sw837";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SW837 (MSS colorectal comparator, ACH-000421).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sw837, wrn_ent:cell_sw837));
+}
+resource wrn_align:denotes_007_ni_sw837_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_007_ni_sw837;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_007_ni_sw837_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_007_ni_sw837", align:DenotesEntity(doc:ni_sw837, wrn_ent:cell_sw837), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sw837, wrn_ent:cell_sw837))));
+}
+resource wrn_align:denotes_008_ni_line_hct116 : justification:Declaration {
+    core:short_name         = "denotes_008_ni_line_hct116";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line HCT116 (MSI-H MLH1/MSH3-mutant colorectal, ACH-000971).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_hct116, wrn_ent:cell_hct116));
+}
+resource wrn_align:denotes_008_ni_line_hct116_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_008_ni_line_hct116;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_008_ni_line_hct116_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_008_ni_line_hct116", align:DenotesEntity(doc:ni_line_hct116, wrn_ent:cell_hct116), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_hct116, wrn_ent:cell_hct116))));
+}
+resource wrn_align:denotes_009_ni_hct116 : justification:Declaration {
+    core:short_name         = "denotes_009_ni_hct116";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line HCT116 (MSI-H MLH1/MSH3-mutant colorectal, ACH-000971).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_hct116, wrn_ent:cell_hct116));
+}
+resource wrn_align:denotes_009_ni_hct116_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_009_ni_hct116;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_009_ni_hct116_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_009_ni_hct116", align:DenotesEntity(doc:ni_hct116, wrn_ent:cell_hct116), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_hct116, wrn_ent:cell_hct116))));
+}
+resource wrn_align:denotes_010_ni_line_ovk18 : justification:Declaration {
+    core:short_name         = "denotes_010_ni_line_ovk18";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line OVK18 (MSI-H, TP53-proficient ovarian, ACH-000947).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_ovk18, wrn_ent:cell_ovk18));
+}
+resource wrn_align:denotes_010_ni_line_ovk18_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_010_ni_line_ovk18;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_010_ni_line_ovk18_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_010_ni_line_ovk18", align:DenotesEntity(doc:ni_line_ovk18, wrn_ent:cell_ovk18), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_ovk18, wrn_ent:cell_ovk18))));
+}
+resource wrn_align:denotes_011_ni_ovk18 : justification:Declaration {
+    core:short_name         = "denotes_011_ni_ovk18";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line OVK18 (MSI-H, TP53-proficient ovarian, ACH-000947).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_ovk18, wrn_ent:cell_ovk18));
+}
+resource wrn_align:denotes_011_ni_ovk18_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_011_ni_ovk18;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_011_ni_ovk18_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_011_ni_ovk18", align:DenotesEntity(doc:ni_ovk18, wrn_ent:cell_ovk18), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_ovk18, wrn_ent:cell_ovk18))));
+}
+resource wrn_align:denotes_012_ni_line_es2 : justification:Declaration {
+    core:short_name         = "denotes_012_ni_line_es2";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line ES2 (MSS ovarian comparator, ACH-000906).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_es2, wrn_ent:cell_es2));
+}
+resource wrn_align:denotes_012_ni_line_es2_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_012_ni_line_es2;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_012_ni_line_es2_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_012_ni_line_es2", align:DenotesEntity(doc:ni_line_es2, wrn_ent:cell_es2), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_es2, wrn_ent:cell_es2))));
+}
+resource wrn_align:denotes_013_ni_line_snu1 : justification:Declaration {
+    core:short_name         = "denotes_013_ni_line_snu1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SNU1 (MSI-H gastric suspension line, ACH-000932).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_snu1, wrn_ent:cell_snu1));
+}
+resource wrn_align:denotes_013_ni_line_snu1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_013_ni_line_snu1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_013_ni_line_snu1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_013_ni_line_snu1", align:DenotesEntity(doc:ni_line_snu1, wrn_ent:cell_snu1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_snu1, wrn_ent:cell_snu1))));
+}
+resource wrn_align:denotes_014_ni_snu1 : justification:Declaration {
+    core:short_name         = "denotes_014_ni_snu1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SNU1 (MSI-H gastric suspension line, ACH-000932).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_snu1, wrn_ent:cell_snu1));
+}
+resource wrn_align:denotes_014_ni_snu1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_014_ni_snu1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_014_ni_snu1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_014_ni_snu1", align:DenotesEntity(doc:ni_snu1, wrn_ent:cell_snu1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_snu1, wrn_ent:cell_snu1))));
+}
+resource wrn_align:denotes_015_ni_line_gciy : justification:Declaration {
+    core:short_name         = "denotes_015_ni_line_gciy";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line GCIY (MSS gastric comparator, ACH-000047).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_gciy, wrn_ent:cell_gciy));
+}
+resource wrn_align:denotes_015_ni_line_gciy_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_015_ni_line_gciy;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_015_ni_line_gciy_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_015_ni_line_gciy", align:DenotesEntity(doc:ni_line_gciy, wrn_ent:cell_gciy), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_gciy, wrn_ent:cell_gciy))));
+}
+resource wrn_align:denotes_016_ni_gciy : justification:Declaration {
+    core:short_name         = "denotes_016_ni_gciy";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line GCIY (MSS gastric comparator, ACH-000047).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_gciy, wrn_ent:cell_gciy));
+}
+resource wrn_align:denotes_016_ni_gciy_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_016_ni_gciy;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_016_ni_gciy_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_016_ni_gciy", align:DenotesEntity(doc:ni_gciy, wrn_ent:cell_gciy), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_gciy, wrn_ent:cell_gciy))));
+}
+resource wrn_align:denotes_017_ni_line_hec50b : justification:Declaration {
+    core:short_name         = "denotes_017_ni_line_hec50b";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line HEC50B (MSS endometrial comparator, ACH-000831).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_hec50b, wrn_ent:cell_hec50b));
+}
+resource wrn_align:denotes_017_ni_line_hec50b_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_017_ni_line_hec50b;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_017_ni_line_hec50b_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_017_ni_line_hec50b", align:DenotesEntity(doc:ni_line_hec50b, wrn_ent:cell_hec50b), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_hec50b, wrn_ent:cell_hec50b))));
+}
+resource wrn_align:denotes_018_ni_hec50b : justification:Declaration {
+    core:short_name         = "denotes_018_ni_hec50b";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line HEC50B (MSS endometrial comparator, ACH-000831).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_hec50b, wrn_ent:cell_hec50b));
+}
+resource wrn_align:denotes_018_ni_hec50b_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_018_ni_hec50b;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_018_ni_hec50b_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_018_ni_hec50b", align:DenotesEntity(doc:ni_hec50b, wrn_ent:cell_hec50b), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_hec50b, wrn_ent:cell_hec50b))));
+}
+resource wrn_align:denotes_019_ni_line_sngm : justification:Declaration {
+    core:short_name         = "denotes_019_ni_line_sngm";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SNGM (MSI-H endometrial line, ACH-000974).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_line_sngm, wrn_ent:cell_sngm));
+}
+resource wrn_align:denotes_019_ni_line_sngm_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_019_ni_line_sngm;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_019_ni_line_sngm_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_019_ni_line_sngm", align:DenotesEntity(doc:ni_line_sngm, wrn_ent:cell_sngm), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_line_sngm, wrn_ent:cell_sngm))));
+}
+resource wrn_align:denotes_020_ni_sngm : justification:Declaration {
+    core:short_name         = "denotes_020_ni_sngm";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cell line SNGM (MSI-H endometrial line, ACH-000974).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sngm, wrn_ent:cell_sngm));
+}
+resource wrn_align:denotes_020_ni_sngm_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_020_ni_sngm;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_020_ni_sngm_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_020_ni_sngm", align:DenotesEntity(doc:ni_sngm, wrn_ent:cell_sngm), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sngm, wrn_ent:cell_sngm))));
+}
+resource wrn_align:denotes_021_unk_hek293t : justification:Declaration {
+    core:short_name         = "denotes_021_unk_hek293t";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "HEK293T lentiviral packaging cell line (CVCL_0063).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_hek293t, wrn_ent:cell_hek293t));
+}
+resource wrn_align:denotes_021_unk_hek293t_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_021_unk_hek293t;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_021_unk_hek293t_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_021_unk_hek293t", align:DenotesEntity(doc:unk_hek293t, wrn_ent:cell_hek293t), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_hek293t, wrn_ent:cell_hek293t))));
+}
+resource wrn_align:denotes_022_ni_organoid_cclf_core_0001_t : justification:Declaration {
+    core:short_name         = "denotes_022_ni_organoid_cclf_core_0001_t";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Patient-derived MSI-H colon cancer organoid CCLF_CORE_0001_T.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_organoid_cclf_core_0001_t, wrn_ent:organoid_cclf_core_0001_t));
+}
+resource wrn_align:denotes_022_ni_organoid_cclf_core_0001_t_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_022_ni_organoid_cclf_core_0001_t;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_022_ni_organoid_cclf_core_0001_t_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_022_ni_organoid_cclf_core_0001_t", align:DenotesEntity(doc:ni_organoid_cclf_core_0001_t, wrn_ent:organoid_cclf_core_0001_t), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_organoid_cclf_core_0001_t, wrn_ent:organoid_cclf_core_0001_t))));
+}
+resource wrn_align:denotes_023_ni_cclf_core_0001_t : justification:Declaration {
+    core:short_name         = "denotes_023_ni_cclf_core_0001_t";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Patient-derived MSI-H colon cancer organoid CCLF_CORE_0001_T.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_cclf_core_0001_t, wrn_ent:organoid_cclf_core_0001_t));
+}
+resource wrn_align:denotes_023_ni_cclf_core_0001_t_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_023_ni_cclf_core_0001_t;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_023_ni_cclf_core_0001_t_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_023_ni_cclf_core_0001_t", align:DenotesEntity(doc:ni_cclf_core_0001_t, wrn_ent:organoid_cclf_core_0001_t), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_cclf_core_0001_t, wrn_ent:organoid_cclf_core_0001_t))));
+}
+resource wrn_align:denotes_024_ni_e84a : justification:Declaration {
+    core:short_name         = "denotes_024_ni_e84a";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Exonuclease-dead WRN point mutant NP_000544.2:p.Glu84Ala.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_e84a, wrn_ent:allele_wrn_e84a));
+}
+resource wrn_align:denotes_024_ni_e84a_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_024_ni_e84a;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_024_ni_e84a_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_024_ni_e84a", align:DenotesEntity(doc:ni_e84a, wrn_ent:allele_wrn_e84a), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_e84a, wrn_ent:allele_wrn_e84a))));
+}
+resource wrn_align:denotes_025_ni_k577m : justification:Declaration {
+    core:short_name         = "denotes_025_ni_k577m";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Helicase-dead WRN Walker-A point mutant NP_000544.2:p.Lys577Met.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_k577m, wrn_ent:allele_wrn_k577m));
+}
+resource wrn_align:denotes_025_ni_k577m_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_025_ni_k577m;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_025_ni_k577m_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_025_ni_k577m", align:DenotesEntity(doc:ni_k577m, wrn_ent:allele_wrn_k577m), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_k577m, wrn_ent:allele_wrn_k577m))));
+}
+resource wrn_align:denotes_026_ni_helicase_sgs1 : justification:Declaration {
+    core:short_name         = "denotes_026_ni_helicase_sgs1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Yeast RecQ DNA helicase homolog SGS1.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_helicase_sgs1, wrn_ent:gene_sgs1));
+}
+resource wrn_align:denotes_026_ni_helicase_sgs1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_026_ni_helicase_sgs1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_026_ni_helicase_sgs1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_026_ni_helicase_sgs1", align:DenotesEntity(doc:ni_helicase_sgs1, wrn_ent:gene_sgs1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_helicase_sgs1, wrn_ent:gene_sgs1))));
+}
+resource wrn_align:denotes_027_ni_sgs1 : justification:Declaration {
+    core:short_name         = "denotes_027_ni_sgs1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Yeast RecQ DNA helicase homolog SGS1.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sgs1, wrn_ent:gene_sgs1));
+}
+resource wrn_align:denotes_027_ni_sgs1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_027_ni_sgs1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_027_ni_sgs1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_027_ni_sgs1", align:DenotesEntity(doc:ni_sgs1, wrn_ent:gene_sgs1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sgs1, wrn_ent:gene_sgs1))));
+}
+resource wrn_align:denotes_028_ni_recq : justification:Declaration {
+    core:short_name         = "denotes_028_ni_recq";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Human RecQ 3'-5' DNA helicase family.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_recq, wrn_ent:family_recq_helicases));
+}
+resource wrn_align:denotes_028_ni_recq_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_028_ni_recq;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_028_ni_recq_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_028_ni_recq", align:DenotesEntity(doc:ni_recq, wrn_ent:family_recq_helicases), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_recq, wrn_ent:family_recq_helicases))));
+}
+resource wrn_align:denotes_029_ni_cas9 : justification:Declaration {
+    core:short_name         = "denotes_029_ni_cas9";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Streptococcus pyogenes Cas9 endonuclease.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_cas9, wrn_ent:protein_cas9));
+}
+resource wrn_align:denotes_029_ni_cas9_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_029_ni_cas9;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_029_ni_cas9_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_029_ni_cas9", align:DenotesEntity(doc:ni_cas9, wrn_ent:protein_cas9), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_cas9, wrn_ent:protein_cas9))));
+}
+resource wrn_align:denotes_030_ni_apple_53bp1 : justification:Declaration {
+    core:short_name         = "denotes_030_ni_apple_53bp1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "mApple-tagged truncated 53BP1 DSB focus reporter.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_apple_53bp1, wrn_ent:reporter_apple_53bp1));
+}
+resource wrn_align:denotes_030_ni_apple_53bp1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_030_ni_apple_53bp1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_030_ni_apple_53bp1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_030_ni_apple_53bp1", align:DenotesEntity(doc:ni_apple_53bp1, wrn_ent:reporter_apple_53bp1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_apple_53bp1, wrn_ent:reporter_apple_53bp1))));
+}
+resource wrn_align:denotes_031_unk_phospho_p53 : justification:Declaration {
+    core:short_name         = "denotes_031_unk_phospho_p53";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Phospho-p53(Ser15) nuclear DDR marker.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_phospho_p53, wrn_ent:marker_phospho_tp53_ser15));
+}
+resource wrn_align:denotes_031_unk_phospho_p53_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_031_unk_phospho_p53;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_031_unk_phospho_p53_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_031_unk_phospho_p53", align:DenotesEntity(doc:unk_phospho_p53, wrn_ent:marker_phospho_tp53_ser15), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_phospho_p53, wrn_ent:marker_phospho_tp53_ser15))));
+}
+resource wrn_align:denotes_032_ni_e2f : justification:Declaration {
+    core:short_name         = "denotes_032_ni_e2f";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "MSigDB Hallmark E2F target gene signature.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_e2f, wrn_ent:geneset_hallmark_e2f_targets));
+}
+resource wrn_align:denotes_032_ni_e2f_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_032_ni_e2f;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_032_ni_e2f_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_032_ni_e2f", align:DenotesEntity(doc:ni_e2f, wrn_ent:geneset_hallmark_e2f_targets), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_e2f, wrn_ent:geneset_hallmark_e2f_targets))));
+}
+resource wrn_align:denotes_033_ni_g2_m : justification:Declaration {
+    core:short_name         = "denotes_033_ni_g2_m";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "MSigDB Hallmark G2/M checkpoint signature.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_g2_m, wrn_ent:geneset_hallmark_g2m_checkpoint));
+}
+resource wrn_align:denotes_033_ni_g2_m_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_033_ni_g2_m;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_033_ni_g2_m_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_033_ni_g2_m", align:DenotesEntity(doc:ni_g2_m, wrn_ent:geneset_hallmark_g2m_checkpoint), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_g2_m, wrn_ent:geneset_hallmark_g2m_checkpoint))));
+}
+resource wrn_align:denotes_034_ni_sgwrn1 : justification:Declaration {
+    core:short_name         = "denotes_034_ni_sgwrn1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "WRN validation CRISPR guide sgWRN1.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sgwrn1, wrn_ent:reagent_sgwrn1));
+}
+resource wrn_align:denotes_034_ni_sgwrn1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_034_ni_sgwrn1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_034_ni_sgwrn1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_034_ni_sgwrn1", align:DenotesEntity(doc:ni_sgwrn1, wrn_ent:reagent_sgwrn1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sgwrn1, wrn_ent:reagent_sgwrn1))));
+}
+resource wrn_align:denotes_035_ni_sgwrn2 : justification:Declaration {
+    core:short_name         = "denotes_035_ni_sgwrn2";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "WRN validation CRISPR guide sgWRN2 (targets endogenous + cDNA).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sgwrn2, wrn_ent:reagent_sgwrn2));
+}
+resource wrn_align:denotes_035_ni_sgwrn2_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_035_ni_sgwrn2;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_035_ni_sgwrn2_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_035_ni_sgwrn2", align:DenotesEntity(doc:ni_sgwrn2, wrn_ent:reagent_sgwrn2), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sgwrn2, wrn_ent:reagent_sgwrn2))));
+}
+resource wrn_align:denotes_036_ni_sgwrn3 : justification:Declaration {
+    core:short_name         = "denotes_036_ni_sgwrn3";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "WRN validation CRISPR guide sgWRN3.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sgwrn3, wrn_ent:reagent_sgwrn3));
+}
+resource wrn_align:denotes_036_ni_sgwrn3_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_036_ni_sgwrn3;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_036_ni_sgwrn3_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_036_ni_sgwrn3", align:DenotesEntity(doc:ni_sgwrn3, wrn_ent:reagent_sgwrn3), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sgwrn3, wrn_ent:reagent_sgwrn3))));
+}
+resource wrn_align:denotes_037_ni_sgwrn_eij : justification:Declaration {
+    core:short_name         = "denotes_037_ni_sgwrn_eij";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "WRN exon-intron junction CRISPR guide sgWRN-EIJ.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sgwrn_eij, wrn_ent:reagent_sgwrn_eij));
+}
+resource wrn_align:denotes_037_ni_sgwrn_eij_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_037_ni_sgwrn_eij;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_037_ni_sgwrn_eij_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_037_ni_sgwrn_eij", align:DenotesEntity(doc:ni_sgwrn_eij, wrn_ent:reagent_sgwrn_eij), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sgwrn_eij, wrn_ent:reagent_sgwrn_eij))));
+}
+resource wrn_align:denotes_038_unk_agcacgtacataagcatcag : justification:Declaration {
+    core:short_name         = "denotes_038_unk_agcacgtacataagcatcag";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Protospacer sequence of sgWRN-EIJ.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_agcacgtacataagcatcag, wrn_ent:reagent_seq_sgwrn_eij));
+}
+resource wrn_align:denotes_038_unk_agcacgtacataagcatcag_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_038_unk_agcacgtacataagcatcag;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_038_unk_agcacgtacataagcatcag_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_038_unk_agcacgtacataagcatcag", align:DenotesEntity(doc:unk_agcacgtacataagcatcag, wrn_ent:reagent_seq_sgwrn_eij), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_agcacgtacataagcatcag, wrn_ent:reagent_seq_sgwrn_eij))));
+}
+resource wrn_align:denotes_039_ni_sgch2_2 : justification:Declaration {
+    core:short_name         = "denotes_039_ni_sgch2_2";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Chromosome 2 intergenic negative-control guide sgCh2-2.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sgch2_2, wrn_ent:reagent_sgch2_2));
+}
+resource wrn_align:denotes_039_ni_sgch2_2_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_039_ni_sgch2_2;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_039_ni_sgch2_2_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_039_ni_sgch2_2", align:DenotesEntity(doc:ni_sgch2_2, wrn_ent:reagent_sgch2_2), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sgch2_2, wrn_ent:reagent_sgch2_2))));
+}
+resource wrn_align:denotes_040_ni_sgch2_4 : justification:Declaration {
+    core:short_name         = "denotes_040_ni_sgch2_4";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Chromosome 2 intergenic negative-control guide sgCh2-4.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_sgch2_4, wrn_ent:reagent_sgch2_4));
+}
+resource wrn_align:denotes_040_ni_sgch2_4_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_040_ni_sgch2_4;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_040_ni_sgch2_4_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_040_ni_sgch2_4", align:DenotesEntity(doc:ni_sgch2_4, wrn_ent:reagent_sgch2_4), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_sgch2_4, wrn_ent:reagent_sgch2_4))));
+}
+resource wrn_align:denotes_041_unk_sgpolr2d : justification:Declaration {
+    core:short_name         = "denotes_041_unk_sgpolr2d";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Pan-essential positive-control guide sgPolR2D.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_sgpolr2d, wrn_ent:reagent_sgpolr2d));
+}
+resource wrn_align:denotes_041_unk_sgpolr2d_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_041_unk_sgpolr2d;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_041_unk_sgpolr2d_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_041_unk_sgpolr2d", align:DenotesEntity(doc:unk_sgpolr2d, wrn_ent:reagent_sgpolr2d), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_sgpolr2d, wrn_ent:reagent_sgpolr2d))));
+}
+resource wrn_align:denotes_042_unk_sgmyc : justification:Declaration {
+    core:short_name         = "denotes_042_unk_sgmyc";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Pan-essential positive-control guide sgMyc.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_sgmyc, wrn_ent:reagent_sgmyc));
+}
+resource wrn_align:denotes_042_unk_sgmyc_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_042_unk_sgmyc;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_042_unk_sgmyc_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_042_unk_sgmyc", align:DenotesEntity(doc:unk_sgmyc, wrn_ent:reagent_sgmyc), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_sgmyc, wrn_ent:reagent_sgmyc))));
+}
+resource wrn_align:denotes_043_unk_sgmlh1_1 : justification:Declaration {
+    core:short_name         = "denotes_043_unk_sgmlh1_1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "MLH1 knockout guide sgMLH1-1.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_sgmlh1_1, wrn_ent:reagent_sgmlh1_1));
+}
+resource wrn_align:denotes_043_unk_sgmlh1_1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_043_unk_sgmlh1_1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_043_unk_sgmlh1_1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_043_unk_sgmlh1_1", align:DenotesEntity(doc:unk_sgmlh1_1, wrn_ent:reagent_sgmlh1_1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_sgmlh1_1, wrn_ent:reagent_sgmlh1_1))));
+}
+resource wrn_align:denotes_044_unk_sgmlh1_2 : justification:Declaration {
+    core:short_name         = "denotes_044_unk_sgmlh1_2";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "MLH1 knockout guide sgMLH1-2.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_sgmlh1_2, wrn_ent:reagent_sgmlh1_2));
+}
+resource wrn_align:denotes_044_unk_sgmlh1_2_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_044_unk_sgmlh1_2;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_044_unk_sgmlh1_2_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_044_unk_sgmlh1_2", align:DenotesEntity(doc:unk_sgmlh1_2, wrn_ent:reagent_sgmlh1_2), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_sgmlh1_2, wrn_ent:reagent_sgmlh1_2))));
+}
+resource wrn_align:denotes_045_ni_shwrn1 : justification:Declaration {
+    core:short_name         = "denotes_045_ni_shwrn1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "WRN-targeting short hairpin RNA shWRN1.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_shwrn1, wrn_ent:reagent_shwrn1));
+}
+resource wrn_align:denotes_045_ni_shwrn1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_045_ni_shwrn1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_045_ni_shwrn1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_045_ni_shwrn1", align:DenotesEntity(doc:ni_shwrn1, wrn_ent:reagent_shwrn1), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_shwrn1, wrn_ent:reagent_shwrn1))));
+}
+resource wrn_align:denotes_046_ni_shwrn2 : justification:Declaration {
+    core:short_name         = "denotes_046_ni_shwrn2";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "WRN-targeting short hairpin RNA shWRN2.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_shwrn2, wrn_ent:reagent_shwrn2));
+}
+resource wrn_align:denotes_046_ni_shwrn2_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_046_ni_shwrn2;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_046_ni_shwrn2_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_046_ni_shwrn2", align:DenotesEntity(doc:ni_shwrn2, wrn_ent:reagent_shwrn2), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_shwrn2, wrn_ent:reagent_shwrn2))));
+}
+resource wrn_align:denotes_047_ni_shwrn1_c911 : justification:Declaration {
+    core:short_name         = "denotes_047_ni_shwrn1_c911";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "C911 seed-matched off-target control shWRN1-C911.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_shwrn1_c911, wrn_ent:reagent_shwrn1_c911));
+}
+resource wrn_align:denotes_047_ni_shwrn1_c911_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_047_ni_shwrn1_c911;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_047_ni_shwrn1_c911_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_047_ni_shwrn1_c911", align:DenotesEntity(doc:ni_shwrn1_c911, wrn_ent:reagent_shwrn1_c911), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_shwrn1_c911, wrn_ent:reagent_shwrn1_c911))));
+}
+resource wrn_align:denotes_048_unk_shwrn2_c911 : justification:Declaration {
+    core:short_name         = "denotes_048_unk_shwrn2_c911";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "C911 seed-matched off-target control shWRN2-C911.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_shwrn2_c911, wrn_ent:reagent_shwrn2_c911));
+}
+resource wrn_align:denotes_048_unk_shwrn2_c911_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_048_unk_shwrn2_c911;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_048_unk_shwrn2_c911_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_048_unk_shwrn2_c911", align:DenotesEntity(doc:unk_shwrn2_c911, wrn_ent:reagent_shwrn2_c911), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_shwrn2_c911, wrn_ent:reagent_shwrn2_c911))));
+}
+resource wrn_align:denotes_049_ni_shrfp : justification:Declaration {
+    core:short_name         = "denotes_049_ni_shrfp";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Non-targeting negative-control shRNA shRFP.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_shrfp, wrn_ent:reagent_shrfp));
+}
+resource wrn_align:denotes_049_ni_shrfp_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_049_ni_shrfp;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_049_ni_shrfp_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_049_ni_shrfp", align:DenotesEntity(doc:ni_shrfp, wrn_ent:reagent_shrfp), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_shrfp, wrn_ent:reagent_shrfp))));
+}
+resource wrn_align:denotes_050_ni_shpsmd2 : justification:Declaration {
+    core:short_name         = "denotes_050_ni_shpsmd2";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Pan-essential positive-control shRNA shPSMD2.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_shpsmd2, wrn_ent:reagent_shpsmd2));
+}
+resource wrn_align:denotes_050_ni_shpsmd2_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_050_ni_shpsmd2;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_050_ni_shpsmd2_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_050_ni_shpsmd2", align:DenotesEntity(doc:ni_shpsmd2, wrn_ent:reagent_shpsmd2), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_shpsmd2, wrn_ent:reagent_shpsmd2))));
+}
+resource wrn_align:denotes_051_ni_shrps6 : justification:Declaration {
+    core:short_name         = "denotes_051_ni_shrps6";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Pan-essential positive-control shRNA shRPS6.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_shrps6, wrn_ent:reagent_shrps6));
+}
+resource wrn_align:denotes_051_ni_shrps6_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_051_ni_shrps6;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_051_ni_shrps6_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_051_ni_shrps6", align:DenotesEntity(doc:ni_shrps6, wrn_ent:reagent_shrps6), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_shrps6, wrn_ent:reagent_shrps6))));
+}
+resource wrn_align:denotes_052_ni_pxpr_brd111 : justification:Declaration {
+    core:short_name         = "denotes_052_ni_pxpr_brd111";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cas9 lentiviral vector pXPR_BRD111.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_pxpr_brd111, wrn_ent:vector_pxpr_brd111));
+}
+resource wrn_align:denotes_052_ni_pxpr_brd111_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_052_ni_pxpr_brd111;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_052_ni_pxpr_brd111_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_052_ni_pxpr_brd111", align:DenotesEntity(doc:ni_pxpr_brd111, wrn_ent:vector_pxpr_brd111), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_pxpr_brd111, wrn_ent:vector_pxpr_brd111))));
+}
+resource wrn_align:denotes_053_unk_pxpr_brd003 : justification:Declaration {
+    core:short_name         = "denotes_053_unk_pxpr_brd003";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Validation sgRNA lentiviral vector pXPR_BRD003.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_pxpr_brd003, wrn_ent:vector_pxpr_brd003));
+}
+resource wrn_align:denotes_053_unk_pxpr_brd003_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_053_unk_pxpr_brd003;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_053_unk_pxpr_brd003_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_053_unk_pxpr_brd003", align:DenotesEntity(doc:unk_pxpr_brd003, wrn_ent:vector_pxpr_brd003), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_pxpr_brd003, wrn_ent:vector_pxpr_brd003))));
+}
+resource wrn_align:denotes_054_unk_pxpr_brd051 : justification:Declaration {
+    core:short_name         = "denotes_054_unk_pxpr_brd051";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cas9 + sgRNA lentiviral vector pXPR_BRD051.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_pxpr_brd051, wrn_ent:vector_pxpr_brd051));
+}
+resource wrn_align:denotes_054_unk_pxpr_brd051_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_054_unk_pxpr_brd051;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_054_unk_pxpr_brd051_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_054_unk_pxpr_brd051", align:DenotesEntity(doc:unk_pxpr_brd051, wrn_ent:vector_pxpr_brd051), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_pxpr_brd051, wrn_ent:vector_pxpr_brd051))));
+}
+resource wrn_align:denotes_055_unk_plx_trc209 : justification:Declaration {
+    core:short_name         = "denotes_055_unk_plx_trc209";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "WRN cDNA expression vector pLX_TRC209.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_plx_trc209, wrn_ent:vector_plx_trc209));
+}
+resource wrn_align:denotes_055_unk_plx_trc209_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_055_unk_plx_trc209;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_055_unk_plx_trc209_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_055_unk_plx_trc209", align:DenotesEntity(doc:unk_plx_trc209, wrn_ent:vector_plx_trc209), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_plx_trc209, wrn_ent:vector_plx_trc209))));
+}
+resource wrn_align:denotes_056_unk_plko1_puro : justification:Declaration {
+    core:short_name         = "denotes_056_unk_plko1_puro";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Constitutive shRNA lentiviral vector pLKO.1-puro.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_plko1_puro, wrn_ent:vector_plko1_puro));
+}
+resource wrn_align:denotes_056_unk_plko1_puro_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_056_unk_plko1_puro;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_056_unk_plko1_puro_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_056_unk_plko1_puro", align:DenotesEntity(doc:unk_plko1_puro, wrn_ent:vector_plko1_puro), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_plko1_puro, wrn_ent:vector_plko1_puro))));
+}
+resource wrn_align:denotes_057_unk_cellecta : justification:Declaration {
+    core:short_name         = "denotes_057_unk_cellecta";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Doxycycline-inducible Cellecta shRNA vector.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_cellecta, wrn_ent:vector_cellecta_tet));
+}
+resource wrn_align:denotes_057_unk_cellecta_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_057_unk_cellecta;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_057_unk_cellecta_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_057_unk_cellecta", align:DenotesEntity(doc:unk_cellecta, wrn_ent:vector_cellecta_tet), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_cellecta, wrn_ent:vector_cellecta_tet))));
+}
+resource wrn_align:denotes_058_ni_project_achilles : justification:Declaration {
+    core:short_name         = "denotes_058_ni_project_achilles";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Project Achilles genome-scale CRISPR screen.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_project_achilles, wrn_ent:project_achilles));
+}
+resource wrn_align:denotes_058_ni_project_achilles_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_058_ni_project_achilles;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_058_ni_project_achilles_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_058_ni_project_achilles", align:DenotesEntity(doc:ni_project_achilles, wrn_ent:project_achilles), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_project_achilles, wrn_ent:project_achilles))));
+}
+resource wrn_align:denotes_059_ni_avana : justification:Declaration {
+    core:short_name         = "denotes_059_ni_avana";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "DepMap 18Q4 Avana CRISPR-CERES dataset.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_avana, wrn_ent:dataset_avana_18q4));
+}
+resource wrn_align:denotes_059_ni_avana_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_059_ni_avana;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_059_ni_avana_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_059_ni_avana", align:DenotesEntity(doc:ni_avana, wrn_ent:dataset_avana_18q4), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_avana, wrn_ent:dataset_avana_18q4))));
+}
+resource wrn_align:denotes_060_ni_18q4 : justification:Declaration {
+    core:short_name         = "denotes_060_ni_18q4";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "DepMap 18Q4 data release.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_18q4, wrn_ent:dataset_avana_18q4));
+}
+resource wrn_align:denotes_060_ni_18q4_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_060_ni_18q4;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_060_ni_18q4_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_060_ni_18q4", align:DenotesEntity(doc:ni_18q4, wrn_ent:dataset_avana_18q4), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_18q4, wrn_ent:dataset_avana_18q4))));
+}
+resource wrn_align:denotes_061_ni_project_drive : justification:Declaration {
+    core:short_name         = "denotes_061_ni_project_drive";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Project DRIVE deep RNAi dependency screen.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_project_drive, wrn_ent:project_drive));
+}
+resource wrn_align:denotes_061_ni_project_drive_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_061_ni_project_drive;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_061_ni_project_drive_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_061_ni_project_drive", align:DenotesEntity(doc:ni_project_drive, wrn_ent:project_drive), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_project_drive, wrn_ent:project_drive))));
+}
+resource wrn_align:denotes_062_ni_ccle : justification:Declaration {
+    core:short_name         = "denotes_062_ni_ccle";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Cancer Cell Line Encyclopedia (CCLE).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_ccle, wrn_ent:project_ccle));
+}
+resource wrn_align:denotes_062_ni_ccle_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_062_ni_ccle;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_062_ni_ccle_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_062_ni_ccle", align:DenotesEntity(doc:ni_ccle, wrn_ent:project_ccle), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_ccle, wrn_ent:project_ccle))));
+}
+resource wrn_align:denotes_063_ni_depmap : justification:Declaration {
+    core:short_name         = "denotes_063_ni_depmap";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Broad Institute Cancer Dependency Map portal.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_depmap, wrn_ent:portal_depmap));
+}
+resource wrn_align:denotes_063_ni_depmap_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_063_ni_depmap;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_063_ni_depmap_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_063_ni_depmap", align:DenotesEntity(doc:ni_depmap, wrn_ent:portal_depmap), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_depmap, wrn_ent:portal_depmap))));
+}
+resource wrn_align:denotes_064_unk_gse126464 : justification:Declaration {
+    core:short_name         = "denotes_064_unk_gse126464";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "NCBI GEO RNA-seq accession GSE126464.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_gse126464, wrn_ent:dataset_gse126464));
+}
+resource wrn_align:denotes_064_unk_gse126464_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_064_unk_gse126464;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_064_unk_gse126464_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_064_unk_gse126464", align:DenotesEntity(doc:unk_gse126464, wrn_ent:dataset_gse126464), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_gse126464, wrn_ent:dataset_gse126464))));
+}
+resource wrn_align:denotes_065_ni_figshare : justification:Declaration {
+    core:short_name         = "denotes_065_ni_figshare";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Figshare repository hosting pinned DepMap datasets.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_figshare, wrn_ent:repo_figshare));
+}
+resource wrn_align:denotes_065_ni_figshare_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_065_ni_figshare;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_065_ni_figshare_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_065_ni_figshare", align:DenotesEntity(doc:ni_figshare, wrn_ent:repo_figshare), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_figshare, wrn_ent:repo_figshare))));
+}
+resource wrn_align:denotes_066_unk_addgene : justification:Declaration {
+    core:short_name         = "denotes_066_unk_addgene";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Addgene plasmid repository.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_addgene, wrn_ent:repo_addgene));
+}
+resource wrn_align:denotes_066_unk_addgene_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_066_unk_addgene;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_066_unk_addgene_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_066_unk_addgene", align:DenotesEntity(doc:unk_addgene, wrn_ent:repo_addgene), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_addgene, wrn_ent:repo_addgene))));
+}
+resource wrn_align:denotes_067_ni_dfci : justification:Declaration {
+    core:short_name         = "denotes_067_ni_dfci";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Dana-Farber Cancer Institute.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_dfci, wrn_ent:org_dfci));
+}
+resource wrn_align:denotes_067_ni_dfci_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_067_ni_dfci;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_067_ni_dfci_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_067_ni_dfci", align:DenotesEntity(doc:ni_dfci, wrn_ent:org_dfci), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_dfci, wrn_ent:org_dfci))));
+}
+resource wrn_align:denotes_068_unk_demeter2 : justification:Declaration {
+    core:short_name         = "denotes_068_unk_demeter2";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "DEMETER2 RNAi dependency inference model.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_demeter2, wrn_ent:tool_demeter2));
+}
+resource wrn_align:denotes_068_unk_demeter2_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_068_unk_demeter2;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_068_unk_demeter2_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_068_unk_demeter2", align:DenotesEntity(doc:unk_demeter2, wrn_ent:tool_demeter2), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_demeter2, wrn_ent:tool_demeter2))));
+}
+resource wrn_align:denotes_069_ni_package_limma : justification:Declaration {
+    core:short_name         = "denotes_069_ni_package_limma";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Bioconductor R package limma.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_package_limma, wrn_ent:tool_limma));
+}
+resource wrn_align:denotes_069_ni_package_limma_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_069_ni_package_limma;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_069_ni_package_limma_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_069_ni_package_limma", align:DenotesEntity(doc:ni_package_limma, wrn_ent:tool_limma), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_package_limma, wrn_ent:tool_limma))));
+}
+resource wrn_align:denotes_070_ni_limma : justification:Declaration {
+    core:short_name         = "denotes_070_ni_limma";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Bioconductor R package limma.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_limma, wrn_ent:tool_limma));
+}
+resource wrn_align:denotes_070_ni_limma_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_070_ni_limma;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_070_ni_limma_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_070_ni_limma", align:DenotesEntity(doc:ni_limma, wrn_ent:tool_limma), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_limma, wrn_ent:tool_limma))));
+}
+resource wrn_align:denotes_071_unk_voom : justification:Declaration {
+    core:short_name         = "denotes_071_unk_voom";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "voom RNA-seq precision-weights transformation.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_voom, wrn_ent:tool_voom));
+}
+resource wrn_align:denotes_071_unk_voom_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_071_unk_voom;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_071_unk_voom_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_071_unk_voom", align:DenotesEntity(doc:unk_voom, wrn_ent:tool_voom), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_voom, wrn_ent:tool_voom))));
+}
+resource wrn_align:denotes_072_unk_lsmeans : justification:Declaration {
+    core:short_name         = "denotes_072_unk_lsmeans";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "R package lsmeans for linear-model contrasts.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_lsmeans, wrn_ent:tool_lsmeans));
+}
+resource wrn_align:denotes_072_unk_lsmeans_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_072_unk_lsmeans;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_072_unk_lsmeans_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_072_unk_lsmeans", align:DenotesEntity(doc:unk_lsmeans, wrn_ent:tool_lsmeans), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_lsmeans, wrn_ent:tool_lsmeans))));
+}
+resource wrn_align:denotes_073_unk_lme4 : justification:Declaration {
+    core:short_name         = "denotes_073_unk_lme4";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "R package lme4 for mixed-effects modeling.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_lme4, wrn_ent:tool_lme4));
+}
+resource wrn_align:denotes_073_unk_lme4_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_073_unk_lme4;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_073_unk_lme4_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_073_unk_lme4", align:DenotesEntity(doc:unk_lme4, wrn_ent:tool_lme4), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_lme4, wrn_ent:tool_lme4))));
+}
+resource wrn_align:denotes_074_ni_gsea : justification:Declaration {
+    core:short_name         = "denotes_074_ni_gsea";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Gene Set Enrichment Analysis (fgsea).";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_gsea, wrn_ent:tool_gsea));
+}
+resource wrn_align:denotes_074_ni_gsea_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_074_ni_gsea;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_074_ni_gsea_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_074_ni_gsea", align:DenotesEntity(doc:ni_gsea, wrn_ent:tool_gsea), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_gsea, wrn_ent:tool_gsea))));
+}
+resource wrn_align:denotes_075_ni_flowjo : justification:Declaration {
+    core:short_name         = "denotes_075_ni_flowjo";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "FlowJo flow-cytometry gating software.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_flowjo, wrn_ent:tool_flowjo));
+}
+resource wrn_align:denotes_075_ni_flowjo_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_075_ni_flowjo;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_075_ni_flowjo_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_075_ni_flowjo", align:DenotesEntity(doc:ni_flowjo, wrn_ent:tool_flowjo), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_flowjo, wrn_ent:tool_flowjo))));
+}
+resource wrn_align:denotes_076_unk_deskgen : justification:Declaration {
+    core:short_name         = "denotes_076_unk_deskgen";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "DESKGEN Cloud sgRNA designer.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_deskgen, wrn_ent:tool_deskgen));
+}
+resource wrn_align:denotes_076_unk_deskgen_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_076_unk_deskgen;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_076_unk_deskgen_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_076_unk_deskgen", align:DenotesEntity(doc:unk_deskgen, wrn_ent:tool_deskgen), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_deskgen, wrn_ent:tool_deskgen))));
+}
+resource wrn_align:denotes_077_ni_wilcoxon : justification:Declaration {
+    core:short_name         = "denotes_077_ni_wilcoxon";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Wilcoxon rank-sum statistical test.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_wilcoxon, wrn_ent:method_wilcoxon));
+}
+resource wrn_align:denotes_077_ni_wilcoxon_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_077_ni_wilcoxon;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_077_ni_wilcoxon_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_077_ni_wilcoxon", align:DenotesEntity(doc:ni_wilcoxon, wrn_ent:method_wilcoxon), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_wilcoxon, wrn_ent:method_wilcoxon))));
+}
+resource wrn_align:denotes_078_ni_pearson : justification:Declaration {
+    core:short_name         = "denotes_078_ni_pearson";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Weighted Pearson colocalization correlation.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_pearson, wrn_ent:method_pearson));
+}
+resource wrn_align:denotes_078_ni_pearson_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_078_ni_pearson;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_078_ni_pearson_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_078_ni_pearson", align:DenotesEntity(doc:ni_pearson, wrn_ent:method_pearson), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_pearson, wrn_ent:method_pearson))));
+}
+resource wrn_align:denotes_079_ni_telomere_pna_fish : justification:Declaration {
+    core:short_name         = "denotes_079_ni_telomere_pna_fish";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Telomere PNA-FISH metaphase spread assay.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_telomere_pna_fish, wrn_ent:assay_telomere_pna_fish));
+}
+resource wrn_align:denotes_079_ni_telomere_pna_fish_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_079_ni_telomere_pna_fish;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_079_ni_telomere_pna_fish_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_079_ni_telomere_pna_fish", align:DenotesEntity(doc:ni_telomere_pna_fish, wrn_ent:assay_telomere_pna_fish), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_telomere_pna_fish, wrn_ent:assay_telomere_pna_fish))));
+}
+resource wrn_align:denotes_080_ni_telomere_fish : justification:Declaration {
+    core:short_name         = "denotes_080_ni_telomere_fish";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Telomere PNA-FISH metaphase spread assay.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_telomere_fish, wrn_ent:assay_telomere_pna_fish));
+}
+resource wrn_align:denotes_080_ni_telomere_fish_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_080_ni_telomere_fish;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_080_ni_telomere_fish_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_080_ni_telomere_fish", align:DenotesEntity(doc:ni_telomere_fish, wrn_ent:assay_telomere_pna_fish), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_telomere_fish, wrn_ent:assay_telomere_pna_fish))));
+}
+resource wrn_align:denotes_081_ni_pna_fish : justification:Declaration {
+    core:short_name         = "denotes_081_ni_pna_fish";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Telomere PNA-FISH metaphase spread assay.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_pna_fish, wrn_ent:assay_telomere_pna_fish));
+}
+resource wrn_align:denotes_081_ni_pna_fish_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_081_ni_pna_fish;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_081_ni_pna_fish_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_081_ni_pna_fish", align:DenotesEntity(doc:ni_pna_fish, wrn_ent:assay_telomere_pna_fish), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_pna_fish, wrn_ent:assay_telomere_pna_fish))));
+}
+resource wrn_align:denotes_082_ni_celltiter_glo : justification:Declaration {
+    core:short_name         = "denotes_082_ni_celltiter_glo";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "CellTiter-Glo luminescent viability reagent.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_celltiter_glo, wrn_ent:reagent_celltiter_glo));
+}
+resource wrn_align:denotes_082_ni_celltiter_glo_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_082_ni_celltiter_glo;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_082_ni_celltiter_glo_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_082_ni_celltiter_glo", align:DenotesEntity(doc:ni_celltiter_glo, wrn_ent:reagent_celltiter_glo), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_celltiter_glo, wrn_ent:reagent_celltiter_glo))));
+}
+resource wrn_align:denotes_083_unk_dual_glo : justification:Declaration {
+    core:short_name         = "denotes_083_unk_dual_glo";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Dual-Glo Firefly/Renilla luciferase assay.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_dual_glo, wrn_ent:reagent_dual_glo));
+}
+resource wrn_align:denotes_083_unk_dual_glo_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_083_unk_dual_glo;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_083_unk_dual_glo_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_083_unk_dual_glo", align:DenotesEntity(doc:unk_dual_glo, wrn_ent:reagent_dual_glo), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_dual_glo, wrn_ent:reagent_dual_glo))));
+}
+resource wrn_align:denotes_084_unk_tryple : justification:Declaration {
+    core:short_name         = "denotes_084_unk_tryple";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Gibco TrypLE Express organoid dissociation reagent.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_tryple, wrn_ent:reagent_tryple));
+}
+resource wrn_align:denotes_084_unk_tryple_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_084_unk_tryple;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_084_unk_tryple_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_084_unk_tryple", align:DenotesEntity(doc:unk_tryple, wrn_ent:reagent_tryple), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_tryple, wrn_ent:reagent_tryple))));
+}
+resource wrn_align:denotes_085_ni_alexa_fluor : justification:Declaration {
+    core:short_name         = "denotes_085_ni_alexa_fluor";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Alexa Fluor secondary antibody fluorophore.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_alexa_fluor, wrn_ent:reagent_alexa_fluor));
+}
+resource wrn_align:denotes_085_ni_alexa_fluor_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_085_ni_alexa_fluor;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_085_ni_alexa_fluor_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_085_ni_alexa_fluor", align:DenotesEntity(doc:ni_alexa_fluor, wrn_ent:reagent_alexa_fluor), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_alexa_fluor, wrn_ent:reagent_alexa_fluor))));
+}
+resource wrn_align:denotes_086_ni_zeiss : justification:Declaration {
+    core:short_name         = "denotes_086_ni_zeiss";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Carl Zeiss confocal/epifluorescence microscopy platform.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_zeiss, wrn_ent:instrument_zeiss_lsm510));
+}
+resource wrn_align:denotes_086_ni_zeiss_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_086_ni_zeiss;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_086_ni_zeiss_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_086_ni_zeiss", align:DenotesEntity(doc:ni_zeiss, wrn_ent:instrument_zeiss_lsm510), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_zeiss, wrn_ent:instrument_zeiss_lsm510))));
+}
+resource wrn_align:denotes_087_unk_lsm510 : justification:Declaration {
+    core:short_name         = "denotes_087_unk_lsm510";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Carl Zeiss LSM510 laser-scanning confocal microscope.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_lsm510, wrn_ent:instrument_zeiss_lsm510));
+}
+resource wrn_align:denotes_087_unk_lsm510_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_087_unk_lsm510;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_087_unk_lsm510_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_087_unk_lsm510", align:DenotesEntity(doc:unk_lsm510, wrn_ent:instrument_zeiss_lsm510), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_lsm510, wrn_ent:instrument_zeiss_lsm510))));
+}
+resource wrn_align:denotes_088_ni_perkinelmer : justification:Declaration {
+    core:short_name         = "denotes_088_ni_perkinelmer";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "PerkinElmer EnVision multi-label plate reader.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:ni_perkinelmer, wrn_ent:instrument_perkinelmer_envision));
+}
+resource wrn_align:denotes_088_ni_perkinelmer_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_088_ni_perkinelmer;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_088_ni_perkinelmer_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_088_ni_perkinelmer", align:DenotesEntity(doc:ni_perkinelmer, wrn_ent:instrument_perkinelmer_envision), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:ni_perkinelmer, wrn_ent:instrument_perkinelmer_envision))));
+}
+resource wrn_align:denotes_089_unk_nextseq : justification:Declaration {
+    core:short_name         = "denotes_089_unk_nextseq";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Illumina NextSeq 500 sequencing instrument.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_nextseq, wrn_ent:instrument_illumina_nextseq500));
+}
+resource wrn_align:denotes_089_unk_nextseq_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_089_unk_nextseq;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_089_unk_nextseq_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_089_unk_nextseq", align:DenotesEntity(doc:unk_nextseq, wrn_ent:instrument_illumina_nextseq500), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_nextseq, wrn_ent:instrument_illumina_nextseq500))));
+}
+resource wrn_align:denotes_090_unk_nikon : justification:Declaration {
+    core:short_name         = "denotes_090_unk_nikon";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "Nikon Eclipse fluorescence microscope.";
+    eigentt:proposition     = type_expr(align:DenotesEntity(doc:unk_nikon, wrn_ent:instrument_nikon_eclipse));
+}
+resource wrn_align:denotes_090_unk_nikon_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:denotes_090_unk_nikon;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:denotes_090_unk_nikon_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:denotes_090_unk_nikon", align:DenotesEntity(doc:unk_nikon, wrn_ent:instrument_nikon_eclipse), ())),
+              type_expr(justification:Grounds(align:DenotesEntity(doc:unk_nikon, wrn_ent:instrument_nikon_eclipse))));
+}
+
+// ── JATS `wdoc:work_R*` <-> `02-literature.esl` `lit:*` cross-walk (18 works) ─────────
+
+resource wrn_align:same_work_R1 : justification:Declaration {
+    core:short_name         = "same_work_R1";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [1] (wdoc:work_R1) and lit:chan_giaccia_2011 share PMID 21532565 / DOI 10.1038/nrd3374.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R1, lit:chan_giaccia_2011));
+}
+resource wrn_align:same_work_R1_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R1;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R1_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R1", wrn_align:SamePublishedWork(wdoc:work_R1, lit:chan_giaccia_2011), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R1, lit:chan_giaccia_2011))));
+}
+resource wrn_align:same_work_R14 : justification:Declaration {
+    core:short_name         = "same_work_R14";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [14] (wdoc:work_R14) and lit:swanson_2004 share PMID 15084309 / DOI 10.1016/j.dnarep.2004.01.002.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R14, lit:swanson_2004));
+}
+resource wrn_align:same_work_R14_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R14;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R14_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R14", wrn_align:SamePublishedWork(wdoc:work_R14, lit:swanson_2004), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R14, lit:swanson_2004))));
+}
+resource wrn_align:same_work_R16 : justification:Declaration {
+    core:short_name         = "same_work_R16";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [16] (wdoc:work_R16) and lit:buehler_2012 share PMID 23251657 / DOI 10.1371/journal.pone.0051942.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R16, lit:buehler_2012));
+}
+resource wrn_align:same_work_R16_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R16;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R16_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R16", wrn_align:SamePublishedWork(wdoc:work_R16, lit:buehler_2012), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R16, lit:buehler_2012))));
+}
+resource wrn_align:same_work_R17 : justification:Declaration {
+    core:short_name         = "same_work_R17";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [17] (wdoc:work_R17) and lit:loughery_2014 share PMID 24928858 / DOI 10.1093/nar/gku501.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R17, lit:loughery_2014));
+}
+resource wrn_align:same_work_R17_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R17;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R17_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R17", wrn_align:SamePublishedWork(wdoc:work_R17, lit:loughery_2014), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R17, lit:loughery_2014))));
+}
+resource wrn_align:same_work_R20 : justification:Declaration {
+    core:short_name         = "same_work_R20";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [20] (wdoc:work_R20) and lit:bendtsen_2014 share PMID 25119658 / DOI 10.1007/s00249-014-0981-x.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R20, lit:bendtsen_2014));
+}
+resource wrn_align:same_work_R20_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R20;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R20_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R20", wrn_align:SamePublishedWork(wdoc:work_R20, lit:bendtsen_2014), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R20, lit:bendtsen_2014))));
+}
+resource wrn_align:same_work_R10 : justification:Declaration {
+    core:short_name         = "same_work_R10";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [10] (wdoc:work_R10) and lit:meyers_2017 share PMID 29083409 / DOI 10.1038/ng.3984.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R10, lit:meyers_2017));
+}
+resource wrn_align:same_work_R10_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R10;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R10_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R10", wrn_align:SamePublishedWork(wdoc:work_R10, lit:meyers_2017), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R10, lit:meyers_2017))));
+}
+resource wrn_align:same_work_R11 : justification:Declaration {
+    core:short_name         = "same_work_R11";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [11] (wdoc:work_R11) and lit:mcdonald_2017 share PMID 28753431 / DOI 10.1016/j.cell.2017.07.005.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R11, lit:mcdonald_2017));
+}
+resource wrn_align:same_work_R11_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R11;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R11_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R11", wrn_align:SamePublishedWork(wdoc:work_R11, lit:mcdonald_2017), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R11, lit:mcdonald_2017))));
+}
+resource wrn_align:same_work_R36 : justification:Declaration {
+    core:short_name         = "same_work_R36";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [36] (wdoc:work_R36) and lit:ritchie_2015 share PMID 25605792 / DOI 10.1093/nar/gkv007.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R36, lit:ritchie_2015));
+}
+resource wrn_align:same_work_R36_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R36;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R36_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R36", wrn_align:SamePublishedWork(wdoc:work_R36, lit:ritchie_2015), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R36, lit:ritchie_2015))));
+}
+resource wrn_align:same_work_R40 : justification:Declaration {
+    core:short_name         = "same_work_R40";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [40] (wdoc:work_R40) and lit:law_2014 share PMID 24485249 / DOI 10.1186/gb-2014-15-2-r29.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R40, lit:law_2014));
+}
+resource wrn_align:same_work_R40_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R40;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R40_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R40", wrn_align:SamePublishedWork(wdoc:work_R40, lit:law_2014), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R40, lit:law_2014))));
+}
+resource wrn_align:same_work_R43 : justification:Declaration {
+    core:short_name         = "same_work_R43";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [43] (wdoc:work_R43) and lit:liberzon_2015 share PMID 26771021 / DOI 10.1016/j.cels.2015.12.004.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R43, lit:liberzon_2015));
+}
+resource wrn_align:same_work_R43_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R43;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R43_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R43", wrn_align:SamePublishedWork(wdoc:work_R43, lit:liberzon_2015), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R43, lit:liberzon_2015))));
+}
+resource wrn_align:same_work_R22 : justification:Declaration {
+    core:short_name         = "same_work_R22";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [22] (wdoc:work_R22) and lit:haugen_2008 share PMID 18922920 / DOI 10.1158/0008-5472.CAN-08-0002.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R22, lit:haugen_2008));
+}
+resource wrn_align:same_work_R22_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R22;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R22_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R22", wrn_align:SamePublishedWork(wdoc:work_R22, lit:haugen_2008), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R22, lit:haugen_2008))));
+}
+resource wrn_align:same_work_R4 : justification:Declaration {
+    core:short_name         = "same_work_R4";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [4] (wdoc:work_R4) and lit:kim_2013 share PMID 24209623 / DOI 10.1016/j.cell.2013.10.015.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R4, lit:kim_2013));
+}
+resource wrn_align:same_work_R4_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R4;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R4_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R4", wrn_align:SamePublishedWork(wdoc:work_R4, lit:kim_2013), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R4, lit:kim_2013))));
+}
+resource wrn_align:same_work_R8 : justification:Declaration {
+    core:short_name         = "same_work_R8";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [8] (wdoc:work_R8) and lit:le_2017 share PMID 28596308 / DOI 10.1126/science.aan6733.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R8, lit:le_2017));
+}
+resource wrn_align:same_work_R8_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R8;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R8_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R8", wrn_align:SamePublishedWork(wdoc:work_R8, lit:le_2017), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R8, lit:le_2017))));
+}
+resource wrn_align:same_work_R12 : justification:Declaration {
+    core:short_name         = "same_work_R12";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [12] (wdoc:work_R12) and lit:barretina_2012 share PMID 22460905 / DOI 10.1038/nature11003.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R12, lit:barretina_2012));
+}
+resource wrn_align:same_work_R12_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R12;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R12_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R12", wrn_align:SamePublishedWork(wdoc:work_R12, lit:barretina_2012), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R12, lit:barretina_2012))));
+}
+resource wrn_align:same_work_R13 : justification:Declaration {
+    core:short_name         = "same_work_R13";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [13] (wdoc:work_R13) and lit:iorio_2016 share PMID 27397505 / DOI 10.1016/j.cell.2016.06.017.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R13, lit:iorio_2016));
+}
+resource wrn_align:same_work_R13_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R13;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R13_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R13", wrn_align:SamePublishedWork(wdoc:work_R13, lit:iorio_2016), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R13, lit:iorio_2016))));
+}
+resource wrn_align:same_work_R15 : justification:Declaration {
+    core:short_name         = "same_work_R15";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [15] (wdoc:work_R15) and lit:rossi_2010 share PMID 20075015 / DOI 10.1016/j.dnarep.2009.12.011.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R15, lit:rossi_2010));
+}
+resource wrn_align:same_work_R15_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R15;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R15_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R15", wrn_align:SamePublishedWork(wdoc:work_R15, lit:rossi_2010), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R15, lit:rossi_2010))));
+}
+resource wrn_align:same_work_R19 : justification:Declaration {
+    core:short_name         = "same_work_R19";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [19] (wdoc:work_R19) and lit:nowsheen_2012 share PMID 23070009 / DOI .";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R19, lit:nowsheen_2012));
+}
+resource wrn_align:same_work_R19_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R19;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R19_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R19", wrn_align:SamePublishedWork(wdoc:work_R19, lit:nowsheen_2012), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R19, lit:nowsheen_2012))));
+}
+resource wrn_align:same_work_R34 : justification:Declaration {
+    core:short_name         = "same_work_R34";
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:rationale          = "JATS ref [34] (wdoc:work_R34) and lit:ccle_gdsc_2015 share PMID 26570998 / DOI 10.1038/nature15736.";
+    eigentt:proposition     = type_expr(wrn_align:SamePublishedWork(wdoc:work_R34, lit:ccle_gdsc_2015));
+}
+resource wrn_align:same_work_R34_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_align:same_work_R34;
+    prov:was_attributed_to  = wdoc:encoding_agent;
+    prov:had_primary_source = wrn_align:warrant_entity_alignment;
+    prov:timestamp          = "2026-11-30T18:00:00Z";
+}
+resource wrn_align:same_work_R34_concl : justification:Conclusion {
+    justification:grounds_judgement =
+        holds(eigentt:logic_kernel,
+              type_expr(declared("urn:eigenius:pub:wrn-align:same_work_R34", wrn_align:SamePublishedWork(wdoc:work_R34, lit:ccle_gdsc_2015), ())),
+              type_expr(justification:Grounds(wrn_align:SamePublishedWork(wdoc:work_R34, lit:ccle_gdsc_2015))));
+}
+
+// ── Additional CiTO `reference:Citation`s completing all 49 JATS references ───────────
+
+resource wrn_align:cite_R2 : reference:Citation {
+    core:short_name           = "cite_R2";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R2;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "2";
+    prov:rationale            = "DNA repair pathway defects create synthetic-lethal dependencies in cancer.";
+}
+resource wrn_align:cite_R3 : reference:Citation {
+    core:short_name           = "cite_R3";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R3;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "3";
+    prov:rationale            = "Clinical success of PARP1 inhibition in homologous-recombination-deficient cancers.";
+}
+resource wrn_align:cite_R5 : reference:Citation {
+    core:short_name           = "cite_R5";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R5;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "5";
+    prov:rationale            = "Microsatellite instability prevalence across colon, gastric, endometrial, and ovarian cancers.";
+}
+resource wrn_align:cite_R6 : reference:Citation {
+    core:short_name           = "cite_R6";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R6;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "6";
+    prov:rationale            = "Lynch syndrome germline MMR gene mutations causing hereditary MSI cancers.";
+}
+resource wrn_align:cite_R7 : reference:Citation {
+    core:short_name           = "cite_R7";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R7;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "7";
+    prov:rationale            = "Somatic MLH1 promoter hypermethylation as the predominant sporadic cause of MSI.";
+}
+resource wrn_align:cite_R9 : reference:Citation {
+    core:short_name           = "cite_R9";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R9;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "9";
+    prov:rationale            = "Incomplete response rates and immune-related toxicity limiting immune checkpoint blockade in MSI.";
+}
+resource wrn_align:cite_R18 : reference:Citation {
+    core:short_name           = "cite_R18";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R18;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "18";
+    prov:rationale            = "Biallelic germline WRN inactivation causing Werner syndrome and chromosomal instability.";
+}
+resource wrn_align:cite_R21 : reference:Citation {
+    core:short_name           = "cite_R21";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R21;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "21";
+    prov:rationale            = "Inactivating RPL22 mutations creating synthetic-lethal RPL22L1 paralog dependency in MSI.";
+}
+resource wrn_align:cite_R23 : reference:Citation {
+    core:short_name           = "cite_R23";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R23;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "23";
+    prov:rationale            = "Microcell-mediated chromosome 3 transfer restoring MLH1 mismatch repair in HCT116.";
+}
+resource wrn_align:cite_R24 : reference:Citation {
+    core:short_name           = "cite_R24";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R24;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "24";
+    prov:rationale            = "Secondary DNA structures and homeologous recombination loops formed at expanded repeats.";
+}
+resource wrn_align:cite_R25 : reference:Citation {
+    core:short_name           = "cite_R25";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R25;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "25";
+    prov:rationale            = "Mismatch repair recognition of insertion-deletion and homeologous displacement loops.";
+}
+resource wrn_align:cite_R26 : reference:Citation {
+    core:short_name           = "cite_R26";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R26;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "26";
+    prov:rationale            = "Yeast Sgs1 helicase requirement to resolve homeologous displacement loops in MMR-deficient cells.";
+}
+resource wrn_align:cite_R27 : reference:Citation {
+    core:short_name           = "cite_R27";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R27;
+    reference:citation_type   = reference:obtains_background_from;
+    reference:reference_label = "27";
+    prov:rationale            = "Prior nomination of WRN and RecQ DNA helicases as candidate cancer therapeutic targets.";
+}
+resource wrn_align:cite_R28 : reference:Citation {
+    core:short_name           = "cite_R28";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R28;
+    reference:citation_type   = reference:cites_as_evidence;
+    reference:reference_label = "28";
+    prov:rationale            = "Companion study (Behan et al. 2019) independently identifying WRN synthetic lethality in MSI.";
+}
+resource wrn_align:cite_R29 : reference:Citation {
+    core:short_name           = "cite_R29";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R29;
+    reference:citation_type   = reference:cites_as_source_document;
+    reference:reference_label = "29";
+    prov:rationale            = "DEMETER2 RNAi gene-dependency dataset and methodology.";
+}
+resource wrn_align:cite_R30 : reference:Citation {
+    core:short_name           = "cite_R30";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R30;
+    reference:citation_type   = reference:cites_as_source_document;
+    reference:reference_label = "30";
+    prov:rationale            = "DepMap/CCLE Phase II multi-omics expansion dataset ( expression, CN, mutation, MSI calls ).";
+}
+resource wrn_align:cite_R31 : reference:Citation {
+    core:short_name           = "cite_R31";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R31;
+    reference:citation_type   = reference:cites_as_source_document;
+    reference:reference_label = "31";
+    prov:rationale            = "Nutlin-3 pharmacogenomic sensitivity dataset used for functional TP53 status annotation.";
+}
+resource wrn_align:cite_R32 : reference:Citation {
+    core:short_name           = "cite_R32";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R32;
+    reference:citation_type   = reference:cites_as_source_document;
+    reference:reference_label = "32";
+    prov:rationale            = "Nutlin-3 screening compendium used for functional TP53 classification across 966 lines.";
+}
+resource wrn_align:cite_R33 : reference:Citation {
+    core:short_name           = "cite_R33";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R33;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "33";
+    prov:rationale            = "Transcriptional p53 target expression signature for functional TP53 status calling.";
+}
+resource wrn_align:cite_R35 : reference:Citation {
+    core:short_name           = "cite_R35";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R35;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "35";
+    prov:rationale            = "MSIsensor next-generation sequencing microsatellite instability detection framework.";
+}
+resource wrn_align:cite_R37 : reference:Citation {
+    core:short_name           = "cite_R37";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R37;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "37";
+    prov:rationale            = "Benjamini-Hochberg false discovery rate procedure.";
+}
+resource wrn_align:cite_R38 : reference:Citation {
+    core:short_name           = "cite_R38";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R38;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "38";
+    prov:rationale            = "Broad Institute lentiviral Cas9 / sgRNA screening library protocols.";
+}
+resource wrn_align:cite_R39 : reference:Citation {
+    core:short_name           = "cite_R39";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R39;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "39";
+    prov:rationale            = "edgeR TMM library-size normalization for RNA-seq count matrices.";
+}
+resource wrn_align:cite_R41 : reference:Citation {
+    core:short_name           = "cite_R41";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R41;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "41";
+    prov:rationale            = "Gene Set Enrichment Analysis (GSEA) statistical framework.";
+}
+resource wrn_align:cite_R42 : reference:Citation {
+    core:short_name           = "cite_R42";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R42;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "42";
+    prov:rationale            = "fgsea fast preranked Gene Set Enrichment Analysis algorithm.";
+}
+resource wrn_align:cite_R44 : reference:Citation {
+    core:short_name           = "cite_R44";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R44;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "44";
+    prov:rationale            = "Patient-derived colorectal cancer 3D Matrigel organoid culture protocol.";
+}
+resource wrn_align:cite_R45 : reference:Citation {
+    core:short_name           = "cite_R45";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R45;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "45";
+    prov:rationale            = "Optimized human sgRNA on-target activity design rules (Broad sgRNA Designer).";
+}
+resource wrn_align:cite_R46 : reference:Citation {
+    core:short_name           = "cite_R46";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R46;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "46";
+    prov:rationale            = "Immunofluorescence fixation and nuclear focus staining protocol.";
+}
+resource wrn_align:cite_R47 : reference:Citation {
+    core:short_name           = "cite_R47";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R47;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "47";
+    prov:rationale            = "lsmeans R package for linear-model least-squares mean contrast estimation.";
+}
+resource wrn_align:cite_R48 : reference:Citation {
+    core:short_name           = "cite_R48";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R48;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "48";
+    prov:rationale            = "Double immunofluorescence protocol for WRN and nucleolar fibrillarin.";
+}
+resource wrn_align:cite_R49 : reference:Citation {
+    core:short_name           = "cite_R49";
+    prov:was_attributed_to    = wdoc:authors;
+    reference:cites           = wdoc:work_R49;
+    reference:citation_type   = reference:uses_method_in;
+    reference:reference_label = "49";
+    prov:rationale            = "Fluorescence-based multiplexed host-cell reactivation (FM-HCR) mismatch-repair assay.";
+}
