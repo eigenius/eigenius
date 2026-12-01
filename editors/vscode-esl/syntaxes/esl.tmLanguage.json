@@ -1,0 +1,153 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Eigenius ESL",
+  "scopeName": "source.esl",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#declarations" },
+    { "include": "#type-annotation" },
+    { "include": "#type-items" },
+    { "include": "#qualified-name" },
+    { "include": "#keywords" },
+    { "include": "#literals" },
+    { "include": "#attributes" },
+    { "include": "#identifier" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.esl", "begin": "//", "end": "$" },
+        { "name": "comment.block.esl", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.esl",
+          "begin": "(?<![A-Za-z0-9_])([ru])?(\")",
+          "beginCaptures": {
+            "1": { "name": "storage.type.literal.esl" },
+            "2": { "name": "punctuation.definition.string.begin.esl" }
+          },
+          "end": "\"",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.esl" } },
+          "patterns": [
+            { "name": "constant.character.escape.esl", "match": "\\\\[\"\\\\nrt]" },
+            { "name": "invalid.illegal.escape.esl", "match": "\\\\." }
+          ]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "begin": "\\b(namespace)\\b",
+          "beginCaptures": { "1": { "name": "keyword.declaration.esl" } },
+          "end": "([A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+')|(?=[=;{}])",
+          "endCaptures": { "1": { "name": "entity.name.namespace.esl" } },
+          "patterns": [{ "include": "#comments" }]
+        },
+        {
+          "begin": "\\b(class|data)\\b",
+          "beginCaptures": { "1": { "name": "keyword.declaration.esl" } },
+          "end": "((?:[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+')(?::(?:'[A-Za-z0-9_-]+'|[A-Za-z_][A-Za-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_]*)*))?)|(?=[=;{}])",
+          "endCaptures": {
+            "1": { "name": "entity.name.type.esl", "patterns": [{ "include": "#qualified-name" }] }
+          },
+          "patterns": [{ "include": "#comments" }]
+        },
+        {
+          "begin": "\\b(program|def|macro|merge_comorphism)\\b",
+          "beginCaptures": { "1": { "name": "keyword.declaration.esl" } },
+          "end": "((?:[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+')(?::(?:'[A-Za-z0-9_-]+'|[A-Za-z_][A-Za-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_]*)*))?)|(?=[=;{}])",
+          "endCaptures": {
+            "1": { "name": "entity.name.function.esl", "patterns": [{ "include": "#qualified-name" }] }
+          },
+          "patterns": [{ "include": "#comments" }]
+        },
+        {
+          "begin": "\\b(property|resource|axiom|text_index|vector_index)\\b",
+          "beginCaptures": { "1": { "name": "keyword.declaration.esl" } },
+          "end": "((?:[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+')(?::(?:'[A-Za-z0-9_-]+'|[A-Za-z_][A-Za-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_]*)*))?)|(?=[=;{}])",
+          "endCaptures": {
+            "1": { "name": "entity.name.constant.esl", "patterns": [{ "include": "#qualified-name" }] }
+          },
+          "patterns": [{ "include": "#comments" }]
+        }
+      ]
+    },
+    "qualified-name": {
+      "match": "([A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+')(:)('[A-Za-z0-9_-]+'|[A-Za-z_][A-Za-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_]*)*)",
+      "captures": {
+        "1": { "name": "entity.name.namespace.esl" },
+        "2": { "name": "punctuation.separator.namespace.esl" }
+      }
+    },
+    "type-annotation": {
+      "begin": ":(?![A-Za-z_'])",
+      "beginCaptures": { "0": { "name": "punctuation.separator.type.esl" } },
+      "end": "(?==>|[=;{},)]|\\b(?:namespace|universe|class|property|resource|program|data|axiom|def|macro|merge_comorphism|text_index|vector_index)\\b)",
+      "patterns": [{ "include": "#type-content" }]
+    },
+    "type-items": {
+      "begin": "\\b(class_types|domain|expected_type|element_type)\\b",
+      "beginCaptures": { "1": { "name": "keyword.other.schema.esl" } },
+      "end": "(?=[;}])",
+      "patterns": [{ "include": "#type-content" }]
+    },
+    "type-content": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#strings" },
+        {
+          "begin": "\\(", "end": "\\)",
+          "beginCaptures": { "0": { "name": "punctuation.section.group.begin.esl" } },
+          "endCaptures": { "0": { "name": "punctuation.section.group.end.esl" } },
+          "patterns": [{ "include": "#type-content" }]
+        },
+        {
+          "match": "((?:[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+'):(?:'[A-Za-z0-9_-]+'|[A-Za-z_][A-Za-z0-9_]*(?::[A-Za-z_][A-Za-z0-9_]*)*))",
+          "captures": {
+            "1": { "name": "entity.name.type.esl", "patterns": [{ "include": "#qualified-name" }] }
+          }
+        },
+        { "include": "#keywords" },
+        { "include": "#literals" },
+        { "name": "entity.name.type.esl", "match": "[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+'" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        { "name": "storage.type.esl", "match": "\\b(Prop|Set|Type|Sort)\\b" },
+        { "name": "keyword.declaration.esl", "match": "\\buniverse\\b" },
+        { "name": "keyword.control.esl", "match": "\\b(let|alias|in|case|match|returning|Construct|map|reduce|lambda|pi|forall|exists|fun|for)\\b|[\\\\λ]" },
+        { "name": "support.function.builtin.esl", "match": "\\b(type_expr|formula|json)(?=\\s*\\()" }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        { "name": "keyword.other.schema.esl", "match": "\\b(description|min_value|max_value|min_length|max_length|pattern|format|transformation)(?=\\s*=)|\\b(requires|recommends|allows_only|is_a_type)\\b|\\b(desc|note)(?=\\s*:)" },
+        { "name": "variable.other.property.esl", "match": "[A-Za-z_][A-Za-z0-9_]*(?=\\s*=(?!>))" }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        { "name": "constant.language.boolean.esl", "match": "\\b(true|false)\\b" },
+        { "name": "constant.numeric.esl", "match": "\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?r?\\b" }
+      ]
+    },
+    "identifier": { "match": "[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_-]+'" },
+    "punctuation": {
+      "patterns": [
+        { "name": "keyword.operator.esl", "match": "->|=>|[=+*/^<\\-]" },
+        { "name": "punctuation.section.block.esl", "match": "[{}]" },
+        { "name": "punctuation.section.group.esl", "match": "[()]" },
+        { "name": "punctuation.section.array.esl", "match": "[\\[\\]]" },
+        { "name": "punctuation.separator.esl", "match": "[;,:.]" }
+      ]
+    }
+  }
+}

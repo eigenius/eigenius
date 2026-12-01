@@ -1,0 +1,82 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "EigenQL",
+  "scopeName": "source.eigenql",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    {
+      "name": "variable.other.query.eigenql",
+      "match": "\\?[A-Za-z0-9_]+"
+    },
+    {
+      "begin": "(?<![A-Za-z0-9_-])(DEFINE)(?![A-Za-z0-9_-])",
+      "beginCaptures": { "1": { "name": "keyword.declaration.eigenql" } },
+      "end": "([A-Za-z_][A-Za-z0-9_-]*)|(?=[(){}])",
+      "endCaptures": { "1": { "name": "entity.name.function.eigenql" } },
+      "patterns": [{ "include": "#comments" }]
+    },
+    {
+      "name": "keyword.control.eigenql",
+      "match": "(?<![A-Za-z0-9_-])(?:MATCH|WHERE|RETURN|USING|AS|FROM|GROUP|BY|ORDER|ASC|DESC|DISTINCT|LIMIT|OFFSET|FIBER|INSTITUTION|NAMESPACE|INTO|TOP)(?![A-Za-z0-9_-])"
+    },
+    {
+      "name": "keyword.operator.word.eigenql",
+      "match": "(?<![A-Za-z0-9_-])(?:AND|OR|NOT|IN|LIKE|EXISTS|HOLDS|FAILS|UNDECIDABLE)(?![A-Za-z0-9_-])"
+    },
+    {
+      "name": "support.function.builtin.eigenql",
+      "match": "(?<![A-Za-z0-9_-])(?:DATE|TIMESTAMP|REGEX|LENGTH|CONTAINS|CONCAT|COUNT|SUM|AVG|MIN|MAX)(?![A-Za-z0-9_-])"
+    },
+    {
+      "name": "constant.language.boolean.eigenql",
+      "match": "(?<![A-Za-z0-9_-])(?:true|false)(?![A-Za-z0-9_-])"
+    },
+    {
+      "name": "constant.numeric.eigenql",
+      "match": "\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b"
+    },
+    {
+      "match": "([A-Za-z_][A-Za-z0-9_-]*)(\\s*)(:)(\\s*)([A-Za-z_][A-Za-z0-9_-]*)(?=\\s*\\()",
+      "captures": {
+        "1": { "name": "entity.name.namespace.eigenql" },
+        "3": { "name": "punctuation.separator.namespace.eigenql" },
+        "5": { "name": "entity.name.function.eigenql" }
+      }
+    },
+    {
+      "name": "variable.other.property.eigenql",
+      "match": "[A-Za-z_][A-Za-z0-9_-]*(?=\\s*:)"
+    },
+    {
+      "name": "entity.name.type.eigenql",
+      "match": "[A-Za-z_][A-Za-z0-9_-]*(?=\\s*\\(\\s*\\?[A-Za-z0-9_]+\\s*\\)\\s*\\{)"
+    },
+    { "match": "[A-Za-z_][A-Za-z0-9_-]*" },
+    { "name": "keyword.operator.eigenql", "match": "\\*\\*|<=|>=|<>|\\|\\||[=<>+*/%~\\-]" },
+    { "name": "punctuation.definition.rest.eigenql", "match": "\\.\\.\\." },
+    { "name": "punctuation.section.block.eigenql", "match": "[{}]" },
+    { "name": "punctuation.section.group.eigenql", "match": "[()]" },
+    { "name": "punctuation.section.array.eigenql", "match": "[\\[\\]]" },
+    { "name": "punctuation.separator.eigenql", "match": "[:,.]" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.eigenql", "begin": "//", "end": "$" },
+        { "name": "comment.block.eigenql", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.eigenql",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.eigenql" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.eigenql" } },
+      "patterns": [
+        { "name": "constant.character.escape.eigenql", "match": "\\\\(?:[\"\\\\nrt]|u[0-9A-Fa-f]{4})" },
+        { "name": "invalid.illegal.escape.eigenql", "match": "\\\\." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "eigenius-esl",
+  "displayName": "Eigenius Languages",
+  "description": "Syntax highlighting for ESL and EigenQL.",
+  "version": "0.1.0",
+  "publisher": "eigenius",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages"],
+  "scripts": { "test": "node --test test/grammar.test.cjs" },
+  "contributes": {
+    "languages": [{
+      "id": "esl",
+      "aliases": ["Eigenius ESL", "ESL"],
+      "extensions": [".esl"],
+      "configuration": "./esl-language-configuration.json"
+    }, {
+      "id": "eigenql",
+      "aliases": ["EigenQL", "Eigenius Query Language"],
+      "extensions": [".eigenql", ".eql"],
+      "configuration": "./eigenql-language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "esl",
+      "scopeName": "source.esl",
+      "path": "./syntaxes/esl.tmLanguage.json"
+    }, {
+      "language": "eigenql",
+      "scopeName": "source.eigenql",
+      "path": "./syntaxes/eigenql.tmLanguage.json"
+    }]
+  }
+}
