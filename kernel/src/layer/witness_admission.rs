@@ -788,13 +788,7 @@ pub fn synthesize_chain_witness(
     proposition: &crate::nbe::term::Exp,
 ) -> Result<crate::nbe::val::Val, String> {
     let codec = CodecNames::from_layer(layer).with_typing_layer(Arc::new(layer.clone()));
-    let key = WitnessKey::from_exp(
-        category,
-        iri.clone(),
-        proposition,
-        &codec,
-    )
-    .map_err(|e| {
+    let key = WitnessKey::from_exp(category, iri.clone(), proposition, &codec).map_err(|e| {
         format!(
             "synthesize_chain_witness: failed to encode proposition for {} witness on {}: {e}",
             category.label(),
@@ -1990,6 +1984,9 @@ mod tests {
         }
         let layer = Arc::new(b.build(LayerStorage::in_memory()));
         let errs = crate::validation::Validator::new(layer).validate();
-        assert!(errs.is_empty(), "expected 0 validation errors, got: {errs:?}");
+        assert!(
+            errs.is_empty(),
+            "expected 0 validation errors, got: {errs:?}"
+        );
     }
 }
