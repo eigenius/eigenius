@@ -315,8 +315,7 @@ impl<'a> InProcessPipeline<'a> {
                 // so the persister's CAS (expected_old = parent) creates-or-replaces it
                 // deterministically whatever a previous run left behind.
                 let branch = format!("doc-{doc_id}");
-                let layer =
-                    Arc::new(builder.build(LayerStorage::with_persistent(Arc::clone(backend))));
+                let layer = Arc::new(builder.build(self.base.storage().clone()));
                 let _ = backend.delete_branch(&branch);
                 backend
                     .put_branch(&branch, self.base.id())

@@ -552,9 +552,7 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
             b.add_resource(r)
                 .map_err(|e| format!("{}: {e:?}", path.display()))?;
         }
-        let layer = std::sync::Arc::new(b.build(
-            eigenius_kernel::layer::LayerStorage::with_persistent(std::sync::Arc::clone(&backend)),
-        ));
+        let layer = std::sync::Arc::new(b.build(head.storage().clone()));
         use eigenius_kernel::commit::LayerPersister;
         let info =
             eigenius_kernel::commit::BackendPersister::new(Some(std::sync::Arc::clone(&backend)))
@@ -694,7 +692,6 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
         ),
         None => None,
     };
-    let verify_backend = std::sync::Arc::clone(&backend);
     let mut pipeline = InProcessPipeline::new(head, &lem, &NoAbbreviationProposer, &proposer)
         .with_parser_setup(&setup)
         .with_storage(backend, &doc_id)
@@ -874,9 +871,7 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
             b.add_resource(r)
                 .map_err(|e| format!("verify-load: LayerBuilder::add_resource failed: {e:?}"))?;
         }
-        let verify_layer = std::sync::Arc::new(b.build(
-            eigenius_kernel::layer::LayerStorage::with_persistent(verify_backend),
-        ));
+        let verify_layer = std::sync::Arc::new(b.build(print_chain.storage().clone()));
         let errors =
             eigenius_kernel::validation::Validator::new(std::sync::Arc::clone(&verify_layer))
                 .validate();

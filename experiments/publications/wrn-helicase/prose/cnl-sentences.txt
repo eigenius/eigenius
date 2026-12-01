@@ -1,0 +1,740 @@
+Synthetic lethality is an interaction between two genetic events.
+The co-occurrence of the two genetic events leads to cell death.
+Each genetic event alone does not lead to cell death.
+Scientists can exploit synthetic lethality for cancer therapeutics.
+DNA repair processes are attractive synthetic-lethal targets.
+Many cancers exhibit an impairment of a DNA repair pathway.
+Pathway impairment can lead to dependence on specific repair proteins.
+PARP1 inhibitors are successful in cancers with deficiencies in homologous recombination.
+The success of PARP1 inhibitors highlights the potential of synthetic-lethal therapy.
+We hypothesized that other DNA repair defects would give rise to synthetic-lethal relationships.
+We queried dependencies in cancers with MSI.
+MSI results from deficient DNA mismatch repair.
+We analyzed data from large-scale CRISPR knockout screens and RNAi silencing screens.
+We found that the RecQ DNA helicase WRN was selectively essential in MSI models in vitro and in vivo.
+WRN was dispensable in models of microsatellite-stable cancers.
+Depletion of WRN induced double-stranded DNA breaks selectively in MSI models.
+Depletion of WRN promoted apoptosis and cell cycle arrest selectively in MSI models.
+MSI cancer models required the helicase activity of WRN.
+MSI cancer models did not require the exonuclease activity of WRN.
+The screening findings show that WRN is a synthetic-lethal vulnerability for MSI cancers.
+The screening findings show that WRN is a promising drug target for MSI cancers.
+Defects in DNA mismatch repair promote a hypermutable state.
+The hypermutable state has frequent insertion or deletion mutations in nucleotide repeat regions.
+Nucleotide repeat regions are microsatellites.
+The hypermutable state also has single-nucleotide variant mutations.
+MSI contributes to several cancers.
+MSI occurs in 15% of colon, 22% of gastric, 20-30% of endometrial and 12% of ovarian cancers.
+MSI can arise from Lynch syndrome.
+Germline mutations in the MMR genes MSH2, MSH6, PMS2 or MLH1 cause Lynch syndrome.
+More commonly, MSI cancers arise from somatic MMR inactivation.
+Somatic MMR inactivation typically arises from hypermethylation of the MLH1 promoter.
+Although MSI is associated with notable responses to immune checkpoint blockade, 45-60% of MSI cancers do not respond to immune checkpoint blockade.
+The use of immune checkpoint blockade can be limited by toxicity.
+Hence, MSI tumors need novel therapies.
+We hypothesized that MSI and MMR deficiency may create vulnerabilities.
+We analyzed two independent large-scale cancer dependency datasets for genes that are selectively essential in MSI cancer cells.
+The two dependency datasets are project Achilles and project DRIVE.
+Project Achilles screened 517 cell lines with a genome-scale CRISPR library.
+Project DRIVE analyzed 398 cell lines with an RNA interference library.
+The screening libraries define genes that were essential for proliferation and survival.
+Each screening library evaluated individual cancer cell lines.
+We ascertained MSI status with next-generation sequencing.
+The sequencing quantified deletions and the fraction of deletions within microsatellite regions.
+We identified three groups of cell lines.
+The three groups are MSI lines, microsatellite-stable lines and indeterminate lines.
+The NGS classifications were highly concordant with PCR-based MSI phenotyping and with predicted MMR deficiency.
+The screening datasets represented 51 unique MSI cell lines and 541 unique MSS cell lines.
+Cell lines marked indeterminate were excluded from the totals.
+WRN encodes a RecQ DNA helicase.
+Project Achilles independently identified WRN as the top preferential dependency in MSI cell lines.
+Project DRIVE independently identified WRN as the top preferential dependency in MSI cell lines.
+The WRN dependency findings remained true with PCR-based MSI classifications.
+In contrast, the four other RecQ DNA helicases were not preferentially essential in MSI cell lines.
+We evaluated MSI as a biomarker for WRN dependency.
+The MSI relationship compared favorably to other strong biomarkers for vulnerabilities.
+Activating KRAS mutations predict KRAS dependency.
+Activating BRAF mutations predict BRAF dependency.
+Genome-scale functional genomic screening identifies genes that are synthetic-lethal with MSI.
+Figure 1a shows a schematic of the dependency analyses.
+Cell lines were grouped by genomic feature.
+Dependency scores were analyzed to identify feature-specific genetic dependencies.
+Panel b plots cell lines by deletion count and by the fraction of deletions in microsatellite regions.
+Panel b indicates MSI classifications from next-generation sequencing and multiplex PCR.
+Panel c plots false-discovery-rate Q values against mean dependency differences between MSI and MSS cell lines in project Achilles.
+Panel c also plots false-discovery-rate Q values against mean dependency differences in project DRIVE.
+Functional genomic screening identifies WRN as a selective dependency in MSI cells.
+Extended Data Figure 1a plots screened cell lines by deletion count and by the fraction of deletions in microsatellite regions.
+Color indicates loss of MMR genes in Extended Data Figure 1a.
+Panel b plots false-discovery-rate Q values against mean dependency differences for PCR-classified cell lines in project Achilles.
+Panel b also plots false-discovery-rate Q values for PCR-classified cell lines in project DRIVE.
+Panel c plots dependency scores of each RecQ helicase in MSI and MSS cell lines from project Achilles.
+Panel c also plots RecQ helicase dependency scores from project DRIVE.
+Wilcoxon rank-sum tests evaluated dependency differences for WRN, RECQL and BLM.
+Wilcoxon rank-sum tests also evaluated dependency differences for RECQL5 and RECQL4.
+The lower hinge represents the 25th percentile.
+The upper hinge represents the 75th percentile.
+Whiskers extend from each hinge to extreme values within 1.5 interquartile ranges.
+Panel d shows sensitivity and positive predictive value for each biomarker relationship.
+Panel e shows dependency score distributions for canonical biomarker relationships.
+Colored regions represent density estimates.
+A dashed horizontal line indicates the dependency threshold for cell lines.
+Panel e compares hotspot mutants in KRAS, BRAF and PIK3CA against other cell lines.
+MSI is most commonly observed in colorectal, endometrial, gastric and ovarian cancers.
+MSI cell lines from the four predominant lineages showed greater dependence on WRN than MSS counterparts.
+We also identified 14 MSI cell lines from rare lineages.
+The 14 rare-lineage MSI cell lines included 6 leukemia models, 2 prostate models and single models of other lineages.
+However, the rare-lineage MSI cell lines were distinct.
+The rare-lineage MSI cell lines contained a median 0.56-fold fewer deletion mutations in microsatellite regions compared to typical lineages.
+The rare-lineage MSI cell lines were less dependent on WRN than typical-lineage MSI models.
+The rare-lineage MSI cell lines possessed events that are predictive of MMR deficiency.
+The specificity of MSI as a biomarker for WRN dependency improved within MSI-predominant lineages.
+The lineage observations suggest that WRN dependency is not simply a result of MMR deficiency.
+WRN dependency may require specific lineages or a stronger mutation phenotype.
+WRN dependency correlated with the number of microsatellite deletions across MSI cell lines.
+WRN dependency correlated with the number of microsatellite deletions in MSI cell lines from MSI-predominant lineages.
+MSI cells from MSI-predominant lineages possess greater mutational burden and greater WRN dependency.
+Extended Data Figure 2a plots WRN dependency scores across lineages subclassified by MSI status and MSS status.
+The lower hinge represents the 25th percentile.
+The upper hinge represents the 75th percentile.
+Whiskers extend from each hinge to extreme values within 1.5 interquartile ranges.
+Panel b shows microsatellite deletion counts in MSS cell lines, infrequent-lineage MSI cell lines and predominant-lineage MSI cell lines.
+A Wilcoxon test compared microsatellite deletion counts between lineage groups.
+The lower hinge represents the 25th percentile.
+The upper hinge represents the 75th percentile.
+Whiskers extend from each hinge to extreme values within 1.5 interquartile ranges.
+Panel c plots MSI cell lines by average WRN dependency score and microsatellite deletion count.
+Lineages are labeled by color in panel c.
+Panel d plots MSI cell lines from MSI-predominant lineages by average WRN dependency score and microsatellite deletion count.
+Lineages are labeled by color in panel d.
+We validated three sgRNAs targeting WRN by immunoblotting.
+Knockout of WRN was evaluated in five MSS and five MSI cell lines from MSI-predominant lineages with an eight-day viability assay.
+Effects of WRN knockout were comparable to pan-essential controls in MSI cell lines.
+WRN silencing in MSS models approximated negative controls targeting intergenic regions.
+Similarly, WRN depletion impaired the viability of MSI cells in a ten-day competitive growth assay.
+WRN depletion had negligible effects on the viability of MSS cells in the competitive growth assay.
+WRN silencing with shRNA impaired the viability of MSI cells.
+WRN silencing with shRNA did not impair the viability of MSS cells.
+The guide RNA sgWRN-EIJ targets an exon-intron junction of WRN.
+The guide RNA sgWRN-EIJ silenced endogenous WRN.
+The guide RNA sgWRN-EIJ did not silence exogenous WRN cDNA.
+The guide RNA sgWRN2 targets endogenous WRN and exogenous WRN cDNA.
+WRN cDNA rescued Cas9-expressing cell line KM12 from the guide RNA sgWRN-EIJ.
+WRN cDNA did not rescue Cas9-expressing cell line KM12 from the guide RNA sgWRN2.
+The rescue data argue that the viability loss in MSI cells is attributable to WRN inactivation.
+WRN depletion preferentially impairs the viability of MSI cells.
+Extended Data Figure 3a shows an immunoblot.
+Extended Data Figure 3a measures WRN levels and GAPDH levels 4 days after sgRNA transduction.
+Panel b shows relative viability after sgRNA transduction in a competitive growth assay.
+Center values represent means with standard errors across biological replicates.
+Two-way ANOVA compared WRN sgRNAs against negative controls at day 10.
+Panel c shows a clonogenic assay after shRNA transduction.
+The hairpin RNA shRFP served as a non-targeting negative control.
+The hairpin RNA shPSMD2 served as a pan-essential control.
+The hairpin RNA shWRN1 targeted WRN.
+The hairpin RNA shWRN2 targeted WRN.
+Panel d shows relative staining intensity of the clonogenic assay.
+Plotted values represent means with standard errors across technical replicates.
+Extended Data Figure 3 shows representative data from one experiment.
+The validation experiments were performed three times.
+The validation findings suggest that WRN inhibition could exploit WRN dependence in MSI cancers.
+WRN protein functions as a 3'-5' exonuclease and a 3'-5' helicase.
+WRN participates in DNA repair, DNA replication and telomere maintenance.
+The variant E84A is an exonuclease-dead mutant of WRN cDNA.
+The variant K577M is a helicase-dead mutant of WRN cDNA.
+We tested rescue of the guide RNA sgWRN-EIJ with mutant versions of WRN cDNA in cell line KM12.
+Exonuclease inactivation did not attenuate the rescue.
+The rescue by exonuclease-dead WRN cDNA suggests that the exonuclease activity of WRN is dispensable.
+In contrast, helicase inactivation prevented the rescue.
+The failure of helicase-dead WRN cDNA nominates the helicase domain as a candidate therapeutic target.
+We validated WRN dependency in vivo with xenografts of cell line KM12.
+The hairpin RNA shWRN1 is a doxycycline-inducible shRNA targeting WRN.
+The hairpin RNA shWRN1-C911 is a seed-matched control shRNA with mutated central nucleotides.
+Induction of the hairpin RNA shWRN1 significantly impaired tumor growth.
+Induction of the hairpin RNA shWRN1-C911 did not significantly impair tumor growth.
+Induction of the hairpin RNA shWRN1 caused substantial depletion of WRN in vivo.
+However, WRN levels recovered by three weeks.
+Tumor growth also recovered by three weeks.
+The recovery suggests that WRN re-expression was required to overcome induction of the hairpin RNA shWRN1.
+A patient-derived organoid was generated from an MSI colon cancer.
+An shRNA targeting WRN impaired the viability of the patient-derived organoid.
+The validation experiments demonstrate the synthetic-lethal relationship in vivo and in a patient-derived model.
+The validation experiments support WRN as a therapeutic target for MSI cancers.
+WRN is a synthetic-lethal partner with MSI.
+Figure 2a shows relative cell viability 8 days after sgRNA transduction.
+Negative controls on chromosome 2 included the guide RNA sgCh2-2 and the guide RNA sgCh2-4.
+Pan-essential controls included the guide RNA sgPolR2D and the guide RNA sgMyc.
+Figure 2a used the guide RNA sgWRN1, the guide RNA sgWRN2 and the guide RNA sgWRN3 against WRN.
+The left portion of panel b shows an immunoblot.
+The immunoblot measures WRN levels and GAPDH levels in cell line KM12 expressing WRN cDNA.
+The right portion of panel b shows an immunoblot.
+The immunoblot measures WRN levels after sgRNA transduction.
+Panel c shows relative viability 9 days after sgRNA transduction in Cas9-expressing cell line KM12 with GFP or WRN cDNA.
+Panel d shows xenograft growth of cell line KM12 under doxycycline induction of the hairpin RNA shWRN1.
+Panel d also shows control xenograft growth with the hairpin RNA shWRN1-C911 or without doxycycline.
+Panel e shows an immunoblot of xenograft lysates.
+Panel e measures WRN, gamma-H2AX and GAPDH levels in xenografts of cell line KM12.
+Panel f shows representative images of the organoid CCLF-CORE-0001-T with a 200 μm scale bar.
+Panel g shows relative viability of the organoid CCLF-CORE-0001-T 9 days after shRNA induction.
+Plotted values represent means with standard errors across biological replicates and xenograft tumors.
+Figure 2 evaluated viability comparisons with two-way ANOVA and two-tailed t-tests.
+Figure 2 evaluated xenograft growth rates with likelihood-ratio tests.
+Figure 2 shows representative data from one experiment.
+Viability assays in Figure 2 were performed three times.
+Immunoblot and organoid experiments in Figure 2 were performed twice.
+Panel d was performed once.
+We performed cell cycle analyses to investigate the basis of WRN dependency.
+WRN silencing reduced the proportion of MSI cells in S phase.
+WRN silencing increased the proportion of MSI cells in G1 phase or G2-M phase.
+The cell cycle shifts suggest cell cycle arrest in G1 phase or G2-M phase.
+Annexin V staining demonstrated induction of apoptosis and cell death in MSI cells after WRN silencing.
+Propidium iodide staining confirmed cell death in MSI cells after WRN silencing.
+In contrast, MSS cell lines showed no significant increase in cell cycle arrest after WRN silencing.
+MSS cell lines showed no significant increase in cell death after WRN silencing.
+WRN depletion preferentially induces cell cycle arrest and apoptosis in MSI cells.
+Extended Data Figure 4a shows the flow-cytometry gating strategy.
+Cell cycle analyses excluded debris using forward-scatter area and side-scatter area profiles.
+Cell cycle analyses also excluded dead cells using scatter profiles.
+Singlets were identified from forward-scatter area and forward-scatter height profiles.
+Singlets were analyzed for DAPI staining intensity and EdU-647 staining intensity.
+Staining intensity of EdU-647-positive cells was higher than staining intensity of unstained cells.
+EdU-647-positive cells were classified as S-phase cells.
+EdU-647-negative cells were classified as G1-phase cells or G2-M-phase cells from DNA content.
+Apoptosis analyses excluded debris using forward-scatter area and side-scatter area profiles.
+Remaining cells were analyzed for Annexin V staining intensity and propidium iodide staining intensity.
+Staining intensity of Annexin V-positive cells was higher than staining intensity of unstained cells.
+Staining intensity of propidium iodide-positive cells was higher than staining intensity of unstained cells.
+Cells negative for Annexin V and propidium iodide were classified as viable cells.
+Annexin V-positive cells negative for propidium iodide were classified as early apoptotic cells.
+Propidium iodide-positive cells were classified as late apoptotic or dead cells.
+Panel b shows cell cycle evaluation 4 days after sgRNA transduction.
+Two-way ANOVA compared the guide RNA sgCh2-2 against WRN sgRNAs for the percentage of S-phase cells.
+Panel c shows Annexin V and propidium iodide staining 7 days after sgRNA transduction.
+Two-way ANOVA compared the guide RNA sgCh2-2 against WRN sgRNAs for the percentage of dying or dead cells.
+Panel d shows Annexin V staining 4 and 8 days after shRNA transduction.
+Panel d also shows propidium iodide staining 4 and 8 days after shRNA transduction.
+Two-way ANOVA compared the hairpin RNA shRFP against WRN shRNAs in cell line SW837 and cell line KM12.
+Extended Data Figure 4 presents three biological replicates in tandem.
+Extended Data Figure 4 shows representative data from one experiment.
+The flow-cytometry experiments were performed twice.
+Messenger RNA sequencing of WRN silencing in MSI cells revealed downregulated G2-M checkpoint signatures and E2F target signatures.
+Messenger RNA sequencing of WRN silencing in MSI cells revealed upregulated apoptosis signatures.
+Messenger RNA sequencing additionally revealed p53 activation in WRN-depleted MSI cells.
+Immunofluorescence in MSI models after WRN silencing demonstrated increased phosphorylation of p53 at serine 15.
+Phosphorylation of p53 at serine 15 indicates p53 activation.
+In contrast, phosphorylated p53 intensity changes in WRN-depleted MSS models were substantially weaker than intensity changes in MSI models.
+WRN depletion in TP53 wild-type MSI cells increased protein levels of the kinase inhibitor p21.
+Increased p21 expression indicates p53 activation.
+In contrast, MSS cells showed significantly weaker p21 changes after WRN silencing.
+TP53-mutant MSI cells also showed significantly weaker p21 changes after WRN silencing.
+We re-evaluated the dependency data stratified by MSI status and p53 status.
+Although p53-intact MSI cell lines were more sensitive to WRN loss than p53-impaired MSI cell lines, TP53 wild-type MSI cell lines depended on WRN.
+TP53-mutant MSI cell lines also depended on WRN.
+WRN loss leads to p53 induction.
+The stratified dependency data suggest that p53 activity contributes to WRN dependence.
+The stratified dependency data suggest that p53 activity is not solely responsible for WRN dependence.
+WRN depletion in MSI cells induces cell cycle arrest, apoptosis and a p53 response.
+Figure 3a plots GSEA enrichment scores in WRN-depleted cell line OVK18 against WRN-depleted cell line SW48.
+Figure 3a shows Hallmark signature enrichment plots for WRN-depleted cell line OVK18.
+Figure 3a also shows Hallmark signature enrichment plots for WRN-depleted cell line SW48.
+Panel b shows phospho-p53 immunofluorescence after sgRNA transduction with a 50 μm scale bar.
+Panel c shows nuclear phospho-p53 staining intensity per cell.
+Box plots show the 25th percentile, the median and the 75th percentile.
+Error bars indicate the 1st percentile and the 99th percentile.
+Dots represent outliers.
+A contrast test of least-squares means compared mean log intensity changes after WRN knockout between MSI cells and MSS cells.
+The mean log fold-change in cell line KM12 was 0.21.
+The mean log fold-change in cell line SW48 was 0.10.
+The mean log fold-change in cell line SW620 was 0.034.
+Figure 3 shows representative data from one experiment.
+Immunofluorescence experiments in Figure 3 were performed twice.
+The sequencing experiment in Figure 3a was performed once.
+WRN depletion activates a p53 response in MSI cells.
+Extended Data Figure 5a shows phospho-p53 immunofluorescence after sgRNA transduction in ovarian cell lines with a 50 μm scale bar.
+Panel b shows nuclear phospho-p53 staining intensity per cell after WRN knockout compared to control sgRNA.
+The mean log fold-change in cell line OVK18 was 0.059.
+The mean log fold-change in cell line ES2 was -0.037.
+A contrast test of least-squares means compared log fold-changes between cell line OVK18 and cell line ES2.
+Panel c shows p21 immunofluorescence after sgRNA transduction in colon cell lines with a 50 μm scale bar.
+Cell line KM12 is a p53-impaired MSI cell line.
+Panel d shows nuclear p21 staining intensity per cell.
+Contrast tests of least-squares means compared log fold-changes after WRN knockout in cell line SW48 against cell line SW620 or cell line KM12.
+The mean log fold-change in cell line SW48 was 0.13.
+The mean log fold-change in cell line SW620 was -0.016.
+The mean log fold-change in cell line KM12 was -0.032.
+Panel e shows p21 immunofluorescence after sgRNA transduction in ovarian cell lines with a 50 μm scale bar.
+Panel f shows nuclear p21 staining intensity per cell.
+A contrast test of least-squares means compared log fold-changes after WRN knockout between cell line OVK18 and cell line ES2.
+The mean log fold-change in cell line OVK18 was 0.157.
+The mean log fold-change in cell line ES2 was -0.010.
+Panel g plots WRN dependency scores for MSS cell lines, infrequent-lineage MSI cell lines and predominant-lineage MSI cell lines stratified by p53 status.
+Box plots in Extended Data Figure 5 show the 25th percentile, the median and the 75th percentile.
+Error bars indicate the 1st percentile and the 99th percentile.
+In panel g, the lower hinge represents the 25th percentile.
+In panel g, the upper hinge represents the 75th percentile.
+Whiskers extend from each hinge to extreme values within 1.5 interquartile ranges.
+Extended Data Figure 5 shows representative data from one experiment.
+Immunofluorescence experiments in Extended Data Figure 5 were performed twice.
+Phosphorylation of p53 at serine 15 is mediated by the DNA-damage kinase ATM.
+Phosphorylation of p53 at serine 15 is mediated by the DNA-damage kinase ATR.
+Increased p53 phosphorylation suggested that WRN loss in MSI cells leads to DNA damage.
+The DNA damage hypothesis is consistent with the roles of p53 and WRN in DNA repair.
+Biallelic germline inactivation of WRN causes Werner syndrome.
+Werner syndrome features premature aging, increased cancer incidence and chromosomal aberrations.
+Chromosomal aberrations in Werner syndrome arise from impaired DNA repair and telomere shortening.
+Gamma-H2AX foci are markers of double-stranded DNA breaks.
+53BP1 foci are markers of double-stranded DNA breaks.
+WRN silencing substantially increased gamma-H2AX foci and 53BP1 foci in MSI cells.
+WRN silencing did not substantially increase gamma-H2AX foci or 53BP1 foci in MSS cells.
+WRN silencing increased phospho-ATM foci formation and Chk2 phosphorylation in MSI cells.
+Phospho-ATM foci indicate double-strand break responses that activate p53.
+Chk2 phosphorylation indicates double-strand break responses that activate p53.
+An shRNA against WRN increased gamma-H2AX levels in MSI cells in vitro and in vivo.
+The shRNA confirmation argues that double-stranded DNA breaks are not solely a consequence of Cas9 activity.
+Double-stranded DNA breaks are toxic to cells regardless of p53 status.
+Toxicity of double-stranded DNA breaks explains sensitivity of p53-impaired MSI cells to WRN depletion.
+WRN depletion in MSI cells leads to accumulation of double-stranded DNA breaks.
+Figure 4a shows immunoblots of gamma-H2AX, phospho-Chk2 and total Chk2 levels after WRN knockout.
+Figure 4a also shows immunoblots of WRN and GAPDH levels after WRN knockout.
+Etoposide generated double-stranded DNA breaks as a positive control.
+Hydroxyurea generated replication stress as a positive control.
+Panel b shows gamma-H2AX immunofluorescence after sgRNA transduction with a 50 μm scale bar.
+Panel c shows nuclear gamma-H2AX staining intensity per cell.
+Box plots show the 25th percentile, the median and the 75th percentile.
+Error bars indicate the 1st percentile and the 99th percentile.
+A contrast test of least-squares means compared mean log intensity changes after WRN knockout between MSI cells and MSS cells.
+The mean log fold-change in cell line KM12 was 0.39.
+The mean log fold-change in cell line SW48 was 0.33.
+The mean log fold-change in cell line SW620 was -0.10.
+Panel d shows telomere PNA-FISH of metaphase spreads with or without doxycycline induction of the hairpin RNA shWRN1.
+Hollow triangles mark chromosomal breaks.
+Filled triangles mark chromosomal fragments.
+Panel e quantifies metaphase spread DNA damage patterns per cell across two independent experiments.
+Panel f shows relative viability of cell line HCT116 with or without MMR restoration 7 days after shRNA transduction.
+The hairpin RNA shRFP served as a negative control.
+Pan-essential controls included the hairpin RNA shPSMD2 and the hairpin RNA shRPS6.
+Panel f used the hairpin RNA shWRN1 and the hairpin RNA shWRN2 against WRN.
+Plotted values represent means with standard errors across biological replicates.
+A two-tailed t-test evaluated the percentage of cells with DNA damage in panel e.
+Two-way ANOVA compared WRN shRNAs against the hairpin RNA shRFP in panel f.
+Panels a through d show representative data from one experiment.
+Panel f shows representative data from one experiment.
+Panel e shows data from two independent experiments.
+All experiments in Figure 4 were performed twice.
+WRN depletion preferentially induces double-stranded DNA breaks in MSI cells.
+Extended Data Figure 6a shows nuclear gamma-H2AX foci per cell after sgRNA transduction in colon cell lines.
+Panel b shows gamma-H2AX immunofluorescence after sgRNA transduction in ovarian cell lines.
+Panel c shows nuclear gamma-H2AX staining intensity per cell after sgRNA transduction.
+A contrast test of least-squares means compared log fold-changes between cell line OVK18 and cell line ES2.
+The mean log fold-change in cell line OVK18 was 0.147.
+The mean log fold-change in cell line ES2 was 0.055.
+Box plots show the 25th percentile, the median and the 75th percentile.
+Error bars indicate the 1st percentile and the 99th percentile.
+Panel d shows nuclear gamma-H2AX foci per cell after sgRNA transduction in ovarian cell lines.
+Panel e shows fluorescence of Apple-53BP1 foci in colon cell lines expressing truncated Apple-53BP1.
+Panel f shows nuclear Apple-53BP1 foci per cell after sgRNA transduction in colon cell lines.
+Panel g shows fluorescence of Apple-53BP1 foci after sgRNA transduction in ovarian cell lines expressing truncated Apple-53BP1.
+Panel h shows nuclear Apple-53BP1 foci per cell in ovarian cell lines.
+Extended Data Figure 6 shows representative data from one experiment.
+All experiments in Extended Data Figure 6 were performed twice.
+WRN depletion preferentially induces double-strand break responses in MSI cells.
+Extended Data Figure 7a shows phospho-ATM immunofluorescence after sgRNA transduction in colon cell lines.
+Panel b shows nuclear phospho-ATM foci per cell after sgRNA transduction in colon cell lines.
+Panel c shows phospho-ATM immunofluorescence after sgRNA transduction in ovarian cell lines.
+Panel d shows nuclear phospho-ATM foci per cell after sgRNA transduction in ovarian cell lines.
+Panel e shows immunoblots of gamma-H2AX, phospho-Chk2 and total Chk2 levels after shRNA transduction.
+Panel e also shows immunoblots of WRN and GAPDH levels after shRNA transduction.
+Extended Data Figure 7 shows representative data from one experiment.
+All experiments in Extended Data Figure 7 were performed twice.
+We examined metaphase spreads of two MSI and two MSS cell lines with telomere FISH 96 h after induction of the hairpin RNA shWRN1.
+WRN participates in telomeric protection.
+We tested whether a telomere defect precipitates the synthetic-lethal relationship.
+WRN silencing induced double-stranded DNA breaks and chromosomal fragmentation in MSI cells.
+WRN silencing did not induce chromosomal fragmentation in MSS cells.
+However, we did not observe specific telomeric defects.
+We did not observe increased chromosomal end-to-end fusions or telomeric signal loss.
+Many MSI cells showed chromosomal fragmentation after WRN silencing.
+Some viable MSI cells showed a small number of double-stranded DNA breaks.
+The metaphase assay requires viable cells that cycle into metaphase.
+The metaphase data suggest that double-stranded DNA breaks precipitate the lethal effects of WRN loss.
+The metaphase data suggest that double-stranded DNA breaks are not merely a consequence of cell death.
+Because telomere FISH revealed diffuse double-stranded DNA breaks in WRN-depleted MSI cells, we hypothesized that chromosomal loci require WRN for genomic stability in MSI cells.
+We examined WRN localization by immunofluorescence.
+We verified the specificity of WRN immunofluorescence staining.
+MSI cells showed predominantly dispersed WRN staining across the nucleoplasm.
+Colocalization of WRN with the nucleolar marker fibrillarin in MSS cells exceeded colocalization in MSI cells.
+Nucleoplasmic WRN staining in MSS cells was lower than nucleoplasmic WRN staining in MSI cells.
+WRN responds to DNA damage by relocating from the nucleolus to the nucleoplasm.
+The localization data suggest that MSI cells recruit WRN to maintain genomic integrity.
+WRN protein is preferentially recruited to DNA in MSI cells.
+Extended Data Figure 8a shows telomere PNA-FISH of metaphase spreads with or without doxycycline induction of the hairpin RNA shWRN1.
+Hollow triangles mark chromosomal breaks.
+Filled triangles mark chromosomal fragments.
+Panel b shows WRN immunofluorescence after transduction of the hairpin RNA shWRN1 or the hairpin RNA shWRN1-C911.
+Panel c shows WRN immunofluorescence with a 20 μm scale bar.
+Panel d analyzes colocalization of WRN with the nucleolar marker fibrillarin using Pearson colocalization coefficients.
+Plotted values represent means with standard errors across five biological replicates.
+Two-tailed t-tests evaluated colocalization differences between MSI cells and MSS cells.
+Extended Data Figure 8 shows representative data from one experiment.
+All experiments in Extended Data Figure 8 were conducted twice.
+We evaluated the relationship between MMR deficiency and WRN dependency.
+We tested whether MSI causes recurrent inactivation of another gene that creates WRN dependency.
+RPL22L1 was the second most significant dependency in MSI cell lines.
+Inactivating mutation of the paralog RPL22 creates RPL22L1 dependency in MSI cells.
+Loss of any single gene did not account for the preferential dependency on WRN in MSI cell lines.
+Cell lines with hypermutation from POLE mutations showed no increased WRN dependence.
+The POLE data suggest that hypermutability alone cannot account for WRN dependency.
+Paralog dependencies alone cannot explain the synthetic-lethal relationship between WRN and MSI.
+Hypermutation alone cannot explain the synthetic-lethal relationship between WRN and MSI.
+Extended Data Figure 9a plots linear model effect sizes against significance.
+Each linear model tested the association between WRN dependency and MSI status.
+Each linear model controlled for individual gene loss.
+The dependency difference would equal 0 if loss of a single gene fully explained the WRN dependency in MSI cells.
+Red points highlight genes whose loss events are predominantly insertion or deletion mutations.
+Panel b plots average WRN dependency scores for MSS cell lines and MSI cell lines stratified by POLE mutation status.
+The lower hinge represents the 25th percentile.
+The upper hinge represents the 75th percentile.
+Whiskers extend from each hinge to extreme values within 1.5 interquartile ranges.
+Cell line HCT116 is an MSI colorectal cancer cell line with mutations in MLH1 and MSH3.
+Introduction of chromosome 3 and chromosome 5 restored MMR activity in cell line HCT116.
+Chromosome 3 carries MLH1.
+Chromosome 5 carries MSH3.
+WRN knockdown caused gamma-H2AX accumulation in parental cell line HCT116 and chromosome 2 control cells.
+WRN knockdown impaired the viability of parental cell line HCT116 and chromosome 2 control cells.
+In contrast, transfer of chromosome 3 and chromosome 5 suppressed double-strand break accumulation in cell line HCT116.
+Transfer of chromosome 3 and chromosome 5 partially rescued cell line HCT116 from WRN knockdown in a seven-day viability assay.
+CRISPR knockout of MLH1 restored sensitivity of MMR-restored cell line HCT116 to WRN silencing.
+CRISPR knockout of MLH1 restored double-strand break induction after WRN silencing.
+The MLH1 knockout result confirms that the viability rescue was attributable to MMR restoration.
+Longer-term clonogenic assays in cell line HCT116 showed a modest rescue of WRN dependency with MMR restoration.
+Knockout of MLH1 abolished the clonogenic rescue in cell line HCT116.
+MMR deficiency contributes to the synthetic-lethal interaction with WRN.
+The MMR restoration data argue that MMR deficiency alone does not fully explain the synthetic-lethal interaction.
+Genomic lesions that accumulate in MSI cells may promote WRN dependence.
+MSI cells with fewer microsatellite deletions were less dependent on WRN.
+Lower WRN dependency in low-deletion MSI cells is consistent with a role for accumulated genomic lesions.
+Accumulating MSI defects could cooperate with MMR deficiency to form genomic structures that require WRN.
+Candidate genomic structures include insertion-deletion loops or displacement loops between homeologous DNA sequences.
+MMR machinery recognizes insertion-deletion loops and displacement loops as substrates.
+MMR deficiency in yeast creates a dependency on the helicase Sgs1 to resolve homeologous displacement loops.
+The yeast helicase Sgs1 is a homolog of WRN and BLM.
+WRN also participates in non-homologous end joining or homologous recombination.
+Loss of WRN repair functions could further contribute to double-strand break accumulation.
+MMR deficiency contributes to WRN dependency.
+Extended Data Figure 10a shows a flow-cytometric host cell reactivation assay measuring repair of a plasmid mismatch reporter to quantify MMR activity.
+Two-tailed t-tests evaluated MMR activity differences in parental and chromosome-transferred cell line HCT116.
+Two-way ANOVA evaluated MMR activity after MLH1 knockout in MMR-restored cell line HCT116.
+Plotted values represent means with standard errors from three independent experiments.
+Panel b shows immunoblots of gamma-H2AX, WRN and GAPDH levels after shRNA transduction in cell line HCT116.
+Panel b also shows immunoblots of MLH1 and MSH3 levels in cell line HCT116.
+Panel c shows relative viability of cell line HCT116 derivatives 7 days after shRNA transduction.
+Two-way ANOVA evaluated viability differences across isogenic derivatives of cell line HCT116.
+Plotted values represent means with standard errors across six biological replicates.
+Panel d shows immunoblots of gamma-H2AX, WRN and GAPDH levels after shRNA transduction in cell line HCT116 derivatives.
+Panel d also shows immunoblots of MLH1 and MSH3 levels in cell line HCT116 derivatives.
+Panel e shows a fifteen-day clonogenic assay after shRNA transduction.
+Panel f shows relative staining intensity of the clonogenic assay.
+Two-way ANOVA evaluated clonogenic survival differences across isogenic derivatives of cell line HCT116.
+Plotted values represent means with standard errors across three biological replicates.
+Panels b through f show representative data from one experiment.
+Immunoblot, viability and clonogenic experiments in Extended Data Figure 10 were conducted twice.
+The host-cell reactivation assay in Extended Data Figure 10a was conducted three times.
+WRN inactivation induces double-stranded DNA breaks and activates double-strand break responses.
+WRN inactivation preferentially promotes cell death and cell cycle arrest in MSI cells.
+Although prior studies nominated WRN and other DNA helicases as therapeutic targets, our study identifies WRN as a synthetic-lethal target in MSI cancers.
+MSI status defines a patient population for WRN-based therapeutics.
+Further studies are needed to define the roles of MMR deficiency and genomic lesions in WRN dependence.
+Although systemic WRN inhibition could induce complications resembling Werner syndrome, manifestations of Werner syndrome require decades to emerge.
+Delayed onset of Werner syndrome suggests that therapeutic benefits could outweigh systemic risks.
+Results from our study support the design of WRN helicase inhibitors for MSI cancers.
+Results from the companion study also support the design of WRN helicase inhibitors for MSI cancers.
+Large-scale cancer profiling efforts identify cancer vulnerabilities and therapeutic biomarkers.
+A cancer dependency map can accelerate the development of precision therapy for patients.
+CRISPR dependency data were taken from the 18Q4 Avana dataset.
+The Avana dataset contains gene dependencies estimated for each gene and cell line with the algorithm CERES.
+RNAi dependency data were derived from project DRIVE.
+RNAi dependency data were reprocessed with the algorithm DEMETER2.
+Aggregate WRN dependency scores were computed for each cell line by averaging RNAi and CRISPR dependency scores.
+The lower hinge corresponds to the 25th percentile.
+The upper hinge corresponds to the 75th percentile.
+Whiskers extend from each hinge to extreme values within 1.5 interquartile ranges.
+A dependency score of 0 represents the median score of negative control genes.
+A dependency score of -1 represents the median score of pan-essential genes.
+The DepMap 18Q4 release supplied cell line expression, copy number and mutation data.
+RPPA protein abundance data were taken from CCLE.
+The DepMap portal provides the cell line omics datasets.
+In Extended Data Figure 2b, the lower hinge corresponds to the 25th percentile.
+In Extended Data Figure 2b, the upper hinge corresponds to the 75th percentile.
+Whiskers extend from each hinge to extreme values within 1.5 interquartile ranges.
+The DepMap 18Q4 release provides primary disease site annotations for each cell line.
+Functional TP53 status in 966 cell lines was annotated from nutlin-3 sensitivity datasets and a CCLE p53 expression signature.
+MSI classifications were obtained from Phase II of the CCLE project.
+CCLE classifications used total deletion counts and microsatellite deletion fractions.
+Sequencing sources included WES, WGS and hybrid-capture datasets.
+Deletion features classified each cell line into MSI lines, microsatellite-stable lines or indeterminate lines.
+Analyses excluded indeterminate cell lines unless stated otherwise.
+We averaged microsatellite deletion counts and deletion fractions across available data sources for each cell line.
+Linear regression models removed scale differences and offset differences across sequencing data sources.
+Supplementary Table 1 provides the normalized microsatellite deletion counts and deletion fractions.
+MMR status was determined from omics data for the genes MSH2 and MSH6.
+MMR status also used omics data for the genes MLH1 and PMS2.
+Each MMR gene was evaluated for deleterious mutation, copy-number deletion or low mRNA expression.
+An MMR gene was classified as inactivated under deleterious mutation, deletion or low expression.
+Inactivation of any MMR gene classified a cell line as having MMR loss.
+Cell lines lacking expression data or copy-number data received an unassigned MMR status.
+MSI cell lines with RPPA levels below -1 were annotated with low MSH2 or MSH6 protein expression.
+RPPA data were not used to call MMR loss because many cell lines lacked RPPA measurements.
+CCLE variant annotations classified POLE mutation status as damaging, hotspot-missense or other.
+Linear models in the package Limma identified genes with preferential dependency in MSI cell lines compared to MSS cell lines.
+Moderated t-statistics estimated mean dependency differences between MSS and MSI cell lines.
+Empirical-Bayes moderated t-statistics also provided P values for each gene.
+The Benjamini-Hochberg method computed false-discovery-rate Q values.
+Cell lines with an average dependency score below -0.5 were classified as dependent.
+We computed positive predictive value and sensitivity for each biomarker relationship.
+MSI status predicted WRN dependency across all cell lines or within MSI-predominant lineages.
+Equivalent biomarker analyses evaluated KRAS, BRAF and PIK3CA dependencies.
+Equivalent biomarker analyses also evaluated MDM2, ERBB2, NRAS and CTNNB1 dependencies.
+Functional gene loss status across the genome was determined with the MMR gene loss criteria.
+Linear regression models assessed the contributions of MSI status and individual gene loss to WRN dependency.
+Extended Data Figure 9a plots linear model coefficients and P values for MSI status after controlling for each gene loss.
+Cas9-expressing cell line SW48 was transduced with the guide RNA sgCh2-2, the guide RNA sgWRN2 and the guide RNA sgWRN3.
+Cas9-expressing cell line OVK18 was transduced with the guide RNA sgCh2-2, the guide RNA sgWRN2 and the guide RNA sgWRN3.
+Cells were selected with puromycin.
+The RNA was purified 72 h after transduction.
+Duplicate cDNA libraries were sequenced on an Illumina NextSeq 500 instrument at DFCI.
+The mRNA sequencing experiment was performed once with two biological replicates.
+Differential expression analysis excluded genes with fewer than 1 count per million in more than half of the samples.
+The weighted trimmed-mean method in the package edgeR normalized library sizes across samples.
+The package Limma estimated log fold-change effects of WRN knockout on each gene in each cell line.
+Linear models fit gene expression with cell line and guide RNA group as covariates.
+The voom transformation in the package Limma modeled the mean-variance relationship of log counts before model fitting.
+We extracted log fold-change effect sizes and moderated t-statistics for WRN knockout in each cell line.
+Gene set enrichment analysis tested for upregulated or downregulated gene sets after WRN knockout.
+The package fgsea estimated normalized enrichment scores and P values across Hallmark gene sets.
+GSEA used gene-level t-statistics with 1,000,000 random permutations per cell line.
+CCLE collected cell line ES2, cell line OVK18 and cell line SW620.
+CCLE collected cell line SW837, cell line KM12 and cell line SW48.
+CCLE collected cell line GCIY, cell line SNU1, cell line HEC50B and cell line SNGM.
+The DepMap portal lists the repositories for the cell lines.
+ATCC supplied cell line ES2, cell line SW620 and cell line SW837.
+ATCC also supplied cell line SNU1 and cell line SW48.
+Cell line KM12 originated from an academic laboratory and belongs to the NCI-60 panel.
+The RIKEN Cell Bank supplied cell line GCIY and cell line OVK18.
+The Health Science Research Resources Bank supplied cell line SNGM and cell line HEC50B.
+SNP microarrays confirmed the identities of the cell lines.
+Academic collaborators provided cell line HCT116 and its chromosome-transfer derivatives.
+The HCT116 derivatives were provided by Richard Boland, Ajay Goel and Minoru Koi.
+Researchers can obtain the cell lines from their respective repositories.
+The medium was supplemented with 10% FBS, antibiotics and glutamine unless stated otherwise.
+Each cell line was cultured in its recommended basal medium with appropriate FBS supplementation.
+Project Achilles provided stable Cas9-expressing cell lines transduced with the lentiviral vector pXPR-BRD111.
+Addgene distributes the plasmid pXPR-BRD111.
+The organoid CCLF-CORE-0001-T was derived from a female patient with stage II MSI colon cancer and MLH1 promoter methylation.
+Patient samples were collected with informed consent at DFCI.
+All procedures followed a protocol approved by the Institutional Review Board at DFCI.
+Translational research staff labeled patient samples with unique identifiers before laboratory processing.
+Authorized research staff maintained the link to protected health information in a restricted database.
+Sample handling followed institutional medical ethical guidelines.
+Tumor resections were transported on wet ice in DMEM medium supplemented with 10% FBS and antimicrobials.
+Tumor resections were digested in 5 ml of DMEM medium containing 10% FBS, collagenase and dispase.
+The digestion flask was kept on a rotator at 37 °C for 1 h.
+Dissociated cells were spun for 5 min.
+Cell pellets were resuspended in medium.
+Resuspended cells were embedded in Matrigel.
+The colorectal cancer organoids reached a confluence of 80–90%.
+Confluent colorectal cancer organoids were split with cold PBS and TrypLE Express.
+The organoid CCLF-CORE-0001-T will be deposited with an external distributor.
+All cell lines tested negative for mycoplasma.
+Academic collaborators provided wild-type WRN cDNA plasmids and double-mutant WRN cDNA plasmids.
+Academic collaborators also provided exonuclease-dead E84A WRN cDNA plasmids and helicase-dead K577M WRN cDNA plasmids.
+Prior biochemical studies demonstrated loss of enzymatic activity in the missense WRN mutants.
+WRN cDNA sequences were cloned into the lentiviral vector pLX-TRC209 with a neomycin selection marker.
+Sanger sequencing confirmed sequence identity of the expression vectors and integrated genomic DNA.
+Lentiviral transduction generated stable ectopic WRN cDNA lines in Cas9-expressing cell line KM12.
+Lentivirus was produced in HEK293T cells according to Broad Institute protocols.
+Validation sgRNAs were designed with the Broad Institute sgRNA Designer.
+WRN validation guides included the guide RNA sgWRN1, the guide RNA sgWRN2 and the guide RNA sgWRN3.
+The exon-intron junction guide RNA sgWRN-EIJ was designed with the DESKGEN Cloud tool.
+The guide RNA sgWRN-EIJ targets the sequence AGCACGTACATAAGCATCAG.
+Chromosome 2 intergenic negative controls included the guide RNA sgCh2-2 and the guide RNA sgCh2-4.
+Pan-essential CRISPR controls targeted POLR2D and MYC.
+Validation sgRNAs were cloned into the lentiviral vector pXPR-BRD003.
+Sanger sequencing verified the sgRNA vector inserts.
+MLH1 knockout guides included the guide RNA sgMLH1-1 and the guide RNA sgMLH1-2.
+MLH1 sgRNAs were cloned into the Cas9 lentiviral vector pXPR-BRD051.
+WRN shRNAs were selected from project DRIVE.
+WRN knockdown reagents included the hairpin RNA shWRN1 and the hairpin RNA shWRN2.
+Positive pan-essential shRNA controls included the hairpin RNA shPSMD2 and the hairpin RNA shRPS6.
+Negative shRNA controls included the hairpin RNA shRFP, the hairpin RNA shWRN1-C911 and the hairpin RNA shWRN2-C911.
+Constitutive shRNAs were cloned into the vector pLKO1-puro.
+Doxycycline-inducible shRNAs were cloned into the inducible Cellecta vector.
+The cells were treated with 0.2 μg/ml of doxycycline for shRNA induction in vitro.
+Cells were lysed in RIPA buffer supplemented with protease inhibitors and phosphatase inhibitors.
+The cells were treated with 10 μM etoposide and 1 mM hydroxyurea 6 h before collection.
+The lysates were fractionated in 4-12% gels.
+Fractionated proteins were transferred to PVDF membranes.
+Membranes were blocked for 1 h.
+Immunoblotting used primary antibodies against phospho-Chk2, total Chk2 and gamma-H2AX.
+Immunoblotting also used primary antibodies against GAPDH, MLH1, MSH3 and WRN.
+Immunoblotting used infrared-dye secondary antibodies from LI-COR.
+Immunoblots were detected with a near-infrared western blot imaging system.
+Most immunoblots were performed three times.
+Selected xenograft and DNA-damage immunoblots were performed twice.
+Figures show representative immunoblot results from one experiment.
+Immunofluorescence followed an established staining protocol.
+Cells were seeded onto chamber slides or black microplates 2 days after lentiviral transduction.
+Immunofluorescence assays seeded cell line SW620, cell line KM12 and cell line SW48 at defined densities.
+Immunofluorescence assays also seeded cell line ES2 and cell line OVK18 at defined densities.
+The cells were fixed 2 days later.
+Micrographs were acquired by epifluorescence microscopy or laser-scanning confocal microscopy on Zeiss systems.
+Confocal images represent maximum-intensity projections across five planes with a 0.08 μm step size.
+Images for quantification were acquired on an Opera Phenix system.
+Harmony software analyzed the acquired images.
+At least 1,000 cells per sample were scored for nuclear signal intensity on background-subtracted images.
+Box limits represent the 25th percentile and the 75th percentile.
+The central bar represents the median value.
+Error bars represent the 1st percentile and the 99th percentile.
+Dots represent outliers.
+Cells exceeding defined nuclear intensity thresholds were classified as having pan-nuclear staining.
+Spot-detection software counted nuclear foci in the remaining cells.
+Plots display the proportions of cells with pan-nuclear staining and defined focus counts.
+Nuclear foci were scored similarly in cells expressing truncated Apple-53BP1.
+Linear models assessed differences in immunofluorescence intensity after WRN knockout between MSI and MSS cell lines.
+Linear models fit log-intensity values with guide terms and cell-line intercept terms.
+The package lsmeans computed contrasts of log-intensity changes after WRN knockout across cell lines.
+Double immunofluorescence for WRN and fibrillarin followed a published nucleolar staining protocol.
+Confocal images for WRN localization were acquired on a Zeiss LSM510 microscope.
+Zeiss Zen Blue software computed weighted Pearson colocalization coefficients across five high-powered fields.
+Two-tailed t-tests compared colocalization coefficients between MSI cell lines and lineage-matched MSS cell lines.
+Immunofluorescence used primary antibodies against gamma-H2AX, p21 and phospho-ATM.
+Immunofluorescence also used primary antibodies against phospho-Chk2, fibrillarin, phospho-p53 and WRN.
+Standard immunofluorescence experiments used Alexa Fluor 488 secondary antibodies.
+Double immunofluorescence experiments used Alexa Fluor 488 secondary antibodies.
+Double immunofluorescence experiments also used Alexa Fluor 555 secondary antibodies.
+Nuclei were counterstained with 1 μg/ml of DAPI after secondary antibody treatment.
+All immunofluorescence experiments were performed twice.
+Figures show representative immunofluorescence results from one experiment.
+Cas9-expressing cell lines were seeded in 100 μl of medium in 96-well plates at line-specific densities.
+Adherent cell lines were seeded 1 day before transduction.
+Suspension cell line SNU1 was seeded on the day of transduction with 4 μg/ml of polybrene.
+Adherent cell lines received medium containing 4 μg/ml of polybrene.
+The infection efficiency was >90%.
+Experiments were performed in triplicate.
+Lentivirus integrated vectors encoding the desired sgRNA.
+The plates were spun at 931 RCF for 2 h at 30 °C.
+The medium was changed after 1 day.
+The medium was changed every 3 days.
+Each well received 33 μl of CellTiter-Glo for cell viability measurement.
+A PerkinElmer EnVision reader measured luminescence.
+Viability values were normalized to the average of negative control sgRNAs in each cell line.
+Cell viability experiments were performed three times.
+Figures show triplicate measurements from one representative experiment.
+Two-way ANOVA tested differences between WRN guides and negative controls while modeling individual guide effects.
+Cells of the organoid CCLF-CORE-0001-T were seeded in 40 μl Matrigel domes with or without 0.2 μg/ml of doxycycline.
+The medium was changed every 2-3 days.
+Nine days after doxycycline treatment, cell viability was assayed with 300 μl of CellTiter-Glo 3D for 45 min.
+Three 90 μl aliquots from each well were transferred to a 96-well plate across two biological replicates.
+A PerkinElmer EnVision reader measured organoid luminescence.
+Organoid viability values represent mean luminescence ratios between doxycycline-treated wells and untreated wells.
+Two-tailed t-tests compared each WRN shRNA against its corresponding seed control shRNA.
+The organoid viability experiment was performed twice.
+Lentiviral transduction generated Cas9 cells expressing firefly luciferase and control cells expressing Renilla luciferase.
+Competitive growth assays coseeded firefly-luciferase cells and Renilla-luciferase cells into 96-well plates.
+Cells were transduced in six replicates after 1 day.
+Transduced cells were selected with puromycin.
+Cells were split every 3-4 days.
+Cells were assayed with the Dual-Glo Luciferase system every 3-4 days.
+A PerkinElmer EnVision reader measured luciferase luminescence.
+Competitive growth values represent the ratio of firefly luminescence to Renilla luminescence normalized to negative controls.
+Competitive growth assays in Figure 2c were performed three times.
+Competitive growth assays in Extended Data Figure 3b were performed three times.
+Two-tailed t-tests compared single sgRNAs in Figure 2c.
+Two-way ANOVA compared multiple WRN sgRNAs against negative controls in Extended Data Figure 3b.
+Cells were transduced with lentivirus expressing shRNAs.
+After 24 h, the medium was replaced with medium containing 2 μg ml⁻¹ puromycin.
+After 24 h of puromycin selection, the cells were detached with trypsin.
+Detached cells were reseeded into 24-well plates.
+Clonogenic assays seeded cell line ES2, cell line OVK18 and cell line SW620 at defined counts.
+Clonogenic assays also seeded cell line SW837, cell line KM12, cell line SW48 and cell line HCT116.
+The cells were propagated for 2 weeks in puromycin-free medium.
+The medium was changed every 3 days.
+The cells were fixed with 10% formalin for 30 min.
+Fixed cells were stained with 0.1% crystal violet for 30 min.
+Cells were washed three times with deionized water for 5 min to remove unbound crystal violet.
+Crystal violet dye was extracted with 250 μl of 10% acetic acid for quantification.
+Extracted dye aliquots of 50 μl were transferred in triplicate into 96-well plates.
+Clonogenic assays were performed three times for Extended Data Figure 3 and twice for Extended Data Figure 10.
+A PerkinElmer EnVision reader measured crystal violet absorbance.
+Figures show repeat measurements from one representative clonogenic experiment.
+Two-way ANOVA evaluated clonogenic survival across chromosome-transferred and MLH1-knockout derivatives of cell line HCT116.
+Cas9-expressing cell lines were transduced with lentivirus delivering sgRNAs or shRNAs.
+The medium was changed after 1 day for antibiotic selection.
+Four and seven days after transduction, the cells were labeled with EdU.
+Labeled cells were harvested for flow cytometry.
+Harvested cells were stained for flow cytometry.
+Stained cells were examined by flow cytometry.
+The software FlowJo analyzed the flow-cytometry results.
+Figures show representative results from two triplicate experiments.
+Two-way ANOVA compared S-phase cell proportions against the guide RNA sgCh2-2.
+Cas9-expressing cell lines were transduced with lentiviral vectors encoding sgRNAs or shRNAs.
+The medium was changed after 1 day without antibiotic selection.
+The cells were split 4 days post transduction.
+The cells were harvested after seven days for Annexin V and propidium iodide staining.
+Stained cells were examined by flow cytometry.
+The software FlowJo analyzed the apoptosis flow-cytometry results.
+Figures show representative results from two triplicate apoptosis experiments.
+Two-way ANOVA compared total apoptotic and dead cell proportions against the guide RNA sgCh2-2.
+The Broad Institute IACUC approved the animal studies.
+Animal experiments followed IACUC ethical guidelines.
+Female SHO mice were inoculated subcutaneously in the right hind flank with KM12 cells expressing shWRN1 or shWRN1-C911.
+Calipers measured tumors twice weekly to calculate tumor volumes.
+Primary tumors reached a volume of approximately 100 mm³ before randomization onto control diet or diet containing 625 mg kg⁻¹ doxycycline.
+Mice were kept on assigned diets during the xenograft study.
+Animal body weights were recorded twice weekly for body condition scoring.
+Each xenograft treatment arm included four or five tumors.
+One untreated control mouse was euthanized before day 15 due to tumor ulceration.
+Tumor volumes did not exceed the institutional limit of 2,000 mm³.
+The xenograft study was not blinded.
+No formal sample size calculation was performed.
+One mouse per time point was inoculated on both flanks for target-engagement analysis.
+A linear mixed model with random mouse slopes tested interactions between tumor growth rate and treatment condition.
+The package lme4 fit the maximum-likelihood linear mixed models.
+Likelihood-ratio tests derived P values for growth-rate interactions across treatment conditions.
+Xenograft tumors were harvested at scheduled time points.
+The xenograft growth experiment in Figure 2d was conducted once.
+Xenograft immunoblots in Figure 2e were performed twice from the same protein lysates.
+Cells were plated in 10 cm dishes without doxycycline.
+Doxycycline-treated dishes received 0.2 μg/ml of doxycycline refreshed every 48 h.
+96 h after the addition of doxycycline, the cells were treated with 10 μg ml⁻¹ of colcemid for three hours.
+Colcemid-treated cells were detached with trypsin.
+Half of the cell pellet was saved for immunoblot analysis.
+The remaining cell pellet was treated with hypotonic potassium chloride solution.
+Hypotonic-treated cells were fixed in methanol and acetic acid.
+Metaphases were spread onto slides.
+Metaphase slides were fixed with 3% formalin.
+Slides received a telomere PNA probe.
+The slides were denatured at 85 °C for 3 min.
+Slides were washed sequentially with formamide Tris buffer and sodium chloride Tris buffer.
+A fluorescent DNA probe labeled centromeres.
+A Nikon Eclipse microscope captured metaphase images for processing.
+We analyzed 30–60 metaphases in each experimental condition.
+A two-tailed t-test evaluated metaphase DNA damage in Figure 4e.
+Metaphase FISH experiments were performed twice.
+Multiplexed host-cell reactivation assays measured MMR impairment in isogenic HCT116 cells.
+Subconfluent cells were transfected with 50 ng of mismatch-repair reporter plasmid and control plasmid.
+Percentage reporter expression was calculated according to the published MMR reporter formula.
+Transfected cells were seeded into 12-well plates.
+Transfected cells were analyzed by flow cytometry 24 h post transfection.
+Host-cell reactivation experiments were performed three times.
+Two-tailed t-tests compared parental cell line HCT116 against chromosome-transferred HCT116 derivatives.
+Two-way ANOVA compared the guide RNA sgCh2-2 against MLH1 knockout sgRNAs in MMR-restored cell line HCT116.
+Source data for experimental figures are provided with the publication.
+Messenger RNA sequencing data were deposited in GEO under accession GSE126464.
+Figshare hosts the DepMap omics datasets and dependency datasets used in the analysis.
+The Figshare repository contains the DepMap datasets for the WRN study.
+The Figshare dataset was published in 2019.
+Analysis code is available in the public GitHub repository.
+Study materials are accessible through the DepMap WRN portal.
+The Reporting Summary is provided as supplementary material.
+The Supplementary Information Guide is provided as supplementary material.
+Supplementary Table 1 is provided as supplementary material.
