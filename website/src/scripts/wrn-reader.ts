@@ -97,7 +97,7 @@ interface ArgNode {
   chain_anchor: string;
   premise: string;
   leaves: string[];
-  plot_id: string;
+  plot_id: string | null;
   sha256: string;
   metrics: { label: string; value: string }[];
   lanes: SupportLane[];
@@ -270,6 +270,14 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
     title: "In-Kernel SampleSet Inputs",
     body: "Lists the typed statistical SampleSet resources extracted from SHA-256-pinned data slices and evaluated inside the Eigenius statistics institution to warrant this node's quantitative conclusions.",
   },
+  lit: {
+    title: "Literature Reference Warrants (CiTO)",
+    body: "Shows the exact published reference(s) cited by this sentence, typed with Citation Typing Ontology (CiTO) roles (such as obtains_background_from, uses_data_from, or uses_method_in) and linked to PubMed and DOI records. Literature-backed claims carry a Declared warrant attributable to the cited work rather than an in-paper experimental plot.",
+  },
+  declared_summary: {
+    title: "Declared Evidence Summary",
+    body: "Summarizes non-plot Declared nodes—such as the study's motivating hypothesis or qualitative microscopy readouts (e.g., metaphase Telomere PNA-FISH) where raw per-cell numeric tables were not deposited in the supplements—recording the author-declared parameters without attaching an unrelated statistical plot.",
+  },
 };
 
 function esc(s: string | null | undefined): string {
@@ -316,6 +324,9 @@ export async function initWrnReader(): Promise<void> {
 
   const discById = new Map<string, DiscrepancyRecord>();
   bundle.discrepancies.forEach((d) => discById.set(d.id, d));
+
+  const bibByRid = new Map<string, any>();
+  bundle.bibliography.forEach((b) => bibByRid.set(b.rid, b));
 
   // Precompute upstream / downstream adjacency on the 28-node argument graph
   const nodeUpstream = new Map<string, Set<string>>();
@@ -986,7 +997,8 @@ export async function initWrnReader(): Promise<void> {
   }
 
   // ── SVG Interactive Plot Renderers (100% Real Data) ─────────────────────
-  function renderPlotSVG(plotId: string, height = 195): string {
+  function renderPlotSVG(plotId: string | null | undefined, height = 195): string {
+    if (!plotId) return `<div style="font-size:0.75rem;color:var(--eigenius-grey-4);">Declared literature / qualitative warrant (no numeric dataset plot).</div>`;
     const p = bundle.plots[plotId];
     if (!p) return `<div style="font-size:0.75rem;color:var(--eigenius-grey-4);">No plot attached.</div>`;
 
@@ -1686,11 +1698,95 @@ export async function initWrnReader(): Promise<void> {
       `;
     }
 
+    // 3b. Cited Literature Reference Warrant(s) Card (exact per-sentence [N] citations, or node-level refs on non-plot DAG nodes)
+    const citedRids: string[] = [];
+    if (state.tab === "pub") {
+      for (const xr of u.xrefs) {
+        if (xr.ref_type === "bibr" && xr.rid && !citedRids.includes(xr.rid)) {
+          citedRids.push(xr.rid);
+        }
+      }
+    } else if (node && !node.plot_id) {
+      for (const gu of node.units) {
+        const fullU = unitsById.get(gu.unit_curie);
+        if (!fullU) continue;
+        for (const xr of fullU.xrefs) {
+          if (xr.ref_type === "bibr" && xr.rid && !citedRids.includes(xr.rid)) {
+            citedRids.push(xr.rid);
+          }
+        }
+      }
+      citedRids.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+    }
+    const citedBibs = citedRids.map((rid) => bibByRid.get(rid)).filter(Boolean);
+
+    if (citedBibs.length > 0) {
+      const litHeader =
+        citedBibs.length === 1
+          ? `Literature Reference Warrant ([${citedBibs[0].label}])`
+          : `Literature Reference Warrants (${citedBibs.map((b) => `[${b.label}]`).join(", ")})`;
+      bodyHtml += `
+        <div class="${cardCls("lit")}">
+          <div class="er-card-head">
+            ${renderCardToggle("lit", esc(litHeader))}
+            <span class="er-badge er-badge-declared" style="font-size:0.62rem;padding:0.1rem 0.42rem;">CiTO Warrant</span>
+          </div>
+          ${renderCardHelpBanner("lit")}
+          <div class="er-card-body">
+            ${citedBibs
+              .map((b) => {
+                const citoRole = (b.citation_type || "reference:cites").replace("reference:", "").replace(/_/g, " ");
+                const pmidLink = b.pmid
+                  ? `<a class="er-lex-link" href="https://pubmed.ncbi.nlm.nih.gov/${esc(b.pmid)}/" target="_blank" rel="noopener noreferrer">PMID:${esc(b.pmid)} ↗</a>`
+                  : "";
+                const doiLink = b.doi
+                  ? `<a class="er-lex-link" href="https://doi.org/${esc(b.doi)}" target="_blank" rel="noopener noreferrer">DOI:${esc(b.doi)} ↗</a>`
+                  : "";
+                const jumpRefBtn = `<button class="er-node-pill" data-jump-bib="${esc(b.rid)}" type="button">Ref [${b.label}] ↓</button>`;
+                return `
+                  <div class="er-lex-item">
+                    <div class="er-lex-top">
+                      <div class="er-lex-ident">
+                        <span class="er-lex-src is-doc">[${b.label}]</span>
+                        <strong style="font-size:0.78rem;color:#FFFFFF;">${esc(b.creator)} (${esc(String(b.issued_year || ""))})</strong>
+                        <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">· ${esc(citoRole)}</span>
+                      </div>
+                      <div class="er-lex-links">${pmidLink}${doiLink}${jumpRefBtn}</div>
+                    </div>
+                    <div style="font-size:0.77rem;color:var(--eigenius-grey-2);line-height:1.45;">
+                      <em>${esc(b.title)}</em>. <span style="color:var(--eigenius-grey-4);">${esc(b.container_title)}.</span>
+                    </div>
+                    <div style="font-family:var(--er-mono);font-size:0.67rem;color:#D8B4FE;">
+                      ESL Warrant: ${esc(b.citation_curie || b.doc_work_curie)}
+                    </div>
+                    ${b.rationale ? `<div class="er-lex-gloss"><strong>Role in argument:</strong> ${esc(b.rationale)}</div>` : ""}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
     // 4. Argument Position & Counterfactual Sandbox (`survives_without`)
+    const plotNode: ArgNode | undefined =
+      state.tab === "dag"
+        ? node?.plot_id
+          ? node
+          : undefined
+        : u.threads.map((tid) => nodesById.get(tid)).find((n): n is ArgNode => Boolean(n?.plot_id));
+
     if (node) {
       const ups = Array.from(nodeUpstream.get(node.id) ?? []);
       const downs = Array.from(nodeDownstream.get(node.id) ?? []);
       const activeLanes = node.lanes.filter((l) => cf.laneValid[l.id]).length;
+      const sentenceCiteBanner =
+        state.tab === "pub" && !plotNode && citedBibs.length > 0
+          ? `<div style="font-size:0.73rem;line-height:1.45;color:#E9D5FF;background:rgba(139,92,176,0.14);border:1px solid rgba(139,92,176,0.38);padding:0.42rem 0.6rem;border-radius:0.35rem;">
+              <strong>Sentence citation warrant:</strong> ${citedBibs.map((b) => `[${b.label}] ${esc(b.creator)} (${esc(String(b.issued_year || ""))}) · <code>${esc(b.citation_curie || b.doc_work_curie)}</code>`).join(" ; ")}
+            </div>`
+          : "";
 
       bodyHtml += `
         <div class="${cardCls("arg")}">
@@ -1703,6 +1799,7 @@ export async function initWrnReader(): Promise<void> {
           </div>
           ${renderCardHelpBanner("arg")}
           <div class="er-card-body">
+            ${sentenceCiteBanner}
             <div style="font-family:var(--er-mono);font-size:0.74rem;line-height:1.5;overflow-wrap:anywhere;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">
               ${esc(node.premise)}
             </div>
@@ -1796,41 +1893,70 @@ export async function initWrnReader(): Promise<void> {
         `;
       }
 
-      // 5. Empirical Grounding & Interactive Mini-Plot Card
-      bodyHtml += `
-        <div class="${cardCls("plot")}">
-          <div class="er-card-head">
-            ${renderCardToggle("plot", "Empirical Grounding &amp; Plot")}
-            <button class="er-link-btn" data-open-data="${esc(node.id)}" type="button">Data &amp; Recomputations →</button>
-          </div>
-          ${renderCardHelpBanner("plot")}
-          <div class="er-card-body">
-            <div class="er-metrics-grid">
-              ${node.metrics
-                .map(
-                  (m) => `
-                  <div class="er-metric-cell">
-                    <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
-                    <div class="er-metric-val">${esc(m.value)}</div>
-                  </div>
-                `,
-                )
-                .join("")}
+      // 5. Empirical Grounding & Interactive Mini-Plot Card (ONLY when backed by an empirical dataset/plot)
+      if (plotNode && plotNode.plot_id) {
+        bodyHtml += `
+          <div class="${cardCls("plot")}">
+            <div class="er-card-head">
+              ${renderCardToggle("plot", "Empirical Grounding &amp; Plot")}
+              <button class="er-link-btn" data-open-data="${esc(plotNode.id)}" type="button">Data &amp; Recomputations →</button>
             </div>
-            <div class="er-plot-frame">
-              ${renderPlotSVG(node.plot_id, 185)}
+            ${renderCardHelpBanner("plot")}
+            <div class="er-card-body">
+              <div class="er-metrics-grid">
+                ${plotNode.metrics
+                  .map(
+                    (m) => `
+                    <div class="er-metric-cell">
+                      <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
+                      <div class="er-metric-val">${esc(m.value)}</div>
+                    </div>
+                  `,
+                  )
+                  .join("")}
+              </div>
+              <div class="er-plot-frame">
+                ${renderPlotSVG(plotNode.plot_id, 185)}
+              </div>
+              ${
+                plotNode.sha256
+                  ? `<div class="er-hash-bar">
+                      <span>SHA-256: <strong style="color:#6EE7B7;">${esc(plotNode.sha256)}</strong></span>
+                      <button class="er-node-pill" data-copy-hash="${esc(plotNode.sha256)}" type="button">Copy</button>
+                    </div>`
+                  : ""
+              }
             </div>
-            ${
-              node.sha256
-                ? `<div class="er-hash-bar">
-                    <span>SHA-256: <strong style="color:#6EE7B7;">${esc(node.sha256)}</strong></span>
-                    <button class="er-node-pill" data-copy-hash="${esc(node.sha256)}" type="button">Copy</button>
-                  </div>`
-                : ""
-            }
           </div>
-        </div>
-      `;
+        `;
+      } else if (citedBibs.length === 0) {
+        bodyHtml += `
+          <div class="${cardCls("declared_summary")}">
+            <div class="er-card-head">
+              ${renderCardToggle("declared_summary", "Declared Evidence Summary")}
+              <span class="er-badge er-badge-declared" style="font-size:0.62rem;padding:0.1rem 0.42rem;">No Numeric Plot</span>
+            </div>
+            ${renderCardHelpBanner("declared_summary")}
+            <div class="er-card-body">
+              <div class="er-metrics-grid">
+                ${node.metrics
+                  .map(
+                    (m) => `
+                    <div class="er-metric-cell">
+                      <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
+                      <div class="er-metric-val">${esc(m.value)}</div>
+                    </div>
+                  `,
+                  )
+                  .join("")}
+              </div>
+              <div style="font-size:0.75rem;line-height:1.48;color:var(--eigenius-grey-4);">
+                This claim carries an explicit <strong>Declared</strong> warrant (${esc(node.chain_anchor)})—either a motivating study hypothesis or a qualitative microscopy readout without a deposited numeric supplement table—so no empirical dataset plot is attached.
+              </div>
+            </div>
+          </div>
+        `;
+      }
     }
 
     document.getElementById("er-insp-body")!.innerHTML = bodyHtml;
@@ -1983,9 +2109,19 @@ export async function initWrnReader(): Promise<void> {
             ${n.metrics.map((m) => `<div class="er-metric-cell"><div class="er-mini-label">${esc(m.label)}</div><div class="er-metric-val" style="font-size:0.88rem;">${esc(m.value)}</div></div>`).join("")}
           </div>
 
-          <div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">
-            ${renderPlotSVG(n.plot_id, 240)}
-          </div>
+          ${
+            n.plot_id
+              ? `<div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">
+                  ${renderPlotSVG(n.plot_id, 240)}
+                </div>`
+              : `<div class="er-card" style="margin-bottom:1rem;">
+                  <div class="er-card-head"><span class="er-card-title">Declared Warrant Basis (Literature / Hypothesis / Qualitative Readout)</span></div>
+                  <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
+                    <div><strong>${esc(n.code)}</strong> carries a <strong>Declared</strong> warrant (<code>${esc(n.chain_anchor)}</code>) rather than an in-paper numeric dataset plot.</div>
+                    <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
+                  </div>
+                </div>`
+          }
 
           ${
             relatedSS.length > 0
@@ -2364,6 +2500,16 @@ export async function initWrnReader(): Promise<void> {
     const jumpPubU = el.closest("[data-jump-pub-unit]") as HTMLElement | null;
     if (jumpPubU?.dataset.jumpPubUnit) {
       selectUnit(jumpPubU.dataset.jumpPubUnit, true);
+      return;
+    }
+
+    const jumpBib = el.closest("[data-jump-bib]") as HTMLElement | null;
+    if (jumpBib?.dataset.jumpBib) {
+      const rid = jumpBib.dataset.jumpBib;
+      if (state.tab !== "pub") switchTab("pub");
+      window.requestAnimationFrame(() => {
+        document.getElementById(`bib-${rid}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       return;
     }
 

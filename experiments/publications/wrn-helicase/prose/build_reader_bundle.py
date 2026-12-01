@@ -498,40 +498,57 @@ STAGE_DEFS: list[dict] = [
 NODE_SPECS: dict[str, dict] = {
     "lit_synthetic_lethality": {
         "code": "L-SL",
-        "title": "Synthetic Lethality Strategy",
+        "title": "Synthetic Lethality & Clinical Rationale",
         "stage": "stage1",
         "warrant_category": "declared",
-        "plot_id": "volcano_achilles",
+        "plot_id": None,
         "metrics": [
-            {"label": "Citation", "value": "Chan & Giaccia [1]"},
-            {"label": "CiTO Role", "value": "Background"},
-            {"label": "Precedent", "value": "PARP1 / HRD [3]"},
+            {"label": "SL Precedent", "value": "Refs [1-3] (PARP1/HRD)"},
+            {"label": "ICB Non-Resp.", "value": "45-60% (Refs [8-9])"},
+            {"label": "CiTO Role", "value": "Background Warrant"},
         ],
         "lanes": [
             {
                 "id": "lane_lit_sl",
-                "label": "Lane 1 · CiTO Literature Warrant [1]",
-                "warrants": [{"id": "w_lit_sl", "label": "wrnlit:lit_synthetic_lethality", "desc": "SyntheticLethalityExploitable('anticancer_therapy')"}],
+                "label": "Lane 1 · CiTO Background Literature Warrants ([1-3, 8-9])",
+                "warrants": [
+                    {
+                        "id": "w_lit_sl",
+                        "label": "wrnlit:lit_synthetic_lethality + cite_R2..R9",
+                        "desc": "Synthetic-lethal DNA-repair precedent [1-3] and unmet clinical need in ICB-refractory MSI cancers [8-9]",
+                    }
+                ],
                 "requires": [],
             }
         ],
     },
     "h1_msi_vulnerability": {
         "code": "H1-MSI",
-        "title": "dMMR / MSI Vulnerability Hypothesis",
+        "title": "dMMR / MSI Biology & Study Hypothesis",
         "stage": "stage1",
         "warrant_category": "declared",
-        "plot_id": "ngs_msi_scatter",
+        "plot_id": None,
         "metrics": [
-            {"label": "CRC MSI Rate", "value": "15%"},
-            {"label": "Endometrial", "value": "20-30%"},
-            {"label": "ICB Non-Resp.", "value": "45-60%"},
+            {"label": "MSI Etiology", "value": "dMMR / Lynch [4]"},
+            {"label": "Tumor Rates", "value": "CRC/Endo/Gast/Ov [4-7]"},
+            {"label": "Hypothesis", "value": "wrn:h1 (Declared)"},
         ],
         "lanes": [
             {
                 "id": "lane_h1",
-                "label": "Lane 1 · Declared Study Hypothesis (wrn:h1)",
-                "warrants": [{"id": "w_h1", "label": "wrn:h1", "desc": "SelectivelyEssential('some_gene', 'MSI') motivated by refs [1,4,8]"}],
+                "label": "Lane 1 · dMMR/MSI Literature [4-7] + Declared Hypothesis (wrn:h1)",
+                "warrants": [
+                    {
+                        "id": "w_lit_msi_bg",
+                        "label": "wrnlit:cite_kim + wrn_align:cite_R5..R7",
+                        "desc": "Kim et al. 2013 [4] & epidemiology [5-7]: dMMR drives MSI hypermutation in CRC, endometrial, gastric, and ovarian cancers",
+                    },
+                    {
+                        "id": "w_h1",
+                        "label": "wrn:h1",
+                        "desc": "Declared study hypothesis: dMMR/MSI creates a selective synthetic-lethal genetic dependency",
+                    },
+                ],
                 "requires": ["lit_synthetic_lethality"],
             }
         ],
@@ -851,7 +868,7 @@ NODE_SPECS: dict[str, dict] = {
         "title": "In Vivo C911 Seed-Matched Control",
         "stage": "stage3",
         "warrant_category": "declared",
-        "plot_id": "xenograft_fig2d",
+        "plot_id": None,
         "metrics": [
             {"label": "Control", "value": "shWRN1-C911"},
             {"label": "Mutated nt", "value": "Positions 9-11"},
@@ -1026,7 +1043,7 @@ NODE_SPECS: dict[str, dict] = {
         "stage": "stage4",
         "warrant_category": "declared",
         "is_rejected_hypothesis": True,
-        "plot_id": "ed8_nucleolar_coloc",
+        "plot_id": None,
         "metrics": [
             {"label": "Assay", "value": "Telomere PNA-FISH"},
             {"label": "Metaphases", "value": "30-60 / cond."},
@@ -1904,7 +1921,7 @@ def main() -> None:
                 if edge not in arg_edges:
                     arg_edges.append(edge)
 
-        plot_obj = plots.get(spec["plot_id"], {})
+        plot_obj = plots.get(spec["plot_id"], {}) if spec.get("plot_id") else {}
         arg_nodes.append(
             {
                 "id": tid,
