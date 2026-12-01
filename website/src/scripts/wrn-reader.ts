@@ -321,6 +321,9 @@ export async function initWrnReader(): Promise<void> {
     dataFilter: "warrants" as DataCatFilter,
     selectedDataItemId: "wrn_selective_recomputed",
     showAllAuthors: false,
+    collapsedCards: new Set<string>(),
+    showAllGroundedUnits: false,
+    splitMode: "auto" as "auto" | "side" | "stack",
   };
 
   // Fixed-point counterfactual evaluation (`survives_without`)
@@ -438,6 +441,9 @@ export async function initWrnReader(): Promise<void> {
         <button id="er-btn-paper-theme" class="er-pill-btn" type="button" title="Switch publication surface between Warm Journal Paper and Dark Navy">
           <span id="er-paper-theme-label">Dark Paper</span>
         </button>
+        <button id="er-btn-split" class="er-pill-btn" type="button" title="Cycle split layout orientation (Auto / Side-by-Side / Top-Bottom)">
+          <span id="er-split-label">Split: Auto</span>
+        </button>
         <button id="er-btn-reset-cf" class="er-pill-btn er-hidden" type="button">
           <span id="er-reset-cf-label">Reset Counterfactuals</span>
         </button>
@@ -454,7 +460,7 @@ export async function initWrnReader(): Promise<void> {
         .join("")}
     </div>
 
-    <div class="er-workspace">
+    <div class="er-workspace" id="er-workspace">
       <!-- TAB 1 LEFT: Publication Reader + Scrollbar Minimap -->
       <div class="er-pub-pane" id="er-pub-pane">
         <div class="er-pub-scroll" id="er-pub-scroll">
@@ -481,6 +487,8 @@ export async function initWrnReader(): Promise<void> {
           <div class="er-dag-stage-list" id="er-dag-stages"></div>
         </div>
       </div>
+
+      <div class="er-splitter" id="er-splitter" role="separator" aria-label="Resize Inspector pane (double-click to reset)" title="Drag to resize Inspector (double-click to reset)"></div>
 
       <!-- SHARED RIGHT INSPECTOR (Tabs 1 & 2) -->
       <aside class="er-inspector" id="er-inspector" aria-label="Eigenius Epistemic Inspector">
@@ -1175,14 +1183,24 @@ export async function initWrnReader(): Promise<void> {
 
     let bodyHtml = "";
 
+    const renderCardToggle = (cardKey: string, titleHtml: string, titleStyle = "") => {
+      const collapsed = state.collapsedCards.has(cardKey);
+      return `<button class="er-card-toggle" data-toggle-card="${esc(cardKey)}" type="button" aria-expanded="${!collapsed}">
+        <span class="er-card-chev">▾</span>
+        <span class="er-card-title" ${titleStyle ? `style="${titleStyle}"` : ""}>${titleHtml}</span>
+      </button>`;
+    };
+    const cardCls = (cardKey: string, extra = "") =>
+      `er-card ${extra} ${state.collapsedCards.has(cardKey) ? "is-collapsed" : ""}`.trim();
+
     // 1. Audit Discrepancy Card (if active unit or node carries F1/F3/F4/F7/F14b)
     const discId = state.tab === "dag" ? node?.discrepancy_id : u.disc || node?.discrepancy_id;
     const disc = discId ? discById.get(discId) : undefined;
     if (disc) {
       bodyHtml += `
-        <div class="er-card er-card-disc">
+        <div class="${cardCls("disc", "er-card-disc")}">
           <div class="er-card-head">
-            <span class="er-card-title" style="color:#FCD34D;">⚠ Machine-Checked Audit Finding · ${esc(disc.code)}</span>
+            ${renderCardToggle("disc", `⚠ Machine-Checked Audit Finding · ${esc(disc.code)}`, "color:#FCD34D;")}
             <span style="font-size:0.68rem;font-weight:700;color:#FDE68A;">${esc(disc.severity)}</span>
           </div>
           <div class="er-card-body">
@@ -1206,9 +1224,9 @@ export async function initWrnReader(): Promise<void> {
     if (state.tab === "pub") {
       if (u.exemption) {
         bodyHtml += `
-          <div class="er-card">
+          <div class="${cardCls("exempt")}">
             <div class="er-card-head">
-              <span class="er-card-title">D103 §7.2 Certification Boundary · Exempt Unit</span>
+              ${renderCardToggle("exempt", "D103 §7.2 Certification Boundary · Exempt Unit")}
               <span style="font-family:var(--er-mono);font-size:0.68rem;color:#CBD5E1;">${esc(u.exemption.exemption_curie)}</span>
             </div>
             <div class="er-card-body" style="font-size:0.78rem;color:var(--eigenius-grey-3);">
@@ -1220,15 +1238,16 @@ export async function initWrnReader(): Promise<void> {
       const compClaims = u.claims.filter((c) => Boolean(c.compression));
       for (const cc of compClaims) {
         const comp = cc.compression!;
+        const compKey = `comp_${comp.record_curie}`;
         const renderOrdBtn = (curie: string, tag: string) => {
           const ord = Number(curie.split("_").pop());
           const targetU = unitByOrd.get(ord);
           return `<button class="er-node-pill" data-jump-unit="${esc(targetU?.id || "")}" type="button" title="${esc(targetU?.prose || curie)}">${esc(tag)} #${ord} (${esc(targetU?.loc || "")})</button>`;
         };
         bodyHtml += `
-          <div class="er-card er-card-comp">
+          <div class="${cardCls(compKey, "er-card-comp")}">
             <div class="er-card-head">
-              <span class="er-card-title" style="color:#6EE7B7;">✓ D103 Non-Droppable Qualifier Compression Gate</span>
+              ${renderCardToggle(compKey, "✓ D103 Non-Droppable Qualifier Compression Gate", "color:#6EE7B7;")}
               <span style="font-family:var(--er-mono);font-size:0.68rem;color:#6EE7B7;">${esc(comp.record_curie)}</span>
             </div>
             <div class="er-card-body">
@@ -1258,12 +1277,12 @@ export async function initWrnReader(): Promise<void> {
           .map(
             (c) => `
             <div class="er-cnl-item">
-              <div style="display:flex;justify-content:space-between;gap:0.4rem;margin-bottom:0.25rem;">
+              <div style="display:flex;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem;">
                 <span style="font-family:var(--er-mono);font-size:0.68rem;font-weight:700;color:var(--eigenius-brand-bright);">${esc(c.curie || `cut_${c.ord}`)}</span>
                 <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
               </div>
-              <div style="font-size:0.8rem;color:#F8FAFC;line-height:1.45;">“${esc(c.cnl)}”</div>
-              ${c.gloss ? `<div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.28rem;"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
+              <div style="font-size:0.8rem;color:#F8FAFC;line-height:1.48;">“${esc(c.cnl)}”</div>
+              ${c.gloss ? `<div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.28rem;line-height:1.45;"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
             </div>
           `,
           )
@@ -1290,9 +1309,9 @@ export async function initWrnReader(): Promise<void> {
       }
 
       bodyHtml += `
-        <div class="er-card">
+        <div class="${cardCls("formal")}">
           <div class="er-card-head">
-            <span class="er-card-title">Formalization (${u.claims.length} CNL Claim${u.claims.length === 1 ? "" : "s"})</span>
+            ${renderCardToggle("formal", `Formalization (${u.claims.length} CNL Claim${u.claims.length === 1 ? "" : "s"})`)}
             <div class="er-seg-group">
               <button class="er-seg-btn ${state.formalMode === "cnl" ? "is-active" : ""}" data-fmode="cnl" type="button">CNL &amp; Gloss</button>
               <button class="er-seg-btn ${state.formalMode === "eigentt" ? "is-active" : ""}" data-fmode="eigentt" type="button">EigenTT</button>
@@ -1332,16 +1351,16 @@ export async function initWrnReader(): Promise<void> {
       const activeLanes = node.lanes.filter((l) => cf.laneValid[l.id]).length;
 
       bodyHtml += `
-        <div class="er-card">
+        <div class="${cardCls("arg")}">
           <div class="er-card-head">
-            <span class="er-card-title">Argument &amp; Counterfactuals (${esc(node.code)})</span>
-            <div style="display:flex;align-items:center;gap:0.45rem;">
+            ${renderCardToggle("arg", `Argument &amp; Counterfactuals (${esc(node.code)})`)}
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
               <span style="font-family:var(--er-mono);font-size:0.7rem;font-weight:700;color:${activeLanes > 0 ? "#6EE7B7" : "#FDA4AF"};">${activeLanes}/${node.lanes.length} lanes active</span>
               ${state.tab === "pub" ? `<button class="er-link-btn" data-open-dag="${esc(node.id)}" type="button">Argument Map →</button>` : ""}
             </div>
           </div>
           <div class="er-card-body">
-            <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">
+            <div style="font-family:var(--er-mono);font-size:0.74rem;line-height:1.5;overflow-wrap:anywhere;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">
               ${esc(node.premise)}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
@@ -1374,7 +1393,7 @@ export async function initWrnReader(): Promise<void> {
                 const ok = cf.laneValid[lane.id];
                 return `
                   <div class="er-lane ${ok ? "" : "is-broken"}">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
                       <span style="font-size:0.74rem;font-weight:700;color:${ok ? "#E2E8F0" : "#FDA4AF"};">${esc(lane.label)}</span>
                       <span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>
                     </div>
@@ -1384,8 +1403,8 @@ export async function initWrnReader(): Promise<void> {
                         return `
                           <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
                             <div style="min-width:0;">
-                              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)}</div>
-                              <div style="font-size:0.68rem;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
+                              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)}</div>
+                              <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
                             </div>
                             <div class="er-switch ${isOn ? "is-on" : ""}"></div>
                           </div>
@@ -1400,25 +1419,34 @@ export async function initWrnReader(): Promise<void> {
         </div>
       `;
 
-      // In Tab 2 (Argument Map), show the clickable list of grounded prose sentences!
+      // In Tab 2 (Argument Map), show the clickable list of grounded prose sentences (natural height, expandable)
       if (state.tab === "dag") {
+        const shownUnits = state.showAllGroundedUnits ? node.units : node.units.slice(0, 10);
+        const hiddenCount = node.units.length - shownUnits.length;
         bodyHtml += `
-          <div class="er-card">
+          <div class="${cardCls("grounded")}">
             <div class="er-card-head">
-              <span class="er-card-title">Grounded Publication Sentences (${node.unit_count})</span>
+              ${renderCardToggle("grounded", `Grounded Publication Sentences (${node.unit_count})`)}
               <span style="font-size:0.68rem;color:var(--eigenius-grey-4);">Click to open in Publication</span>
             </div>
-            <div class="er-card-body" style="max-height:230px;overflow-y:auto;">
-              ${node.units
+            <div class="er-card-body">
+              ${shownUnits
                 .map(
                   (gu) => `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
                     <div style="font-family:var(--er-mono);font-size:0.68rem;color:var(--eigenius-brand-bright);margin-bottom:0.15rem;">${esc(gu.locator)} (${esc(gu.unit_curie)})</div>
-                    <div style="font-size:0.75rem;line-height:1.4;color:var(--eigenius-grey-2);">${esc(gu.prose)}</div>
+                    <div style="font-size:0.75rem;line-height:1.45;color:var(--eigenius-grey-2);">${esc(gu.prose)}</div>
                   </button>
                 `,
                 )
                 .join("")}
+              ${
+                node.units.length > 10
+                  ? `<button class="er-link-btn" data-toggle-all-units="1" type="button" style="align-self:flex-start;">
+                      ${state.showAllGroundedUnits ? "Show first 10 sentences" : `Show all ${node.units.length} sentences (+${hiddenCount} more)`}
+                    </button>`
+                  : ""
+              }
             </div>
           </div>
         `;
@@ -1426,9 +1454,9 @@ export async function initWrnReader(): Promise<void> {
 
       // 5. Empirical Grounding & Interactive Mini-Plot Card
       bodyHtml += `
-        <div class="er-card">
+        <div class="${cardCls("plot")}">
           <div class="er-card-head">
-            <span class="er-card-title">Empirical Grounding &amp; Plot</span>
+            ${renderCardToggle("plot", "Empirical Grounding &amp; Plot")}
             <button class="er-link-btn" data-open-data="${esc(node.id)}" type="button">Data &amp; Recomputations →</button>
           </div>
           <div class="er-card-body">
@@ -1450,7 +1478,7 @@ export async function initWrnReader(): Promise<void> {
             ${
               node.sha256
                 ? `<div class="er-hash-bar">
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">SHA-256: <strong style="color:#6EE7B7;">${esc(node.sha256.slice(0, 26))}…</strong></span>
+                    <span>SHA-256: <strong style="color:#6EE7B7;">${esc(node.sha256)}</strong></span>
                     <button class="er-node-pill" data-copy-hash="${esc(node.sha256)}" type="button">Copy</button>
                   </div>`
                 : ""
@@ -1638,16 +1666,23 @@ export async function initWrnReader(): Promise<void> {
 
           <div class="er-card">
             <div class="er-card-head"><span class="er-card-title">Prose Sentences Grounded by ${esc(n.code)} (${n.unit_count})</span></div>
-            <div class="er-card-body" style="max-height:280px;overflow-y:auto;">
-              ${n.units
+            <div class="er-card-body">
+              ${(state.showAllGroundedUnits ? n.units : n.units.slice(0, 12))
                 .map(
                   (gu) => `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
-                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);">${esc(gu.locator)}</span> — <span style="font-size:0.77rem;">${esc(gu.prose)}</span>
+                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);">${esc(gu.locator)}</span> — <span style="font-size:0.77rem;line-height:1.45;">${esc(gu.prose)}</span>
                   </button>
                 `,
                 )
                 .join("")}
+              ${
+                n.units.length > 12
+                  ? `<button class="er-link-btn" data-toggle-all-units="1" type="button" style="align-self:flex-start;">
+                      ${state.showAllGroundedUnits ? "Show first 12 sentences" : `Show all ${n.units.length} sentences (+${n.units.length - 12} more)`}
+                    </button>`
+                  : ""
+              }
             </div>
           </div>
         </div>
@@ -1696,7 +1731,7 @@ export async function initWrnReader(): Promise<void> {
           return `
             <button class="er-cat-item ${state.selectedDataItemId === k ? "is-active" : ""}" data-data-id="${esc(k)}" type="button">
               <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;color:#6EE7B7;">${esc(s.curie)}</div>
-              <div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.12rem;">${esc(s.kind)} · ${esc(s.columns.slice(0, 48))}</div>
+              <div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.12rem;line-height:1.38;">${esc(s.kind)} · ${esc(s.columns)}</div>
             </button>
           `;
         })
@@ -1704,7 +1739,7 @@ export async function initWrnReader(): Promise<void> {
 
       const s = bundle.samplesets[state.selectedDataItemId];
       const rawJson = s.pairs
-        ? JSON.stringify(s.pairs.slice(0, 20), null, 2) + (s.pairs.length > 20 ? `\n// … +${s.pairs.length - 20} more pairs` : "")
+        ? JSON.stringify(s.pairs, null, 2)
         : `Group A (n=${s.n_a}, mean=${s.mean_a}):\n[${(s.group_a || []).join(", ")}]\n\nGroup B (n=${s.n_b}, mean=${s.mean_b}):\n[${(s.group_b || []).join(", ")}]`;
 
       detailEl.innerHTML = `
@@ -1748,6 +1783,7 @@ export async function initWrnReader(): Promise<void> {
         <div style="max-width:58rem;">
           <h2 style="margin:0 0 0.8rem 0;font-size:1.25rem;color:#FFFFFF;">Experimental Cancer Cell Line Panel (wrn-domain-entities.esl)</h2>
           <div class="er-card">
+            <div class="er-table-wrap">
             <table class="er-table">
               <thead>
                 <tr>
@@ -1781,6 +1817,7 @@ export async function initWrnReader(): Promise<void> {
                   .join("")}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       `;
@@ -1803,6 +1840,7 @@ export async function initWrnReader(): Promise<void> {
       <div style="max-width:60rem;">
         <h2 style="margin:0 0 0.75rem 0;font-size:1.25rem;color:#FFFFFF;">Content-Addressed Data Manifest (${bundle.pinned_files.length} Pinned Files · data/sources.tsv)</h2>
         <div class="er-card">
+          <div class="er-table-wrap">
           <table class="er-table">
             <thead>
               <tr><th>Local Slice / Artifact</th><th>Role</th><th>SHA-256 Content Hash (click to copy)</th></tr>
@@ -1821,6 +1859,7 @@ export async function initWrnReader(): Promise<void> {
                 .join("")}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     `;
@@ -1834,6 +1873,7 @@ export async function initWrnReader(): Promise<void> {
     });
     document.getElementById("er-pub-pane")!.classList.toggle("er-hidden", tab !== "pub");
     document.getElementById("er-dag-pane")!.classList.toggle("er-hidden", tab !== "dag");
+    document.getElementById("er-splitter")!.classList.toggle("er-hidden", tab === "data");
     document.getElementById("er-inspector")!.classList.toggle("er-hidden", tab === "data");
     document.getElementById("er-data-catalog")!.classList.toggle("er-hidden", tab !== "data");
     document.getElementById("er-data-detail")!.classList.toggle("er-hidden", tab !== "data");
@@ -1892,6 +1932,17 @@ export async function initWrnReader(): Promise<void> {
     document.getElementById("er-btn-focus")!.classList.toggle("is-active", state.focusMode);
     document.getElementById("er-pub-pane")!.classList.toggle("is-dark-paper", state.darkPaper);
     document.getElementById("er-paper-theme-label")!.textContent = state.darkPaper ? "Warm Paper" : "Dark Paper";
+
+    const ws = document.getElementById("er-workspace")!;
+    ws.classList.toggle("is-stacked", state.splitMode === "stack");
+    ws.classList.toggle("is-side-forced", state.splitMode === "side");
+    const splitLbl =
+      state.splitMode === "auto"
+        ? "Split: Auto"
+        : state.splitMode === "stack"
+          ? "Split: Top/Bottom"
+          : "Split: Side-by-Side";
+    document.getElementById("er-split-label")!.textContent = splitLbl;
   }
 
   function syncAll(): void {
@@ -1914,6 +1965,23 @@ export async function initWrnReader(): Promise<void> {
     const tabBtn = el.closest("[data-tab]") as HTMLElement | null;
     if (tabBtn?.dataset.tab) {
       switchTab(tabBtn.dataset.tab as TabKey);
+      return;
+    }
+
+    const cardTog = el.closest("[data-toggle-card]") as HTMLElement | null;
+    if (cardTog?.dataset.toggleCard) {
+      const ck = cardTog.dataset.toggleCard;
+      if (state.collapsedCards.has(ck)) state.collapsedCards.delete(ck);
+      else state.collapsedCards.add(ck);
+      renderInspector();
+      return;
+    }
+
+    const allUnitsBtn = el.closest("[data-toggle-all-units]") as HTMLElement | null;
+    if (allUnitsBtn) {
+      state.showAllGroundedUnits = !state.showAllGroundedUnits;
+      if (state.tab === "data") renderDataWorkbench();
+      else renderInspector();
       return;
     }
 
@@ -1954,6 +2022,7 @@ export async function initWrnReader(): Promise<void> {
     const dagNodeBtn = el.closest("[data-dag-node]") as HTMLElement | null;
     if (dagNodeBtn?.dataset.dagNode) {
       state.selectedNodeId = dagNodeBtn.dataset.dagNode;
+      state.showAllGroundedUnits = false;
       syncAll();
       return;
     }
@@ -1962,6 +2031,7 @@ export async function initWrnReader(): Promise<void> {
     if (selNodeBtn?.dataset.selectNode) {
       const nid = selNodeBtn.dataset.selectNode;
       state.selectedNodeId = nid;
+      state.showAllGroundedUnits = false;
       if (state.tab === "pub") {
         const firstU = nodesById.get(nid)?.units[0]?.unit_curie;
         if (firstU) selectUnit(firstU, true);
@@ -2041,6 +2111,58 @@ export async function initWrnReader(): Promise<void> {
   document.getElementById("er-btn-paper-theme")?.addEventListener("click", () => {
     state.darkPaper = !state.darkPaper;
     syncToolbar();
+  });
+
+  document.getElementById("er-btn-split")?.addEventListener("click", () => {
+    state.splitMode =
+      state.splitMode === "auto" ? "stack" : state.splitMode === "stack" ? "side" : "auto";
+    syncToolbar();
+    if (state.tab === "dag") window.requestAnimationFrame(drawArgumentEdges);
+  });
+
+  // Draggable split divider between primary pane and Inspector
+  const splitter = document.getElementById("er-splitter")!;
+  const workspaceEl = document.getElementById("er-workspace")!;
+  let draggingSplit = false;
+
+  function isWorkspaceStacked(): boolean {
+    return getComputedStyle(workspaceEl).flexDirection === "column";
+  }
+
+  splitter.addEventListener("pointerdown", (ev) => {
+    draggingSplit = true;
+    splitter.classList.add("is-dragging");
+    splitter.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+
+  splitter.addEventListener("pointermove", (ev) => {
+    if (!draggingSplit) return;
+    const rect = workspaceEl.getBoundingClientRect();
+    if (isWorkspaceStacked()) {
+      const inspPct = Math.min(76, Math.max(20, ((rect.bottom - ev.clientY) / Math.max(1, rect.height)) * 100));
+      workspaceEl.style.setProperty("--er-insp-vsize", `${inspPct.toFixed(1)}%`);
+    } else {
+      const inspPct = Math.min(68, Math.max(26, ((rect.right - ev.clientX) / Math.max(1, rect.width)) * 100));
+      workspaceEl.style.setProperty("--er-insp-size", `${inspPct.toFixed(1)}%`);
+    }
+    if (state.tab === "dag") window.requestAnimationFrame(drawArgumentEdges);
+  });
+
+  const endSplitDrag = (ev: PointerEvent) => {
+    if (!draggingSplit) return;
+    draggingSplit = false;
+    splitter.classList.remove("is-dragging");
+    if (splitter.hasPointerCapture(ev.pointerId)) {
+      splitter.releasePointerCapture(ev.pointerId);
+    }
+  };
+  splitter.addEventListener("pointerup", endSplitDrag);
+  splitter.addEventListener("pointercancel", endSplitDrag);
+  splitter.addEventListener("dblclick", () => {
+    workspaceEl.style.setProperty("--er-insp-size", "42%");
+    workspaceEl.style.setProperty("--er-insp-vsize", "46%");
+    if (state.tab === "dag") window.requestAnimationFrame(drawArgumentEdges);
   });
 
   document.getElementById("er-btn-reset-cf")?.addEventListener("click", () => {

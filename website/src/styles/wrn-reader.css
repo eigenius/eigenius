@@ -27,22 +27,19 @@
 .er-page-body {
   overflow: hidden;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--eigenius-navy-1);
   color: var(--eigenius-grey-2);
 }
 
-@media (max-width: 64rem) {
-  .er-page-body {
-    overflow: auto;
-    height: auto;
-    min-height: 100vh;
-  }
+.er-page-body > nav {
+  flex-shrink: 0;
 }
 
 .er-shell {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -273,25 +270,98 @@
 /* ── Main Split Workspace ───────────────────────────────────────────────── */
 
 .er-workspace {
-  flex: 1;
+  --er-insp-size: 42%;
+  --er-insp-vsize: 46%;
+  flex: 1 1 auto;
   display: flex;
+  flex-direction: row;
   min-height: 0;
   overflow: hidden;
   position: relative;
 }
 
-@media (max-width: 64rem) {
-  .er-workspace {
+/* Portrait / narrow viewports or explicit stacked mode: top/bottom split with independent scrolling */
+.er-workspace.is-stacked {
+  flex-direction: column;
+}
+
+@media (max-width: 64rem), (max-aspect-ratio: 5 / 6) {
+  .er-workspace:not(.is-side-forced) {
     flex-direction: column;
-    overflow: visible;
+  }
+}
+
+/* Draggable Split Divider (between Publication/DAG and Inspector) */
+.er-splitter {
+  flex: 0 0 6px;
+  background: var(--eigenius-navy-2);
+  border-left: 1px solid var(--eigenius-navy-5);
+  border-right: 1px solid var(--eigenius-navy-5);
+  cursor: col-resize;
+  position: relative;
+  z-index: 12;
+  transition: background 0.14s ease;
+  touch-action: none;
+  user-select: none;
+}
+
+.er-splitter::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--eigenius-grey-6);
+}
+
+.er-splitter:hover,
+.er-splitter.is-dragging {
+  background: var(--eigenius-brand-deep);
+}
+
+.er-splitter:hover::after,
+.er-splitter.is-dragging::after {
+  background: var(--eigenius-brand-bright);
+}
+
+.er-workspace.is-stacked .er-splitter {
+  flex: 0 0 7px;
+  cursor: row-resize;
+  border-left: none;
+  border-right: none;
+  border-top: 1px solid var(--eigenius-navy-5);
+  border-bottom: 1px solid var(--eigenius-navy-5);
+}
+
+.er-workspace.is-stacked .er-splitter::after {
+  width: 34px;
+  height: 2px;
+}
+
+@media (max-width: 64rem), (max-aspect-ratio: 5 / 6) {
+  .er-workspace:not(.is-side-forced) .er-splitter {
+    flex: 0 0 7px;
+    cursor: row-resize;
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid var(--eigenius-navy-5);
+    border-bottom: 1px solid var(--eigenius-navy-5);
+  }
+  .er-workspace:not(.is-side-forced) .er-splitter::after {
+    width: 34px;
+    height: 2px;
   }
 }
 
 /* ── Tab 1: Publication Reader + Scrollbar Minimap ──────────────────────── */
 
 .er-pub-pane {
-  flex: 1 1 58%;
+  flex: 1 1 0%;
   min-width: 0;
+  min-height: 0;
   display: flex;
   background: var(--er-paper-bg);
   color: var(--er-paper-text);
@@ -309,8 +379,11 @@
 }
 
 .er-pub-scroll {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 2rem 2.4rem 5rem 2.4rem;
   scroll-behavior: smooth;
 }
@@ -643,23 +716,31 @@
 /* ── Shared Right Inspector (Tabs 1 & 2) ────────────────────────────────── */
 
 .er-inspector {
-  flex: 0 0 42%;
-  max-width: 46%;
-  min-width: 340px;
+  flex: 0 0 var(--er-insp-size, 42%);
+  max-width: 72%;
+  min-width: 320px;
+  min-height: 0;
   background: var(--eigenius-navy-1);
-  border-left: 1px solid var(--eigenius-navy-5);
   display: flex;
   flex-direction: column;
-  min-height: 0;
   overflow: hidden;
 }
 
-@media (max-width: 64rem) {
-  .er-inspector {
+.er-workspace.is-stacked .er-inspector {
+  flex: 0 0 var(--er-insp-vsize, 46%);
+  max-width: 100%;
+  min-width: 0;
+  max-height: 78%;
+  min-height: 180px;
+}
+
+@media (max-width: 64rem), (max-aspect-ratio: 5 / 6) {
+  .er-workspace:not(.is-side-forced) .er-inspector {
+    flex: 0 0 var(--er-insp-vsize, 46%);
     max-width: 100%;
-    flex: none;
-    border-left: none;
-    border-top: 1px solid var(--eigenius-navy-5);
+    min-width: 0;
+    max-height: 78%;
+    min-height: 180px;
   }
 }
 
@@ -741,20 +822,32 @@
 }
 
 .er-insp-body {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0.85rem 1rem 2.5rem 1rem;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--eigenius-navy-5) transparent;
+  padding: 0.85rem 1rem 2.75rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
 }
 
-/* Inspector Cards */
+.er-insp-body > * {
+  flex-shrink: 0;
+}
+
+/* Inspector Cards — NEVER overflow:hidden or flex-shrink:1 so cards always size to content */
 .er-card {
+  flex-shrink: 0;
+  min-width: 0;
   background: var(--eigenius-navy-2);
   border: 1px solid var(--eigenius-navy-5);
   border-radius: 0.55rem;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .er-card-disc {
@@ -770,11 +863,53 @@
   padding: 0.52rem 0.8rem;
   background: var(--eigenius-navy-3);
   border-bottom: 1px solid var(--eigenius-navy-5);
+  border-radius: calc(0.55rem - 1px) calc(0.55rem - 1px) 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.er-card.is-collapsed .er-card-head {
+  border-bottom: none;
+  border-radius: calc(0.55rem - 1px);
+}
+
+.er-card.is-collapsed .er-card-body {
+  display: none;
+}
+
+.er-card-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--eigenius-grey-3);
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-align: left;
+  font: inherit;
+}
+
+.er-card-toggle:hover .er-card-title {
+  color: #FFFFFF;
+}
+
+.er-card-chev {
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--eigenius-grey-4);
+  display: inline-block;
+  width: 0.75rem;
+  transition: transform 0.14s ease;
+}
+
+.er-card.is-collapsed .er-card-chev {
+  transform: rotate(-90deg);
 }
 
 .er-card-title {
@@ -790,11 +925,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+  min-width: 0;
+}
+
+.er-card-body > * {
+  flex-shrink: 0;
+  min-width: 0;
 }
 
 .er-diff-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 0.55rem;
 }
 
@@ -991,7 +1132,7 @@
 
 .er-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 0.45rem;
 }
 
@@ -1001,6 +1142,7 @@
   border-radius: 0.38rem;
   padding: 0.42rem 0.5rem;
   text-align: center;
+  min-width: 0;
 }
 
 .er-metric-val {
@@ -1009,6 +1151,7 @@
   font-weight: 700;
   color: #FFFFFF;
   margin-top: 0.12rem;
+  overflow-wrap: anywhere;
 }
 
 .er-plot-frame {
@@ -1016,28 +1159,34 @@
   border: 1px solid var(--eigenius-navy-5);
   border-radius: 0.45rem;
   padding: 0.6rem;
+  min-width: 0;
 }
 
 .er-hash-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
   background: #0E121A;
   border: 1px solid var(--eigenius-navy-5);
   border-radius: 0.38rem;
-  padding: 0.35rem 0.55rem;
+  padding: 0.38rem 0.55rem;
   font-family: var(--er-mono);
   font-size: 0.68rem;
   color: var(--eigenius-grey-4);
+  word-break: break-all;
 }
 
 /* ── Tab 2: 6-Stage Argument Map Canvas ─────────────────────────────────── */
 
 .er-dag-pane {
-  flex: 1 1 58%;
+  flex: 1 1 0%;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   background: radial-gradient(circle at 20% 15%, #1F2737 0%, #14181F 70%);
   padding: 1.25rem 1.5rem 3rem 1.5rem;
   position: relative;
@@ -1165,31 +1314,42 @@
 
 .er-data-catalog {
   flex: 0 0 35%;
-  min-width: 300px;
+  min-width: 280px;
   max-width: 440px;
+  min-height: 0;
   background: var(--eigenius-navy-1);
   border-right: 1px solid var(--eigenius-navy-5);
   display: flex;
   flex-direction: column;
-  min-height: 0;
   overflow: hidden;
 }
 
 .er-data-detail {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 1.35rem 1.75rem 3.5rem 1.75rem;
   background: var(--eigenius-navy-2);
 }
 
-@media (max-width: 64rem) {
-  .er-data-catalog {
+.er-workspace.is-stacked .er-data-catalog {
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 0 38%;
+  border-right: none;
+  border-bottom: 1px solid var(--eigenius-navy-5);
+}
+
+@media (max-width: 64rem), (max-aspect-ratio: 5 / 6) {
+  .er-workspace:not(.is-side-forced) .er-data-catalog {
     max-width: 100%;
-    flex: none;
+    min-width: 0;
+    flex: 0 0 38%;
     border-right: none;
     border-bottom: 1px solid var(--eigenius-navy-5);
-    max-height: 42vh;
   }
 }
 
@@ -1204,8 +1364,12 @@
 }
 
 .er-cat-list {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--eigenius-navy-5) transparent;
   padding: 0.55rem;
   display: flex;
   flex-direction: column;
@@ -1213,6 +1377,7 @@
 }
 
 .er-cat-item {
+  flex-shrink: 0;
   appearance: none;
   width: 100%;
   text-align: left;
@@ -1232,6 +1397,11 @@
 .er-cat-item.is-active {
   background: var(--eigenius-navy-4);
   border-color: var(--eigenius-brand-bright);
+}
+
+.er-table-wrap {
+  width: 100%;
+  overflow-x: auto;
 }
 
 .er-table {
