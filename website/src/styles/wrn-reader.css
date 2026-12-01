@@ -950,7 +950,7 @@
 
 .er-help-pop {
   position: fixed;
-  pointer-events: none;
+  pointer-events: auto;
   z-index: 98;
   max-width: min(23rem, calc(100vw - 24px));
   background: rgba(16, 20, 27, 0.98);
@@ -1089,15 +1089,147 @@
   background: #10141B;
   border: 1px solid var(--eigenius-navy-5);
   border-radius: 0.4rem;
-  padding: 0.6rem 0.7rem;
+  padding: 0.65rem 0.75rem;
   font-family: var(--er-mono);
   font-size: 0.72rem;
-  line-height: 1.52;
+  line-height: 1.62;
   color: #E2E8F0;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-word;
   margin: 0;
+}
+
+.er-code-comment {
+  color: #7C889B;
+}
+
+.er-lex-tok {
+  display: inline;
+  padding: 0.04rem 0.24rem;
+  margin: 0 0.03rem;
+  border-radius: 0.24rem;
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 1px dotted currentColor;
+  transition: background 0.12s ease, color 0.12s ease;
+  cursor: pointer;
+}
+
+.er-lex-tok.is-umls {
+  color: #6EE7B7;
+  background: rgba(46, 157, 93, 0.14);
+}
+.er-lex-tok.is-wn {
+  color: #93C5FD;
+  background: rgba(58, 124, 165, 0.16);
+}
+.er-lex-tok.is-hpo {
+  color: #FDBA74;
+  background: rgba(217, 140, 95, 0.16);
+}
+.er-lex-tok.is-doc {
+  color: #D8B4FE;
+  background: rgba(139, 92, 176, 0.16);
+}
+
+.er-lex-tok:hover,
+.er-lex-tok:focus-visible {
+  filter: brightness(1.18);
+  box-shadow: 0 0 0 1px currentColor;
+  outline: none;
+}
+
+.er-lex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.er-lex-item {
+  background: var(--eigenius-navy-1);
+  border: 1px solid var(--eigenius-navy-5);
+  border-radius: 0.42rem;
+  padding: 0.5rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+}
+
+.er-lex-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.er-lex-ident {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.er-lex-src {
+  font-family: var(--er-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.08rem 0.36rem;
+  border-radius: 0.24rem;
+}
+
+.er-lex-src.is-umls {
+  background: rgba(46, 157, 93, 0.2);
+  color: #6EE7B7;
+}
+.er-lex-src.is-wn {
+  background: rgba(58, 124, 165, 0.24);
+  color: #93C5FD;
+}
+.er-lex-src.is-hpo {
+  background: rgba(217, 140, 95, 0.22);
+  color: #FDBA74;
+}
+.er-lex-src.is-doc {
+  background: rgba(139, 92, 176, 0.22);
+  color: #D8B4FE;
+}
+
+.er-lex-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.er-lex-link {
+  font-family: var(--er-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--eigenius-brand-bright);
+  background: var(--eigenius-navy-3);
+  border: 1px solid var(--eigenius-navy-5);
+  border-radius: 0.28rem;
+  padding: 0.1rem 0.42rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.er-lex-link:hover {
+  background: var(--eigenius-brand-deep);
+  border-color: var(--eigenius-brand-bright);
+  color: #FFFFFF;
+}
+
+.er-lex-gloss {
+  font-size: 0.73rem;
+  line-height: 1.46;
+  color: var(--eigenius-grey-4);
 }
 
 .er-cnl-item {
@@ -1121,6 +1253,16 @@
   background: var(--eigenius-navy-3);
   border: 1px solid var(--eigenius-navy-5);
   color: var(--eigenius-brand-bright);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+}
+
+a.er-ent-chip:hover {
+  border-color: var(--eigenius-brand-bright);
+  color: #FFFFFF;
+  background: var(--eigenius-navy-4);
 }
 
 /* Counterfactual Support Lanes & Switches */

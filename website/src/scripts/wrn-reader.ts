@@ -164,6 +164,19 @@ interface SampleSetRecord {
   mean_b?: number;
 }
 
+interface LexiconEntry {
+  kind: "umls" | "wn" | "hpo" | "doc";
+  source: string;
+  code: string;
+  label: string;
+  pos: string;
+  gloss: string;
+  url?: string;
+  url_label?: string;
+  alt_url?: string;
+  alt_label?: string;
+}
+
 interface ReaderBundle {
   schema_version: string;
   publication: {
@@ -192,9 +205,13 @@ interface ReaderBundle {
   samplesets: Record<string, SampleSetRecord>;
   cell_lines: any[];
   entities: Record<string, any>;
+  lexicon: Record<string, LexiconEntry>;
   bibliography: any[];
   pinned_files: any[];
 }
+
+const LEXICON_TOKEN_RE =
+  /\b(?:C\d{7,8}|HP_\d{7}|(?:deg_|std_)?[nvasr]\d{8}(?:_[a-z0-9_]+)?|(?:ni|class|unk)_[a-z0-9_]+)\b/g;
 
 type TabKey = "pub" | "dag" | "data";
 type FormalMode = "cnl" | "eigentt" | "esl";
@@ -235,7 +252,7 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   formal: {
     title: "Formalization (CNL, EigenTT & ESL Bridge)",
-    body: "Shows how the published English sentence is translated into a machine-checked proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition checked by the kernel), and ESL Bridge (the justification:Conclusion proving this prose claim from the evidence chain), plus post-parse entity links (align:DenotesEntity) to genes, proteins, alleles, and cell lines.",
+    body: "Shows how the published English sentence is translated into a machine-checked proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion proving this prose claim from the evidence chain).",
   },
   arg: {
     title: "Argument Position & Counterfactual Sandbox",
@@ -1237,36 +1254,96 @@ export async function initWrnReader(): Promise<void> {
     `;
   }
 
-  // Delegate SVG plot point tooltips and [?] card help popovers across the entire app
+  // Delegate SVG plot point tooltips and interactive [?] / lexicon popovers across the entire app
+  let helpPopTimer: number | undefined;
+  function cancelHideHelpPop(): void {
+    if (helpPopTimer !== undefined) {
+      window.clearTimeout(helpPopTimer);
+      helpPopTimer = undefined;
+    }
+  }
+  function hideHelpPopNow(): void {
+    cancelHideHelpPop();
+    const pop = document.getElementById("er-help-pop");
+    if (pop) pop.style.display = "none";
+  }
+  function scheduleHideHelpPop(): void {
+    cancelHideHelpPop();
+    helpPopTimer = window.setTimeout(() => {
+      const pop = document.getElementById("er-help-pop");
+      if (pop) pop.style.display = "none";
+    }, 180);
+  }
+
   function showHelpPopForButton(btn: HTMLElement): void {
     const hk = btn.dataset.cardHelp || "";
     const ck = btn.dataset.cardKey || "";
     if (ck && state.openHelpCards.has(ck)) return;
     const help = CARD_HELP[hk];
     if (!help) return;
+    cancelHideHelpPop();
     const pop = document.getElementById("er-help-pop")!;
     pop.innerHTML = `<div class="er-help-pop-title">${esc(help.title)}</div><div>${esc(help.body)}</div>`;
+    positionPopoverNear(pop, btn);
+  }
+
+  function positionPopoverNear(pop: HTMLElement, anchor: HTMLElement): void {
     pop.style.display = "block";
-    const br = btn.getBoundingClientRect();
+    const br = anchor.getBoundingClientRect();
     const pr = pop.getBoundingClientRect();
     let left = br.left + br.width / 2 - pr.width / 2;
     if (left < 12) left = 12;
     if (left + pr.width > window.innerWidth - 12) left = window.innerWidth - pr.width - 12;
-    let top = br.bottom + 8;
+    let top = br.bottom + 5;
     if (top + pr.height > window.innerHeight - 12) {
-      top = Math.max(12, br.top - pr.height - 8);
+      top = Math.max(12, br.top - pr.height - 5);
     }
     pop.style.left = `${left}px`;
     pop.style.top = `${top}px`;
   }
 
+  function showLexPopForToken(el: HTMLElement): void {
+    const tok = el.dataset.lexTok || "";
+    const lex = bundle.lexicon?.[tok];
+    if (!lex) return;
+    cancelHideHelpPop();
+    const pop = document.getElementById("er-help-pop")!;
+    const primaryLink = lex.url
+      ? `<a class="er-lex-link" href="${esc(lex.url)}" target="_blank" rel="noopener noreferrer">${esc(lex.url_label || lex.source)} ↗</a>`
+      : "";
+    const altLink = lex.alt_url
+      ? `<a class="er-lex-link" href="${esc(lex.alt_url)}" target="_blank" rel="noopener noreferrer">${esc(lex.alt_label || "External")} ↗</a>`
+      : "";
+    const linksRow =
+      primaryLink || altLink
+        ? `<div class="er-lex-links" style="margin-top:0.45rem;padding-top:0.38rem;border-top:1px solid var(--eigenius-navy-5);">${primaryLink}${altLink}</div>`
+        : "";
+    pop.innerHTML = `
+      <div class="er-help-pop-title">${esc(lex.source)} · ${esc(lex.code)} <span style="opacity:0.75;text-transform:none;letter-spacing:0;">(${esc(lex.pos)})</span></div>
+      <div style="font-weight:700;color:#FFFFFF;margin-bottom:0.2rem;">${esc(lex.label)}</div>
+      <div style="color:var(--eigenius-grey-3);">${esc(lex.gloss)}</div>
+      ${linksRow}
+    `;
+    positionPopoverNear(pop, el);
+  }
+
   root.addEventListener("mouseover", (ev) => {
-    const hBtn = (ev.target as HTMLElement).closest?.("[data-card-help]") as HTMLElement | null;
+    const target = ev.target as HTMLElement;
+    if (target.closest?.("#er-help-pop")) {
+      cancelHideHelpPop();
+      return;
+    }
+    const lexEl = target.closest?.("[data-lex-tok]") as HTMLElement | null;
+    if (lexEl) {
+      showLexPopForToken(lexEl);
+      return;
+    }
+    const hBtn = target.closest?.("[data-card-help]") as HTMLElement | null;
     if (hBtn) {
       showHelpPopForButton(hBtn);
       return;
     }
-    const pt = (ev.target as HTMLElement).closest?.(".er-svg-pt") as HTMLElement | null;
+    const pt = target.closest?.(".er-svg-pt") as HTMLElement | null;
     if (pt?.dataset.tip) {
       const tip = document.getElementById("er-plot-tip")!;
       tip.textContent = pt.dataset.tip;
@@ -1280,28 +1357,39 @@ export async function initWrnReader(): Promise<void> {
     }
   });
   root.addEventListener("mouseout", (ev) => {
-    const hBtn = (ev.target as HTMLElement).closest?.("[data-card-help]") as HTMLElement | null;
-    if (hBtn) {
+    const target = ev.target as HTMLElement;
+    const popZone = target.closest?.("[data-card-help], [data-lex-tok], #er-help-pop") as HTMLElement | null;
+    if (popZone) {
       const rel = (ev as MouseEvent).relatedTarget as HTMLElement | null;
-      if (!rel || !hBtn.contains(rel)) {
-        document.getElementById("er-help-pop")!.style.display = "none";
+      if (rel && (popZone.contains(rel) || rel.closest?.("#er-help-pop") || rel.closest?.("[data-lex-tok], [data-card-help]"))) {
+        cancelHideHelpPop();
+      } else {
+        scheduleHideHelpPop();
       }
     }
-    if ((ev.target as HTMLElement).closest?.(".er-svg-pt")) {
+    if (target.closest?.(".er-svg-pt")) {
       document.getElementById("er-plot-tip")!.style.display = "none";
     }
   });
   root.addEventListener("focusin", (ev) => {
+    const lexEl = (ev.target as HTMLElement).closest?.("[data-lex-tok]") as HTMLElement | null;
+    if (lexEl) {
+      showLexPopForToken(lexEl);
+      return;
+    }
     const hBtn = (ev.target as HTMLElement).closest?.("[data-card-help]") as HTMLElement | null;
     if (hBtn) showHelpPopForButton(hBtn);
   });
   root.addEventListener("focusout", (ev) => {
-    if ((ev.target as HTMLElement).closest?.("[data-card-help]")) {
-      document.getElementById("er-help-pop")!.style.display = "none";
+    const rel = (ev as FocusEvent).relatedTarget as HTMLElement | null;
+    if ((ev.target as HTMLElement).closest?.("[data-card-help], [data-lex-tok], #er-help-pop")) {
+      if (!rel || !rel.closest?.("#er-help-pop")) {
+        scheduleHideHelpPop();
+      }
     }
   });
   document.getElementById("er-insp-body")?.addEventListener("scroll", () => {
-    document.getElementById("er-help-pop")!.style.display = "none";
+    hideHelpPopNow();
   });
 
   // ── Render Shared Right Inspector (Tabs 1 & 2) ──────────────────────────
@@ -1465,13 +1553,83 @@ export async function initWrnReader(): Promise<void> {
           )
           .join("");
       } else if (state.formalMode === "eigentt") {
-        const semBlocks = u.claims
-          .map(
-            (c) =>
-              `// CNL #${c.ord}: ${c.cnl}\n${c.sem || "(OPEN D62/D47 cut item — hypothetical proof obligation)"}\n${c.rank ? `// ${c.rank}` : ""}`,
-          )
+        const seenLex = new Map<string, LexiconEntry>();
+        const highlightSem = (sem: string): string => {
+          let out = "";
+          let lastIdx = 0;
+          LEXICON_TOKEN_RE.lastIndex = 0;
+          let m: RegExpExecArray | null;
+          while ((m = LEXICON_TOKEN_RE.exec(sem)) !== null) {
+            out += esc(sem.slice(lastIdx, m.index));
+            const tok = m[0];
+            const lex = bundle.lexicon?.[tok];
+            if (lex) {
+              if (!seenLex.has(tok)) seenLex.set(tok, lex);
+              if (lex.url) {
+                out += `<a class="er-lex-tok is-${esc(lex.kind)}" href="${esc(lex.url)}" target="_blank" rel="noopener noreferrer" data-lex-tok="${esc(tok)}">${esc(tok)}</a>`;
+              } else {
+                out += `<span class="er-lex-tok is-${esc(lex.kind)}" tabindex="0" data-lex-tok="${esc(tok)}">${esc(tok)}</span>`;
+              }
+            } else {
+              out += esc(tok);
+            }
+            lastIdx = m.index + tok.length;
+          }
+          out += esc(sem.slice(lastIdx));
+          return out;
+        };
+
+        const semBlocksHtml = u.claims
+          .map((c) => {
+            const hdr = `<span class="er-code-comment">// CNL #${c.ord}: ${esc(c.cnl)}</span>`;
+            const body = c.sem
+              ? highlightSem(c.sem)
+              : `<span class="er-code-comment">(OPEN D62/D47 cut item — hypothetical proof obligation)</span>`;
+            const ftr = c.rank ? `\n<span class="er-code-comment">// ${esc(c.rank)}</span>` : "";
+            return `${hdr}\n${body}${ftr}`;
+          })
           .join("\n\n");
-        formalContent = `<pre class="er-code-box">${esc(semBlocks)}</pre>`;
+
+        const srcShort: Record<string, string> = {
+          umls: "UMLS",
+          wn: "WordNet",
+          hpo: "HPO",
+          doc: "Doc / Entity",
+        };
+        const lexRowsHtml =
+          seenLex.size > 0
+            ? `<div>
+                <div class="er-mini-label">Lexicon References (${seenLex.size} · hover inline IDs or open external records)</div>
+                <div class="er-lex-list">
+                  ${Array.from(seenLex.entries())
+                    .map(([tok, lex]) => {
+                      const primaryLink = lex.url
+                        ? `<a class="er-lex-link" href="${esc(lex.url)}" target="_blank" rel="noopener noreferrer">${esc(lex.url_label || lex.source)} ↗</a>`
+                        : "";
+                      const altLink = lex.alt_url
+                        ? `<a class="er-lex-link" href="${esc(lex.alt_url)}" target="_blank" rel="noopener noreferrer">${esc(lex.alt_label || "Alt")} ↗</a>`
+                        : "";
+                      return `
+                        <div class="er-lex-item">
+                          <div class="er-lex-top">
+                            <div class="er-lex-ident">
+                              <span class="er-lex-src is-${esc(lex.kind)}">${esc(srcShort[lex.kind] || lex.source)}</span>
+                              <code style="font-family:var(--er-mono);font-size:0.7rem;color:#CBD5E1;">${esc(tok)}</code>
+                              <strong style="font-size:0.77rem;color:#FFFFFF;">${esc(lex.label)}</strong>
+                              <span style="font-size:0.68rem;color:var(--eigenius-grey-5);">(${esc(lex.pos)})</span>
+                            </div>
+                            ${primaryLink || altLink ? `<div class="er-lex-links">${primaryLink}${altLink}</div>` : ""}
+                          </div>
+                          <div class="er-lex-gloss">${esc(lex.gloss)}</div>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              </div>`
+            : "";
+
+        formalContent = `<pre class="er-code-box">${semBlocksHtml}</pre>${lexRowsHtml}`;
       } else {
         const eslBlocks = u.claims
           .map((c) => {
@@ -1510,7 +1668,13 @@ export async function initWrnReader(): Promise<void> {
                         .map((e) => {
                           const fullEnt = bundle.entities[e.entity_curie];
                           const desc = fullEnt?.description || e.primary_class;
-                          return `<span class="er-ent-chip" title="${esc(`${e.doc_token} -> ${e.entity_curie}: ${desc}`)}">${esc(e.short_name)} <span style="opacity:0.6;">(${esc(e.primary_class.split(":")[1] || e.primary_class)})</span></span>`;
+                          const dtok = (e.doc_token || "").replace(/^doc:/, "");
+                          const lexEnt = bundle.lexicon?.[dtok];
+                          const clsShort = e.primary_class.split(":")[1] || e.primary_class;
+                          if (lexEnt?.url) {
+                            return `<a class="er-ent-chip" href="${esc(lexEnt.url)}" target="_blank" rel="noopener noreferrer" title="${esc(`${e.doc_token} -> ${e.entity_curie}: ${desc} (Open in ${lexEnt.url_label || "external database"})`)}">${esc(e.short_name)} <span style="opacity:0.6;">(${esc(clsShort)})</span> ↗</a>`;
+                          }
+                          return `<span class="er-ent-chip" title="${esc(`${e.doc_token} -> ${e.entity_curie}: ${desc}`)}">${esc(e.short_name)} <span style="opacity:0.6;">(${esc(clsShort)})</span></span>`;
                         })
                         .join("")}
                     </div>
