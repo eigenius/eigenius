@@ -117,6 +117,8 @@ experiments/lexicon-align/candidates*.jsonl
 experiments/*/encoded/
 experiments/*/derived/
 experiments/**/*.emitted.esl
+# Uncompressed 257 MiB selection draw (tracked losslessly as selections.json.gz; auto-unpacked by run_prose_to_esl.py)
+experiments/publications/wrn-helicase/prose/selections.json
 notes.md
 experiments.tgz
 references.tgz

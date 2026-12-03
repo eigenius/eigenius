@@ -473,8 +473,8 @@ def main() -> None:
             "source_xml_sha256": doc_model["source_sha256"],
         },
         "metrics": {
-            "validation_layers": 23,
-            "total_chain_and_prose_resources": 7816,
+            "validation_layers": 24,
+            "total_chain_and_prose_resources": 7582,
             "sections": len(doc_model["sections"]),
             "paragraphs": len(doc_model["paragraphs"]),
             "discourse_units": len(enriched_units),
