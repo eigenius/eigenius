@@ -211,7 +211,7 @@ interface ReaderBundle {
 }
 
 const LEXICON_TOKEN_RE =
-  /\b(?:C\d{7,8}|HP_\d{7}|(?:deg_|std_)?[nvasr]\d{8}(?:_[a-z0-9_]+)?|(?:ni|class|unk)_[a-z0-9_]+)\b/g;
+  /\b(?:C\d{7,8}|HP_\d{7}|(?:deg_|std_)?[nvasr]\d{8}(?:_[a-z0-9_]+)?|(?:ni|class|unk|panel)_[a-z0-9_]+)\b/g;
 
 type TabKey = "pub" | "dag" | "data";
 type FormalMode = "cnl" | "eigentt" | "esl";
@@ -609,7 +609,7 @@ export async function initWrnReader(): Promise<void> {
             All <strong>${bundle.metrics.discourse_units}</strong> sentences across the Abstract, main text,
             14 Figures &amp; Extended Data Figures, and 25 Methods subsections have been decomposed into
             Controlled-English claims, parsed into dependent-type <strong>EigenTT</strong> propositions, and
-            bridged across <strong>23 ESL layers</strong> back to SHA-256-pinned data slices, statistical
+            bridged across <strong>${bundle.metrics.validation_layers || 24} ESL layers</strong> back to SHA-256-pinned data slices, statistical
             recomputations, and literature citations.
           </p>
 

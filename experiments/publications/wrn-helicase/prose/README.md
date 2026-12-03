@@ -23,8 +23,9 @@ Unlike XIAP, Chan et al. (2019) is open-access JATS XML (`../data/slices/PMC6580
    - Supplies `53` canonical Schwartz-Hearst `long form (SHORT)` definitions plus ASCII-normalized source paragraphs for `prose-to-esl --full-glossary --glossary-source`.
 3. **Anchored Controlled-English Corpus (`c01_abstract_and_body.py`, `c02_figure_legends.py`, `c03_methods_and_availability.py`, `build_cnl.py`):**
    - Maps `531 / 531` (`100%`) JATS `enc:DiscourseUnit`s to `740` Controlled-English sentences (`cnl-sentences.txt`, median `11` tokens, max `25` tokens) anchored via `doc-unit-map.tsv` and indexed with character spans and `<xref>`s in `cnl-alignment.json`.
-4. **EigenTT Claims Layer (`run_prose_to_esl.py` → `wrn-prose-claims.esl`, `reading-adjudications.tsv`):**
-   - Parsed over `wordnet-umls-hpo-aligned-2026-11-07-systematic` (`--cost-first --recency --land-in-loop --partial --verify-load`) on the D103 parse-chain (`ontologies/encoding/encoding.esl`, `ontologies/encoding/claim-kind-alignment.esl`, `wrn-document-model.esl`, `wrn-agent.esl`).
+4. **Document Panel Designators & EigenTT Claims Layer (`build_doc_panels.py` → `wrn-doc-panels.esl`; `run_prose_to_esl.py` → `ranks.json`, `selections.json.gz`, `wrn-prose-claims.esl`, `reading-adjudications.tsv`):**
+   - Declares `38` document-local figure, panel, and table designators (`Figure 1a`–`Figure 4e`, `Extended Data Figure 1a`–`Extended Data Figure 10a`, `Supplementary Table 1`, `panel b`–`panel h`; `76` resources typed under WordNet `wn:n06999647` / `wn:n08266235`) so multiword panel spans stay atomic.
+   - Parsed over `wordnet-umls-hpo-aligned-2026-11-07-systematic` with contextual Anthropic LLM sense ranking (`--ranks ranks.json --sense-model claude-sonnet-5-5`) and reading selection (`--selections selections.json --select-model claude-sonnet-5-5 --recency --land-in-loop --partial --verify-load`) on the D103 parse-chain (`ontologies/encoding/encoding.esl`, `ontologies/encoding/claim-kind-alignment.esl`, `wrn-document-model.esl`, `wrn-doc-panels.esl`, `wrn-agent.esl`). `selections.json` is tracked losslessly as `selections.json.gz` (`12.7 MiB`) and unpacked automatically by `run_prose_to_esl.py` for deterministic offline replay with `0` LLM calls.
 
 ### Phase 2 — Domain Entities, Post-Parse Alignment & Chain Grounding (D103)
 
@@ -35,11 +36,11 @@ Unlike XIAP, Chan et al. (2019) is open-access JATS XML (`../data/slices/PMC6580
 7. **Post-Parse Stage-A & CiTO Bibliography Alignment (`build_entity_alignment.py` → `wrn-entity-alignment.esl`):**
    - Emits `357` resources: `90` D103 §6.1 `align:DenotesEntity(doc:..., wrn_ent:...)` declarations + kernel-checked `justification:Conclusion`s, `18` `wrn_align:SamePublishedWork(wdoc:work_R*, lit:*)` cross-walks (`18 / 18` exact PMID/DOI concordance with `../chain/02-literature.esl`), and `31` additional CiTO `reference:Citation`s completing **`49 / 49` (`100%`)** JATS bibliography coverage.
 8. **Claim-to-Evidence Bridges, Compression Gate & Grounding Index (`build_claim_bridges.py` → `wrn-claim-bridges.esl`; `build_grounding_index.py` → `grounding-index.json`):**
-   - Emits `2,183` resources connecting all `734 / 734` (`100.0%`) landed prose claims across `28` chain evidence threads:
-     - **`712` kernel-checked `justification:Conclusion`s (`wrn_bridge:concl_claim_*`)** proving `justification:Grounds(P_prose)` from chain statistical recomputations (`SampleSet` + `StatisticalAnalysisPlan`), wrapped-R per-cell/xenograft derivations (`PinnedExternalFile` / `XenograftTable`), and CiTO literature warrants (`litclaim:*`).
-     - **`24` D103 `align:CompressionRecord`s (`wrn_bridge:comp_*`)** covering the Abstract empirical thesis sentences, all `14` Figure / Extended Data Figure titles, and the Discussion synthesis conclusions, with explicit `align:required_qualifiers` / `align:discharged_qualifiers` verified by `--check-compression-gate` (`0` violations).
+   - Emits `2,027` resources connecting all `682 / 682` (`100.0%`) landed prose claims across `28` chain evidence threads:
+     - **`660` kernel-checked `justification:Conclusion`s (`wrn_bridge:concl_claim_*`)** proving `justification:Grounds(P_prose)` from chain statistical recomputations (`SampleSet` + `StatisticalAnalysisPlan`), wrapped-R per-cell/xenograft derivations (`PinnedExternalFile` / `XenograftTable`), and CiTO literature warrants (`litclaim:*`).
+     - **`24` D103 `align:CompressionRecord`s (`wrn_bridge:comp_*`)** covering the Abstract empirical thesis sentences, Figure / Extended Data Figure titles, and the Discussion synthesis conclusions, with explicit `align:required_qualifiers` / `align:discharged_qualifiers` verified by `--check-compression-gate` (`0` violations).
      - **`22` D103 `align:ExemptionRecord`s (`wrn_bridge:exempt_*`)** for IRB/IACUC compliance statements, repository/portal availability notes, and supplementary material navigation labels.
-   - Exports `grounding-index.json` (`2.04 MiB`) joining the full 50-section / 531-unit document tree, 740 CNL sentences, EigenTT surface terms and glosses, post-parse resolved entities, 49 CiTO references, cell-line DepMap profiles, and SHA-256-pinned data leaves for interactive exploration.
+   - Exports `grounding-index.json` (`2.42 MiB`) joining the full 50-section / 531-unit document tree, 740 CNL sentences, EigenTT surface terms and glosses, post-parse resolved entities, 49 CiTO references, cell-line DepMap profiles, and SHA-256-pinned data leaves for interactive exploration.
 
 ### Phase 3 — Interactive Epistemic Reader (`./website` → `/examples/wrn-helicase/`)
 
@@ -52,28 +53,28 @@ Unlike XIAP, Chan et al. (2019) is open-access JATS XML (`../data/slices/PMC6580
 
 ## Phase 1 & Phase 2 Metrics
 
-| Section / Role | Source Units (Fully Encoded) | CNL Sentences Landed (`enc:EncodedClaim`) | D103 Certification Status |
+| Section / Role | Source Units (`>= 1` Claim / Full) | CNL Sentences Landed (`enc:EncodedClaim`) | D103 Certification Status |
 |---|---:|---:|---|
-| Abstract | `8 / 8` (`100.0%`) | `21 / 21` (`100.0%`) | `21` warranted (`6` with `CompressionRecord`) |
-| Main Letter Body (`body.p0`–`p15`) | `90 / 94` (`95.7%`) | `188 / 192` (`97.9%`) | `188` warranted (`3` with `CompressionRecord`, `4` D62 cuts) |
-| Figure & ED Figure Titles (`14` figures) | `14 / 14` (`100.0%`) | `15 / 15` (`100.0%`) | `15` warranted (`15` with `CompressionRecord`) |
-| Figure & ED Figure Panel Legends | `173 / 174` (`99.4%`) | `223 / 224` (`99.6%`) | `223` warranted (`1` `cut_grammar` at `[237]`) |
-| Methods (`25` subsections) | `230 / 231` (`99.6%`) | `277 / 278` (`99.6%`) | `265` warranted + `12` IRB/IACUC/repo `ExemptionRecord`s (`1` D62 cut) |
-| Code/Data Availability + Supplements | `10 / 10` (`100.0%`) | `10 / 10` (`100.0%`) | `10` availability/supplement `ExemptionRecord`s |
-| **Total** | **`525 / 531` (`98.9%` full; `528 / 531` = `99.4%` `>= 1` claim)** | **`734 / 740` (`99.2%`)** | **`712` warranted + `22` exempt = `734 / 734` (`100.0%` landed)** |
+| Abstract | `8 / 8` (`100.0%` / `8` full) | `21 / 21` (`100.0%`) | `21` warranted (`6` with `CompressionRecord`) |
+| Main Letter Body (`body.p0`–`p15`) | `88 / 94` (`93.6%` / `75` full) | `171 / 192` (`89.1%`) | `171` warranted (`4` with `CompressionRecord`, `21` cuts) |
+| Figure & ED Figure Titles (`14` figures) | `13 / 14` (`92.9%` / `13` full) | `14 / 15` (`93.3%`) | `14` warranted (`14` with `CompressionRecord`, `1` cut) |
+| Figure & ED Figure Panel Legends | `164 / 174` (`94.3%` / `161` full) | `211 / 224` (`94.2%`) | `211` warranted (`13` cuts) |
+| Methods (`25` subsections) | `214 / 231` (`92.6%` / `209` full) | `255 / 278` (`91.7%`) | `243` warranted + `12` IRB/IACUC/repo `ExemptionRecord`s (`23` cuts) |
+| Code/Data Availability + Supplements | `10 / 10` (`100.0%` / `10` full) | `10 / 10` (`100.0%`) | `10` availability/supplement `ExemptionRecord`s |
+| **Total** | **`497 / 531` (`93.6%`; `476 / 531` = `89.6%` full)** | **`682 / 740` (`92.2%`)** | **`660` warranted + `22` exempt = `682 / 682` (`100.0%` landed)** |
 
-- **Unified 23-layer stack (`validate-esl-chain --snapshot ... --check-compression-gate`):** **`7,816` resources, `0` compile errors, `0` `Validator` errors, `0` compression-gate violations**.
-- **Breakdown of the `6` `enc:CutItem`s:**
-  - `5` D62 factive `Although` / `Because` clauses (`[32]` `#body.p0.s4`, `[231]` `#body.p8.s7`, `[361]` `#body.p11.s0`, `[444]` `#body.p15.s1`, `[486]` `#methods/mmr-status.p0.s5`) — parsed cleanly to `OPEN` terms carrying hypothetical proof-obligation holes (`logic:Because` / `logic:Although`) as designed in `docs/method/controlled-english-style-guide.md` §14 (`3` of those `5` units also carry a landed, warranted sibling clause).
-  - `1` remaining `cut_grammar` item (`[237]` `#fig3.p1.s0`).
+- **Unified 24-layer stack (`validate-esl-chain --snapshot ... --check-compression-gate`):** **`7,582` resources, `0` compile errors, `0` `Validator` errors, `0` compression-gate violations**.
+- **Breakdown of the `58` fail-closed `enc:CutItem`s:**
+  - Calibrated `claude-sonnet-5-5` `NONE FAITHFUL` reading-ranker abstentions (rejecting parse forests where compound/PP attachment truncated the faithful reading rather than emitting a corrupted sense/structure) plus the `5` D62 factive `Although` / `Because` open proof-obligation clauses (`[32]`, `[231]`, `[361]`, `[444]`, `[486]`).
 
 ## Reproducing
 
 ```bash
-# Phase 1: JATS document model, glossary, CNL corpus, and EigenTT prose parse
+# Phase 1: JATS document model, glossary, panel designators, CNL corpus, and EigenTT prose parse
 python3 experiments/publications/wrn-helicase/prose/build_document_model.py
 python3 experiments/publications/wrn-helicase/prose/build_glossary.py
 python3 experiments/publications/wrn-helicase/prose/build_cnl.py
+python3 experiments/publications/wrn-helicase/prose/build_doc_panels.py
 python3 experiments/publications/wrn-helicase/prose/run_prose_to_esl.py
 
 # Phase 2: Program inputs, domain entities, Stage-A/CiTO alignment, claim bridges, and grounding index
@@ -82,7 +83,7 @@ python3 experiments/publications/wrn-helicase/prose/build_entity_alignment.py
 python3 experiments/publications/wrn-helicase/prose/build_claim_bridges.py
 python3 experiments/publications/wrn-helicase/prose/build_grounding_index.py
 
-# Validate all 23 unified layers + D103 non-droppable-qualifier compression gate
+# Validate all 24 unified layers + D103 non-droppable-qualifier compression gate
 ./target/release/validate-esl-chain \
   --snapshot /home/hm/src/eigenius/db-snapshot/wordnet-umls-hpo-aligned-2026-11-07-systematic \
   --check-compression-gate \
@@ -105,6 +106,7 @@ python3 experiments/publications/wrn-helicase/prose/build_grounding_index.py
   experiments/publications/wrn-helicase/chain/09-phase5-synthesis.esl \
   experiments/publications/wrn-helicase/prose/wrn-agent.esl \
   experiments/publications/wrn-helicase/prose/wrn-document-model.esl \
+  experiments/publications/wrn-helicase/prose/wrn-doc-panels.esl \
   experiments/publications/wrn-helicase/prose/wrn-prose-claims.esl \
   experiments/publications/wrn-helicase/prose/wrn-domain-entities.esl \
   experiments/publications/wrn-helicase/prose/wrn-entity-alignment.esl \

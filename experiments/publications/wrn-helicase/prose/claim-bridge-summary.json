@@ -1,41 +1,41 @@
 {
   "total_discourse_units": 531,
   "total_cnl_sentences": 740,
-  "landed_claims": 734,
-  "warranted_claims": 712,
+  "landed_claims": 682,
+  "warranted_claims": 660,
   "exempt_discourse_units": 22,
   "exempt_claims": 22,
-  "cut_sentences": 6,
+  "cut_sentences": 58,
   "compression_records": 24,
   "thread_counts": {
-    "apoptosis_recomputed": 24,
+    "apoptosis_recomputed": 22,
     "biomarker_recomputed": 15,
-    "cellcycle_recomputed": 28,
-    "coloc_recomputed": 19,
-    "dd_achilles": 23,
+    "cellcycle_recomputed": 24,
+    "coloc_recomputed": 17,
+    "dd_achilles": 20,
     "dd_drive": 5,
     "ddr_signaling_recomputed": 15,
-    "dsb_gh2ax_recomputed": 86,
-    "exo_dispensable_recomputed": 12,
+    "dsb_gh2ax_recomputed": 83,
+    "exo_dispensable_recomputed": 11,
     "h1_msi_vulnerability": 14,
-    "hcr_recomputed": 14,
+    "hcr_recomputed": 12,
     "helicase_required": 6,
-    "invivo_seed_control": 3,
-    "invivo_xenograft_lme4": 48,
+    "invivo_seed_control": 2,
+    "invivo_xenograft_lme4": 44,
     "lineage_mutator_recomputed": 15,
     "lit_synthetic_lethality": 11,
-    "main_synthesis": 12,
-    "mmr_restoration_recomputed": 44,
-    "msi_classification_and_omics": 37,
-    "not_telomere_fish": 38,
-    "ontarget_rescue_wt": 45,
-    "p53_activation_and_gsea": 63,
+    "main_synthesis": 11,
+    "mmr_restoration_recomputed": 40,
+    "msi_classification_and_omics": 35,
+    "not_telomere_fish": 37,
+    "ontarget_rescue_wt": 40,
+    "p53_activation_and_gsea": 58,
     "p53_modulates_recomputed": 9,
-    "paralog_recomputed": 21,
+    "paralog_recomputed": 19,
     "recq_recomputed": 8,
     "refine_recomputed": 9,
-    "val_recomputed": 78,
-    "wrn_selective_recomputed": 10
+    "val_recomputed": 69,
+    "wrn_selective_recomputed": 9
   },
   "threads": {
     "lit_synthetic_lethality": {
@@ -584,10 +584,11 @@
         "wrn_prose:claim_50",
         "wrn_prose:claim_51",
         "wrn_prose:claim_84",
-        "wrn_prose:claim_111",
+        "wrn_prose:claim_112",
         "wrn_prose:claim_114",
         "wrn_prose:claim_116",
-        "wrn_prose:claim_153",
+        "wrn_prose:claim_150",
+        "wrn_prose:claim_155",
         "wrn_prose:claim_160"
       ],
       "required_qualifiers": [
@@ -636,7 +637,6 @@
         "wrn_prose:claim_190",
         "wrn_prose:claim_191",
         "wrn_prose:claim_220",
-        "wrn_prose:claim_221",
         "wrn_prose:claim_222"
       ],
       "required_qualifiers": [
@@ -661,7 +661,7 @@
         "wrn_prose:claim_143",
         "wrn_prose:claim_144",
         "wrn_prose:claim_145",
-        "wrn_prose:claim_146",
+        "wrn_prose:claim_147",
         "wrn_prose:claim_148",
         "wrn_prose:claim_149"
       ],
@@ -695,19 +695,19 @@
         "wrn_prose:claim_91",
         "wrn_prose:claim_235",
         "wrn_prose:claim_386",
-        "wrn_prose:claim_412",
-        "wrn_prose:claim_447",
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413",
         "wrn_prose:claim_448"
       ],
       "discharged_qualifiers": [
         "wrn_prose:claim_91",
         "wrn_prose:claim_235",
         "wrn_prose:claim_386",
-        "wrn_prose:claim_412",
-        "wrn_prose:claim_447",
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413",
         "wrn_prose:claim_448"
       ],
-      "description": "Abstract capstone synthetic-lethal vulnerability claim, tracking lineage scope [91], TP53 non-sole dependence [235], POLE non-sufficiency [386], partial dMMR rescue [412], and delayed-onset Werner syndrome [447, 448]."
+      "description": "Abstract capstone synthetic-lethal vulnerability claim, tracking lineage scope [91], TP53 non-sole dependence [235], POLE non-sufficiency [386], partial dMMR rescue [409, 413], and delayed-onset Werner syndrome [448]."
     },
     {
       "record_curie": "wrn_bridge:comp_abstract_21",
@@ -724,29 +724,30 @@
       "required_qualifiers": [
         "wrn_prose:claim_91",
         "wrn_prose:claim_147",
-        "wrn_prose:claim_412",
-        "wrn_prose:claim_447",
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413",
         "wrn_prose:claim_448"
       ],
       "discharged_qualifiers": [
         "wrn_prose:claim_91",
         "wrn_prose:claim_147",
-        "wrn_prose:claim_412",
-        "wrn_prose:claim_447",
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413",
         "wrn_prose:claim_448"
       ],
-      "description": "Abstract therapeutic drug-target claim, tracking MSI-predominant biomarker scope [91], helicase-vs-exonuclease selectivity [147], partial dMMR rescue [412], and Werner-syndrome therapeutic window [447, 448]."
+      "description": "Abstract therapeutic drug-target claim, tracking MSI-predominant biomarker scope [91], helicase-vs-exonuclease selectivity [147], partial dMMR rescue [409, 413], and Werner-syndrome therapeutic window [448]."
     },
     {
-      "record_curie": "wrn_bridge:comp_fig1_title",
-      "summary_claim": "wrn_prose:claim_58",
-      "summary_ordinal": 58,
+      "record_curie": "wrn_bridge:comp_synthesis_445",
+      "summary_claim": "wrn_prose:claim_445",
+      "summary_ordinal": 445,
       "compresses": [
         "wrn_prose:claim_36",
         "wrn_prose:claim_50",
         "wrn_prose:claim_51",
         "wrn_prose:claim_64",
-        "wrn_prose:claim_65"
+        "wrn_prose:claim_65",
+        "wrn_prose:claim_84"
       ],
       "required_qualifiers": [
         "wrn_prose:claim_48",
@@ -758,7 +759,7 @@
         "wrn_prose:claim_91",
         "wrn_prose:claim_383"
       ],
-      "description": "Figure 1 title compressing CRISPR/RNAi differential-dependency discovery with indeterminate-MSI exclusion [48], predominant-lineage enrichment [91], and RPL22L1 paralog distinction [383]."
+      "description": "Discussion biomarker-stratified population claim compressing CRISPR/RNAi differential-dependency discovery with indeterminate-MSI exclusion [48], predominant-lineage enrichment [91], and RPL22L1 paralog distinction [383]."
     },
     {
       "record_curie": "wrn_bridge:comp_edfig1_title",
@@ -816,9 +817,9 @@
       "summary_claim": "wrn_prose:claim_125",
       "summary_ordinal": 125,
       "compresses": [
-        "wrn_prose:claim_110",
         "wrn_prose:claim_114",
         "wrn_prose:claim_116",
+        "wrn_prose:claim_127",
         "wrn_prose:claim_128",
         "wrn_prose:claim_131"
       ],
@@ -837,28 +838,28 @@
       "summary_claim": "wrn_prose:claim_163",
       "summary_ordinal": 163,
       "compresses": [
-        "wrn_prose:claim_111",
+        "wrn_prose:claim_112",
         "wrn_prose:claim_122",
-        "wrn_prose:claim_146",
         "wrn_prose:claim_148",
-        "wrn_prose:claim_153",
+        "wrn_prose:claim_150",
+        "wrn_prose:claim_155",
         "wrn_prose:claim_160"
       ],
       "required_qualifiers": [
         "wrn_prose:claim_113",
         "wrn_prose:claim_123",
         "wrn_prose:claim_147",
-        "wrn_prose:claim_154",
+        "wrn_prose:claim_152",
         "wrn_prose:claim_156"
       ],
       "discharged_qualifiers": [
         "wrn_prose:claim_113",
         "wrn_prose:claim_123",
         "wrn_prose:claim_147",
-        "wrn_prose:claim_154",
+        "wrn_prose:claim_152",
         "wrn_prose:claim_156"
       ],
-      "description": "Figure 2 title compressing multi-assay, rescue, domain-dissection, xenograft, and organoid validation with sgWRN2 [123], E84A [147], C911 [154], and shRNA escape [156] qualifiers."
+      "description": "Figure 2 title compressing multi-assay, rescue, domain-dissection, xenograft, and organoid validation with sgWRN2 [123], E84A [147], C911 [152], and shRNA escape [156] qualifiers."
     },
     {
       "record_curie": "wrn_bridge:comp_edfig4_title",
@@ -891,9 +892,8 @@
         "wrn_prose:claim_187",
         "wrn_prose:claim_190",
         "wrn_prose:claim_220",
-        "wrn_prose:claim_221",
         "wrn_prose:claim_222",
-        "wrn_prose:claim_223",
+        "wrn_prose:claim_224",
         "wrn_prose:claim_226"
       ],
       "required_qualifiers": [
@@ -915,7 +915,7 @@
       "summary_claim": "wrn_prose:claim_252",
       "summary_ordinal": 252,
       "compresses": [
-        "wrn_prose:claim_223",
+        "wrn_prose:claim_224",
         "wrn_prose:claim_226",
         "wrn_prose:claim_255",
         "wrn_prose:claim_262",
@@ -954,16 +954,18 @@
         "wrn_prose:claim_293",
         "wrn_prose:claim_308",
         "wrn_prose:claim_354",
-        "wrn_prose:claim_412"
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413"
       ],
       "discharged_qualifiers": [
         "wrn_prose:claim_288",
         "wrn_prose:claim_293",
         "wrn_prose:claim_308",
         "wrn_prose:claim_354",
-        "wrn_prose:claim_412"
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413"
       ],
-      "description": "Figure 4 title compressing gamma-H2AX, metaphase fragmentation, and Ch3+5 DSB suppression with MSS [288, 308], shRNA [293], non-telomeric [354], and partial-MMR [412] qualifiers."
+      "description": "Figure 4 title compressing gamma-H2AX, metaphase fragmentation, and Ch3+5 DSB suppression with MSS [288, 308], shRNA [293], non-telomeric [354], and partial-MMR [409, 413] qualifiers."
     },
     {
       "record_curie": "wrn_bridge:comp_edfig6_title",
@@ -1037,7 +1039,7 @@
       "summary_claim": "wrn_prose:claim_387",
       "summary_ordinal": 387,
       "compresses": [
-        "wrn_prose:claim_381",
+        "wrn_prose:claim_380",
         "wrn_prose:claim_382",
         "wrn_prose:claim_383",
         "wrn_prose:claim_384",
@@ -1087,13 +1089,15 @@
       ],
       "required_qualifiers": [
         "wrn_prose:claim_408",
-        "wrn_prose:claim_412"
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413"
       ],
       "discharged_qualifiers": [
         "wrn_prose:claim_408",
-        "wrn_prose:claim_412"
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413"
       ],
-      "description": "Extended Data Figure 10 title compressing HCT116 Ch3+5 MMR restoration and MLH1-KO re-sensitization [408] with the partial-only rescue caveat [412]."
+      "description": "Extended Data Figure 10 title compressing HCT116 Ch3+5 MMR restoration and MLH1-KO re-sensitization [408] with the partial-only rescue caveat [409, 413]."
     },
     {
       "record_curie": "wrn_bridge:comp_synthesis_442",
@@ -1127,7 +1131,7 @@
         "wrn_prose:claim_190",
         "wrn_prose:claim_191",
         "wrn_prose:claim_220",
-        "wrn_prose:claim_221"
+        "wrn_prose:claim_222"
       ],
       "required_qualifiers": [
         "wrn_prose:claim_192",
@@ -1158,20 +1162,20 @@
       "required_qualifiers": [
         "wrn_prose:claim_91",
         "wrn_prose:claim_147",
-        "wrn_prose:claim_412",
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413",
         "wrn_prose:claim_446",
-        "wrn_prose:claim_447",
         "wrn_prose:claim_448"
       ],
       "discharged_qualifiers": [
         "wrn_prose:claim_91",
         "wrn_prose:claim_147",
-        "wrn_prose:claim_412",
+        "wrn_prose:claim_409",
+        "wrn_prose:claim_413",
         "wrn_prose:claim_446",
-        "wrn_prose:claim_447",
         "wrn_prose:claim_448"
       ],
-      "description": "Discussion therapeutic recommendation for WRN helicase inhibitors in MSI cancers, preserving lineage biomarker [91], exonuclease dispensability [147], partial dMMR rescue [412, 446], and delayed-onset Werner syndrome [447, 448]."
+      "description": "Discussion therapeutic recommendation for WRN helicase inhibitors in MSI cancers, preserving lineage biomarker [91], exonuclease dispensability [147], partial dMMR rescue [409, 413, 446], and delayed-onset Werner syndrome [448]."
     }
   ],
   "warranted": [
@@ -1812,25 +1816,6 @@
       ]
     },
     {
-      "cnl_ordinal": 40,
-      "claim_curie": "wrn_prose:claim_40",
-      "bridge_curie": "wrn_bridge:bridge_claim_40",
-      "conclusion_curie": "wrn_bridge:concl_claim_40",
-      "unit_curie": "wdoc:u0015",
-      "locator": "#body.p1.s1",
-      "thread_id": "dd_achilles",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:dd_achilles",
-      "premise": "onco:TopDifferentialDependency(\"WRN\", \"Achilles_MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:dd_achilles",
-        "urn:eigenius:pub:wrn:ds_achilles",
-        "urn:eigenius:pub:wrn:ds_supp1",
-        "urn:eigenius:pub:wrn:lit:lit_ceres_method",
-        "urn:eigenius:pub:wrn:lit:lit_limma_method"
-      ]
-    },
-    {
       "cnl_ordinal": 41,
       "claim_curie": "wrn_prose:claim_41",
       "bridge_curie": "wrn_bridge:bridge_claim_41",
@@ -1907,23 +1892,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_45",
       "unit_curie": "wdoc:u0016",
       "locator": "#body.p1.s2",
-      "thread_id": "msi_classification_and_omics",
-      "tier": "pinned_dataset_observation",
-      "chain_anchor": "urn:eigenius:pub:wrn:ds_supp1",
-      "premise": "core:Asserts(\"urn:eigenius:pub:wrn:ds_supp1\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:ds_supp1",
-        "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
-        "urn:eigenius:ingest:file:ad26cb4460308d0522fed0121c27bce05c033e423f627629606738ffdec03eb8"
-      ]
-    },
-    {
-      "cnl_ordinal": 46,
-      "claim_curie": "wrn_prose:claim_46",
-      "bridge_curie": "wrn_bridge:bridge_claim_46",
-      "conclusion_curie": "wrn_bridge:concl_claim_46",
-      "unit_curie": "wdoc:u0017",
-      "locator": "#body.p1.s3",
       "thread_id": "msi_classification_and_omics",
       "tier": "pinned_dataset_observation",
       "chain_anchor": "urn:eigenius:pub:wrn:ds_supp1",
@@ -2131,48 +2099,12 @@
       ]
     },
     {
-      "cnl_ordinal": 58,
-      "claim_curie": "wrn_prose:claim_58",
-      "bridge_curie": "wrn_bridge:bridge_claim_58",
-      "conclusion_curie": "wrn_bridge:concl_claim_58",
-      "unit_curie": "wdoc:u0023",
-      "locator": "#fig1.p0.s0",
-      "thread_id": "wrn_selective_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_wrn_selective_recomputed",
-      "premise": "onco:SelectivelyEssential(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:wrn_dep_sampleset",
-        "urn:eigenius:pub:wrn:wrn_dep_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_msi_selective"
-      ]
-    },
-    {
       "cnl_ordinal": 59,
       "claim_curie": "wrn_prose:claim_59",
       "bridge_curie": "wrn_bridge:bridge_claim_59",
       "conclusion_curie": "wrn_bridge:concl_claim_59",
       "unit_curie": "wdoc:u0024",
       "locator": "#fig1.p1.s0",
-      "thread_id": "dd_achilles",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:dd_achilles",
-      "premise": "onco:TopDifferentialDependency(\"WRN\", \"Achilles_MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:dd_achilles",
-        "urn:eigenius:pub:wrn:ds_achilles",
-        "urn:eigenius:pub:wrn:ds_supp1",
-        "urn:eigenius:pub:wrn:lit:lit_ceres_method",
-        "urn:eigenius:pub:wrn:lit:lit_limma_method"
-      ]
-    },
-    {
-      "cnl_ordinal": 60,
-      "claim_curie": "wrn_prose:claim_60",
-      "bridge_curie": "wrn_bridge:bridge_claim_60",
-      "conclusion_curie": "wrn_bridge:concl_claim_60",
-      "unit_curie": "wdoc:u0025",
-      "locator": "#fig1.p1.s1",
       "thread_id": "dd_achilles",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:dd_achilles",
@@ -3030,46 +2962,6 @@
       ]
     },
     {
-      "cnl_ordinal": 110,
-      "claim_curie": "wrn_prose:claim_110",
-      "bridge_curie": "wrn_bridge:bridge_claim_110",
-      "conclusion_curie": "wrn_bridge:concl_claim_110",
-      "unit_curie": "wdoc:u0062",
-      "locator": "#body.p4.s0",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
-      "cnl_ordinal": 111,
-      "claim_curie": "wrn_prose:claim_111",
-      "bridge_curie": "wrn_bridge:bridge_claim_111",
-      "conclusion_curie": "wrn_bridge:concl_claim_111",
-      "unit_curie": "wdoc:u0062",
-      "locator": "#body.p4.s0",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
       "cnl_ordinal": 112,
       "claim_curie": "wrn_prose:claim_112",
       "bridge_curie": "wrn_bridge:bridge_claim_112",
@@ -3336,26 +3228,6 @@
       ]
     },
     {
-      "cnl_ordinal": 126,
-      "claim_curie": "wrn_prose:claim_126",
-      "bridge_curie": "wrn_bridge:bridge_claim_126",
-      "conclusion_curie": "wrn_bridge:concl_claim_126",
-      "unit_curie": "wdoc:u0071",
-      "locator": "#ed-fig3.p1.s0",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
       "cnl_ordinal": 127,
       "claim_curie": "wrn_prose:claim_127",
       "bridge_curie": "wrn_bridge:bridge_claim_127",
@@ -3382,26 +3254,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_128",
       "unit_curie": "wdoc:u0073",
       "locator": "#ed-fig3.p1.s2",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
-      "cnl_ordinal": 129,
-      "claim_curie": "wrn_prose:claim_129",
-      "bridge_curie": "wrn_bridge:bridge_claim_129",
-      "conclusion_curie": "wrn_bridge:concl_claim_129",
-      "unit_curie": "wdoc:u0074",
-      "locator": "#ed-fig3.p1.s3",
       "thread_id": "val_recomputed",
       "tier": "kernel_recomputed_statistics",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
@@ -3724,25 +3576,6 @@
       ]
     },
     {
-      "cnl_ordinal": 146,
-      "claim_curie": "wrn_prose:claim_146",
-      "bridge_curie": "wrn_bridge:bridge_claim_146",
-      "conclusion_curie": "wrn_bridge:concl_claim_146",
-      "unit_curie": "wdoc:u0085",
-      "locator": "#body.p5.s3",
-      "thread_id": "exo_dispensable_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_exo_dispensable",
-      "premise": "onco:DispensableActivity(\"WRN\", \"exonuclease\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:rescue_e84a_sampleset",
-        "urn:eigenius:pub:wrn:rescue_e84a_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_rescue_e84a",
-        "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-        "urn:eigenius:pub:wrn:exo_rule"
-      ]
-    },
-    {
       "cnl_ordinal": 147,
       "claim_curie": "wrn_prose:claim_147",
       "bridge_curie": "wrn_bridge:bridge_claim_147",
@@ -3836,40 +3669,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_152",
       "unit_curie": "wdoc:u0087",
       "locator": "#body.p6.s0",
-      "thread_id": "invivo_seed_control",
-      "tier": "experimental_design_deduction",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo_ontarget",
-      "premise": "onco:OnTarget(\"WRN\", \"xenograft_growth\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:lit:lit_c911_design",
-        "urn:eigenius:pub:wrn:vivo_seed_control",
-        "urn:eigenius:pub:wrn:seed_control_rule"
-      ]
-    },
-    {
-      "cnl_ordinal": 153,
-      "claim_curie": "wrn_prose:claim_153",
-      "bridge_curie": "wrn_bridge:bridge_claim_153",
-      "conclusion_curie": "wrn_bridge:concl_claim_153",
-      "unit_curie": "wdoc:u0088",
-      "locator": "#body.p6.s1",
-      "thread_id": "invivo_xenograft_lme4",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo",
-      "premise": "onco:InVivoDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:vivo_xenograft_table",
-        "urn:eigenius:pub:wrn:vivo_lme4_yields_result",
-        "urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e"
-      ]
-    },
-    {
-      "cnl_ordinal": 154,
-      "claim_curie": "wrn_prose:claim_154",
-      "bridge_curie": "wrn_bridge:bridge_claim_154",
-      "conclusion_curie": "wrn_bridge:concl_claim_154",
-      "unit_curie": "wdoc:u0088",
-      "locator": "#body.p6.s1",
       "thread_id": "invivo_seed_control",
       "tier": "experimental_design_deduction",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo_ontarget",
@@ -4306,26 +4105,6 @@
       ]
     },
     {
-      "cnl_ordinal": 179,
-      "claim_curie": "wrn_prose:claim_179",
-      "bridge_curie": "wrn_bridge:bridge_claim_179",
-      "conclusion_curie": "wrn_bridge:concl_claim_179",
-      "unit_curie": "wdoc:u0107",
-      "locator": "#fig2.p1.s13",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
       "cnl_ordinal": 180,
       "claim_curie": "wrn_prose:claim_180",
       "bridge_curie": "wrn_bridge:bridge_claim_180",
@@ -4611,46 +4390,10 @@
       ]
     },
     {
-      "cnl_ordinal": 195,
-      "claim_curie": "wrn_prose:claim_195",
-      "bridge_curie": "wrn_bridge:bridge_claim_195",
-      "conclusion_curie": "wrn_bridge:concl_claim_195",
-      "unit_curie": "wdoc:u0116",
-      "locator": "#ed-fig4.p1.s0",
-      "thread_id": "cellcycle_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_cellcycle_recomputed",
-      "premise": "onco:CausesCellCycleArrest(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:cc_KM12_sampleset",
-        "urn:eigenius:pub:wrn:cc_SW48_sampleset",
-        "urn:eigenius:pub:wrn:cc_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:bridge_cellcycle"
-      ]
-    },
-    {
       "cnl_ordinal": 196,
       "claim_curie": "wrn_prose:claim_196",
       "bridge_curie": "wrn_bridge:bridge_claim_196",
       "conclusion_curie": "wrn_bridge:concl_claim_196",
-      "unit_curie": "wdoc:u0117",
-      "locator": "#ed-fig4.p1.s1",
-      "thread_id": "cellcycle_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_cellcycle_recomputed",
-      "premise": "onco:CausesCellCycleArrest(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:cc_KM12_sampleset",
-        "urn:eigenius:pub:wrn:cc_SW48_sampleset",
-        "urn:eigenius:pub:wrn:cc_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:bridge_cellcycle"
-      ]
-    },
-    {
-      "cnl_ordinal": 197,
-      "claim_curie": "wrn_prose:claim_197",
-      "bridge_curie": "wrn_bridge:bridge_claim_197",
-      "conclusion_curie": "wrn_bridge:concl_claim_197",
       "unit_curie": "wdoc:u0117",
       "locator": "#ed-fig4.p1.s1",
       "thread_id": "cellcycle_recomputed",
@@ -4761,25 +4504,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_203",
       "unit_curie": "wdoc:u0122",
       "locator": "#ed-fig4.p1.s6",
-      "thread_id": "apoptosis_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_apoptosis_recomputed",
-      "premise": "onco:CausesApoptosis(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:apop_KM12_sampleset",
-        "urn:eigenius:pub:wrn:apop_SW48_sampleset",
-        "urn:eigenius:pub:wrn:apop_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset",
-        "urn:eigenius:pub:wrn:bridge_apoptosis"
-      ]
-    },
-    {
-      "cnl_ordinal": 204,
-      "claim_curie": "wrn_prose:claim_204",
-      "bridge_curie": "wrn_bridge:bridge_claim_204",
-      "conclusion_curie": "wrn_bridge:concl_claim_204",
-      "unit_curie": "wdoc:u0123",
-      "locator": "#ed-fig4.p1.s7",
       "thread_id": "apoptosis_recomputed",
       "tier": "kernel_recomputed_statistics",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_apoptosis_recomputed",
@@ -5019,24 +4743,6 @@
       ]
     },
     {
-      "cnl_ordinal": 217,
-      "claim_curie": "wrn_prose:claim_217",
-      "bridge_curie": "wrn_bridge:bridge_claim_217",
-      "conclusion_curie": "wrn_bridge:concl_claim_217",
-      "unit_curie": "wdoc:u0132",
-      "locator": "#ed-fig4.p1.s16",
-      "thread_id": "cellcycle_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_cellcycle_recomputed",
-      "premise": "onco:CausesCellCycleArrest(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:cc_KM12_sampleset",
-        "urn:eigenius:pub:wrn:cc_SW48_sampleset",
-        "urn:eigenius:pub:wrn:cc_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:bridge_cellcycle"
-      ]
-    },
-    {
       "cnl_ordinal": 218,
       "claim_curie": "wrn_prose:claim_218",
       "bridge_curie": "wrn_bridge:bridge_claim_218",
@@ -5092,50 +4798,12 @@
       ]
     },
     {
-      "cnl_ordinal": 221,
-      "claim_curie": "wrn_prose:claim_221",
-      "bridge_curie": "wrn_bridge:bridge_claim_221",
-      "conclusion_curie": "wrn_bridge:concl_claim_221",
-      "unit_curie": "wdoc:u0135",
-      "locator": "#body.p8.s0",
-      "thread_id": "p53_activation_and_gsea",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
-      "premise": "onco:ActivatesP53Response(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
-        "urn:eigenius:pub:wrn:if_ed5_yields_result",
-        "urn:eigenius:pub:wrn:lit:lit_ps15_readout",
-        "urn:eigenius:pub:wrn:p53_activation_rule",
-        "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5"
-      ]
-    },
-    {
       "cnl_ordinal": 222,
       "claim_curie": "wrn_prose:claim_222",
       "bridge_curie": "wrn_bridge:bridge_claim_222",
       "conclusion_curie": "wrn_bridge:concl_claim_222",
       "unit_curie": "wdoc:u0136",
       "locator": "#body.p8.s1",
-      "thread_id": "p53_activation_and_gsea",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
-      "premise": "onco:ActivatesP53Response(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
-        "urn:eigenius:pub:wrn:if_ed5_yields_result",
-        "urn:eigenius:pub:wrn:lit:lit_ps15_readout",
-        "urn:eigenius:pub:wrn:p53_activation_rule",
-        "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5"
-      ]
-    },
-    {
-      "cnl_ordinal": 223,
-      "claim_curie": "wrn_prose:claim_223",
-      "bridge_curie": "wrn_bridge:bridge_claim_223",
-      "conclusion_curie": "wrn_bridge:concl_claim_223",
-      "unit_curie": "wdoc:u0137",
-      "locator": "#body.p8.s2",
       "thread_id": "p53_activation_and_gsea",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
@@ -5388,25 +5056,6 @@
       ]
     },
     {
-      "cnl_ordinal": 239,
-      "claim_curie": "wrn_prose:claim_239",
-      "bridge_curie": "wrn_bridge:bridge_claim_239",
-      "conclusion_curie": "wrn_bridge:concl_claim_239",
-      "unit_curie": "wdoc:u0146",
-      "locator": "#fig3.p1.s1",
-      "thread_id": "p53_activation_and_gsea",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
-      "premise": "onco:ActivatesP53Response(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
-        "urn:eigenius:pub:wrn:if_ed5_yields_result",
-        "urn:eigenius:pub:wrn:lit:lit_ps15_readout",
-        "urn:eigenius:pub:wrn:p53_activation_rule",
-        "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5"
-      ]
-    },
-    {
       "cnl_ordinal": 240,
       "claim_curie": "wrn_prose:claim_240",
       "bridge_curie": "wrn_bridge:bridge_claim_240",
@@ -5489,25 +5138,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_244",
       "unit_curie": "wdoc:u0149",
       "locator": "#fig3.p1.s4",
-      "thread_id": "p53_activation_and_gsea",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
-      "premise": "onco:ActivatesP53Response(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
-        "urn:eigenius:pub:wrn:if_ed5_yields_result",
-        "urn:eigenius:pub:wrn:lit:lit_ps15_readout",
-        "urn:eigenius:pub:wrn:p53_activation_rule",
-        "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5"
-      ]
-    },
-    {
-      "cnl_ordinal": 245,
-      "claim_curie": "wrn_prose:claim_245",
-      "bridge_curie": "wrn_bridge:bridge_claim_245",
-      "conclusion_curie": "wrn_bridge:concl_claim_245",
-      "unit_curie": "wdoc:u0150",
-      "locator": "#fig3.p1.s5",
       "thread_id": "p53_activation_and_gsea",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
@@ -6190,24 +5820,6 @@
       ]
     },
     {
-      "cnl_ordinal": 282,
-      "claim_curie": "wrn_prose:claim_282",
-      "bridge_curie": "wrn_bridge:bridge_claim_282",
-      "conclusion_curie": "wrn_bridge:concl_claim_282",
-      "unit_curie": "wdoc:u0176",
-      "locator": "#body.p9.s2",
-      "thread_id": "dsb_gh2ax_recomputed",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_dsb_gh2ax",
-      "premise": "onco:CausesDSBs(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95",
-        "urn:eigenius:ingest:file:70abbad2f5319ae18ed840cd36bb3b75805ecd5c75f2adf940858e719e4b198c",
-        "urn:eigenius:ingest:file:1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83",
-        "urn:eigenius:pub:wrn:gh2ax_yields_result"
-      ]
-    },
-    {
       "cnl_ordinal": 283,
       "claim_curie": "wrn_prose:claim_283",
       "bridge_curie": "wrn_bridge:bridge_claim_283",
@@ -6866,24 +6478,6 @@
       ]
     },
     {
-      "cnl_ordinal": 320,
-      "claim_curie": "wrn_prose:claim_320",
-      "bridge_curie": "wrn_bridge:bridge_claim_320",
-      "conclusion_curie": "wrn_bridge:concl_claim_320",
-      "unit_curie": "wdoc:u0199",
-      "locator": "#fig4.p1.s17",
-      "thread_id": "dsb_gh2ax_recomputed",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_dsb_gh2ax",
-      "premise": "onco:CausesDSBs(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95",
-        "urn:eigenius:ingest:file:70abbad2f5319ae18ed840cd36bb3b75805ecd5c75f2adf940858e719e4b198c",
-        "urn:eigenius:ingest:file:1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83",
-        "urn:eigenius:pub:wrn:gh2ax_yields_result"
-      ]
-    },
-    {
       "cnl_ordinal": 321,
       "claim_curie": "wrn_prose:claim_321",
       "bridge_curie": "wrn_bridge:bridge_claim_321",
@@ -7410,22 +7004,6 @@
       ]
     },
     {
-      "cnl_ordinal": 351,
-      "claim_curie": "wrn_prose:claim_351",
-      "bridge_curie": "wrn_bridge:bridge_claim_351",
-      "conclusion_curie": "wrn_bridge:concl_claim_351",
-      "unit_curie": "wdoc:u0225",
-      "locator": "#body.p10.s1",
-      "thread_id": "not_telomere_fish",
-      "tier": "experimental_design_deduction",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_not_telomere",
-      "premise": "onco:NotViaTelomereDefect(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:fish_readout",
-        "urn:eigenius:ingest:file:90a7bc2dd50f6a934ab1f051c8cdf670a1507dd8c19736937fb371bf7a63b6de"
-      ]
-    },
-    {
       "cnl_ordinal": 352,
       "claim_curie": "wrn_prose:claim_352",
       "bridge_curie": "wrn_bridge:bridge_claim_352",
@@ -7567,24 +7145,6 @@
       "leaves": [
         "urn:eigenius:pub:wrn:fish_readout",
         "urn:eigenius:ingest:file:90a7bc2dd50f6a934ab1f051c8cdf670a1507dd8c19736937fb371bf7a63b6de"
-      ]
-    },
-    {
-      "cnl_ordinal": 362,
-      "claim_curie": "wrn_prose:claim_362",
-      "bridge_curie": "wrn_bridge:bridge_claim_362",
-      "conclusion_curie": "wrn_bridge:concl_claim_362",
-      "unit_curie": "wdoc:u0231",
-      "locator": "#body.p11.s1",
-      "thread_id": "coloc_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_coloc_recomputed",
-      "premise": "onco:ReducedNucleolarColocalization(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:coloc_sampleset",
-        "urn:eigenius:pub:wrn:coloc_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_coloc",
-        "urn:eigenius:pub:wrn:lit:lit_wrn_nucleolar"
       ]
     },
     {
@@ -7894,22 +7454,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_380",
       "unit_curie": "wdoc:u0245",
       "locator": "#body.p12.s0",
-      "thread_id": "paralog_recomputed",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_paralog",
-      "premise": "onco:NotExplainedByParalogLoss(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed",
-        "urn:eigenius:pub:wrn:paralog_ctrl_yields_result"
-      ]
-    },
-    {
-      "cnl_ordinal": 381,
-      "claim_curie": "wrn_prose:claim_381",
-      "bridge_curie": "wrn_bridge:bridge_claim_381",
-      "conclusion_curie": "wrn_bridge:concl_claim_381",
-      "unit_curie": "wdoc:u0246",
-      "locator": "#body.p12.s1",
       "thread_id": "paralog_recomputed",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_paralog",
@@ -8251,25 +7795,6 @@
       ]
     },
     {
-      "cnl_ordinal": 402,
-      "claim_curie": "wrn_prose:claim_402",
-      "bridge_curie": "wrn_bridge:bridge_claim_402",
-      "conclusion_curie": "wrn_bridge:concl_claim_402",
-      "unit_curie": "wdoc:u0258",
-      "locator": "#body.p13.s1",
-      "thread_id": "mmr_restoration_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_mmr",
-      "premise": "onco:ContributesToDependence(\"dMMR\", \"WRN\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:mmr_rescue_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens1_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens2_sampleset",
-        "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-        "urn:eigenius:pub:wrn:mmr_rule"
-      ]
-    },
-    {
       "cnl_ordinal": 403,
       "claim_curie": "wrn_prose:claim_403",
       "bridge_curie": "wrn_bridge:bridge_claim_403",
@@ -8403,48 +7928,10 @@
       ]
     },
     {
-      "cnl_ordinal": 410,
-      "claim_curie": "wrn_prose:claim_410",
-      "bridge_curie": "wrn_bridge:bridge_claim_410",
-      "conclusion_curie": "wrn_bridge:concl_claim_410",
-      "unit_curie": "wdoc:u0261",
-      "locator": "#body.p13.s4",
-      "thread_id": "mmr_restoration_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_mmr",
-      "premise": "onco:ContributesToDependence(\"dMMR\", \"WRN\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:mmr_rescue_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens1_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens2_sampleset",
-        "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-        "urn:eigenius:pub:wrn:mmr_rule"
-      ]
-    },
-    {
       "cnl_ordinal": 411,
       "claim_curie": "wrn_prose:claim_411",
       "bridge_curie": "wrn_bridge:bridge_claim_411",
       "conclusion_curie": "wrn_bridge:concl_claim_411",
-      "unit_curie": "wdoc:u0262",
-      "locator": "#body.p14.s0",
-      "thread_id": "mmr_restoration_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_mmr",
-      "premise": "onco:ContributesToDependence(\"dMMR\", \"WRN\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:mmr_rescue_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens1_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens2_sampleset",
-        "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-        "urn:eigenius:pub:wrn:mmr_rule"
-      ]
-    },
-    {
-      "cnl_ordinal": 412,
-      "claim_curie": "wrn_prose:claim_412",
-      "bridge_curie": "wrn_bridge:bridge_claim_412",
-      "conclusion_curie": "wrn_bridge:concl_claim_412",
       "unit_curie": "wdoc:u0262",
       "locator": "#body.p14.s0",
       "thread_id": "mmr_restoration_recomputed",
@@ -8925,25 +8412,6 @@
       ]
     },
     {
-      "cnl_ordinal": 438,
-      "claim_curie": "wrn_prose:claim_438",
-      "bridge_curie": "wrn_bridge:bridge_claim_438",
-      "conclusion_curie": "wrn_bridge:concl_claim_438",
-      "unit_curie": "wdoc:u0281",
-      "locator": "#ed-fig10.p1.s12",
-      "thread_id": "mmr_restoration_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_mmr",
-      "premise": "onco:ContributesToDependence(\"dMMR\", \"WRN\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:mmr_rescue_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens1_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens2_sampleset",
-        "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-        "urn:eigenius:pub:wrn:mmr_rule"
-      ]
-    },
-    {
       "cnl_ordinal": 439,
       "claim_curie": "wrn_prose:claim_439",
       "bridge_curie": "wrn_bridge:bridge_claim_439",
@@ -9099,37 +8567,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_446",
       "unit_curie": "wdoc:u0286",
       "locator": "#body.p15.s2",
-      "thread_id": "main_synthesis",
-      "tier": "capstone_synthesis",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_main",
-      "premise": "onco:SyntheticLethal(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:vivo_xenograft_table",
-        "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-        "urn:eigenius:pub:wrn:va_fail_k577m",
-        "urn:eigenius:pub:wrn:mech_dsb",
-        "urn:eigenius:pub:wrn:cc_KM12_sampleset",
-        "urn:eigenius:pub:wrn:cc_SW48_sampleset",
-        "urn:eigenius:pub:wrn:cc_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:apop_KM12_sampleset",
-        "urn:eigenius:pub:wrn:apop_SW48_sampleset",
-        "urn:eigenius:pub:wrn:apop_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:mmr_rescue_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens1_sampleset",
-        "urn:eigenius:pub:wrn:mmr_resens2_sampleset",
-        "urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed",
-        "urn:eigenius:pub:wrn:synthesis_rule"
-      ]
-    },
-    {
-      "cnl_ordinal": 447,
-      "claim_curie": "wrn_prose:claim_447",
-      "bridge_curie": "wrn_bridge:bridge_claim_447",
-      "conclusion_curie": "wrn_bridge:concl_claim_447",
-      "unit_curie": "wdoc:u0287",
-      "locator": "#body.p15.s3",
       "thread_id": "main_synthesis",
       "tier": "capstone_synthesis",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_main",
@@ -9889,48 +9326,12 @@
       ]
     },
     {
-      "cnl_ordinal": 487,
-      "claim_curie": "wrn_prose:claim_487",
-      "bridge_curie": "wrn_bridge:bridge_claim_487",
-      "conclusion_curie": "wrn_bridge:concl_claim_487",
-      "unit_curie": "wdoc:u0317",
-      "locator": "#methods/mmr-status.p0.s6",
-      "thread_id": "msi_classification_and_omics",
-      "tier": "pinned_dataset_observation",
-      "chain_anchor": "urn:eigenius:pub:wrn:ds_supp1",
-      "premise": "core:Asserts(\"urn:eigenius:pub:wrn:ds_supp1\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:ds_supp1",
-        "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
-        "urn:eigenius:ingest:file:ad26cb4460308d0522fed0121c27bce05c033e423f627629606738ffdec03eb8"
-      ]
-    },
-    {
       "cnl_ordinal": 488,
       "claim_curie": "wrn_prose:claim_488",
       "bridge_curie": "wrn_bridge:bridge_claim_488",
       "conclusion_curie": "wrn_bridge:concl_claim_488",
       "unit_curie": "wdoc:u0318",
       "locator": "#methods/differential-dependency-analysis.p0.s0",
-      "thread_id": "dd_achilles",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:dd_achilles",
-      "premise": "onco:TopDifferentialDependency(\"WRN\", \"Achilles_MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:dd_achilles",
-        "urn:eigenius:pub:wrn:ds_achilles",
-        "urn:eigenius:pub:wrn:ds_supp1",
-        "urn:eigenius:pub:wrn:lit:lit_ceres_method",
-        "urn:eigenius:pub:wrn:lit:lit_limma_method"
-      ]
-    },
-    {
-      "cnl_ordinal": 489,
-      "claim_curie": "wrn_prose:claim_489",
-      "bridge_curie": "wrn_bridge:bridge_claim_489",
-      "conclusion_curie": "wrn_bridge:concl_claim_489",
-      "unit_curie": "wdoc:u0319",
-      "locator": "#methods/differential-dependency-analysis.p0.s1",
       "thread_id": "dd_achilles",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:dd_achilles",
@@ -10094,22 +9495,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_498",
       "unit_curie": "wdoc:u0326",
       "locator": "#methods/assessing-potential-wrn-synthetic-lethality.p0.s1",
-      "thread_id": "paralog_recomputed",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_paralog",
-      "premise": "onco:NotExplainedByParalogLoss(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed",
-        "urn:eigenius:pub:wrn:paralog_ctrl_yields_result"
-      ]
-    },
-    {
-      "cnl_ordinal": 499,
-      "claim_curie": "wrn_prose:claim_499",
-      "bridge_curie": "wrn_bridge:bridge_claim_499",
-      "conclusion_curie": "wrn_bridge:concl_claim_499",
-      "unit_curie": "wdoc:u0327",
-      "locator": "#methods/assessing-potential-wrn-synthetic-lethality.p0.s2",
       "thread_id": "paralog_recomputed",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_paralog",
@@ -10297,25 +9682,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_509",
       "unit_curie": "wdoc:u0335",
       "locator": "#methods/differential-expression-analysis.p0.s3",
-      "thread_id": "p53_activation_and_gsea",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
-      "premise": "onco:ActivatesP53Response(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
-        "urn:eigenius:pub:wrn:if_ed5_yields_result",
-        "urn:eigenius:pub:wrn:lit:lit_ps15_readout",
-        "urn:eigenius:pub:wrn:p53_activation_rule",
-        "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5"
-      ]
-    },
-    {
-      "cnl_ordinal": 510,
-      "claim_curie": "wrn_prose:claim_510",
-      "bridge_curie": "wrn_bridge:bridge_claim_510",
-      "conclusion_curie": "wrn_bridge:concl_claim_510",
-      "unit_curie": "wdoc:u0336",
-      "locator": "#methods/differential-expression-analysis.p0.s4",
       "thread_id": "p53_activation_and_gsea",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
@@ -10531,24 +9897,6 @@
       ]
     },
     {
-      "cnl_ordinal": 522,
-      "claim_curie": "wrn_prose:claim_522",
-      "bridge_curie": "wrn_bridge:bridge_claim_522",
-      "conclusion_curie": "wrn_bridge:concl_claim_522",
-      "unit_curie": "wdoc:u0345",
-      "locator": "#methods/cell-line-and-reagents.p0.s4",
-      "thread_id": "ontarget_rescue_wt",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
-      "premise": "onco:OnTarget(\"WRN\", \"MSI_viability\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:rescue_wt_sampleset",
-        "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_rescue_wt",
-        "urn:eigenius:pub:wrn:ontarget_rule"
-      ]
-    },
-    {
       "cnl_ordinal": 523,
       "claim_curie": "wrn_prose:claim_523",
       "bridge_curie": "wrn_bridge:bridge_claim_523",
@@ -10591,24 +9939,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_525",
       "unit_curie": "wdoc:u0348",
       "locator": "#methods/cell-line-and-reagents.p0.s7",
-      "thread_id": "ontarget_rescue_wt",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
-      "premise": "onco:OnTarget(\"WRN\", \"MSI_viability\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:rescue_wt_sampleset",
-        "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_rescue_wt",
-        "urn:eigenius:pub:wrn:ontarget_rule"
-      ]
-    },
-    {
-      "cnl_ordinal": 526,
-      "claim_curie": "wrn_prose:claim_526",
-      "bridge_curie": "wrn_bridge:bridge_claim_526",
-      "conclusion_curie": "wrn_bridge:concl_claim_526",
-      "unit_curie": "wdoc:u0349",
-      "locator": "#methods/cell-line-and-reagents.p0.s8",
       "thread_id": "ontarget_rescue_wt",
       "tier": "kernel_recomputed_statistics",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
@@ -10690,23 +10020,6 @@
         "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
         "urn:eigenius:pub:wrn:bridge_rescue_wt",
         "urn:eigenius:pub:wrn:ontarget_rule"
-      ]
-    },
-    {
-      "cnl_ordinal": 532,
-      "claim_curie": "wrn_prose:claim_532",
-      "bridge_curie": "wrn_bridge:bridge_claim_532",
-      "conclusion_curie": "wrn_bridge:concl_claim_532",
-      "unit_curie": "wdoc:u0355",
-      "locator": "#methods/cell-line-and-reagents.p1.s0",
-      "thread_id": "invivo_xenograft_lme4",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo",
-      "premise": "onco:InVivoDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:vivo_xenograft_table",
-        "urn:eigenius:pub:wrn:vivo_lme4_yields_result",
-        "urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e"
       ]
     },
     {
@@ -11122,24 +10435,6 @@
       ]
     },
     {
-      "cnl_ordinal": 562,
-      "claim_curie": "wrn_prose:claim_562",
-      "bridge_curie": "wrn_bridge:bridge_claim_562",
-      "conclusion_curie": "wrn_bridge:concl_claim_562",
-      "unit_curie": "wdoc:u0381",
-      "locator": "#methods/sgrnas.p0.s6",
-      "thread_id": "ontarget_rescue_wt",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
-      "premise": "onco:OnTarget(\"WRN\", \"MSI_viability\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:rescue_wt_sampleset",
-        "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_rescue_wt",
-        "urn:eigenius:pub:wrn:ontarget_rule"
-      ]
-    },
-    {
       "cnl_ordinal": 563,
       "claim_curie": "wrn_prose:claim_563",
       "bridge_curie": "wrn_bridge:bridge_claim_563",
@@ -11250,42 +10545,6 @@
       ]
     },
     {
-      "cnl_ordinal": 569,
-      "claim_curie": "wrn_prose:claim_569",
-      "bridge_curie": "wrn_bridge:bridge_claim_569",
-      "conclusion_curie": "wrn_bridge:concl_claim_569",
-      "unit_curie": "wdoc:u0388",
-      "locator": "#methods/shrnas.p0.s4",
-      "thread_id": "ontarget_rescue_wt",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
-      "premise": "onco:OnTarget(\"WRN\", \"MSI_viability\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:rescue_wt_sampleset",
-        "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_rescue_wt",
-        "urn:eigenius:pub:wrn:ontarget_rule"
-      ]
-    },
-    {
-      "cnl_ordinal": 570,
-      "claim_curie": "wrn_prose:claim_570",
-      "bridge_curie": "wrn_bridge:bridge_claim_570",
-      "conclusion_curie": "wrn_bridge:concl_claim_570",
-      "unit_curie": "wdoc:u0388",
-      "locator": "#methods/shrnas.p0.s4",
-      "thread_id": "ontarget_rescue_wt",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
-      "premise": "onco:OnTarget(\"WRN\", \"MSI_viability\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:rescue_wt_sampleset",
-        "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_rescue_wt",
-        "urn:eigenius:pub:wrn:ontarget_rule"
-      ]
-    },
-    {
       "cnl_ordinal": 571,
       "claim_curie": "wrn_prose:claim_571",
       "bridge_curie": "wrn_bridge:bridge_claim_571",
@@ -11310,24 +10569,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_572",
       "unit_curie": "wdoc:u0390",
       "locator": "#methods/immunoblotting.p0.s0",
-      "thread_id": "dsb_gh2ax_recomputed",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_dsb_gh2ax",
-      "premise": "onco:CausesDSBs(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95",
-        "urn:eigenius:ingest:file:70abbad2f5319ae18ed840cd36bb3b75805ecd5c75f2adf940858e719e4b198c",
-        "urn:eigenius:ingest:file:1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83",
-        "urn:eigenius:pub:wrn:gh2ax_yields_result"
-      ]
-    },
-    {
-      "cnl_ordinal": 573,
-      "claim_curie": "wrn_prose:claim_573",
-      "bridge_curie": "wrn_bridge:bridge_claim_573",
-      "conclusion_curie": "wrn_bridge:concl_claim_573",
-      "unit_curie": "wdoc:u0391",
-      "locator": "#methods/immunoblotting.p0.s1",
       "thread_id": "dsb_gh2ax_recomputed",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_dsb_gh2ax",
@@ -11898,24 +11139,6 @@
       ]
     },
     {
-      "cnl_ordinal": 605,
-      "claim_curie": "wrn_prose:claim_605",
-      "bridge_curie": "wrn_bridge:bridge_claim_605",
-      "conclusion_curie": "wrn_bridge:concl_claim_605",
-      "unit_curie": "wdoc:u0416",
-      "locator": "#methods/immunofluorescence.p1.s0",
-      "thread_id": "coloc_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_coloc_recomputed",
-      "premise": "onco:ReducedNucleolarColocalization(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:coloc_sampleset",
-        "urn:eigenius:pub:wrn:coloc_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_coloc",
-        "urn:eigenius:pub:wrn:lit:lit_wrn_nucleolar"
-      ]
-    },
-    {
       "cnl_ordinal": 606,
       "claim_curie": "wrn_prose:claim_606",
       "bridge_curie": "wrn_bridge:bridge_claim_606",
@@ -12154,26 +11377,6 @@
       ]
     },
     {
-      "cnl_ordinal": 619,
-      "claim_curie": "wrn_prose:claim_619",
-      "bridge_curie": "wrn_bridge:bridge_claim_619",
-      "conclusion_curie": "wrn_bridge:concl_claim_619",
-      "unit_curie": "wdoc:u0428",
-      "locator": "#methods/cell-viability-assay.p0.s2",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
       "cnl_ordinal": 620,
       "claim_curie": "wrn_prose:claim_620",
       "bridge_curie": "wrn_bridge:bridge_claim_620",
@@ -12200,26 +11403,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_621",
       "unit_curie": "wdoc:u0430",
       "locator": "#methods/cell-viability-assay.p0.s4",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
-      "cnl_ordinal": 622,
-      "claim_curie": "wrn_prose:claim_622",
-      "bridge_curie": "wrn_bridge:bridge_claim_622",
-      "conclusion_curie": "wrn_bridge:concl_claim_622",
-      "unit_curie": "wdoc:u0431",
-      "locator": "#methods/cell-viability-assay.p0.s5",
       "thread_id": "val_recomputed",
       "tier": "kernel_recomputed_statistics",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
@@ -12400,26 +11583,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_631",
       "unit_curie": "wdoc:u0437",
       "locator": "#methods/cell-viability-assay.p0.s11",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
-      "cnl_ordinal": 632,
-      "claim_curie": "wrn_prose:claim_632",
-      "bridge_curie": "wrn_bridge:bridge_claim_632",
-      "conclusion_curie": "wrn_bridge:concl_claim_632",
-      "unit_curie": "wdoc:u0438",
-      "locator": "#methods/cell-viability-assay.p0.s12",
       "thread_id": "val_recomputed",
       "tier": "kernel_recomputed_statistics",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
@@ -12810,26 +11973,6 @@
       ]
     },
     {
-      "cnl_ordinal": 653,
-      "claim_curie": "wrn_prose:claim_653",
-      "bridge_curie": "wrn_bridge:bridge_claim_653",
-      "conclusion_curie": "wrn_bridge:concl_claim_653",
-      "unit_curie": "wdoc:u0456",
-      "locator": "#methods/clonogenic-assay.p0.s0",
-      "thread_id": "val_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-      "premise": "onco:SelectiveViabilityDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:viab_KM12_sampleset",
-        "urn:eigenius:pub:wrn:viab_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_viability",
-        "urn:eigenius:pub:wrn:concl_viab_KM12_biological"
-      ]
-    },
-    {
       "cnl_ordinal": 654,
       "claim_curie": "wrn_prose:claim_654",
       "bridge_curie": "wrn_bridge:bridge_claim_654",
@@ -13149,24 +12292,6 @@
       ]
     },
     {
-      "cnl_ordinal": 670,
-      "claim_curie": "wrn_prose:claim_670",
-      "bridge_curie": "wrn_bridge:bridge_claim_670",
-      "conclusion_curie": "wrn_bridge:concl_claim_670",
-      "unit_curie": "wdoc:u0469",
-      "locator": "#methods/cell-cycle-analysis.p0.s0",
-      "thread_id": "cellcycle_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_cellcycle_recomputed",
-      "premise": "onco:CausesCellCycleArrest(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:cc_KM12_sampleset",
-        "urn:eigenius:pub:wrn:cc_SW48_sampleset",
-        "urn:eigenius:pub:wrn:cc_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:bridge_cellcycle"
-      ]
-    },
-    {
       "cnl_ordinal": 671,
       "claim_curie": "wrn_prose:claim_671",
       "bridge_curie": "wrn_bridge:bridge_claim_671",
@@ -13387,25 +12512,6 @@
       ]
     },
     {
-      "cnl_ordinal": 683,
-      "claim_curie": "wrn_prose:claim_683",
-      "bridge_curie": "wrn_bridge:bridge_claim_683",
-      "conclusion_curie": "wrn_bridge:concl_claim_683",
-      "unit_curie": "wdoc:u0479",
-      "locator": "#methods/apoptosis-assay.p0.s4",
-      "thread_id": "apoptosis_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_apoptosis_recomputed",
-      "premise": "onco:CausesApoptosis(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:apop_KM12_sampleset",
-        "urn:eigenius:pub:wrn:apop_SW48_sampleset",
-        "urn:eigenius:pub:wrn:apop_OVK18_sampleset",
-        "urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset",
-        "urn:eigenius:pub:wrn:bridge_apoptosis"
-      ]
-    },
-    {
       "cnl_ordinal": 684,
       "claim_curie": "wrn_prose:claim_684",
       "bridge_curie": "wrn_bridge:bridge_claim_684",
@@ -13588,40 +12694,6 @@
       "conclusion_curie": "wrn_bridge:concl_claim_699",
       "unit_curie": "wdoc:u0494",
       "locator": "#methods/in-vivo-xenograft-studies.p0.s12",
-      "thread_id": "invivo_xenograft_lme4",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo",
-      "premise": "onco:InVivoDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:vivo_xenograft_table",
-        "urn:eigenius:pub:wrn:vivo_lme4_yields_result",
-        "urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e"
-      ]
-    },
-    {
-      "cnl_ordinal": 700,
-      "claim_curie": "wrn_prose:claim_700",
-      "bridge_curie": "wrn_bridge:bridge_claim_700",
-      "conclusion_curie": "wrn_bridge:concl_claim_700",
-      "unit_curie": "wdoc:u0495",
-      "locator": "#methods/in-vivo-xenograft-studies.p0.s13",
-      "thread_id": "invivo_xenograft_lme4",
-      "tier": "reproduced_external_r",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo",
-      "premise": "onco:InVivoDependence(\"WRN\", \"MSI\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:vivo_xenograft_table",
-        "urn:eigenius:pub:wrn:vivo_lme4_yields_result",
-        "urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e"
-      ]
-    },
-    {
-      "cnl_ordinal": 701,
-      "claim_curie": "wrn_prose:claim_701",
-      "bridge_curie": "wrn_bridge:bridge_claim_701",
-      "conclusion_curie": "wrn_bridge:concl_claim_701",
-      "unit_curie": "wdoc:u0496",
-      "locator": "#methods/in-vivo-xenograft-studies.p0.s14",
       "thread_id": "invivo_xenograft_lme4",
       "tier": "reproduced_external_r",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo",
@@ -13973,24 +13045,6 @@
       ]
     },
     {
-      "cnl_ordinal": 723,
-      "claim_curie": "wrn_prose:claim_723",
-      "bridge_curie": "wrn_bridge:bridge_claim_723",
-      "conclusion_curie": "wrn_bridge:concl_claim_723",
-      "unit_curie": "wdoc:u0514",
-      "locator": "#methods/fluorescence-based-multiplexed-host-cell-reactiv.p0.s0",
-      "thread_id": "hcr_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_hcr_recomputed",
-      "premise": "onco:MMRRestorationRestoresRepair(\"HCT116\", \"Ch3plus5\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:hcr_sampleset",
-        "urn:eigenius:pub:wrn:hcr_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_hcr",
-        "urn:eigenius:pub:wrn:lit:lit_msh3_instability"
-      ]
-    },
-    {
       "cnl_ordinal": 724,
       "claim_curie": "wrn_prose:claim_724",
       "bridge_curie": "wrn_bridge:bridge_claim_724",
@@ -14031,24 +13085,6 @@
       "claim_curie": "wrn_prose:claim_726",
       "bridge_curie": "wrn_bridge:bridge_claim_726",
       "conclusion_curie": "wrn_bridge:concl_claim_726",
-      "unit_curie": "wdoc:u0517",
-      "locator": "#methods/fluorescence-based-multiplexed-host-cell-reactiv.p0.s3",
-      "thread_id": "hcr_recomputed",
-      "tier": "kernel_recomputed_statistics",
-      "chain_anchor": "urn:eigenius:pub:wrn:concl_hcr_recomputed",
-      "premise": "onco:MMRRestorationRestoresRepair(\"HCT116\", \"Ch3plus5\")",
-      "leaves": [
-        "urn:eigenius:pub:wrn:hcr_sampleset",
-        "urn:eigenius:pub:wrn:hcr_plan_yields_main_effect",
-        "urn:eigenius:pub:wrn:bridge_hcr",
-        "urn:eigenius:pub:wrn:lit:lit_msh3_instability"
-      ]
-    },
-    {
-      "cnl_ordinal": 727,
-      "claim_curie": "wrn_prose:claim_727",
-      "bridge_curie": "wrn_bridge:bridge_claim_727",
-      "conclusion_curie": "wrn_bridge:concl_claim_727",
       "unit_curie": "wdoc:u0517",
       "locator": "#methods/fluorescence-based-multiplexed-host-cell-reactiv.p0.s3",
       "thread_id": "hcr_recomputed",
@@ -14125,6 +13161,114 @@
       "cnl_text": "Although MSI is associated with notable responses to immune checkpoint blockade, 45-60% of MSI cancers do not respond to immune checkpoint blockade."
     },
     {
+      "cnl_ordinal": 40,
+      "unit_curie": "wdoc:u0015",
+      "locator": "#body.p1.s1",
+      "cnl_text": "The screening libraries define genes that were essential for proliferation and survival."
+    },
+    {
+      "cnl_ordinal": 46,
+      "unit_curie": "wdoc:u0017",
+      "locator": "#body.p1.s3",
+      "cnl_text": "The NGS classifications were highly concordant with PCR-based MSI phenotyping and with predicted MMR deficiency."
+    },
+    {
+      "cnl_ordinal": 58,
+      "unit_curie": "wdoc:u0023",
+      "locator": "#fig1.p0.s0",
+      "cnl_text": "Genome-scale functional genomic screening identifies genes that are synthetic-lethal with MSI."
+    },
+    {
+      "cnl_ordinal": 60,
+      "unit_curie": "wdoc:u0025",
+      "locator": "#fig1.p1.s1",
+      "cnl_text": "Cell lines were grouped by genomic feature."
+    },
+    {
+      "cnl_ordinal": 110,
+      "unit_curie": "wdoc:u0062",
+      "locator": "#body.p4.s0",
+      "cnl_text": "We validated three sgRNAs targeting WRN by immunoblotting."
+    },
+    {
+      "cnl_ordinal": 111,
+      "unit_curie": "wdoc:u0062",
+      "locator": "#body.p4.s0",
+      "cnl_text": "Knockout of WRN was evaluated in five MSS and five MSI cell lines from MSI-predominant lineages with an eight-day viability assay."
+    },
+    {
+      "cnl_ordinal": 126,
+      "unit_curie": "wdoc:u0071",
+      "locator": "#ed-fig3.p1.s0",
+      "cnl_text": "Extended Data Figure 3a shows an immunoblot."
+    },
+    {
+      "cnl_ordinal": 129,
+      "unit_curie": "wdoc:u0074",
+      "locator": "#ed-fig3.p1.s3",
+      "cnl_text": "Center values represent means with standard errors across biological replicates."
+    },
+    {
+      "cnl_ordinal": 146,
+      "unit_curie": "wdoc:u0085",
+      "locator": "#body.p5.s3",
+      "cnl_text": "Exonuclease inactivation did not attenuate the rescue."
+    },
+    {
+      "cnl_ordinal": 153,
+      "unit_curie": "wdoc:u0088",
+      "locator": "#body.p6.s1",
+      "cnl_text": "Induction of the hairpin RNA shWRN1 significantly impaired tumor growth."
+    },
+    {
+      "cnl_ordinal": 154,
+      "unit_curie": "wdoc:u0088",
+      "locator": "#body.p6.s1",
+      "cnl_text": "Induction of the hairpin RNA shWRN1-C911 did not significantly impair tumor growth."
+    },
+    {
+      "cnl_ordinal": 179,
+      "unit_curie": "wdoc:u0107",
+      "locator": "#fig2.p1.s13",
+      "cnl_text": "Plotted values represent means with standard errors across biological replicates and xenograft tumors."
+    },
+    {
+      "cnl_ordinal": 195,
+      "unit_curie": "wdoc:u0116",
+      "locator": "#ed-fig4.p1.s0",
+      "cnl_text": "Extended Data Figure 4a shows the flow-cytometry gating strategy."
+    },
+    {
+      "cnl_ordinal": 197,
+      "unit_curie": "wdoc:u0117",
+      "locator": "#ed-fig4.p1.s1",
+      "cnl_text": "Cell cycle analyses also excluded dead cells using scatter profiles."
+    },
+    {
+      "cnl_ordinal": 204,
+      "unit_curie": "wdoc:u0123",
+      "locator": "#ed-fig4.p1.s7",
+      "cnl_text": "Remaining cells were analyzed for Annexin V staining intensity and propidium iodide staining intensity."
+    },
+    {
+      "cnl_ordinal": 217,
+      "unit_curie": "wdoc:u0132",
+      "locator": "#ed-fig4.p1.s16",
+      "cnl_text": "Extended Data Figure 4 presents three biological replicates in tandem."
+    },
+    {
+      "cnl_ordinal": 221,
+      "unit_curie": "wdoc:u0135",
+      "locator": "#body.p8.s0",
+      "cnl_text": "Messenger RNA sequencing of WRN silencing in MSI cells revealed upregulated apoptosis signatures."
+    },
+    {
+      "cnl_ordinal": 223,
+      "unit_curie": "wdoc:u0137",
+      "locator": "#body.p8.s2",
+      "cnl_text": "Immunofluorescence in MSI models after WRN silencing demonstrated increased phosphorylation of p53 at serine 15."
+    },
+    {
       "cnl_ordinal": 231,
       "unit_curie": "wdoc:u0142",
       "locator": "#body.p8.s7",
@@ -14137,10 +13281,76 @@
       "cnl_text": "Figure 3a plots GSEA enrichment scores in WRN-depleted cell line OVK18 against WRN-depleted cell line SW48."
     },
     {
+      "cnl_ordinal": 239,
+      "unit_curie": "wdoc:u0146",
+      "locator": "#fig3.p1.s1",
+      "cnl_text": "Figure 3a also shows Hallmark signature enrichment plots for WRN-depleted cell line SW48."
+    },
+    {
+      "cnl_ordinal": 245,
+      "unit_curie": "wdoc:u0150",
+      "locator": "#fig3.p1.s5",
+      "cnl_text": "A contrast test of least-squares means compared mean log intensity changes after WRN knockout between MSI cells and MSS cells."
+    },
+    {
+      "cnl_ordinal": 282,
+      "unit_curie": "wdoc:u0176",
+      "locator": "#body.p9.s2",
+      "cnl_text": "Biallelic germline inactivation of WRN causes Werner syndrome."
+    },
+    {
+      "cnl_ordinal": 320,
+      "unit_curie": "wdoc:u0199",
+      "locator": "#fig4.p1.s17",
+      "cnl_text": "Panels a through d show representative data from one experiment."
+    },
+    {
+      "cnl_ordinal": 351,
+      "unit_curie": "wdoc:u0225",
+      "locator": "#body.p10.s1",
+      "cnl_text": "We tested whether a telomere defect precipitates the synthetic-lethal relationship."
+    },
+    {
       "cnl_ordinal": 361,
       "unit_curie": "wdoc:u0230",
       "locator": "#body.p11.s0",
       "cnl_text": "Because telomere FISH revealed diffuse double-stranded DNA breaks in WRN-depleted MSI cells, we hypothesized that chromosomal loci require WRN for genomic stability in MSI cells."
+    },
+    {
+      "cnl_ordinal": 362,
+      "unit_curie": "wdoc:u0231",
+      "locator": "#body.p11.s1",
+      "cnl_text": "We examined WRN localization by immunofluorescence."
+    },
+    {
+      "cnl_ordinal": 381,
+      "unit_curie": "wdoc:u0246",
+      "locator": "#body.p12.s1",
+      "cnl_text": "We tested whether MSI causes recurrent inactivation of another gene that creates WRN dependency."
+    },
+    {
+      "cnl_ordinal": 402,
+      "unit_curie": "wdoc:u0258",
+      "locator": "#body.p13.s1",
+      "cnl_text": "WRN knockdown caused gamma-H2AX accumulation in parental cell line HCT116 and chromosome 2 control cells."
+    },
+    {
+      "cnl_ordinal": 410,
+      "unit_curie": "wdoc:u0261",
+      "locator": "#body.p13.s4",
+      "cnl_text": "Knockout of MLH1 abolished the clonogenic rescue in cell line HCT116."
+    },
+    {
+      "cnl_ordinal": 412,
+      "unit_curie": "wdoc:u0262",
+      "locator": "#body.p14.s0",
+      "cnl_text": "The MMR restoration data argue that MMR deficiency alone does not fully explain the synthetic-lethal interaction."
+    },
+    {
+      "cnl_ordinal": 438,
+      "unit_curie": "wdoc:u0281",
+      "locator": "#ed-fig10.p1.s12",
+      "cnl_text": "Plotted values represent means with standard errors across three biological replicates."
     },
     {
       "cnl_ordinal": 444,
@@ -14149,10 +13359,148 @@
       "cnl_text": "Although prior studies nominated WRN and other DNA helicases as therapeutic targets, our study identifies WRN as a synthetic-lethal target in MSI cancers."
     },
     {
+      "cnl_ordinal": 447,
+      "unit_curie": "wdoc:u0287",
+      "locator": "#body.p15.s3",
+      "cnl_text": "Although systemic WRN inhibition could induce complications resembling Werner syndrome, manifestations of Werner syndrome require decades to emerge."
+    },
+    {
       "cnl_ordinal": 486,
       "unit_curie": "wdoc:u0316",
       "locator": "#methods/mmr-status.p0.s5",
       "cnl_text": "RPPA data were not used to call MMR loss because many cell lines lacked RPPA measurements."
+    },
+    {
+      "cnl_ordinal": 487,
+      "unit_curie": "wdoc:u0317",
+      "locator": "#methods/mmr-status.p0.s6",
+      "cnl_text": "CCLE variant annotations classified POLE mutation status as damaging, hotspot-missense or other."
+    },
+    {
+      "cnl_ordinal": 489,
+      "unit_curie": "wdoc:u0319",
+      "locator": "#methods/differential-dependency-analysis.p0.s1",
+      "cnl_text": "Moderated t-statistics estimated mean dependency differences between MSS and MSI cell lines."
+    },
+    {
+      "cnl_ordinal": 499,
+      "unit_curie": "wdoc:u0327",
+      "locator": "#methods/assessing-potential-wrn-synthetic-lethality.p0.s2",
+      "cnl_text": "Extended Data Figure 9a plots linear model coefficients and P values for MSI status after controlling for each gene loss."
+    },
+    {
+      "cnl_ordinal": 510,
+      "unit_curie": "wdoc:u0336",
+      "locator": "#methods/differential-expression-analysis.p0.s4",
+      "cnl_text": "The voom transformation in the package Limma modeled the mean-variance relationship of log counts before model fitting."
+    },
+    {
+      "cnl_ordinal": 522,
+      "unit_curie": "wdoc:u0345",
+      "locator": "#methods/cell-line-and-reagents.p0.s4",
+      "cnl_text": "The RIKEN Cell Bank supplied cell line GCIY and cell line OVK18."
+    },
+    {
+      "cnl_ordinal": 526,
+      "unit_curie": "wdoc:u0349",
+      "locator": "#methods/cell-line-and-reagents.p0.s8",
+      "cnl_text": "The HCT116 derivatives were provided by Richard Boland, Ajay Goel and Minoru Koi."
+    },
+    {
+      "cnl_ordinal": 532,
+      "unit_curie": "wdoc:u0355",
+      "locator": "#methods/cell-line-and-reagents.p1.s0",
+      "cnl_text": "The organoid CCLF-CORE-0001-T was derived from a female patient with stage II MSI colon cancer and MLH1 promoter methylation."
+    },
+    {
+      "cnl_ordinal": 562,
+      "unit_curie": "wdoc:u0381",
+      "locator": "#methods/sgrnas.p0.s6",
+      "cnl_text": "Sanger sequencing verified the sgRNA vector inserts."
+    },
+    {
+      "cnl_ordinal": 569,
+      "unit_curie": "wdoc:u0388",
+      "locator": "#methods/shrnas.p0.s4",
+      "cnl_text": "Constitutive shRNAs were cloned into the vector pLKO1-puro."
+    },
+    {
+      "cnl_ordinal": 570,
+      "unit_curie": "wdoc:u0388",
+      "locator": "#methods/shrnas.p0.s4",
+      "cnl_text": "Doxycycline-inducible shRNAs were cloned into the inducible Cellecta vector."
+    },
+    {
+      "cnl_ordinal": 573,
+      "unit_curie": "wdoc:u0391",
+      "locator": "#methods/immunoblotting.p0.s1",
+      "cnl_text": "The cells were treated with 10 \u03bcM etoposide and 1 mM hydroxyurea 6 h before collection."
+    },
+    {
+      "cnl_ordinal": 605,
+      "unit_curie": "wdoc:u0416",
+      "locator": "#methods/immunofluorescence.p1.s0",
+      "cnl_text": "Double immunofluorescence for WRN and fibrillarin followed a published nucleolar staining protocol."
+    },
+    {
+      "cnl_ordinal": 619,
+      "unit_curie": "wdoc:u0428",
+      "locator": "#methods/cell-viability-assay.p0.s2",
+      "cnl_text": "Suspension cell line SNU1 was seeded on the day of transduction with 4 \u03bcg/ml of polybrene."
+    },
+    {
+      "cnl_ordinal": 622,
+      "unit_curie": "wdoc:u0431",
+      "locator": "#methods/cell-viability-assay.p0.s5",
+      "cnl_text": "Experiments were performed in triplicate."
+    },
+    {
+      "cnl_ordinal": 632,
+      "unit_curie": "wdoc:u0438",
+      "locator": "#methods/cell-viability-assay.p0.s12",
+      "cnl_text": "Two-way ANOVA tested differences between WRN guides and negative controls while modeling individual guide effects."
+    },
+    {
+      "cnl_ordinal": 653,
+      "unit_curie": "wdoc:u0456",
+      "locator": "#methods/clonogenic-assay.p0.s0",
+      "cnl_text": "Cells were transduced with lentivirus expressing shRNAs."
+    },
+    {
+      "cnl_ordinal": 670,
+      "unit_curie": "wdoc:u0469",
+      "locator": "#methods/cell-cycle-analysis.p0.s0",
+      "cnl_text": "Cas9-expressing cell lines were transduced with lentivirus delivering sgRNAs or shRNAs."
+    },
+    {
+      "cnl_ordinal": 683,
+      "unit_curie": "wdoc:u0479",
+      "locator": "#methods/apoptosis-assay.p0.s4",
+      "cnl_text": "Stained cells were examined by flow cytometry."
+    },
+    {
+      "cnl_ordinal": 700,
+      "unit_curie": "wdoc:u0495",
+      "locator": "#methods/in-vivo-xenograft-studies.p0.s13",
+      "cnl_text": "A linear mixed model with random mouse slopes tested interactions between tumor growth rate and treatment condition."
+    },
+    {
+      "cnl_ordinal": 701,
+      "unit_curie": "wdoc:u0496",
+      "locator": "#methods/in-vivo-xenograft-studies.p0.s14",
+      "cnl_text": "The package lme4 fit the maximum-likelihood linear mixed models."
+    },
+    {
+      "cnl_ordinal": 723,
+      "unit_curie": "wdoc:u0514",
+      "locator": "#methods/fluorescence-based-multiplexed-host-cell-reactiv.p0.s0",
+      "cnl_text": "Multiplexed host-cell reactivation assays measured MMR impairment in isogenic HCT116 cells."
+    },
+    {
+      "cnl_ordinal": 727,
+      "unit_curie": "wdoc:u0517",
+      "locator": "#methods/fluorescence-based-multiplexed-host-cell-reactiv.p0.s3",
+      "cnl_text": "Transfected cells were analyzed by flow cytometry 24 h post transfection."
     }
   ]
 }

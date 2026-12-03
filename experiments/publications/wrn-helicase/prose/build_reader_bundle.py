@@ -24,6 +24,7 @@ CHAIN_DIR = PUB_DIR / "chain"
 
 GROUNDING_INDEX_JSON = PROSE_DIR / "grounding-index.json"
 PROSE_CLAIMS_ESL = PROSE_DIR / "wrn-prose-claims.esl"
+DOC_PANELS_ESL = PROSE_DIR / "wrn-doc-panels.esl"
 PLANS_ESL = CHAIN_DIR / "03-phase1-recompute-plans.esl"
 PROG_INPUTS_ESL = PROSE_DIR / "wrn-program-inputs.esl"
 WORDNET_DIR = REPO_ROOT / "wordnet-chain"
@@ -33,7 +34,7 @@ HPO_JSON = REPO_ROOT / "references" / "hpo" / "hp.json"
 OUT_WEBSITE_JSON = REPO_ROOT / "website" / "public" / "data" / "wrn-epistemic-reader.json"
 
 LEXICON_TOKEN_RE = re.compile(
-    r"\b(?:C\d{7,8}|HP_\d{7}|(?:deg_|std_)?[nvasr]\d{8}(?:_[a-z0-9_]+)?|(?:ni|class|unk)_[a-z0-9_]+)\b"
+    r"\b(?:C\d{7,8}|HP_\d{7}|(?:deg_|std_)?[nvasr]\d{8}(?:_[a-z0-9_]+)?|(?:ni|class|unk|panel)_[a-z0-9_]+)\b"
 )
 
 
@@ -1701,12 +1702,39 @@ def build_lexicon_catalog(compact_units: list[dict], gi: dict) -> dict[str, dict
 
     umls_toks = {t for t in needed if t.startswith("C") and t[1:].isdigit()}
     hpo_toks = {t for t in needed if t.startswith("HP_")}
+    panel_toks = {t for t in needed if t.startswith("panel_")}
     doc_toks = {t for t in needed if t.startswith(("ni_", "class_", "unk_"))}
-    wn_toks = needed - umls_toks - hpo_toks - doc_toks
+    wn_toks = needed - umls_toks - hpo_toks - panel_toks - doc_toks
 
     catalog: dict[str, dict] = {}
     catalog.update(lookup_umls_cuis(umls_toks))
     catalog.update(lookup_wordnet_tokens(wn_toks))
+
+    # Document figure / table panel designators (`wdoc:panel_*` in `wrn-doc-panels.esl`)
+    if panel_toks and DOC_PANELS_ESL.exists():
+        ptxt = DOC_PANELS_ESL.read_text()
+        for blk in ptxt.split("\nresource wdoc:lex_"):
+            if "lexicon:LexicalEntry" not in blk:
+                continue
+            sem_m = re.search(r"urn:eigenius:pub:wrn-doc:(panel_[A-Za-z0-9_]+)", blk)
+            if not sem_m or sem_m.group(1) not in panel_toks:
+                continue
+            ptok = sem_m.group(1)
+            form_m = re.search(r'lexicon:form\s*=\s*"((?:[^"\\]|\\.)*)"', blk)
+            desc_m = re.search(r'core:description\s*=\s*"((?:[^"\\]|\\.)*)"', blk)
+            form = form_m.group(1).replace('\\"', '"') if form_m else ptok
+            desc = desc_m.group(1).replace('\\"', '"') if desc_m else f"{form} in Chan et al. (2019)."
+            is_tbl = "table" in ptok
+            catalog[ptok] = {
+                "kind": "doc",
+                "source": "Publication Table" if is_tbl else "Publication Figure",
+                "code": f"wdoc:{ptok}",
+                "label": form,
+                "pos": "supplementary table" if is_tbl else "figure panel",
+                "gloss": desc,
+                "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6580861/",
+                "url_label": "PMC6580861",
+            }
 
     # HPO lookup
     if hpo_toks and HPO_JSON.exists():
