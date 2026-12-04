@@ -163,3 +163,43 @@ Deno.test(
     assertEquals(failedKind, "unknown_component");
   },
 );
+
+Deno.test(
+  "encodeResource stamps CBOR tag 27182 on opaque JSON/inductive values and round-trips",
+  () => {
+    const axiom = {
+      "@id": "urn:test:axiom:p",
+      "urn:eigenius:core:is_a": ["urn:eigenius:eigentt:Axiom"],
+      "urn:eigenius:eigentt:axiom_statement": {
+        ctor: "Pi",
+        args: [
+          "x",
+          { ctor: "ConstRef", args: ["urn:eigenius:core:string"] },
+          { ctor: "Sort", args: [0] },
+        ],
+      },
+      "urn:test:embedded": {
+        "urn:eigenius:core:is_a": ["urn:test:Sub"],
+        "urn:test:label": "nested-resource",
+      },
+    };
+
+    const bytes = encodeResource([axiom]);
+    // CBOR tag 27182 (0x6a2e) encodes as 0xd9 0x6a 0x2e on the wire.
+    let foundTag = false;
+    for (let i = 0; i + 2 < bytes.length; i++) {
+      if (bytes[i] === 0xd9 && bytes[i + 1] === 0x6a && bytes[i + 2] === 0x2e) {
+        foundTag = true;
+        break;
+      }
+    }
+    assertEquals(
+      foundTag,
+      true,
+      "expected CBOR tag 27182 for opaque JSON payload",
+    );
+
+    const decoded = decodeResource(bytes);
+    assertEquals(decoded, [axiom]);
+  },
+);
