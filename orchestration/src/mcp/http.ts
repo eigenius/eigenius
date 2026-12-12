@@ -64,6 +64,27 @@ export function createMcpHttpHandler(
   });
 
   return async (req: Request): Promise<Response> => {
+    // Stateless JSON-response mode offers no standalone SSE stream (`GET`)
+    // and tracks no sessions (`DELETE`). Per the MCP Streamable HTTP spec,
+    // respond with 405 Method Not Allowed instead of letting the transport
+    // open an SSE stream that `finally` immediately closes.
+    if (req.method !== "POST") {
+      return new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          error: { code: -32000, message: "Method not allowed." },
+          id: null,
+        }),
+        {
+          status: 405,
+          headers: {
+            "Allow": "POST",
+            "Content-Type": "application/json",
+          },
+        },
+      );
+    }
+
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

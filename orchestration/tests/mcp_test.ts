@@ -450,3 +450,17 @@ Deno.test("HTTP handler: tools/call with unknown tool returns an error", async (
     `expected error response, got: ${JSON.stringify(body)}`,
   );
 });
+
+Deno.test("HTTP handler: GET /mcp returns 405 Method Not Allowed in stateless mode", async () => {
+  const handler = createMcpHttpHandler(() => createMcpServer(makeStubClient()));
+
+  const res = await handler(
+    new Request("http://test/mcp", {
+      method: "GET",
+      headers: { "Accept": "text/event-stream" },
+    }),
+  );
+  assertEquals(res.status, 405);
+  assertEquals(res.headers.get("Allow"), "POST");
+  await res.body?.cancel();
+});
