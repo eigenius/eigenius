@@ -36,9 +36,9 @@ import {
  * CBOR tag the kernel uses to mark `Value::Json` payloads on the wire
  * so they decode back to `Value::Json` rather than `Value::Embedded(Resource)`.
  * See `kernel/src/ontology/eigon_cbor.rs`'s `EIGENIUS_JSON_TAG` const —
- * the values must match exactly. Without this tag on encode, opaque JSON /
- * inductive objects (e.g. `{"ctor": ..., "args": [...]}`) sent from JS to
- * the kernel fail CBOR decoding with `invalid IRI for key 'ctor'`.
+ * the values must match exactly. Without this tag on encode, opaque `core:json`
+ * objects (e.g. `{"k_elim": 0.5}` or `{"host_kernel": "linux-6.6"}`) sent from
+ * JS to the kernel fail CBOR decoding with `invalid IRI for key '...'`.
  */
 const EIGENIUS_JSON_TAG = 27182;
 
@@ -62,7 +62,20 @@ addExtension({
   },
 });
 
+const MAX_IRI_BYTES = 512;
+const TEXT_ENCODER = new TextEncoder();
+
+// Stricter on syntax than Rust's `Iri::parse` (`!empty && bytes <= 512 &&
+// contains(':')`) so ordinary JSON keys like `"12:30"` or `"Note: foo"` stay
+// tagged as opaque JSON, while enforcing the same 512-byte ceiling so an
+// oversized key is never misclassified as an IRI and left untagged.
 const IRI_SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:\S+$/;
+
+function isIriKey(k: string): boolean {
+  if (!IRI_SCHEME_RE.test(k)) return false;
+  return k.length <= MAX_IRI_BYTES &&
+    TEXT_ENCODER.encode(k).byteLength <= MAX_IRI_BYTES;
+}
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v) &&
@@ -72,14 +85,17 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 /**
  * Mirror of `kernel/src/ontology/eigon_json.rs`'s `resource_shaped` predicate:
  * an object is Resource-shaped if it carries `@id` or is non-empty with every
- * key looking like an IRI (`scheme:...`). Any other plain object inside a
- * property value (such as D47 `{"ctor": ..., "args": [...]}` payloads) is
- * opaque JSON and must carry CBOR tag 27182 on the wire.
+ * key looking like an IRI (`scheme:...`). Any other non-empty plain object
+ * inside a property value (such as `core:json` payloads like
+ * `runtime:numerical_metadata` or `diffeq:parameters_kv`) is opaque JSON and
+ * must carry CBOR tag 27182 on the wire.
  */
-function isResourceShaped(obj: Record<string, unknown>): boolean {
+function isResourceShaped(
+  obj: Record<string, unknown>,
+  keys: string[],
+): boolean {
   if ("@id" in obj) return true;
-  const keys = Object.keys(obj);
-  return keys.length > 0 && keys.every((k) => IRI_SCHEME_RE.test(k));
+  return keys.length > 0 && keys.every(isIriKey);
 }
 
 function preparePropertyValue(v: unknown): unknown {
@@ -87,7 +103,12 @@ function preparePropertyValue(v: unknown): unknown {
     return v.map(preparePropertyValue);
   }
   if (!isPlainObject(v)) return v;
-  if (isResourceShaped(v)) {
+  const keys = Object.keys(v);
+  // Keep empty property objects untagged so `eigon_cbor` rejects them with
+  // `CborError::EmptyObject`, matching `eigon_json::parse_value` (tagging `{}`
+  // would commit `Value::Json({})`, which Eigon-JSON cannot re-parse).
+  if (keys.length === 0) return {};
+  if (isResourceShaped(v, keys)) {
     const out: Record<string, unknown> = {};
     for (const [k, val] of Object.entries(v)) {
       out[k] = k === "@id" ? val : preparePropertyValue(val);
