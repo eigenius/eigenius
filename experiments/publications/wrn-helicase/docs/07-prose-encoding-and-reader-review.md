@@ -1,0 +1,187 @@
+# WRN study — review of the prose encoding, claim bridges and Epistemic Reader
+
+Review of `prose/`, `website/src/pages/examples/wrn-helicase.astro` (with `website/src/scripts/wrn-reader.ts`
+and `public/data/wrn-epistemic-reader.json`), and the five "audit discrepancies" the reader shows. Reviewed
+2026-12-09 at `ab696d46`.
+
+The mechanical claims hold. The grounding and certification claims do not: the 660 "warranted" prose
+claims rest on per-sentence implications asserted by a locator table, the compression gate cannot fail,
+the reader labels computed results "Verified", and three of the five published "discrepancies" are errors
+of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) orders the work.
+
+## 1. What holds
+
+- `validate-esl-chain --snapshot … --check-compression-gate` over the 24 README layers (release binary
+  rebuilt at `ab696d46`): 7,582 resources, 0 errors, 0 gate violations, 2 min.
+- Layer counts match the README: 660 `justification:Conclusion`, 24 `align:CompressionRecord`,
+  22 `align:ExemptionRecord`, 58 `encoding:CutItem`.
+- `wrn-reader.ts` passes `tsc --strict --skipLibCheck`.
+- `cargo test -p eigenius-statistics --test wrn_phase1_recompute` passes. It asserts only that each plan's
+  verdict is `Holds`, no p-value.
+
+## 2. Issues — prose encoding (`prose/`)
+
+### 2.1 Claim bridges are assigned by section, not by content
+
+- `assign_thread()` ([build_claim_bridges.py:782](../prose/build_claim_bridges.py)) maps each sentence to
+  one of 28 evidence threads by locator (section/paragraph/sentence id) plus 31 per-ordinal overrides.
+- Each claim gets `bridge_claim_N : justification:Declaration` asserting `E_thread → P_sentence`,
+  attributed to `wdoc:encoding_agent`, and `concl_claim_N` = `app(declared(bridge_claim_N), E_thread)`.
+  The kernel checks that the term is well-typed; the evidential content is the declared implication.
+- Examples from `wrn-claim-bridges.esl`:
+
+  | CNL # | Sentence | Antecedent (thread) |
+  |---|---|---|
+  | 663 | Cells were washed three times with deionized water for 5 min to remove unbound crystal violet. | `SelectiveViabilityDependence("WRN","MSI")` (competitive-growth ANOVA) |
+  | 695 | One untreated control mouse was euthanized before day 15 due to tumor ulceration. | xenograft lme4 LRT |
+  | 450 | Results from the companion study also support the design of WRN helicase inhibitors for MSI cancers. | this paper's capstone synthesis |
+  | 1 | Synthetic lethality is an interaction between two genetic events. | `SyntheticLethalityExploitable("anticancer_therapy")` |
+
+- Threads by count: competitive-growth ANOVA 69, γH2AX/53BP1 83, p-p53 emmeans 58, xenograft LRT 44,
+  telomere FISH 37, … (full tally: `grep -oE 'grounded via [^(]*' prose/wrn-claim-bridges.esl | sort | uniq -c`).
+- `justification.esl` allows declared vocabulary bridges, and says a quantified bridge plus `instantiate`
+  lets one bridge serve many claims. The generator instead writes 660 unquantified per-sentence bridges.
+  Protocol and methods sentences are the authors' assertions; their ground is `declared` by `wdoc:authors`.
+
+### 2.2 The compression gate cannot fail
+
+- In all 24 records `align:required_qualifiers` = `align:discharged_qualifiers`; `build_claim_bridges.py`
+  writes both lists.
+- `check_compression_gate` ([validate-esl-chain.rs:55](../../../../crates/eigenius-encoding/src/bin/validate-esl-chain.rs))
+  checks required ⊆ discharged within the record. It does not read the summary claim. The
+  `align:discharged_qualifiers` description in `ontologies/align/align.esl` has the same shape.
+- A real drop it should catch: abstract claim 14 ("WRN was selectively essential in MSI models in vitro and
+  in vivo") omits claim 89 ("The rare-lineage MSI cell lines were less dependent on WRN than typical-lineage
+  MSI models"). `comp_abstract_14` marks 89 discharged.
+- All 24 records are attributed to `wdoc:authors` (Chan et al.); the script wrote them.
+- The fix is in `align.esl` and the validator: a discharge must be a separate attributed resource, or the
+  gate must check the summary proposition.
+
+### 2.3 Readings are unreviewed and a measurable share is wrong
+
+- `reading-adjudications.tsv`: 665 rows, all `uncertain`; the run used `--partial` (58 cuts). The D103 §3.2
+  Phase-3 exit gate (0 `uncertain`, 0 cuts, human `prov:Agent`) is not met; Phase-4 certification is built
+  on it anyway.
+- Random sample of 20 landed readings: 5 wrong.
+  - "DNA repair processes are attractive synthetic-lethal targets" → `kind_of(A) = kind_of(B)`.
+  - "All experiments in Extended Data Figure 6 were performed twice" → `the_count(ni_data_figure, 6)`
+    although `panel_ed_fig_6` is declared. Same for ED Fig. 7 (number lost) and 10 (`the_count(…, 10)`);
+    the designator is used only in subject position ("Extended Data Figure 6 shows …").
+  - "Delayed onset of Werner syndrome suggests that …" → intransitive `suggests` ∧ `Possible(…)`.
+  - "… across five planes with a 0.08 μm step size" → step size dropped.
+  - "Academic collaborators provided cell line HCT116 and its chromosome-transfer derivatives" →
+    coordination nested inside a compound.
+- False identity in 13 of the 81 "was/were V-ed + preposition" sentences, e.g. "Fractionated proteins were
+  transferred to PVDF membranes" → proteins = membranes; "Xenograft tumors were harvested at scheduled time
+  points" → tumors = harvest. This is the predicative-`is_a` family. `claude-sonnet-5-5` selected these
+  readings rather than returning `NONE FAITHFUL`.
+- Lexicon: UMLS `C4224854` "React" (Organic Chemical) appears in 14 claims that mention no such substance
+  (e.g. for "deionized", "euthanized", "maximum-intensity"). Those words are absent from the `ranks.json` word
+  lists, so the sense ranker never chose it; the defect is in the snapshot.
+
+### 2.4 Provenance
+
+- `wdoc:encoding_agent` describes itself as a "Deterministic … pipeline" (`wrn-agent.esl`); the readings were
+  selected by `claude-sonnet-5-5`. All 682 claim traces are attributed to it.
+- `wrn:bridge_viability` ([chain/03-phase1-recompute-plans.esl:860](../chain/03-phase1-recompute-plans.esl)),
+  attributed to `wrn:authors`: the rationale requires MSS lines to be spared; the proposition's antecedents are
+  only the KM12 and OVK18 `mean_diff < 0` results. 69 prose claims ground through it.
+
+### 2.5 Exemptions
+
+`exempt_u0492` (no blinding) and `exempt_u0493` (no sample-size calculation) are exempted as non-empirical.
+They are methodological facts about the evidence and should be encoded as claims.
+
+### 2.6 Repository growth
+
+Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ lines in `wrn-prose-claims.esl`
+(6.4 MB), `wrn-claim-bridges.esl` (5.2 MB), `ranks.json` (5.6 MB) and `grounding-index.json` (2.5 MB).
+
+## 3. Issues — Epistemic Reader (`website/`, `prose/build_reader_bundle.py`)
+
+### 3.1 Status labels are hand-set and contradict the governing paper
+
+- 16 argument nodes and 231 units show "Verified" (green). The label comes from `warrant_category` in
+  `NODE_SPECS` ([build_reader_bundle.py:499](../prose/build_reader_bundle.py)).
+- The chain's grounds for those nodes have the shape `app(declared(bridge), app(declared(plan_yields), observed(sampleset)))`
+  — `Computed` per `justification.esl`, which "never yields a Verified ground". The chain contains no
+  `verified(` term outside comments.
+- `judgements-and-warrants.tex` §Deprecated lists "grades assigned … by the importer that wrote the resource".
+- The reader shows CNL #663 (the wash step) as Verified next to its own gloss "cell is a React water".
+- *Interim, 2026-12-12:* the display label is now "Recomputed" (reader legend, status chips, site copy). The
+  label is still hand-set per node and inherited by every sentence on its thread; CNL #663 now reads "Recomputed".
+
+### 3.2 Counterfactuals run on a hand-written graph
+
+- `survives_without` is evaluated in the browser ([wrn-reader.ts:395](../../../../website/src/scripts/wrn-reader.ts))
+  over `NODE_SPECS` lanes. Four nodes have multiple lanes; the chain has 0 `sum_l`/`sum_r`.
+- Disabling both competitive-growth lanes marks 139 units unsupported, including "The medium was supplemented
+  with 10% FBS", "Calipers measured tumors twice weekly" and CNL #663 — §2.1 made visible.
+
+### 3.3 Volcano plots mix two statistics on one axis
+
+WRN's y is hardcoded from limma (`23.32`, `44.84`); every other gene uses a normal-approximation Welch
+statistic, capped at 21.5 / 28.0 (no gene reaches the cap). Same statistic for WRN, from the builder's own code:
+
+| Screen | WRN plotted | WRN, same statistic | Runner-up (RPL22L1) |
+|---|---:|---:|---:|
+| Achilles | 23.32 | 8.0 | 6.0 |
+| DRIVE | 44.84 | 9.3 | 8.66 |
+
+Plots show ~1 in 220 (Achilles) / 1 in 110 (DRIVE) genes plus highlights, undisclosed; y label
+`-log10(P / Q)`. The Achilles subtitle says 517 lines; the plot uses 32 MSI + 413 MSS = 445. A code comment
+says "every 350th"; the code takes every 220th.
+
+*Fixed 2026-12-12:* every gene, WRN included, is plotted with the Welch statistic (WRN 8.0 / 9.3, uncapped). The
+subtitle states the statistic, the group sizes (32 vs 413; 34 vs 327), the sampling, and the paper's limma Q;
+the "#1" label and the 517/398 line counts are gone.
+
+### 3.4 Help text and site copy state things that are false
+
+- Compression card: the gate "verifies that every required scope caveat … is preserved" (§2.2).
+- Formalization card: the bridge is "the justification:Conclusion proving this prose claim from the evidence chain" (§2.1).
+- "Machine-Checked Audit Finding": the five findings and every node p-value are string literals in
+  `build_reader_bundle.py` (`DISCREPANCIES`, `NODE_SPECS`); nothing ties them to a computation.
+  *Fixed 2026-12-09:* the card is now "Recomputation Finding" and its help text says the text is written by hand
+  from `recompute/` output. The node p-values are still literals.
+- Homepage CTA "Explore a verified Nature paper"; `examples.astro` "497 / 531 sentences grounded".
+- *Fixed 2026-12-12:* the compression and formalization help texts say what the gate and the bridge do; the CTA
+  reads "Explore a recomputed Nature paper"; "grounded" → "linked to evidence"; "machine-checked", "verified
+  publication" and "proof threads" removed from the reader and its page.
+
+### 3.5 Three of the five displayed discrepancies are ours
+
+See §5. The reader shows F4, F7, F14b and F3 with the errors listed there, publicly, as machine-checked.
+*Fixed 2026-12-09:* `DISCREPANCIES` rewritten from §5. Each finding carries a `status` (`paper_error`: F1, F3;
+`question`: F4, F14b; `reproduces`: F7) that sets its icon (⚠ / ? / ✓). The F4, F7 and F14b node metrics, lane
+labels and plot subtitles no longer repeat the old claims. `docs/03-recompute-findings.md` is not yet corrected.
+
+## 4. Dependencies between the fixes
+
+1. Reclassify the prose grounds (§2.1): authors' assertions → `declared` by `wdoc:authors`; claims whose
+   proposition states a computed readout → bridge from that readout (quantified, `instantiate`d);
+   cited background → CiTO warrant. Drop the locator table.
+2. Reshape `CompressionRecord` discharge and the gate (§2.2) — Rust + `align.esl`.
+3. Human adjudication of readings (D103 §3.2) before any certification claim (§2.3); fix the passive-PP
+   false identity and the designator-after-preposition gap in the grammar; remove `C4224854` from the snapshot.
+4. Derive reader statuses and counterfactuals from the chain's grounds terms (a `support` walk), not from
+   `NODE_SPECS` (§3.1–3.2). Depends on 1.
+5. Volcano: one statistic for all genes (§3.3). Independent.
+6. Correct `DISCREPANCIES` and `docs/03-recompute-findings.md` per §5. Independent; do before the author sees the site.
+   `DISCREPANCIES` done 2026-12-09; doc 03 open.
+7. Site copy ("verified") after 1–4.
+
+## 5. Corrections to the recompute findings (`docs/03-recompute-findings.md`) and the reader's discrepancy lens
+
+Re-derived on 2026-12-09 from the pinned slices; scripts in [`recompute/`](../recompute/) (`bash recompute/run.sh`).
+A note for the paper's first author covering the same five points was written from these results.
+Where the authors' code reads the undeposited `NatureDataSpreadsheet_190218_reformattedforstats.xlsx` (`WRN_stats_calcs.Rmd`), `recompute/prepare.py` rebuilds the input from the Source Data; a rebuild counts only once it reproduces the published P value.
+
+| Finding | Recorded | Re-derived |
+|---|---|---|
+| F1 (ED 2c) | n = 54 vs 51; "stale count"; F2's NA/NaN 54 "a coincidence" | n = 51 holds. The 48 never-screened MSI lines are all coded `avg_WRN_dep = "NaN"` (screen columns use "NA"); keeping them gives 99 pairs for all MSI and 54 for MSI-predominant lineages. The ED Fig. 2b legend gives the same split, which needs no dependency value: 54 MSI-predominant + 45 infrequent-lineage = 99. The paper's 54 therefore equals its own ED 2b count; doc 03's "the two 54s are a coincidence" missed this. ED 2b's P = 1.7×10⁻⁹ reproduces on those 54 vs 45 lines (1.68×10⁻⁹; screened only, 37 vs 14: 2.7×10⁻⁷). Its MSS n = 541 is the screened count while the plot code (`generate_figs.Rmd:316`) applies no screening filter and would draw all 1,218 MSS lines (the figure shows MSS as a violin without points, so the plotted n cannot be read off it), and its "signed-rank" test is the code's unpaired rank-sum. The main text also says "51 unique MSI … represented by one or both screening datasets" and counts 37 + 14 MSI lines. The paper's P < 2.2×10⁻¹⁶ is `cor.test` returning 0: AS 89's Edgeworth series turns negative beyond rho ≈ −0.735 and R clamps it. The exact permutation P is 1.7×10⁻⁹ (importance sampling, `recompute.R`; t approximation 5.0×10⁻¹⁰). |
+| F4 (ED 3b) | 6 reps are "technical"; pseudoreplication; guide-mean t-test P = 2.3×10⁻³ | The legend says "n = 6 biological replicates". The point is guide as fixed vs random effect: tested against the guide mean square, F(1, 3) = 264.8, P = 5.0×10⁻⁴ (= pooled t-test on the 5 guide means; 2.3×10⁻³ is Welch). The ML LRT (2.15×10⁻⁶) is anticonservative with five groups. All four lines reproduce from MOESM6; OVK18 goes from 1.2×10⁻⁷ to 0.011 with guide as a random effect. |
+| F7 (ED 5) | p21 "fails" in KM12 (−0.074); paper only "characterizes" | Not a discrepancy. The legend states "KM12 is a p53-impaired MSI cell line" and KM12 p21 = −0.032; −0.074 is the same value in ln. All ED 5 log10 fold-changes and cell counts reproduce exactly. |
+| F14b (ED 6a/d) | dropping pan-nuclear cells inverts the sign; +7.3 | Not a discrepancy. The workbook labels pan-nuclear cells exactly per Methods (intensity ≥ 12,000). +7.3 depends on our own ceiling imputation. In KM12/SW48 the γH2AX response is the pan-nuclear fraction (12.6% → 52.0%/48.1%; 0.7% → 33.5%/13.5%), not discrete foci. Apple-53BP1 discrete foci do rise (KM12 2.68 → 5.09/4.95; OVK18 1.67 → 3.46/3.14). |
+| F14 (ED 6c) | OVK18 log10 fold-change 0.144 vs the paper's 0.147, "essentially exactly" | Not a discrepancy. 0.147 is the mean of the two per-guide means minus control (0.1468); 0.144 pools the knockout cells. ES2 gives 0.055 either way. |
+| F3 (ED 10) | sheet "ED Fig 10f" is a corrupted decoy (`0.10, 9.19, 9.19`); blocks unlabelled | Our parse dropped the exponent: the cells are 0.1049, 9.19E-2, 9.19E-2. "ED Fig 10f" is the clonogenic staining data (legend's "e") and reproduces its P values exactly (3.59×10⁻⁶, 8.47×10⁻⁸, 2.83×10⁻⁸). All blocks are titled with their condition. Real issues: legend letters run a, b, c, c, d, e while the figure, main text and Methods use a–f (viability c, staining f); the legend does not state the shWRN-only subset (the figure brackets show it); in the third viability block the column-B labels sit two rows above their data. |

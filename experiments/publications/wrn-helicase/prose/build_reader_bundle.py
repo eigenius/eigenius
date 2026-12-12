@@ -77,7 +77,7 @@ def quantile(xs: list[float], q: float) -> float:
 
 
 def welch_neg_log10_p(a: list[float], b: list[float]) -> float:
-    """Fast normal/Welch t approximation for volcano display ranking alongside exact limma Q."""
+    """-log10 P of a per-gene Welch test, normal approximation. The volcano plots use it for every gene."""
     na, nb = len(a), len(b)
     if na < 3 or nb < 3:
         return 0.0
@@ -93,6 +93,16 @@ def welch_neg_log10_p(a: list[float], b: list[float]) -> float:
     if p <= 1e-300:
         return 30.0
     return round(-math.log10(p), 2)
+
+
+def volcano_subtitle(points: list[dict], every: int, limma_q: str) -> str:
+    """Say what the plot shows: the display statistic, the group sizes, the sampling, and the paper's test."""
+    wrn = next(p for p in points if p["is_wrn"])
+    return (
+        f"Per-gene Welch test, MSI (n = {wrn['n_msi']}) vs MSS (n = {wrn['n_mss']}); {len(points)} genes shown "
+        f"(every {every}th plus named genes). The paper's limma moderated-t test over all genes ranks WRN first, "
+        f"Q = {limma_q} (reproduced)."
+    )
 
 
 def load_supp_table_1() -> tuple[dict[str, dict], list[dict]]:
@@ -155,7 +165,7 @@ def load_achilles_volcano_and_recq(supp_by_ccle: dict[str, dict]) -> tuple[list[
         header = next(reader)
         col_symbols = [c.split(" (")[0].strip() for c in header[1:]]
 
-        # Keep every 350th background gene + all highlight genes so we scan in ~1.2s
+        # Keep every 220th background gene + all highlight genes so we scan in ~1.2s (stated in the plot subtitle)
         keep_indices: list[tuple[int, str]] = []
         for idx, sym in enumerate(col_symbols):
             if sym in highlight_genes or idx % 220 == 0:
@@ -181,19 +191,19 @@ def load_achilles_volcano_and_recq(supp_by_ccle: dict[str, dict]) -> tuple[list[
                         bucket[sym].append(v)
 
     volcano: list[dict] = []
-    # Exact limma moderated-t Q for WRN from F5 (`4.81e-24`, -log10(Q)=23.32)
+    # One statistic for every gene. The paper's limma Q for WRN (F5: 4.81e-24) goes in WRN's tooltip only.
     for _, sym in keep_indices:
         a, b = msi_vals[sym], mss_vals[sym]
         if len(a) < 5 or len(b) < 20:
             continue
         delta = round(mean(a) - mean(b), 4)
-        neg_log = 23.32 if sym == "WRN" else min(21.5, welch_neg_log10_p(a, b))
+        neg_log = welch_neg_log10_p(a, b)
         volcano.append(
             {
                 "gene": sym,
                 "delta": delta,
                 "negLogP": neg_log,
-                "qLabel": "Q = 4.81e-24 (rank #1)" if sym == "WRN" else f"-log10(P) = {neg_log:.1f}",
+                "qLabel": f"-log10(P) = {neg_log:.1f}" + ("; limma moderated-t Q = 4.81e-24, rank 1 genome-wide" if sym == "WRN" else ""),
                 "n_msi": len(a),
                 "n_mss": len(b),
                 "highlight": sym in {"WRN", "RPL22L1", "BLM", "RECQL", "RECQL4", "RECQL5", "TP53"},
@@ -281,13 +291,13 @@ def load_drive_volcano(supp_by_ccle: dict[str, dict]) -> list[dict]:
             if len(a) < 5 or len(b) < 20:
                 continue
             delta = round(mean(a) - mean(b), 4)
-            neg_log = 44.84 if sym == "WRN" else min(28.0, welch_neg_log10_p(a, b))
+            neg_log = welch_neg_log10_p(a, b)
             volcano.append(
                 {
                     "gene": sym,
                     "delta": delta,
                     "negLogP": neg_log,
-                    "qLabel": "Q = 1.46e-45 (rank #1)" if sym == "WRN" else f"-log10(P) = {neg_log:.1f}",
+                    "qLabel": f"-log10(P) = {neg_log:.1f}" + ("; limma moderated-t Q = 1.46e-45, rank 1 genome-wide" if sym == "WRN" else ""),
                     "n_msi": len(a),
                     "n_mss": len(b),
                     "highlight": sym in {"WRN", "RPL22L1", "BLM", "RECQL", "RECQL4", "RECQL5", "TP53"},
@@ -414,73 +424,81 @@ def summarize_per_cell_csv(filename: str) -> dict:
     return {"total_cells": total_cells, "groups": groups}
 
 
-# ── Real Recompute Audit Discrepancies & Refinements (`03-recompute-findings.md`) ──
+# ── Recomputation findings (re-derived 2026-12-09; ../docs/07-prose-encoding-and-reader-review.md §5) ──
+# `status` is one of: paper_error (the published text is wrong), question (the numbers reproduce, the
+# analysis or wording is open to question), reproduces (no discrepancy). Every number below is printed
+# by ../recompute/run.sh.
 
 DISCREPANCIES: list[dict] = [
     {
         "id": "F1",
-        "code": "F1 · Sample Size Drift",
-        "title": "Spearman mutator-load cohort: n = 54 reported vs. n = 51 in pinned data",
-        "severity": "Sample Size Mismatch (Benign)",
+        "code": "F1 · ED Fig. 2c Sample Size & P",
+        "title": "All-MSI correlation: paper reports n = 54, P < 2.2e-16; the data give n = 51, exact P = 1.7e-9",
+        "severity": "Paper error · conclusion unchanged",
+        "status": "paper_error",
         "primary_unit": "wdoc:u0049",
         "related_units": ["wdoc:u0049", "wdoc:u0058", "wdoc:u0018"],
         "thread_id": "refine_recomputed",
-        "published_prose": "Extended Data Fig. 2c reports Spearman rho = -0.74 across n = 54 MSI cancer cell lines when correlating WRN dependency with normalized microsatellite deletions.",
-        "recomputed_grounding": "Exact recomputation on pinned Supplementary Table 1 (and cross-checking raw Achilles 32 MSI union DRIVE 34 MSI) yields n = 51 MSI lines with non-NA WRN dependency; Spearman rho = -0.74 reproduces identically.",
+        "published_prose": "Main text (Extended Data Fig. 2c): WRN dependency correlated with microsatellite deletions within all MSI cell lines, Spearman's rho = -0.74, n = 54, P < 2.2e-16.",
+        "recomputed_grounding": "Supplementary Table 1 has 51 MSI lines with a WRN dependency score; the main text itself counts 51 (37 from MSI-predominant lineages + 14 others). rho = -0.741 reproduces. R's cor.test returns P = 0 because its AS 89 Edgeworth series turns negative beyond rho = -0.735; the exact permutation P is 1.7e-9 (importance sampling). The 54 equals the ED Fig. 2b count of MSI lines from MSI-predominant lineages, which includes 17 unscreened lines. ED Fig. 2b also gives MSS n = 541 (screened lines) while the deposited plot code applies no screening filter (1,218 MSS lines), and names a signed-rank test where the code runs the rank-sum test.",
         "sampleset_curie": "wrn:wrn_corr_sampleset",
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f1",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F4",
-        "code": "F4 · Pseudoreplication",
-        "title": "Competition-assay two-way ANOVA pools technical wells (P = 2.74e-19 vs. biological lme4 P = 2.15e-6)",
-        "severity": "Statistical Design / Dual-SAP",
+        "code": "F4 · ED Fig. 3b Error Term",
+        "title": "Competition assay: the ANOVA tests WRN against well-to-well, not guide-to-guide, variation",
+        "severity": "Statistics question · all P values reproduce",
+        "status": "question",
         "primary_unit": "wdoc:u0065",
         "related_units": ["wdoc:u0065", "wdoc:u0073", "wdoc:u0075", "wdoc:u0455"],
         "thread_id": "val_recomputed",
-        "published_prose": "ED Fig. 3b runs fixed-effects lm(value ~ is_WRN + guide) anova(), testing WRN against 25 within-guide technical-replicate residual df (KM12 P = 2.7e-19).",
-        "recomputed_grounding": "Both SAPs are encoded on-chain: nested ANOVA reproduces P = 2.74e-19, while biological-unit mixed model lmer(value ~ is_WRN + (1|guide)) (06-phase1-biological-sap.esl) yields P = 2.15e-6 — 13 orders more conservative, conclusion still robust.",
+        "published_prose": "ED Fig. 3b: two-way ANOVA between sgWRNs and negative controls at day 10, P = 0.37 (ES2), 1.2e-7 (OVK18), 0.23 (SW620), 2.7e-19 (KM12); n = 6 biological replicates. Methods: transduction in sextuplicate; experiment performed thrice.",
+        "recomputed_grounding": "All four P values reproduce from MOESM6 with the authors' model lm(value ~ is_WRN + guide). With the five guides as fixed effects, the error term is the variation among the six wells within a guide (25 df). Testing WRN against the variation between guides (guide as a random effect, F(1, 3)) gives P = 5.0e-4 for KM12 and 0.011 for OVK18 (ES2 0.54, SW620 0.45). The chain's likelihood-ratio test with guide as a random effect (KM12 P = 2.15e-6) uses a chi-squared reference that overstates the evidence with five guides. The KM12 effect holds under every model.",
         "sampleset_curie": "wrn:viab_KM12_sampleset",
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f4",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F7",
-        "code": "F7 · TP53 Stratification",
-        "title": "Per-cell p21 induction (+0.310 logFC) fails in TP53-null MSI line KM12 (-0.074 logFC)",
-        "severity": "Mechanistic Stratification",
+        "code": "F7 · ED Fig. 5 Reproduces",
+        "title": "p21 and phospho-p53 immunofluorescence: every legend value reproduces",
+        "severity": "Reproduces · no discrepancy",
+        "status": "reproduces",
         "primary_unit": "wdoc:u0140",
         "related_units": ["wdoc:u0140", "wdoc:u0160", "wdoc:u0163"],
         "thread_id": "p53_activation_and_gsea",
-        "published_prose": "ED Fig. 5b/d/f characterizes WRN-knockout nuclear phospho-p53(S15) and p21 immunofluorescence across MSI and MSS models.",
-        "recomputed_grounding": "Wrapped-R emmeans over 175,974 cells confirms p-p53 (+0.155, P = 7.1e-69) and p21 (+0.310, P ~ 0) in TP53-proficient MSI lines (SW48, OVK18), while p53-null MSI KM12 shows logFC = -0.074 for p21 despite undergoing DSBs and death.",
+        "published_prose": "ED Fig. 5b/d/f: mean log fold-change of nuclear phospho-p53(S15) 0.059 (OVK18), -0.037 (ES2); p21 0.13 (SW48), -0.016 (SW620), -0.032 (KM12), 0.157 (OVK18), -0.010 (ES2). The legend states 'KM12 is a p53-impaired MSI cell line'.",
+        "recomputed_grounding": "Per-cell log10 intensity from MOESM8 reproduces all seven fold-changes and every per-guide cell count in panels b, d and f. An earlier version of this lens reported KM12's p21 value of -0.074 as a finding the paper missed; -0.074 is the legend's -0.032 in natural log, and the legend already identifies KM12 as p53-impaired.",
         "sampleset_curie": None,
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f7",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F14b",
-        "code": "F14b · Saturation Ceiling",
-        "title": "Pan-nuclear gamma-H2AX saturation inverts discrete focus-count sign if dropped (-0.43 vs. +7.3)",
-        "severity": "Measurement Censoring",
+        "code": "F14b · ED Fig. 6 Pan-Nuclear gamma-H2AX",
+        "title": "gamma-H2AX in KM12 and SW48 rises as pan-nuclear staining, not as more discrete foci",
+        "severity": "Wording question · data match the Methods",
+        "status": "question",
         "primary_unit": "wdoc:u0203",
         "related_units": ["wdoc:u0203", "wdoc:u0209", "wdoc:u0409"],
         "thread_id": "dsb_gh2ax_recomputed",
-        "published_prose": "ED Fig. 6a/6d classifies hyper-damaged cells exceeding nuclear gamma-H2AX thresholds as pan-nuclear rather than discrete focus counts.",
-        "recomputed_grounding": "Across 94,791 cells, pan-nuclear fraction jumps 13% -> 50% in KM12 and 1% -> 21% in SW48 upon WRN KO. Dropping pan-nuclear cells yields a spurious -0.43 interaction; counting them at saturation ceiling recovers +7.3 foci (3.4x MSI vs. 1.0x MSS).",
+        "published_prose": "Main text: WRN silencing in MSI but not MSS cells 'substantially increased \u0263H2AX and 53BP1 foci' (Extended Data Figs. 6a-h). Methods: cells with mean signal intensity of 12000 or higher (for \u0263H2AX) are scored as pan-nuclear.",
+        "recomputed_grounding": "MOESM9 marks pan-nuclear cells exactly at the 12,000 threshold. Pan-nuclear cells rise from 12.6% to 52.0% / 48.1% in KM12 and from 0.7% to 33.5% / 13.5% in SW48, while discrete foci per non-pan-nuclear cell do not rise (KM12 3.93 -> 3.07 / 3.43; SW48 2.89 -> 2.85 / 2.72). Discrete gamma-H2AX foci rise in OVK18 (1.63 -> 2.53 / 2.30), and Apple-53BP1 foci rise in KM12 (2.68 -> 5.09 / 4.95) and OVK18 (1.67 -> 3.46 / 3.14). The ED Fig. 6c legend gives 6,429 ES2 sgCh2-2 cells; MOESM9 counts 6,426. An earlier version of this lens reported a sign inversion; that came from our own reanalysis dropping pan-nuclear cells.",
         "sampleset_curie": None,
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f14b",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F3",
-        "code": "F3 · Panel/Sheet Drift",
-        "title": "ED Fig. 10c MMR-restoration ANOVA requires shWRN-only crossed model on sheet 10c (not decoy 10f)",
-        "severity": "Provenance / Sheet Mapping",
+        "code": "F3 · ED Fig. 10 Legend",
+        "title": "ED Fig. 10 legend: panel letters repeat 'c', and the shWRN-only test subset is unstated",
+        "severity": "Paper error · all P values reproduce",
+        "status": "paper_error",
         "primary_unit": "wdoc:u0259",
         "related_units": ["wdoc:u0259", "wdoc:u0274", "wdoc:u0275"],
         "thread_id": "mmr_restoration_recomputed",
-        "published_prose": "ED Fig. 10c reports two-way ANOVA P = 5.7e-20 (Ch3+5 rescue) and P = 3.3e-12 / 1.6e-16 (MLH1-KO re-sensitization) across HCT116 derivatives.",
-        "recomputed_grounding": "Authors' Rmd labels the viability sheet 'ED10b' while MOESM12 names a corrupted n=3 sheet 'ED Fig 10f'. Binding normalized shWRN1+shWRN2 rows in sheet 'ED Fig 10c' (n=6) under stats:CrossedAnovaAnalysisPlan reproduces 5.74e-20, 3.26e-12, and 1.56e-16.",
+        "published_prose": "ED Fig. 10 legend: a, b, c (viability; two-way ANOVA P = 5.7e-20, 3.3e-12, 1.6e-16), c (immunoblot), d (clonogenic assay), e (staining intensity; P = 3.6e-6, 8.5e-8, 2.8e-8); 'For b-f, representative data from one experiment are shown.'",
+        "recomputed_grounding": "All six P values reproduce from MOESM12 with lm(value ~ CL + guide) on shWRN1 and shWRN2 values normalized to shRFP; with all five shRNAs the viability contrasts give 7.2e-5, 3.5e-4 and 2.6e-8. The figure, main text and Methods letter the panels a-f (viability c, staining f), so the legend's second c, d and e should read d, e and f. The figure's brackets show the shWRN subset; the legend does not state it. MOESM12 labels the third shRNA 'shRPL6' where the paper says shRPS6, and the Nature legend of ED Fig. 10a says Student's t-test where the code runs Welch's, which gives the published values. An earlier version of this lens called sheet 'ED Fig 10f' corrupted; our parser had dropped the exponents.",
         "sampleset_curie": "wrn:mmr_rescue_sampleset",
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f3",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
 ]
 
@@ -747,25 +765,25 @@ NODE_SPECS: dict[str, dict] = {
         "plot_id": "viab_km12_dual_sap",
         "discrepancy_id": "F4",
         "metrics": [
-            {"label": "Nested ANOVA P", "value": "2.74e-19 (KM12)"},
-            {"label": "Bio lme4 LRT P", "value": "2.15e-6 (KM12)"},
-            {"label": "OVK18 ANOVA P", "value": "1.2e-7"},
+            {"label": "Two-way ANOVA P", "value": "2.74e-19 (KM12)"},
+            {"label": "Guide-level F P", "value": "5.0e-4 (KM12)"},
+            {"label": "OVK18 P", "value": "1.2e-7 / guide-level 0.011"},
         ],
         "lanes": [
             {
                 "id": "lane_val_nested",
-                "label": "Lane 1 · Published Nested Two-Way ANOVA (ED Fig 3b)",
+                "label": "Lane 1 · Published Two-Way ANOVA, Guide Fixed (ED Fig 3b)",
                 "warrants": [
-                    {"id": "w_viab_nested", "label": "wrn:viab_KM12_plan + OVK18_plan", "desc": "Kernel nested ANOVA over 3 sgWRN + 2 sgCh2 x 6 wells"},
+                    {"id": "w_viab_nested", "label": "wrn:viab_KM12_plan + OVK18_plan", "desc": "Kernel two-way ANOVA (is_WRN + guide) over 3 sgWRN + 2 sgCh2 x 6 wells"},
                     {"id": "w_bridge_viab", "label": "wrn:bridge_viability", "desc": "KM12 & OVK18 viability loss -> SelectiveViabilityDependence"},
                 ],
                 "requires": ["wrn_selective_recomputed"],
             },
             {
                 "id": "lane_val_bio_lme4",
-                "label": "Lane 2 · Pseudoreplication-Corrected Biological lme4 LRT (Finding F4)",
+                "label": "Lane 2 · lme4 Likelihood-Ratio Test, Guide Random (Finding F4)",
                 "warrants": [
-                    {"id": "w_viab_bio_lme4", "label": "wrn:viab_KM12_bio_lme4_yields_result", "desc": "Mixed-effects lmer(value ~ is_WRN + (1|guide)) LRT (P = 2.15e-6)"},
+                    {"id": "w_viab_bio_lme4", "label": "wrn:viab_KM12_bio_lme4_yields_result", "desc": "lmer(value ~ is_WRN + (1|guide)) LRT on ML fits (P = 2.15e-6); chi-squared overstates the evidence with 5 guides (F(1,3): P = 5.0e-4)"},
                 ],
                 "requires": ["wrn_selective_recomputed"],
             },
@@ -949,9 +967,9 @@ NODE_SPECS: dict[str, dict] = {
         "plot_id": "ed5_p53_if",
         "discrepancy_id": "F7",
         "metrics": [
-            {"label": "p-p53 logFC", "value": "+0.155 (P = 7e-69)"},
-            {"label": "p21 (TP53+)", "value": "+0.310 (P ~ 0)"},
-            {"label": "p21 (KM12 null)", "value": "-0.074 (F7)"},
+            {"label": "p-p53 ln FC (MSI, TP53-WT)", "value": "+0.155 (P = 7e-69)"},
+            {"label": "p21 ln FC (MSI, TP53-WT)", "value": "+0.310 (P ~ 0)"},
+            {"label": "p21 KM12 (p53-impaired)", "value": "-0.032 log10, as legend"},
         ],
         "lanes": [
             {
@@ -994,7 +1012,7 @@ NODE_SPECS: dict[str, dict] = {
         "discrepancy_id": "F14b",
         "metrics": [
             {"label": "gH2AX Int. P", "value": "2.7e-39 (32.9k cells)"},
-            {"label": "gH2AX Foci", "value": "3.4x MSI (94.8k cells)"},
+            {"label": "gH2AX Pan-Nuclear", "value": "KM12 13% -> 52% / 48%"},
             {"label": "53BP1 Foci P", "value": "2.6e-142 (39.2k cells)"},
         ],
         "lanes": [
@@ -1006,8 +1024,8 @@ NODE_SPECS: dict[str, dict] = {
             },
             {
                 "id": "lane_dsb_gh2ax_foci",
-                "label": "Lane 2 · Wrapped-R gamma-H2AX Foci Ceiling lm (ED Fig 6a/d, F14b)",
-                "warrants": [{"id": "w_gh2ax_foci", "label": "wrn:gh2ax_foci_yields_result", "desc": "Condition x MSI +7.3 foci with pan-nuclear ceiling (94,791 cells)"}],
+                "label": "Lane 2 · gamma-H2AX Foci lm, Pan-Nuclear Cells at an Imputed Ceiling (ED Fig 6a/d)",
+                "warrants": [{"id": "w_gh2ax_foci", "label": "wrn:gh2ax_foci_yields_result", "desc": "Condition x MSI +7.3 foci when pan-nuclear cells are assigned a ceiling count (our imputation; the paper plots them as a separate category; 94,791 cells)"}],
                 "requires": [],
             },
             {
@@ -1278,9 +1296,9 @@ def build_plots(
         "volcano_achilles": {
             "kind": "volcano",
             "title": "Fig. 1c · Project Achilles CRISPR-CERES (MSI vs. MSS)",
-            "subtitle": "Real mean CERES delta across 517 screened cell lines; WRN rank #1 (limma Q = 4.81e-24)",
+            "subtitle": volcano_subtitle(volcano_ach, 220, "4.81e-24"),
             "x_label": "Mean CERES Dependency Difference (MSI - MSS)",
-            "y_label": "-log10(P / Q)",
+            "y_label": "-log10 P (Welch test, normal approx.)",
             "sha256": "2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
             "source_file": "data/slices/achilles_18Q4_gene_effect.csv",
             "points": volcano_ach,
@@ -1288,9 +1306,9 @@ def build_plots(
         "volcano_drive": {
             "kind": "volcano",
             "title": "Fig. 1c · Project DRIVE RNAi DEMETER2 (MSI vs. MSS)",
-            "subtitle": "Real mean DEMETER2 delta across 398 screened cell lines; WRN rank #1 (limma Q = 1.46e-45)",
+            "subtitle": volcano_subtitle(volcano_drv, 110, "1.46e-45"),
             "x_label": "Mean DEMETER2 Dependency Difference (MSI - MSS)",
-            "y_label": "-log10(P / Q)",
+            "y_label": "-log10 P (Welch test, normal approx.)",
             "sha256": "3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
             "source_file": "data/slices/drive_D2_DRIVE_gene_dep_scores.csv",
             "points": volcano_drv,
@@ -1338,7 +1356,7 @@ def build_plots(
         "spearman_mutator_scatter": {
             "kind": "scatter",
             "title": "ED Fig. 2c · WRN Dependency vs. MS Deletion Load (Audit Finding F1)",
-            "subtitle": "Spearman rho = -0.74 across n = 51 MSI lines (paper text states n = 54)",
+            "subtitle": "Spearman rho = -0.74 across n = 51 MSI lines, exact P = 1.7e-9 (paper: n = 54, P < 2.2e-16)",
             "x_label": "Normalized MS Deletions",
             "y_label": "Aggregate WRN Dependency",
             "sha256": "eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
@@ -1348,8 +1366,8 @@ def build_plots(
         "viab_km12_dual_sap": {
             "kind": "grouped_strip",
             "title": "ED Fig. 3b · KM12 Competitive Growth by sgRNA (Audit Finding F4)",
-            "subtitle": "5 biological guides x 6 technical wells: nested ANOVA P = 2.74e-19 vs. guide-level lme4 P = 2.15e-6",
-            "y_label": "Day-10 Firefly / Renilla Ratio",
+            "subtitle": "5 guides x 6 wells: authors' two-way ANOVA P = 2.74e-19; WRN tested against guide-to-guide variation P = 5.0e-4",
+            "y_label": "Relative Viability, Day 10 (Control Mean = 1)",
             "threshold": 1.0,
             "sha256": "506d7ac0f2517cb6b1e7277dfb175675044ab4b6fbc4a628f8c9ad843ba41fd6",
             "source_file": "data/slices/wrn_sourcedata_EDFig3_MOESM6.xlsx",
@@ -1421,7 +1439,7 @@ def build_plots(
         "ed5_p53_if": {
             "kind": "cell_summary_bars",
             "title": "ED Fig. 5b/d/f · Per-Cell phospho-p53(S15) & p21 IF (175,974 Cells, Finding F7)",
-            "subtitle": "p21 rises in TP53-WT MSI (SW48, OVK18) but NOT in TP53-null MSI KM12 (logFC -0.074)",
+            "subtitle": "p21 rises in SW48 and OVK18 (log10 FC +0.134, +0.157) but not in p53-impaired KM12 (-0.032), as the legend reports",
             "y_label": "Mean Nuclear Intensity",
             "sha256": "8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
             "source_file": "data/slices/if_ed5_long.csv",

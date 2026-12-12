@@ -111,11 +111,21 @@ interface ArgEdge {
   lane_id: string;
 }
 
+type DiscrepancyStatus = "paper_error" | "question" | "reproduces";
+
+/** Icon and colour for a recomputation finding: only a paper error carries the warning sign. */
+const DISC_STATUS_STYLE: Record<DiscrepancyStatus, { icon: string; color: string; bg: string; border: string }> = {
+  paper_error: { icon: "⚠", color: "#FCD34D", bg: "rgba(245,158,11,0.2)", border: "rgba(245,158,11,0.5)" },
+  question: { icon: "?", color: "#7DD3FC", bg: "rgba(56,189,248,0.18)", border: "rgba(56,189,248,0.5)" },
+  reproduces: { icon: "✓", color: "#6EE7B7", bg: "rgba(16,185,129,0.18)", border: "rgba(16,185,129,0.5)" },
+};
+
 interface DiscrepancyRecord {
   id: string;
   code: string;
   title: string;
   severity: string;
+  status: DiscrepancyStatus;
   primary_unit: string;
   related_units: string[];
   thread_id: string;
@@ -228,7 +238,7 @@ const WARRANT_HEX: Record<string, string> = {
 };
 
 const WARRANT_LABEL: Record<string, string> = {
-  verified: "Verified",
+  verified: "Recomputed",
   derived: "Derived",
   observed: "Observed",
   declared: "Declared",
@@ -239,8 +249,8 @@ const WARRANT_LABEL: Record<string, string> = {
 
 const CARD_HELP: Record<string, { title: string; body: string }> = {
   disc: {
-    title: "Machine-Checked Audit Finding",
-    body: "Eigenius re-executes the paper's statistical analyses directly on the SHA-256-pinned data slices (SampleSet + StatisticalAnalysisPlan). When a recomputed p-value, sample size, or threshold differs from—or exposes an ambiguity in—the published manuscript text, this box shows the side-by-side comparison.",
+    title: "Recomputation Finding",
+    body: "We recomputed the paper's statistics from the SHA-256-pinned public files (scripts in experiments/publications/wrn-helicase/recompute/). This box sets the published text beside the recomputed result. The status line says whether the published text is wrong (⚠), the numbers reproduce but the analysis or wording is open to question (?), or the published values reproduce (✓). The text is written by hand from the recompute output.",
   },
   exempt: {
     title: "Certification Boundary · Exempt Unit",
@@ -248,11 +258,11 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   comp: {
     title: "Non-Droppable Qualifier Compression Gate",
-    body: "In standard logic, dropping a caveat is valid (A ∧ Q → A), which would let an Abstract sentence or Figure title over-generalize by omitting scope limits. An align:CompressionRecord binds this summary claim to the detailed body claims it compresses and verifies (--check-compression-gate) that every required scope caveat (such as tested cancer lineages or MSS dispensability) is preserved or accounted for.",
+    body: "In standard logic, dropping a caveat is valid (A ∧ Q → A), which would let an Abstract sentence or Figure title over-generalize by omitting scope limits. An align:CompressionRecord binds this summary claim to the detailed body claims it compresses and lists the scope caveats (such as tested cancer lineages or MSS dispensability) the summary must keep. The gate (--check-compression-gate) checks that every caveat the record lists as required is also listed as discharged; it does not yet compare the wording of the summary against them.",
   },
   formal: {
     title: "Formalization (CNL, EigenTT & ESL Bridge)",
-    body: "Shows how the published English sentence is translated into a machine-checked proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion proving this prose claim from the evidence chain).",
+    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that links this prose claim to the evidence chain; the link is declared by the encoder, not proven).",
   },
   arg: {
     title: "Argument Position & Counterfactual Sandbox",
@@ -485,7 +495,7 @@ export async function initWrnReader(): Promise<void> {
       </div>
 
       <div class="er-legend" aria-label="Warrant categories">
-        <span><i class="er-dot er-dot-verified"></i> Verified</span>
+        <span><i class="er-dot er-dot-verified"></i> Recomputed</span>
         <span><i class="er-dot er-dot-derived"></i> Derived</span>
         <span><i class="er-dot er-dot-observed"></i> Observed</span>
         <span><i class="er-dot er-dot-declared"></i> Declared</span>
@@ -497,8 +507,8 @@ export async function initWrnReader(): Promise<void> {
           ${navSections.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("")}
         </select>
         <input id="er-search-input" class="er-search" type="search" placeholder="Search prose, gene, line…" aria-label="Search publication" />
-        <button id="er-btn-disc" class="er-pill-btn is-disc" type="button" title="Highlight machine-checked discrepancies between published prose and recomputed data">
-          <span>⚠ Discrepancies (${bundle.discrepancies.length})</span>
+        <button id="er-btn-disc" class="er-pill-btn is-disc" type="button" title="Highlight the passages where recomputation corrects, questions or confirms the published text">
+          <span>⚠ Findings (${bundle.discrepancies.length})</span>
         </button>
         <button id="er-btn-focus" class="er-pill-btn is-focus" type="button" title="Dim unrelated paragraphs to highlight upstream & downstream argument flow">
           <span>Focus Mode</span>
@@ -519,11 +529,11 @@ export async function initWrnReader(): Promise<void> {
     </div>
 
     <div class="er-subbar" id="er-disc-subbar">
-      <span style="font-size:0.72rem;font-weight:700;color:#FCD34D;white-space:nowrap;">Audit Findings (03-recompute-findings.md):</span>
+      <span style="font-size:0.72rem;font-weight:700;color:#FCD34D;white-space:nowrap;">Recomputation findings:</span>
       ${bundle.discrepancies
         .map(
           (d) =>
-            `<button class="er-disc-chip" data-disc-unit="${esc(d.primary_unit)}" data-disc-id="${esc(d.id)}" type="button">${esc(d.code)}</button>`,
+            `<button class="er-disc-chip" data-disc-unit="${esc(d.primary_unit)}" data-disc-id="${esc(d.id)}" type="button" title="${esc(d.severity)}">${DISC_STATUS_STYLE[d.status].icon} ${esc(d.code)}</button>`,
         )
         .join("")}
     </div>
@@ -603,7 +613,7 @@ export async function initWrnReader(): Promise<void> {
         </div>
         <div class="er-welcome-body">
           <p class="er-welcome-lead">
-            This interactive viewer presents a complete, machine-checked epistemic encoding of
+            This interactive viewer presents an epistemic encoding of
             <strong>Chan et al., <em>Nature</em> 568, 551–556 (2019)</strong>
             (<em>“WRN helicase is a synthetic lethal target in microsatellite unstable cancers”</em>).
             All <strong>${bundle.metrics.discourse_units}</strong> sentences across the Abstract, main text,
@@ -620,7 +630,7 @@ export async function initWrnReader(): Promise<void> {
               <span class="er-welcome-card-desc">
                 Read the full paper with color-coded warrant bars alongside the <strong>Context Inspector</strong>.
                 Click any sentence (or press <code>j</code>/<code>k</code>) to inspect its Controlled-English,
-                EigenTT, and ESL formalization, summary caveat gates, and <strong>${bundle.discrepancies.length} recomputation audit discrepancies</strong>.
+                EigenTT, and ESL formalization, summary caveat gates, and <strong>${bundle.discrepancies.length} recomputation findings</strong>.
               </span>
             </button>
 
@@ -638,7 +648,7 @@ export async function initWrnReader(): Promise<void> {
               <span class="er-welcome-card-title">Data and Recomputations</span>
               <span class="er-welcome-card-desc">
                 Inspect the underlying <strong>${bundle.argument_nodes.length} Warrants</strong>,
-                <strong>${bundle.discrepancies.length} Audit Findings</strong>,
+                <strong>${bundle.discrepancies.length} Recomputation Findings</strong>,
                 <strong>${Object.keys(bundle.samplesets).length} in-kernel SampleSets</strong>,
                 <strong>${bundle.cell_lines.length} cell-line profiles</strong>, and
                 <strong>${bundle.pinned_files.length} SHA-256-pinned source files</strong> with interactive plots.
@@ -649,7 +659,7 @@ export async function initWrnReader(): Promise<void> {
           <div class="er-welcome-foot">
             <div class="er-welcome-warrants">
               <strong style="color:var(--eigenius-grey-2);">Warrant colors:</strong>
-              <span><i class="er-dot er-dot-verified"></i> Verified</span>
+              <span><i class="er-dot er-dot-verified"></i> Recomputed</span>
               <span><i class="er-dot er-dot-derived"></i> Derived</span>
               <span><i class="er-dot er-dot-observed"></i> Observed</span>
               <span><i class="er-dot er-dot-declared"></i> Declared</span>
@@ -745,7 +755,7 @@ export async function initWrnReader(): Promise<void> {
         .map((u) => {
           const hasComp = u.claims.some((c) => Boolean(c.compression));
           const discBadge = u.disc ? `<span class="er-inline-tag is-disc">⚠ ${esc(u.disc)}</span>` : "";
-          const compBadge = hasComp ? `<span class="er-inline-tag is-comp" title="D103 CompressionRecord: non-droppable qualifiers verified">D103</span>` : "";
+          const compBadge = hasComp ? `<span class="er-inline-tag is-comp" title="D103 CompressionRecord: non-droppable qualifiers recorded">D103</span>` : "";
           return `<span class="er-unit ${u.disc ? "has-disc" : ""}" id="unit-${esc(u.id)}" data-unit-id="${esc(u.id)}">${esc(u.prose)}${discBadge}${compBadge}</span>`;
         })
         .join(" ");
@@ -1015,7 +1025,7 @@ export async function initWrnReader(): Promise<void> {
       const pts: any[] = p.points || [];
       const xMin = -1.05;
       const xMax = 0.55;
-      const yMax = Math.max(25, ...pts.map((d) => d.negLogP)) * 1.05;
+      const yMax = Math.max(10, ...pts.map((d) => d.negLogP)) * 1.05;
       const sx = (v: number) => padL + ((Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin)) * pw;
       const sy = (v: number) => padT + ph - (Math.max(0, Math.min(yMax, v)) / yMax) * ph;
       const zeroX = sx(0);
@@ -1029,7 +1039,7 @@ export async function initWrnReader(): Promise<void> {
             return `
               <circle cx="${cx}" cy="${cy}" r="8.5" fill="#2E9D5D" opacity="0.25" />
               <circle cx="${cx}" cy="${cy}" r="4.8" fill="#2E9D5D" stroke="#A7F3D0" stroke-width="1.5" class="er-svg-pt" data-tip="${esc(tip)}" style="cursor:pointer;" />
-              <text x="${Number(cx) + 8}" y="${Number(cy) + 4}" fill="#6EE7B7" font-size="10" font-family="monospace" font-weight="bold">WRN (#1)</text>
+              <text x="${Number(cx) + 8}" y="${Number(cy) + 4}" fill="#6EE7B7" font-size="10" font-family="monospace" font-weight="bold">WRN</text>
             `;
           }
           const fill = g.highlight ? "#7DD3FC" : "#64748B";
@@ -1474,8 +1484,8 @@ export async function initWrnReader(): Promise<void> {
       bodyHtml += `
         <div class="${cardCls("disc", "er-card-disc")}">
           <div class="er-card-head">
-            ${renderCardToggle("disc", `⚠ Machine-Checked Audit Finding · ${esc(disc.code)}`, "color:#FCD34D;")}
-            <span style="font-size:0.68rem;font-weight:700;color:#FDE68A;">${esc(disc.severity)}</span>
+            ${renderCardToggle("disc", `${DISC_STATUS_STYLE[disc.status].icon} Recomputation Finding · ${esc(disc.code)}`, `color:${DISC_STATUS_STYLE[disc.status].color};`)}
+            <span style="font-size:0.68rem;font-weight:700;color:${DISC_STATUS_STYLE[disc.status].color};">${esc(disc.severity)}</span>
           </div>
           ${renderCardHelpBanner("disc")}
           <div class="er-card-body">
@@ -2177,7 +2187,7 @@ export async function initWrnReader(): Promise<void> {
         .map(
           (d) => `
           <button class="er-cat-item ${state.selectedDataItemId === d.id ? "is-active" : ""}" data-data-id="${esc(d.id)}" type="button">
-            <div style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FCD34D;">⚠ ${esc(d.code)}</div>
+            <div style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:${DISC_STATUS_STYLE[d.status].color};">${DISC_STATUS_STYLE[d.status].icon} ${esc(d.code)}</div>
             <div style="font-size:0.76rem;margin-top:0.18rem;">${esc(d.title)}</div>
           </button>
         `,
@@ -2188,11 +2198,11 @@ export async function initWrnReader(): Promise<void> {
       const node = nodesById.get(d.thread_id);
       detailEl.innerHTML = `
         <div style="max-width:54rem;">
-          <span class="er-badge" style="background:rgba(245,158,11,0.2);color:#FCD34D;border-color:rgba(245,158,11,0.5);">${esc(d.severity)}</span>
+          <span class="er-badge" style="background:${DISC_STATUS_STYLE[d.status].bg};color:${DISC_STATUS_STYLE[d.status].color};border-color:${DISC_STATUS_STYLE[d.status].border};">${DISC_STATUS_STYLE[d.status].icon} ${esc(d.severity)}</span>
           <h2 style="margin:0.5rem 0 0.8rem 0;font-size:1.3rem;color:#FFFFFF;">${esc(d.code)} — ${esc(d.title)}</h2>
           <div class="er-diff-grid" style="margin-bottom:1rem;">
             <div class="er-diff-box"><div class="er-mini-label">Published Prose</div><div>${esc(d.published_prose)}</div></div>
-            <div class="er-diff-box is-recomputed"><div class="er-mini-label" style="color:#6EE7B7;">Eigenius Recomputed Grounding</div><div>${esc(d.recomputed_grounding)}</div></div>
+            <div class="er-diff-box is-recomputed"><div class="er-mini-label" style="color:#6EE7B7;">Recomputed</div><div>${esc(d.recomputed_grounding)}</div></div>
           </div>
           ${node ? `<div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">${renderPlotSVG(node.plot_id, 235)}</div>` : ""}
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
