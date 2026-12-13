@@ -19,6 +19,10 @@ the slice's sha256 before reading, and supports:
     python3 extract_samplesets.py --check    # re-derive + diff vs the ESL (default)
     python3 extract_samplesets.py --emit      # print ESL-ready arrays (regenerate)
 
+`--check` also pins the lineage the chain records. Each sample set's and input
+table's ObservationTrace names an extraction run, and the run's `prov:used` names
+pinned files; the check fails unless those are exactly the slices the recipe opens.
+
 The slices live under ../data/slices/ and are gitignored (≈235 MB; see
 ../data/MANIFEST.md). This script + the structured `bench:extracted_from_*`
 provenance fields on each SampleSet are the committed, content-addressed
@@ -44,6 +48,9 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SLICES = os.path.join(HERE, "..", "data", "slices")
 ESL = os.path.join(HERE, "..", "chain", "03-phase1-recompute-plans.esl")
+# The program-input tables' traces and the extraction runs they share with 03.
+PROVENANCE_ESL = os.path.join(HERE, "..", "chain", "08a-program-provenance.esl")
+FILE_IRI = "urn:eigenius:ingest:file:"
 
 # Pin anchors — full sha256 of each slice this extraction depends on.
 # (MANIFEST.md carries the truncated forms; these are the enforced values.)
@@ -67,8 +74,13 @@ SHA256 = {
 }
 
 
+# Slices opened since the last `_opened_by` call began: what a recipe actually read.
+_OPENED = set()
+
+
 def _verify_sha256(fname):
     """Enforce the pin: the slice on disk must hash to the recorded value."""
+    _OPENED.add(fname)
     path = os.path.join(SLICES, fname)
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -597,6 +609,16 @@ INPUT_TABLES = {
         os.path.join(PROGRAMS, "invivo", "km12-competition-input.json"),
         {"value": "viab_value", "guide": "viab_guide"},
     ),
+    "wrn:viab_OVK18_competition_table": (
+        lambda: _extract_viab_table(11),
+        os.path.join(PROGRAMS, "invivo", "ovk18-competition-input.json"),
+        {"value": "viab_value", "guide": "viab_guide"},
+    ),
+    "wrn:vivo_xenograft_table": (
+        _extract_xenograft,
+        os.path.join(PROGRAMS, "invivo", "xenograft-input.json"),
+        {"volume": "vivo_volume", "day": "vivo_day", "mouse": "vivo_mouse", "dox": "vivo_dox"},
+    ),
 }
 
 
@@ -640,31 +662,78 @@ def _fmt(vals, indent):
     return "\n".join(out)
 
 
+def _opened_by(recipe):
+    """Run a recipe; return its result and the sha256 of every slice it opened."""
+    _OPENED.clear()
+    result = recipe()
+    return result, {SHA256[fname] for fname in _OPENED}
+
+
+def _chain_sources():
+    """Resource → the sha256 of every file the chain says it was extracted from.
+
+    Read the way the lineage export reads it: the resource's ObservationTrace names a run
+    (`prov:was_generated_by`) and the run names the files (`prov:used`)."""
+    text = open(PROVENANCE_ESL).read() + open(ESL).read()
+    used = {}
+    for m in re.finditer(r"^resource (wrnact:\w+) : prov:Activity \{(.*?)\n\}", text, re.M | re.S):
+        files = re.search(r"prov:used\s*=\s*\[(.*?)\]", m.group(2), re.S)
+        used[m.group(1)] = set(re.findall(re.escape(FILE_IRI) + r"([0-9a-f]{64})", files.group(1))) if files else set()
+    sources = {}
+    for m in re.finditer(r"^resource \S+ : prov:ObservationTrace \{(.*?)\n\}", text, re.M | re.S):
+        resource = re.search(r"prov:resource\s*=\s*(wrn:\w+);", m.group(1))
+        run = re.search(r"prov:was_generated_by\s*=\s*(wrnact:\w+);", m.group(1))
+        if resource and run:
+            sources[resource.group(1)] = used.get(run.group(1), set())
+    return sources
+
+
+def _lineage_verdict(resource, opened, chain):
+    """"" when the chain's extraction run names exactly the slices the recipe opened."""
+    recorded = chain.get(resource, set())
+    if recorded == opened:
+        return ""
+    names = {sha: fname for fname, sha in SHA256.items()}
+    show = lambda shas: sorted(names.get(s, s[:12]) for s in shas) or ["nothing"]
+    return f"chain prov:used names {show(recorded)}, recipe opens {show(opened)}"
+
+
 def cmd_check():
     ok = True
+    chain = _chain_sources()
     for resource, recipe in RECIPES.items():
-        derived = [round(x, 6) for x in _derived_flat(recipe())]
+        result, opened = _opened_by(recipe)
+        derived = [round(x, 6) for x in _derived_flat(result)]
         inlined = [round(x, 6) for x in _inlined_flat(resource)]
         same = derived == inlined
-        ok = ok and same
+        lineage = _lineage_verdict(resource, opened, chain)
+        ok = ok and same and not lineage
         print(
             f"  {resource:<28} derived={len(derived):>3} inlined={len(inlined):>3}  "
-            f"{'IDENTICAL' if same else 'DRIFT ✗'}"
+            f"{'IDENTICAL' if same else 'DRIFT ✗'}  {'LINEAGE ✗ ' + lineage if lineage else 'lineage ok'}"
         )
     for resource, (recipe, path, colmap) in INPUT_TABLES.items():
-        derived = recipe()
+        derived, opened = _opened_by(recipe)
         inlined = _inlined_json_columns(path, colmap.values())
+        lineage = _lineage_verdict(resource, opened, chain)
+        ok = ok and not lineage
         for key, col in colmap.items():
             d = [round(x, 6) if isinstance(x, float) else x for x in derived[key]]
             same = d == inlined[col]
             ok = ok and same
             print(
                 f"  {resource + '.' + col:<44} derived={len(d):>3} inlined={len(inlined[col]):>3}  "
-                f"{'IDENTICAL' if same else 'DRIFT ✗'}"
+                f"{'IDENTICAL' if same else 'DRIFT ✗'}  {'LINEAGE ✗ ' + lineage if lineage else 'lineage ok'}"
             )
     if not ok:
-        raise SystemExit("FAIL: inlined SampleSet/input array(s) drifted from the pinned slices")
-    print("OK: all inlined SampleSets + program inputs reproduce exactly from the pinned slices")
+        raise SystemExit(
+            "FAIL: an inlined SampleSet/input array drifted from the pinned slices, "
+            "or an extraction run's prov:used does not name the slices its recipe opens"
+        )
+    print(
+        "OK: all inlined SampleSets + program inputs reproduce exactly from the pinned slices, "
+        "and each extraction run's prov:used names the slices its recipe opens"
+    )
 
 
 def cmd_emit():

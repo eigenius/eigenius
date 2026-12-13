@@ -1,13 +1,12 @@
-// WRN Helicase paper — Phase-5 causal dissection (C-MMR).
+// WRN Helicase paper — Phase-5 causal dissection (C-MMR) and synthesis (C-MAIN).
 //
-// Stacks on the Phase-3 chain (… → wrn-phase3 → wrn-phase5). Encodes
-// C-MMR: dMMR contributes to, but does not fully explain, WRN dependence.
+// Loads after the Phase-3 layer (08). Encodes C-MMR (dMMR contributes to,
+// but does not fully explain, WRN dependence) and C-MAIN.
 //
-// As in Phases 2-3, the wet-lab statistics are the authors' own (HCT116
-// Ch3+5 MMR-restoration viability/DSB rescue; MLH1-KO re-sensitization;
-// clonogenic) and not in any vendored slice, so the readout is
-// LINKED-EXTERNAL. The encodable contribution is the Declared
-// causal-dissection logic:
+// The wet-lab statistics (HCT116 Ch3+5 HCR reporter, MMR-restoration
+// viability, MLH1-KO re-sensitization, clonogenic rescue) are recomputed in
+// layers 03 and 04 from the pinned ED Fig. 10 Source Data workbook. This
+// layer adds the declared causal-dissection logic:
 //   - HCT116 Ch3+5 (re-introducing MLH1 + MSH3) restores MMR and PARTIALLY
 //     rescues viability + suppresses DSBs from shWRN;
 //   - CRISPR-KO of MLH1 in HCT116 Ch3+5 RE-SENSITIZES (the control proving
@@ -16,7 +15,7 @@
 //     but does not fully explain — consistent with D-REFINE (mutator load
 //     matters beyond MMR status).
 //
-// Validated by crates/eigenius-reasoning/tests/wrn_phase5.rs.
+// Validated by kernel/tests/wrn_phase5.rs.
 
 namespace core          = "urn:eigenius:core";
 namespace eigentt       = "urn:eigenius:eigentt";
@@ -27,15 +26,13 @@ namespace litclaim      = "urn:eigenius:pub:wrn:litclaim";
 namespace stats         = "urn:eigenius:measurements";
 namespace prov       = "urn:eigenius:prov";
 
-// The MMR-restoration causal-dissection experiment is now KERNEL-RECOMPUTED
-// (increment 10): `wrn:concl_mmr_restoration_recomputed` in the statistics
-// recompute layer establishes RestorationPartiallyRescues(dMMR, WRN) from the
-// ED Fig 10c relative-viability data via three crossed-ANOVA (stats:Crossed)
-// contrasts (restore P=5.7e-20; two MLH1-KO re-sensitization controls
+// The MMR-restoration causal-dissection experiment is recomputed:
+// `wrn:concl_mmr_restoration_recomputed` in the statistics layer (04)
+// establishes RestorationPartiallyRescues(dMMR, WRN) from the ED Fig 10c
+// relative-viability data via three crossed-ANOVA (stats:Crossed) contrasts
+// (restore P=5.7e-20; two MLH1-KO re-sensitization controls
 // P=3.3e-12 / 1.6e-16) — reproducing the paper exactly (recompute-findings F3).
-// The linked-external `wrn:mmr_restoration` ToolArtifact it replaced is RETIRED;
-// `concl_mmr` below now discharges RestorationPartiallyRescues by D54 lemma
-// citation of that recomputed conclusion.
+// `concl_mmr` below inlines that conclusion's grounds term.
 
 // Declared: the causal-dissection rule. A factor whose restoration partially
 // rescues a dependence — with a KO control confirming the rescue is
@@ -45,8 +42,10 @@ namespace prov       = "urn:eigenius:prov";
 resource wrn:mmr_rule : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_mmr_causal_dissection;
-    prov:rationale   = "Restoring MMR (Ch3+5) partially rescues WRN dependence and suppresses DSBs; MLH1-KO re-sensitizes (isolating MMR as the responsible factor, not the chromosome transfer). Because the rescue is only partial/modest, dMMR contributes to but does not fully explain WRN dependence — accumulating MSI lesions (mutator load; cf. D-REFINE) cooperate with dMMR to create WRN-requiring genomic structures (indel/D-loops; yeast Sgs1 precedent).";
+    prov:rationale   = "Restoring MMR (Ch3+5) partially rescues WRN dependence and suppresses DSBs; MLH1-KO re-sensitizes (isolating MMR as the responsible factor, not the chromosome transfer). Because the rescue is only partial/modest, dMMR contributes to but does not fully explain WRN dependence — accumulating MSI lesions (mutator load; cf. D-REFINE) cooperate with dMMR to create WRN-requiring genomic structures (indel/D-loops; yeast Sgs1 precedent). Ch3+5 transfers two whole chromosomes; attributing the rescue to MMR needs the functional repair assay, so MMRRestorationRestoresRepair(HCT116, Ch3plus5) is a premise.";
     eigentt:proposition = type_expr(
+        onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5")
+        ->
         onco:RestorationPartiallyRescues("dMMR", "WRN")
         ->
         onco:ContributesToDependence("dMMR", "WRN")
@@ -60,11 +59,10 @@ resource wrn:mmr_rule_trace : prov:DeclarationTrace {
 }
 
 // C-MMR: dMMR contributes to (but does not fully explain) WRN dependence.
-// Modus ponens over mmr_rule: the antecedent RestorationPartiallyRescues is
-// discharged by CITING the kernel-recomputed conclusion as a lemma (D54: a
-// Holds justification:Conclusion is admitted as a Verified witness keyed on its IRI),
-// not by a linked-external ToolArtifact. The leaf proof (the three ED Fig 10c
-// crossed-ANOVA (stats:Crossed) contrasts) lives in wrn-phase1-recompute.
+// Modus ponens over mmr_rule: each antecedent is discharged by an inlined
+// copy of the recomputed conclusion's grounds term (a grounds term cannot
+// cite a conclusion by IRI). The plans behind them (the HCR reporter test and
+// the three ED Fig 10c crossed-ANOVA contrasts) are in layer 03.
 resource wrn:concl_mmr : justification:Conclusion {
     // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
     // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
@@ -111,59 +109,21 @@ resource wrn:concl_mmr : justification:Conclusion {
             c_mmr_restorat_1_RULE_P = c_mmr_restorat_1_K -> c_mmr_restorat_1_S -> c_mmr_restorat_1_O -> c_mmr_restorat_1_RP,
             c_mmr_restorat_1_cert1 = app(declared(c_mmr_restorat_1_BRIDGE, c_mmr_restorat_1_RULE_P), c_mmr_restorat_1_cs_0),
             c_mmr_restorat_1_cert2 = app(c_mmr_restorat_1_cert1, c_mmr_restorat_1_cs_1),
-            RULE  = "urn:eigenius:pub:wrn:mmr_rule",
+            RULE = "urn:eigenius:pub:wrn:mmr_rule",
             CONCL = "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
-            RP    = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            CD    = onco:ContributesToDependence("dMMR", "WRN")
+            RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
+            CD = onco:ContributesToDependence("dMMR", "WRN"),
+            h_CLAIM = "urn:eigenius:pub:wrn:hcr_plan_yields_main_effect",
+            h_OBSP = core:Asserts("urn:eigenius:pub:wrn:hcr_sampleset"),
+            h_cs = app(declared(h_CLAIM, h_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:hcr_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:hcr_sampleset", h_OBSP)),
+            h_SS = "urn:eigenius:pub:wrn:hcr_sampleset",
+            h_BRIDGE = "urn:eigenius:pub:wrn:bridge_hcr",
+            h_RESULT = "urn:eigenius:pub:wrn:hcr_plan:result:main_effect",
+            h_STAT = stats:lt(stats:mean_diff_of(h_SS), 0.0),
+            h_MR = onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5")
         in
-        app(declared(RULE, RP -> CD), app(c_mmr_restorat_0_cert2, c_mmr_restorat_0_cs_2))),
-               type_expr(alias
-            c_mmr_restorat_0_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
-            c_mmr_restorat_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
-            c_mmr_restorat_0_cs_0 = app(declared(c_mmr_restorat_0_CLAIM_0, c_mmr_restorat_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", c_mmr_restorat_0_OBSP_0)),
-            c_mmr_restorat_0_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
-            c_mmr_restorat_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
-            c_mmr_restorat_0_cs_1 = app(declared(c_mmr_restorat_0_CLAIM_1, c_mmr_restorat_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", c_mmr_restorat_0_OBSP_1)),
-            c_mmr_restorat_0_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
-            c_mmr_restorat_0_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
-            c_mmr_restorat_0_cs_2 = app(declared(c_mmr_restorat_0_CLAIM_2, c_mmr_restorat_0_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", c_mmr_restorat_0_OBSP_2)),
-            c_mmr_restorat_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-            c_mmr_restorat_0_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
-            c_mmr_restorat_0_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
-            c_mmr_restorat_0_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
-            c_mmr_restorat_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
-            c_mmr_restorat_0_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
-            c_mmr_restorat_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
-            c_mmr_restorat_0_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_restorat_0_RULE_P = c_mmr_restorat_0_K -> c_mmr_restorat_0_S -> c_mmr_restorat_0_O -> c_mmr_restorat_0_RP,
-            c_mmr_restorat_0_cert1 = app(declared(c_mmr_restorat_0_BRIDGE, c_mmr_restorat_0_RULE_P), c_mmr_restorat_0_cs_0),
-            c_mmr_restorat_0_cert2 = app(c_mmr_restorat_0_cert1, c_mmr_restorat_0_cs_1),
-            c_mmr_restorat_1_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
-            c_mmr_restorat_1_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
-            c_mmr_restorat_1_cs_0 = app(declared(c_mmr_restorat_1_CLAIM_0, c_mmr_restorat_1_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", c_mmr_restorat_1_OBSP_0)),
-            c_mmr_restorat_1_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
-            c_mmr_restorat_1_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
-            c_mmr_restorat_1_cs_1 = app(declared(c_mmr_restorat_1_CLAIM_1, c_mmr_restorat_1_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", c_mmr_restorat_1_OBSP_1)),
-            c_mmr_restorat_1_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
-            c_mmr_restorat_1_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
-            c_mmr_restorat_1_cs_2 = app(declared(c_mmr_restorat_1_CLAIM_2, c_mmr_restorat_1_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", c_mmr_restorat_1_OBSP_2)),
-            c_mmr_restorat_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-            c_mmr_restorat_1_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
-            c_mmr_restorat_1_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
-            c_mmr_restorat_1_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
-            c_mmr_restorat_1_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
-            c_mmr_restorat_1_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
-            c_mmr_restorat_1_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
-            c_mmr_restorat_1_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_restorat_1_RULE_P = c_mmr_restorat_1_K -> c_mmr_restorat_1_S -> c_mmr_restorat_1_O -> c_mmr_restorat_1_RP,
-            c_mmr_restorat_1_cert1 = app(declared(c_mmr_restorat_1_BRIDGE, c_mmr_restorat_1_RULE_P), c_mmr_restorat_1_cs_0),
-            c_mmr_restorat_1_cert2 = app(c_mmr_restorat_1_cert1, c_mmr_restorat_1_cs_1),
-            RULE  = "urn:eigenius:pub:wrn:mmr_rule",
-            CONCL = "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
-            RP    = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            CD    = onco:ContributesToDependence("dMMR", "WRN")
-        in
-        justification:Grounds(
+        app(app(declared(RULE, onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5") -> RP -> CD), app(declared(h_BRIDGE, h_STAT -> h_MR), h_cs )), app(c_mmr_restorat_0_cert2, c_mmr_restorat_0_cs_2))),
+               type_expr(justification:Grounds(
                    onco:ContributesToDependence("dMMR", "WRN") )) );
 }
 
@@ -172,25 +132,31 @@ resource wrn:concl_mmr : justification:Conclusion {
 // ════════════════════════════════════════════════════════════════════
 // The capstone. The synthesis rule is the "from A follows B" implication
 // the whole paper builds toward; C-MAIN reaches the thesis by modus ponens
-// (App) over the load-bearing findings (plan §7: C-VAL, C-VIVO, D-HELICASE,
-// C-MECH, C-MMR). Each antecedent is discharged by CITING its phase
-// conclusion as a lemma (D54 lemma citation: a Holds justification:Conclusion is
-// admitted as a Verified witness keyed on its IRI). A proven sentence is NOT
-// an evidence atom; it is the antecedent of this implication, discharged by
-// the lemma. (C-VAL is cited as concl_val_recomputed — the kernel-recomputed
-// competition-assay nested ANOVA in the statistics layer.)
+// (app) over its seven antecedents: C-WRN, C-VAL, C-VIVO, D-HELICASE, C-MECH,
+// C-MMR and the paralogue control (R-PARALOG). Each antecedent is discharged
+// by an inlined copy of that conclusion's grounds term, alternatives
+// included (a grounds term cannot cite a conclusion by IRI), so C-MAIN's
+// support is the product of its premises' alternatives.
 
 resource wrn:synthesis_rule : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_synthetic_lethality_thesis;
-    prov:rationale   = "The paper's thesis composes its findings: WRN depletion selectively impairs MSI viability (C-VAL), validated in vivo and in a patient-derived model (C-VIVO); the helicase activity is the required function (D-HELICASE); the lethality is driven by MSI-selective DSB-induced DNA-damage response (C-MECH); dMMR contributes to the dependence (C-MMR); and the MSI-selective dependence is intrinsic to MSI, not a confound of paralogue co-loss (the ED Fig 9a specificity control). Together these establish WRN — specifically its helicase activity — as a synthetic-lethal therapeutic target in MSI cancers.";
+    prov:rationale   = "The paper's thesis composes its findings: WRN depletion selectively impairs MSI viability (C-VAL), validated in vivo and in a patient-derived model (C-VIVO); the helicase activity is the required function (D-HELICASE); the lethality is driven by MSI-selective DSB-induced DNA-damage response (C-MECH); dMMR contributes to the dependence (C-MMR); and the MSI-selective dependence is intrinsic to MSI, not a confound of paralogue co-loss (the ED Fig 9a specificity control). Together these establish WRN — specifically its helicase activity — as a synthetic-lethal therapeutic target in MSI cancers. The thesis is stated of the screening findings, so SelectivelyEssential(WRN, MSI) is a premise alongside the wet-lab validation.";
     eigentt:proposition = type_expr(
-        onco:SelectiveViabilityDependence("WRN", "MSI") ->
-        onco:InVivoDependence("WRN", "MSI") ->
-        onco:RequiresActivity("WRN", "helicase") ->
-        onco:DSBDrivenLethality("WRN", "MSI") ->
-        onco:ContributesToDependence("dMMR", "WRN") ->
-        onco:NotExplainedByParalogLoss("WRN", "MSI") ->
+        onco:SelectivelyEssential("WRN", "MSI")
+        ->
+        onco:SelectiveViabilityDependence("WRN", "MSI")
+        ->
+        onco:InVivoDependence("WRN", "MSI")
+        ->
+        onco:RequiresActivity("WRN", "helicase")
+        ->
+        onco:DSBDrivenLethality("WRN", "MSI")
+        ->
+        onco:ContributesToDependence("dMMR", "WRN")
+        ->
+        onco:NotExplainedByParalogLoss("WRN", "MSI")
+        ->
         onco:SyntheticLethal("WRN", "MSI")
     );
 }
@@ -207,380 +173,211 @@ resource wrn:concl_main : justification:Conclusion {
     justification:grounds_judgement =
         holds( eigentt:logic_kernel,
                type_expr(alias
-            c_val_recomput_0_CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-            c_val_recomput_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
-            c_val_recomput_0_cs_0 = app(declared(c_val_recomput_0_CLAIM_0, c_val_recomput_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", c_val_recomput_0_OBSP_0)),
-            c_val_recomput_0_CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-            c_val_recomput_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
-            c_val_recomput_0_cs_1 = app(declared(c_val_recomput_0_CLAIM_1, c_val_recomput_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", c_val_recomput_0_OBSP_1)),
-            c_val_recomput_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
-            c_val_recomput_0_R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
-            c_val_recomput_0_R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
-            c_val_recomput_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
-            c_val_recomput_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
-            c_val_recomput_0_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
-            c_val_recomput_0_cert1 = app(declared(c_val_recomput_0_BRIDGE, c_val_recomput_0_K -> c_val_recomput_0_O -> c_val_recomput_0_SVD), c_val_recomput_0_cs_0),
-            c_helicase_req_2_RULE = "urn:eigenius:pub:wrn:helicase_rule",
-            c_helicase_req_2_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-            c_helicase_req_2_ART = "urn:eigenius:pub:wrn:va_fail_k577m",
-            c_helicase_req_2_SEP = litclaim:WRNActivitiesSeparable("WRN"),
-            c_helicase_req_2_FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
-            c_helicase_req_2_RA = onco:RequiresActivity("WRN", "helicase"),
-            c_helicase_req_2_RULE_P = c_helicase_req_2_SEP -> c_helicase_req_2_FR -> c_helicase_req_2_RA,
-            c_helicase_req_2_cert1 = app(declared(c_helicase_req_2_RULE, c_helicase_req_2_RULE_P), declared(c_helicase_req_2_LIT, c_helicase_req_2_SEP)),
-            c_mech_3_c_cellcycle_re_0_CLAIM_0 = "urn:eigenius:pub:wrn:cc_KM12_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:cc_KM12_sampleset"),
-            c_mech_3_c_cellcycle_re_0_cs_0 = app(declared(c_mech_3_c_cellcycle_re_0_CLAIM_0, c_mech_3_c_cellcycle_re_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_KM12_sampleset", c_mech_3_c_cellcycle_re_0_OBSP_0)),
-            c_mech_3_c_cellcycle_re_0_CLAIM_1 = "urn:eigenius:pub:wrn:cc_SW48_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:cc_SW48_sampleset"),
-            c_mech_3_c_cellcycle_re_0_cs_1 = app(declared(c_mech_3_c_cellcycle_re_0_CLAIM_1, c_mech_3_c_cellcycle_re_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_SW48_sampleset", c_mech_3_c_cellcycle_re_0_OBSP_1)),
-            c_mech_3_c_cellcycle_re_0_CLAIM_2 = "urn:eigenius:pub:wrn:cc_OVK18_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_0_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:cc_OVK18_sampleset"),
-            c_mech_3_c_cellcycle_re_0_cs_2 = app(declared(c_mech_3_c_cellcycle_re_0_CLAIM_2, c_mech_3_c_cellcycle_re_0_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_OVK18_sampleset", c_mech_3_c_cellcycle_re_0_OBSP_2)),
-            c_mech_3_c_cellcycle_re_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_cellcycle",
-            c_mech_3_c_cellcycle_re_0_R_K = "urn:eigenius:pub:wrn:cc_KM12_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_0_R_S = "urn:eigenius:pub:wrn:cc_SW48_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_0_R_O = "urn:eigenius:pub:wrn:cc_OVK18_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_0_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_0_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
-            c_mech_3_c_cellcycle_re_0_RULE_P = c_mech_3_c_cellcycle_re_0_K -> c_mech_3_c_cellcycle_re_0_S -> c_mech_3_c_cellcycle_re_0_O -> c_mech_3_c_cellcycle_re_0_CA,
-            c_mech_3_c_cellcycle_re_0_cert1 = app(declared(c_mech_3_c_cellcycle_re_0_BRIDGE, c_mech_3_c_cellcycle_re_0_RULE_P), c_mech_3_c_cellcycle_re_0_cs_0),
-            c_mech_3_c_cellcycle_re_0_cert2 = app(c_mech_3_c_cellcycle_re_0_cert1, c_mech_3_c_cellcycle_re_0_cs_1),
-            c_mech_3_c_apoptosis_re_1_CLAIM_0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_1_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
-            c_mech_3_c_apoptosis_re_1_cs_0 = app(declared(c_mech_3_c_apoptosis_re_1_CLAIM_0, c_mech_3_c_apoptosis_re_1_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", c_mech_3_c_apoptosis_re_1_OBSP_0)),
-            c_mech_3_c_apoptosis_re_1_CLAIM_1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_1_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
-            c_mech_3_c_apoptosis_re_1_cs_1 = app(declared(c_mech_3_c_apoptosis_re_1_CLAIM_1, c_mech_3_c_apoptosis_re_1_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", c_mech_3_c_apoptosis_re_1_OBSP_1)),
-            c_mech_3_c_apoptosis_re_1_CLAIM_2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_1_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
-            c_mech_3_c_apoptosis_re_1_cs_2 = app(declared(c_mech_3_c_apoptosis_re_1_CLAIM_2, c_mech_3_c_apoptosis_re_1_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", c_mech_3_c_apoptosis_re_1_OBSP_2)),
-            c_mech_3_c_apoptosis_re_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis",
-            c_mech_3_c_apoptosis_re_1_R_K = "urn:eigenius:pub:wrn:apop_KM12_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_1_R_S = "urn:eigenius:pub:wrn:apop_SW48_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_1_R_O = "urn:eigenius:pub:wrn:apop_OVK18_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_1_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_1_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_1_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_1_CA = onco:CausesApoptosis("WRN", "MSI"),
-            c_mech_3_c_apoptosis_re_1_RULE_P = c_mech_3_c_apoptosis_re_1_K -> c_mech_3_c_apoptosis_re_1_S -> c_mech_3_c_apoptosis_re_1_O -> c_mech_3_c_apoptosis_re_1_CA,
-            c_mech_3_c_apoptosis_re_1_cert1 = app(declared(c_mech_3_c_apoptosis_re_1_BRIDGE, c_mech_3_c_apoptosis_re_1_RULE_P), c_mech_3_c_apoptosis_re_1_cs_0),
-            c_mech_3_c_apoptosis_re_1_cert2 = app(c_mech_3_c_apoptosis_re_1_cert1, c_mech_3_c_apoptosis_re_1_cs_1),
-            c_mech_3_c_cellcycle_re_2_CLAIM_0 = "urn:eigenius:pub:wrn:cc_KM12_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_2_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:cc_KM12_sampleset"),
-            c_mech_3_c_cellcycle_re_2_cs_0 = app(declared(c_mech_3_c_cellcycle_re_2_CLAIM_0, c_mech_3_c_cellcycle_re_2_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_KM12_sampleset", c_mech_3_c_cellcycle_re_2_OBSP_0)),
-            c_mech_3_c_cellcycle_re_2_CLAIM_1 = "urn:eigenius:pub:wrn:cc_SW48_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_2_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:cc_SW48_sampleset"),
-            c_mech_3_c_cellcycle_re_2_cs_1 = app(declared(c_mech_3_c_cellcycle_re_2_CLAIM_1, c_mech_3_c_cellcycle_re_2_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_SW48_sampleset", c_mech_3_c_cellcycle_re_2_OBSP_1)),
-            c_mech_3_c_cellcycle_re_2_CLAIM_2 = "urn:eigenius:pub:wrn:cc_OVK18_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_2_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:cc_OVK18_sampleset"),
-            c_mech_3_c_cellcycle_re_2_cs_2 = app(declared(c_mech_3_c_cellcycle_re_2_CLAIM_2, c_mech_3_c_cellcycle_re_2_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_OVK18_sampleset", c_mech_3_c_cellcycle_re_2_OBSP_2)),
-            c_mech_3_c_cellcycle_re_2_BRIDGE = "urn:eigenius:pub:wrn:bridge_cellcycle",
-            c_mech_3_c_cellcycle_re_2_R_K = "urn:eigenius:pub:wrn:cc_KM12_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_2_R_S = "urn:eigenius:pub:wrn:cc_SW48_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_2_R_O = "urn:eigenius:pub:wrn:cc_OVK18_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_2_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_2_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_2_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_2_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
-            c_mech_3_c_cellcycle_re_2_RULE_P = c_mech_3_c_cellcycle_re_2_K -> c_mech_3_c_cellcycle_re_2_S -> c_mech_3_c_cellcycle_re_2_O -> c_mech_3_c_cellcycle_re_2_CA,
-            c_mech_3_c_cellcycle_re_2_cert1 = app(declared(c_mech_3_c_cellcycle_re_2_BRIDGE, c_mech_3_c_cellcycle_re_2_RULE_P), c_mech_3_c_cellcycle_re_2_cs_0),
-            c_mech_3_c_cellcycle_re_2_cert2 = app(c_mech_3_c_cellcycle_re_2_cert1, c_mech_3_c_cellcycle_re_2_cs_1),
-            c_mech_3_c_apoptosis_re_3_CLAIM_0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_3_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
-            c_mech_3_c_apoptosis_re_3_cs_0 = app(declared(c_mech_3_c_apoptosis_re_3_CLAIM_0, c_mech_3_c_apoptosis_re_3_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", c_mech_3_c_apoptosis_re_3_OBSP_0)),
-            c_mech_3_c_apoptosis_re_3_CLAIM_1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_3_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
-            c_mech_3_c_apoptosis_re_3_cs_1 = app(declared(c_mech_3_c_apoptosis_re_3_CLAIM_1, c_mech_3_c_apoptosis_re_3_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", c_mech_3_c_apoptosis_re_3_OBSP_1)),
-            c_mech_3_c_apoptosis_re_3_CLAIM_2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_3_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
-            c_mech_3_c_apoptosis_re_3_cs_2 = app(declared(c_mech_3_c_apoptosis_re_3_CLAIM_2, c_mech_3_c_apoptosis_re_3_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", c_mech_3_c_apoptosis_re_3_OBSP_2)),
-            c_mech_3_c_apoptosis_re_3_BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis",
-            c_mech_3_c_apoptosis_re_3_R_K = "urn:eigenius:pub:wrn:apop_KM12_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_3_R_S = "urn:eigenius:pub:wrn:apop_SW48_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_3_R_O = "urn:eigenius:pub:wrn:apop_OVK18_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_3_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_3_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_3_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_3_CA = onco:CausesApoptosis("WRN", "MSI"),
-            c_mech_3_c_apoptosis_re_3_RULE_P = c_mech_3_c_apoptosis_re_3_K -> c_mech_3_c_apoptosis_re_3_S -> c_mech_3_c_apoptosis_re_3_O -> c_mech_3_c_apoptosis_re_3_CA,
-            c_mech_3_c_apoptosis_re_3_cert1 = app(declared(c_mech_3_c_apoptosis_re_3_BRIDGE, c_mech_3_c_apoptosis_re_3_RULE_P), c_mech_3_c_apoptosis_re_3_cs_0),
-            c_mech_3_c_apoptosis_re_3_cert2 = app(c_mech_3_c_apoptosis_re_3_cert1, c_mech_3_c_apoptosis_re_3_cs_1),
-            c_mech_3_RULE = "urn:eigenius:pub:wrn:mech_rule",
-            c_mech_3_ART = "urn:eigenius:pub:wrn:mech_dsb",
-            c_mech_3_CC = "urn:eigenius:pub:wrn:concl_cellcycle_recomputed",
-            c_mech_3_AP = "urn:eigenius:pub:wrn:concl_apoptosis_recomputed",
-            c_mech_3_DSB = onco:CausesDSBs("WRN", "MSI"),
-            c_mech_3_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
-            c_mech_3_AA = onco:CausesApoptosis("WRN", "MSI"),
-            c_mech_3_DL = onco:DSBDrivenLethality("WRN", "MSI"),
-            c_mech_3_RULE_P = c_mech_3_DSB -> c_mech_3_CA -> c_mech_3_AA -> c_mech_3_DL,
-            c_mech_3_cert1 = app(declared(c_mech_3_RULE, c_mech_3_RULE_P), declared(c_mech_3_ART, c_mech_3_DSB)),
-            c_mech_3_cert2 = app(c_mech_3_cert1, app(c_mech_3_c_cellcycle_re_0_cert2, c_mech_3_c_cellcycle_re_0_cs_2)),
-            c_mmr_4_c_mmr_restorat_0_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
-            c_mmr_4_c_mmr_restorat_0_cs_0 = app(declared(c_mmr_4_c_mmr_restorat_0_CLAIM_0, c_mmr_4_c_mmr_restorat_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", c_mmr_4_c_mmr_restorat_0_OBSP_0)),
-            c_mmr_4_c_mmr_restorat_0_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
-            c_mmr_4_c_mmr_restorat_0_cs_1 = app(declared(c_mmr_4_c_mmr_restorat_0_CLAIM_1, c_mmr_4_c_mmr_restorat_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", c_mmr_4_c_mmr_restorat_0_OBSP_1)),
-            c_mmr_4_c_mmr_restorat_0_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_0_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
-            c_mmr_4_c_mmr_restorat_0_cs_2 = app(declared(c_mmr_4_c_mmr_restorat_0_CLAIM_2, c_mmr_4_c_mmr_restorat_0_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", c_mmr_4_c_mmr_restorat_0_OBSP_2)),
-            c_mmr_4_c_mmr_restorat_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-            c_mmr_4_c_mmr_restorat_0_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_0_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_0_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_0_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_0_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_4_c_mmr_restorat_0_RULE_P = c_mmr_4_c_mmr_restorat_0_K -> c_mmr_4_c_mmr_restorat_0_S -> c_mmr_4_c_mmr_restorat_0_O -> c_mmr_4_c_mmr_restorat_0_RP,
-            c_mmr_4_c_mmr_restorat_0_cert1 = app(declared(c_mmr_4_c_mmr_restorat_0_BRIDGE, c_mmr_4_c_mmr_restorat_0_RULE_P), c_mmr_4_c_mmr_restorat_0_cs_0),
-            c_mmr_4_c_mmr_restorat_0_cert2 = app(c_mmr_4_c_mmr_restorat_0_cert1, c_mmr_4_c_mmr_restorat_0_cs_1),
-            c_mmr_4_c_mmr_restorat_1_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_1_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
-            c_mmr_4_c_mmr_restorat_1_cs_0 = app(declared(c_mmr_4_c_mmr_restorat_1_CLAIM_0, c_mmr_4_c_mmr_restorat_1_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", c_mmr_4_c_mmr_restorat_1_OBSP_0)),
-            c_mmr_4_c_mmr_restorat_1_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_1_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
-            c_mmr_4_c_mmr_restorat_1_cs_1 = app(declared(c_mmr_4_c_mmr_restorat_1_CLAIM_1, c_mmr_4_c_mmr_restorat_1_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", c_mmr_4_c_mmr_restorat_1_OBSP_1)),
-            c_mmr_4_c_mmr_restorat_1_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_1_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
-            c_mmr_4_c_mmr_restorat_1_cs_2 = app(declared(c_mmr_4_c_mmr_restorat_1_CLAIM_2, c_mmr_4_c_mmr_restorat_1_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", c_mmr_4_c_mmr_restorat_1_OBSP_2)),
-            c_mmr_4_c_mmr_restorat_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-            c_mmr_4_c_mmr_restorat_1_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_1_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_1_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_1_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_1_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_1_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_1_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_4_c_mmr_restorat_1_RULE_P = c_mmr_4_c_mmr_restorat_1_K -> c_mmr_4_c_mmr_restorat_1_S -> c_mmr_4_c_mmr_restorat_1_O -> c_mmr_4_c_mmr_restorat_1_RP,
-            c_mmr_4_c_mmr_restorat_1_cert1 = app(declared(c_mmr_4_c_mmr_restorat_1_BRIDGE, c_mmr_4_c_mmr_restorat_1_RULE_P), c_mmr_4_c_mmr_restorat_1_cs_0),
-            c_mmr_4_c_mmr_restorat_1_cert2 = app(c_mmr_4_c_mmr_restorat_1_cert1, c_mmr_4_c_mmr_restorat_1_cs_1),
-            c_mmr_4_RULE = "urn:eigenius:pub:wrn:mmr_rule",
-            c_mmr_4_CONCL = "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
-            c_mmr_4_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_4_CD = onco:ContributesToDependence("dMMR", "WRN"),
+            s_w2_CLAIM = "urn:eigenius:pub:wrn:wrn_dep_plan_yields_main_effect",
+            s_w2_OBSP = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
+            s_w2_cs = app(declared(s_w2_CLAIM, s_w2_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", s_w2_OBSP)),
+            s_w2_SS = "urn:eigenius:pub:wrn:wrn_dep_sampleset",
+            s_w2_BRIDGE = "urn:eigenius:pub:wrn:bridge_msi_selective",
+            s_w2_RESULT = "urn:eigenius:pub:wrn:wrn_dep_plan:result:main_effect",
+            s_w2_STAT = stats:lt(stats:mean_diff_of(s_w2_SS), 0.0),
+            s_w2_SE = onco:SelectivelyEssential("WRN", "MSI"),
+            s_g_F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+            s_g_F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+            s_g_P_ACH = onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI"),
+            s_g_P_DRV = onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI"),
+            s_g_P_TWO = onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen"),
+            s_g_c_ach = app(app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result", core:Asserts(s_g_F_ACH) -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> s_g_P_ACH), observed(s_g_F_ACH, core:Asserts(s_g_F_ACH))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))),
+            s_g_c_drv = app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result", core:Asserts(s_g_F_DRV) -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> s_g_P_DRV), observed(s_g_F_DRV, core:Asserts(s_g_F_DRV))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))),
+            s_p_SS0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_sampleset",
+            s_p_SS1 = "urn:eigenius:pub:wrn:pcr_msi_drive_sampleset",
+            s_p_C0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_plan_yields_main_effect",
+            s_p_C1 = "urn:eigenius:pub:wrn:pcr_msi_drive_plan_yields_main_effect",
+            s_p_BR = "urn:eigenius:pub:wrn:bridge_pcr_msi_selective",
+            s_p_O0 = core:Asserts(s_p_SS0),
+            s_p_O1 = core:Asserts(s_p_SS1),
+            s_p_S0 = stats:lt(stats:mean_diff_of(s_p_SS0), 0.0),
+            s_p_S1 = stats:lt(stats:mean_diff_of(s_p_SS1), 0.0),
+            s_p_SE = onco:SelectivelyEssential("WRN", "MSI_PCR"),
+            s_p_cs0 = app(declared(s_p_C0, s_p_O0 -> s_p_S0), observed(s_p_SS0, s_p_O0)),
+            s_p_cs1 = app(declared(s_p_C1, s_p_O1 -> s_p_S1), observed(s_p_SS1, s_p_O1)),
+            s_G = "WRN",
+            s_ACTX = "Achilles_MSI",
+            s_DCTX = "DRIVE_MSI",
+            s_MSI = "MSI",
+            s_RULE = "urn:eigenius:pub:wrn:discovery_rule",
+            s_SE = onco:SelectivelyEssential(s_G, s_MSI),
+            s_RULE_P = forall (g : core:string) => onco:TopDifferentialDependency(g, s_ACTX) -> onco:TopDifferentialDependency(g, s_DCTX) -> onco:SelectivelyEssential(g, s_MSI),
+            s_rule_cert = instantiate( s_G, declared(s_RULE, s_RULE_P) ),
+            s_lane_wilcoxon = app(declared(s_w2_BRIDGE, s_w2_STAT -> s_w2_SE), s_w2_cs ),
+            s_lane_two_screen = app(app(s_rule_cert, app(app(app(declared("urn:eigenius:pub:wrn:dd_achilles_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "Achilles_MSI")), observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))), app(app(declared("urn:eigenius:pub:wrn:dd_drive_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "DRIVE_MSI")), observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+            s_lane_gdsc_limma = app(declared("urn:eigenius:pub:wrn:bridge_gdsc_pcr_selective", onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen") -> s_SE), app(app(declared("urn:eigenius:pub:wrn:bridge_dd_gdsc_two_screen", s_g_P_ACH -> s_g_P_DRV -> s_g_P_TWO), s_g_c_ach), s_g_c_drv)),
+            s_lane_pcr_wilcoxon = app(declared("urn:eigenius:pub:wrn:bridge_pcr_class_selective", onco:SelectivelyEssential("WRN", "MSI_PCR") -> s_SE), app(app(declared(s_p_BR, s_p_S0 -> s_p_S1 -> s_p_SE), s_p_cs0), s_p_cs1)),
+            v_CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
+            v_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
+            v_cs_0 = app(declared(v_CLAIM_0, v_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", v_OBSP_0)),
+            v_CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
+            v_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
+            v_cs_1 = app(declared(v_CLAIM_1, v_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", v_OBSP_1)),
+            v_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
+            v_R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
+            v_R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
+            v_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
+            v_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
+            v_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
+            v_cert1 = app(declared(v_BRIDGE, v_K -> v_O -> v_SVD), v_cs_0),
+            h_RULE = "urn:eigenius:pub:wrn:helicase_rule",
+            h_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
+            h_ART = "urn:eigenius:pub:wrn:va_fail_k577m",
+            h_SEP = litclaim:WRNActivitiesSeparable("WRN"),
+            h_FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
+            h_RA = onco:RequiresActivity("WRN", "helicase"),
+            h_RULE_P = h_SEP -> onco:OnTarget("WRN", "MSI_viability") -> h_FR -> h_RA,
+            h_cert1 = app(declared(h_RULE, h_RULE_P), declared(h_LIT, h_SEP)),
+            h_ot_c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
+            h_ot_c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
+            h_ot_c_rescue_wt_re_0_cs = app(declared(h_ot_c_rescue_wt_re_0_CLAIM, h_ot_c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", h_ot_c_rescue_wt_re_0_OBSP)),
+            h_ot_c_rescue_wt_re_0_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
+            h_ot_c_rescue_wt_re_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
+            h_ot_c_rescue_wt_re_0_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
+            h_ot_c_rescue_wt_re_0_STAT = stats:lt(stats:mean_diff_of(h_ot_c_rescue_wt_re_0_SS), 0.0),
+            h_ot_c_rescue_wt_re_0_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            h_ot_c_rescue_wt_re_1_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
+            h_ot_c_rescue_wt_re_1_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
+            h_ot_c_rescue_wt_re_1_cs = app(declared(h_ot_c_rescue_wt_re_1_CLAIM, h_ot_c_rescue_wt_re_1_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", h_ot_c_rescue_wt_re_1_OBSP)),
+            h_ot_c_rescue_wt_re_1_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
+            h_ot_c_rescue_wt_re_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
+            h_ot_c_rescue_wt_re_1_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
+            h_ot_c_rescue_wt_re_1_STAT = stats:lt(stats:mean_diff_of(h_ot_c_rescue_wt_re_1_SS), 0.0),
+            h_ot_c_rescue_wt_re_1_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            h_ot_RULE = "urn:eigenius:pub:wrn:ontarget_rule",
+            h_ot_CONCL = "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
+            h_ot_RES = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            h_ot_OT = onco:OnTarget("WRN", "MSI_viability"),
+            h_ot_v_CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
+            h_ot_v_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
+            h_ot_v_cs_0 = app(declared(h_ot_v_CLAIM_0, h_ot_v_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", h_ot_v_OBSP_0)),
+            h_ot_v_CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
+            h_ot_v_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
+            h_ot_v_cs_1 = app(declared(h_ot_v_CLAIM_1, h_ot_v_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", h_ot_v_OBSP_1)),
+            h_ot_v_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
+            h_ot_v_R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
+            h_ot_v_R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
+            h_ot_v_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
+            h_ot_v_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
+            h_ot_v_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
+            h_ot_v_cert1 = app(declared(h_ot_v_BRIDGE, h_ot_v_K -> h_ot_v_O -> h_ot_v_SVD), h_ot_v_cs_0),
+            m_cc_CLAIM_0 = "urn:eigenius:pub:wrn:cc_KM12_plan_yields_main_effect",
+            m_cc_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:cc_KM12_sampleset"),
+            m_cc_cs_0 = app(declared(m_cc_CLAIM_0, m_cc_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_KM12_sampleset", m_cc_OBSP_0)),
+            m_cc_CLAIM_1 = "urn:eigenius:pub:wrn:cc_SW48_plan_yields_main_effect",
+            m_cc_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:cc_SW48_sampleset"),
+            m_cc_cs_1 = app(declared(m_cc_CLAIM_1, m_cc_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_SW48_sampleset", m_cc_OBSP_1)),
+            m_cc_CLAIM_2 = "urn:eigenius:pub:wrn:cc_OVK18_plan_yields_main_effect",
+            m_cc_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:cc_OVK18_sampleset"),
+            m_cc_cs_2 = app(declared(m_cc_CLAIM_2, m_cc_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_OVK18_sampleset", m_cc_OBSP_2)),
+            m_cc_BRIDGE = "urn:eigenius:pub:wrn:bridge_cellcycle",
+            m_cc_R_K = "urn:eigenius:pub:wrn:cc_KM12_plan:result:main_effect",
+            m_cc_R_S = "urn:eigenius:pub:wrn:cc_SW48_plan:result:main_effect",
+            m_cc_R_O = "urn:eigenius:pub:wrn:cc_OVK18_plan:result:main_effect",
+            m_cc_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0),
+            m_cc_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0),
+            m_cc_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0),
+            m_cc_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
+            m_cc_RULE_P = m_cc_K -> m_cc_S -> m_cc_O -> m_cc_CA,
+            m_cc_cert1 = app(declared(m_cc_BRIDGE, m_cc_RULE_P), m_cc_cs_0),
+            m_cc_cert2 = app(m_cc_cert1, m_cc_cs_1),
+            m_ap_CLAIM_0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect",
+            m_ap_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
+            m_ap_cs_0 = app(declared(m_ap_CLAIM_0, m_ap_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", m_ap_OBSP_0)),
+            m_ap_CLAIM_1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect",
+            m_ap_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
+            m_ap_cs_1 = app(declared(m_ap_CLAIM_1, m_ap_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", m_ap_OBSP_1)),
+            m_ap_CLAIM_2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect",
+            m_ap_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
+            m_ap_cs_2 = app(declared(m_ap_CLAIM_2, m_ap_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", m_ap_OBSP_2)),
+            m_ap_BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis",
+            m_ap_R_K = "urn:eigenius:pub:wrn:apop_KM12_plan:result:main_effect",
+            m_ap_R_S = "urn:eigenius:pub:wrn:apop_SW48_plan:result:main_effect",
+            m_ap_R_O = "urn:eigenius:pub:wrn:apop_OVK18_plan:result:main_effect",
+            m_ap_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0),
+            m_ap_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0),
+            m_ap_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0),
+            m_ap_CA = onco:CausesApoptosis("WRN", "MSI"),
+            m_ap_RULE_P = m_ap_K -> m_ap_S -> m_ap_O -> m_ap_CA,
+            m_ap_cert1 = app(declared(m_ap_BRIDGE, m_ap_RULE_P), m_ap_cs_0),
+            m_ap_cert2 = app(m_ap_cert1, m_ap_cs_1),
+            m_ap_sh_CLAIM = "urn:eigenius:pub:wrn:apop_shrna_KM12_plan_yields_main_effect",
+            m_ap_sh_OBSP = core:Asserts("urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset"),
+            m_ap_sh_cs = app(declared(m_ap_sh_CLAIM, m_ap_sh_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset", m_ap_sh_OBSP)),
+            m_ap_sh_SS = "urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset",
+            m_ap_sh_BRIDGE = "urn:eigenius:pub:wrn:bridge_apop_shrna",
+            m_ap_sh_RESULT = "urn:eigenius:pub:wrn:apop_shrna_KM12_plan:result:main_effect",
+            m_ap_sh_STAT = stats:lt(stats:mean_diff_of(m_ap_sh_SS), 0.0),
+            m_ap_sh_CA = onco:CausesApoptosis("WRN", "MSI"),
+            m_RULE = "urn:eigenius:pub:wrn:mech_rule",
+            m_DSB = onco:CausesDSBs("WRN", "MSI"),
+            m_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
+            m_AA = onco:CausesApoptosis("WRN", "MSI"),
+            m_DL = onco:DSBDrivenLethality("WRN", "MSI"),
+            m_RULE_P = m_DSB -> m_CA -> m_AA -> m_DL,
+            r_c_mmr_restorat_0_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
+            r_c_mmr_restorat_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
+            r_c_mmr_restorat_0_cs_0 = app(declared(r_c_mmr_restorat_0_CLAIM_0, r_c_mmr_restorat_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", r_c_mmr_restorat_0_OBSP_0)),
+            r_c_mmr_restorat_0_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
+            r_c_mmr_restorat_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
+            r_c_mmr_restorat_0_cs_1 = app(declared(r_c_mmr_restorat_0_CLAIM_1, r_c_mmr_restorat_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", r_c_mmr_restorat_0_OBSP_1)),
+            r_c_mmr_restorat_0_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
+            r_c_mmr_restorat_0_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
+            r_c_mmr_restorat_0_cs_2 = app(declared(r_c_mmr_restorat_0_CLAIM_2, r_c_mmr_restorat_0_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", r_c_mmr_restorat_0_OBSP_2)),
+            r_c_mmr_restorat_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
+            r_c_mmr_restorat_0_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
+            r_c_mmr_restorat_0_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
+            r_c_mmr_restorat_0_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
+            r_c_mmr_restorat_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
+            r_c_mmr_restorat_0_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
+            r_c_mmr_restorat_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
+            r_c_mmr_restorat_0_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
+            r_c_mmr_restorat_0_RULE_P = r_c_mmr_restorat_0_K -> r_c_mmr_restorat_0_S -> r_c_mmr_restorat_0_O -> r_c_mmr_restorat_0_RP,
+            r_c_mmr_restorat_0_cert1 = app(declared(r_c_mmr_restorat_0_BRIDGE, r_c_mmr_restorat_0_RULE_P), r_c_mmr_restorat_0_cs_0),
+            r_c_mmr_restorat_0_cert2 = app(r_c_mmr_restorat_0_cert1, r_c_mmr_restorat_0_cs_1),
+            r_c_mmr_restorat_1_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
+            r_c_mmr_restorat_1_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
+            r_c_mmr_restorat_1_cs_0 = app(declared(r_c_mmr_restorat_1_CLAIM_0, r_c_mmr_restorat_1_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", r_c_mmr_restorat_1_OBSP_0)),
+            r_c_mmr_restorat_1_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
+            r_c_mmr_restorat_1_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
+            r_c_mmr_restorat_1_cs_1 = app(declared(r_c_mmr_restorat_1_CLAIM_1, r_c_mmr_restorat_1_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", r_c_mmr_restorat_1_OBSP_1)),
+            r_c_mmr_restorat_1_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
+            r_c_mmr_restorat_1_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
+            r_c_mmr_restorat_1_cs_2 = app(declared(r_c_mmr_restorat_1_CLAIM_2, r_c_mmr_restorat_1_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", r_c_mmr_restorat_1_OBSP_2)),
+            r_c_mmr_restorat_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
+            r_c_mmr_restorat_1_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
+            r_c_mmr_restorat_1_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
+            r_c_mmr_restorat_1_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
+            r_c_mmr_restorat_1_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
+            r_c_mmr_restorat_1_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
+            r_c_mmr_restorat_1_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
+            r_c_mmr_restorat_1_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
+            r_c_mmr_restorat_1_RULE_P = r_c_mmr_restorat_1_K -> r_c_mmr_restorat_1_S -> r_c_mmr_restorat_1_O -> r_c_mmr_restorat_1_RP,
+            r_c_mmr_restorat_1_cert1 = app(declared(r_c_mmr_restorat_1_BRIDGE, r_c_mmr_restorat_1_RULE_P), r_c_mmr_restorat_1_cs_0),
+            r_c_mmr_restorat_1_cert2 = app(r_c_mmr_restorat_1_cert1, r_c_mmr_restorat_1_cs_1),
+            r_RULE = "urn:eigenius:pub:wrn:mmr_rule",
+            r_CONCL = "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
+            r_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
+            r_CD = onco:ContributesToDependence("dMMR", "WRN"),
+            r_h_CLAIM = "urn:eigenius:pub:wrn:hcr_plan_yields_main_effect",
+            r_h_OBSP = core:Asserts("urn:eigenius:pub:wrn:hcr_sampleset"),
+            r_h_cs = app(declared(r_h_CLAIM, r_h_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:hcr_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:hcr_sampleset", r_h_OBSP)),
+            r_h_SS = "urn:eigenius:pub:wrn:hcr_sampleset",
+            r_h_BRIDGE = "urn:eigenius:pub:wrn:bridge_hcr",
+            r_h_RESULT = "urn:eigenius:pub:wrn:hcr_plan:result:main_effect",
+            r_h_STAT = stats:lt(stats:mean_diff_of(r_h_SS), 0.0),
+            r_h_MR = onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5"),
             RULE = "urn:eigenius:pub:wrn:synthesis_rule",
-            SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
-            IVD = onco:InVivoDependence("WRN", "MSI"),
-            RA  = onco:RequiresActivity("WRN", "helicase"),
-            DL  = onco:DSBDrivenLethality("WRN", "MSI"),
-            CD  = onco:ContributesToDependence("dMMR", "WRN"),
-            PAR = onco:NotExplainedByParalogLoss("WRN", "MSI"),
-            SL  = onco:SyntheticLethal("WRN", "MSI"),
-            RULE_P = SVD -> IVD -> RA -> DL -> CD -> PAR -> SL,
-            // antecedent justification terms — lemma citations of conclusions
-            // antecedent certificates — one verified(conclusion, P) each
-            cSVD = app(c_val_recomput_0_cert1, c_val_recomput_0_cs_1),
-            cIVD = app(declared("urn:eigenius:pub:wrn:vivo_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:vivo_xenograft_table") -> onco:InVivoDependence("WRN", "MSI")),
-                       observed("urn:eigenius:pub:wrn:vivo_xenograft_table", core:Asserts("urn:eigenius:pub:wrn:vivo_xenograft_table"))),
-            cRA  = app(c_helicase_req_2_cert1, declared(c_helicase_req_2_ART, c_helicase_req_2_FR)),
-            cDL  = app(c_mech_3_cert2, app(c_mech_3_c_apoptosis_re_1_cert2, c_mech_3_c_apoptosis_re_1_cs_2)),
-            cCD  = app(declared(c_mmr_4_RULE, c_mmr_4_RP -> c_mmr_4_CD), app(c_mmr_4_c_mmr_restorat_0_cert2, c_mmr_4_c_mmr_restorat_0_cs_2)),
-            cPAR = app(declared("urn:eigenius:pub:wrn:paralog_ctrl_yields_result", core:Asserts("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed") -> onco:NotExplainedByParalogLoss("WRN", "MSI")),
-                       observed("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed", core:Asserts("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed"))),
-            // modus-ponens spine (unchanged — the "from A follows B" backbone)
-            c1 = app(declared(RULE, RULE_P), cSVD),
-            c2 = app(c1, cIVD),
-            c3 = app(c2, cRA),
-            c4 = app(c3, cDL),
-            c5 = app(c4, cCD)
+            RULE_P = onco:SelectivelyEssential("WRN", "MSI") -> onco:SelectiveViabilityDependence("WRN", "MSI") -> onco:InVivoDependence("WRN", "MSI") -> onco:RequiresActivity("WRN", "helicase") -> onco:DSBDrivenLethality("WRN", "MSI") -> onco:ContributesToDependence("dMMR", "WRN") -> onco:NotExplainedByParalogLoss("WRN", "MSI") -> onco:SyntheticLethal("WRN", "MSI")
         in
-        app(c5, cPAR)),
-               type_expr(alias
-            c_val_recomput_0_CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-            c_val_recomput_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
-            c_val_recomput_0_cs_0 = app(declared(c_val_recomput_0_CLAIM_0, c_val_recomput_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", c_val_recomput_0_OBSP_0)),
-            c_val_recomput_0_CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-            c_val_recomput_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
-            c_val_recomput_0_cs_1 = app(declared(c_val_recomput_0_CLAIM_1, c_val_recomput_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", c_val_recomput_0_OBSP_1)),
-            c_val_recomput_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
-            c_val_recomput_0_R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
-            c_val_recomput_0_R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
-            c_val_recomput_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
-            c_val_recomput_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
-            c_val_recomput_0_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
-            c_val_recomput_0_cert1 = app(declared(c_val_recomput_0_BRIDGE, c_val_recomput_0_K -> c_val_recomput_0_O -> c_val_recomput_0_SVD), c_val_recomput_0_cs_0),
-            c_helicase_req_2_RULE = "urn:eigenius:pub:wrn:helicase_rule",
-            c_helicase_req_2_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-            c_helicase_req_2_ART = "urn:eigenius:pub:wrn:va_fail_k577m",
-            c_helicase_req_2_SEP = litclaim:WRNActivitiesSeparable("WRN"),
-            c_helicase_req_2_FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
-            c_helicase_req_2_RA = onco:RequiresActivity("WRN", "helicase"),
-            c_helicase_req_2_RULE_P = c_helicase_req_2_SEP -> c_helicase_req_2_FR -> c_helicase_req_2_RA,
-            c_helicase_req_2_cert1 = app(declared(c_helicase_req_2_RULE, c_helicase_req_2_RULE_P), declared(c_helicase_req_2_LIT, c_helicase_req_2_SEP)),
-            c_mech_3_c_cellcycle_re_0_CLAIM_0 = "urn:eigenius:pub:wrn:cc_KM12_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:cc_KM12_sampleset"),
-            c_mech_3_c_cellcycle_re_0_cs_0 = app(declared(c_mech_3_c_cellcycle_re_0_CLAIM_0, c_mech_3_c_cellcycle_re_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_KM12_sampleset", c_mech_3_c_cellcycle_re_0_OBSP_0)),
-            c_mech_3_c_cellcycle_re_0_CLAIM_1 = "urn:eigenius:pub:wrn:cc_SW48_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:cc_SW48_sampleset"),
-            c_mech_3_c_cellcycle_re_0_cs_1 = app(declared(c_mech_3_c_cellcycle_re_0_CLAIM_1, c_mech_3_c_cellcycle_re_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_SW48_sampleset", c_mech_3_c_cellcycle_re_0_OBSP_1)),
-            c_mech_3_c_cellcycle_re_0_CLAIM_2 = "urn:eigenius:pub:wrn:cc_OVK18_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_0_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:cc_OVK18_sampleset"),
-            c_mech_3_c_cellcycle_re_0_cs_2 = app(declared(c_mech_3_c_cellcycle_re_0_CLAIM_2, c_mech_3_c_cellcycle_re_0_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_OVK18_sampleset", c_mech_3_c_cellcycle_re_0_OBSP_2)),
-            c_mech_3_c_cellcycle_re_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_cellcycle",
-            c_mech_3_c_cellcycle_re_0_R_K = "urn:eigenius:pub:wrn:cc_KM12_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_0_R_S = "urn:eigenius:pub:wrn:cc_SW48_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_0_R_O = "urn:eigenius:pub:wrn:cc_OVK18_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_0_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_0_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
-            c_mech_3_c_cellcycle_re_0_RULE_P = c_mech_3_c_cellcycle_re_0_K -> c_mech_3_c_cellcycle_re_0_S -> c_mech_3_c_cellcycle_re_0_O -> c_mech_3_c_cellcycle_re_0_CA,
-            c_mech_3_c_cellcycle_re_0_cert1 = app(declared(c_mech_3_c_cellcycle_re_0_BRIDGE, c_mech_3_c_cellcycle_re_0_RULE_P), c_mech_3_c_cellcycle_re_0_cs_0),
-            c_mech_3_c_cellcycle_re_0_cert2 = app(c_mech_3_c_cellcycle_re_0_cert1, c_mech_3_c_cellcycle_re_0_cs_1),
-            c_mech_3_c_apoptosis_re_1_CLAIM_0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_1_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
-            c_mech_3_c_apoptosis_re_1_cs_0 = app(declared(c_mech_3_c_apoptosis_re_1_CLAIM_0, c_mech_3_c_apoptosis_re_1_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", c_mech_3_c_apoptosis_re_1_OBSP_0)),
-            c_mech_3_c_apoptosis_re_1_CLAIM_1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_1_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
-            c_mech_3_c_apoptosis_re_1_cs_1 = app(declared(c_mech_3_c_apoptosis_re_1_CLAIM_1, c_mech_3_c_apoptosis_re_1_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", c_mech_3_c_apoptosis_re_1_OBSP_1)),
-            c_mech_3_c_apoptosis_re_1_CLAIM_2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_1_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
-            c_mech_3_c_apoptosis_re_1_cs_2 = app(declared(c_mech_3_c_apoptosis_re_1_CLAIM_2, c_mech_3_c_apoptosis_re_1_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", c_mech_3_c_apoptosis_re_1_OBSP_2)),
-            c_mech_3_c_apoptosis_re_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis",
-            c_mech_3_c_apoptosis_re_1_R_K = "urn:eigenius:pub:wrn:apop_KM12_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_1_R_S = "urn:eigenius:pub:wrn:apop_SW48_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_1_R_O = "urn:eigenius:pub:wrn:apop_OVK18_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_1_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_1_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_1_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_1_CA = onco:CausesApoptosis("WRN", "MSI"),
-            c_mech_3_c_apoptosis_re_1_RULE_P = c_mech_3_c_apoptosis_re_1_K -> c_mech_3_c_apoptosis_re_1_S -> c_mech_3_c_apoptosis_re_1_O -> c_mech_3_c_apoptosis_re_1_CA,
-            c_mech_3_c_apoptosis_re_1_cert1 = app(declared(c_mech_3_c_apoptosis_re_1_BRIDGE, c_mech_3_c_apoptosis_re_1_RULE_P), c_mech_3_c_apoptosis_re_1_cs_0),
-            c_mech_3_c_apoptosis_re_1_cert2 = app(c_mech_3_c_apoptosis_re_1_cert1, c_mech_3_c_apoptosis_re_1_cs_1),
-            c_mech_3_c_cellcycle_re_2_CLAIM_0 = "urn:eigenius:pub:wrn:cc_KM12_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_2_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:cc_KM12_sampleset"),
-            c_mech_3_c_cellcycle_re_2_cs_0 = app(declared(c_mech_3_c_cellcycle_re_2_CLAIM_0, c_mech_3_c_cellcycle_re_2_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_KM12_sampleset", c_mech_3_c_cellcycle_re_2_OBSP_0)),
-            c_mech_3_c_cellcycle_re_2_CLAIM_1 = "urn:eigenius:pub:wrn:cc_SW48_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_2_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:cc_SW48_sampleset"),
-            c_mech_3_c_cellcycle_re_2_cs_1 = app(declared(c_mech_3_c_cellcycle_re_2_CLAIM_1, c_mech_3_c_cellcycle_re_2_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_SW48_sampleset", c_mech_3_c_cellcycle_re_2_OBSP_1)),
-            c_mech_3_c_cellcycle_re_2_CLAIM_2 = "urn:eigenius:pub:wrn:cc_OVK18_plan_yields_main_effect",
-            c_mech_3_c_cellcycle_re_2_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:cc_OVK18_sampleset"),
-            c_mech_3_c_cellcycle_re_2_cs_2 = app(declared(c_mech_3_c_cellcycle_re_2_CLAIM_2, c_mech_3_c_cellcycle_re_2_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:cc_OVK18_sampleset", c_mech_3_c_cellcycle_re_2_OBSP_2)),
-            c_mech_3_c_cellcycle_re_2_BRIDGE = "urn:eigenius:pub:wrn:bridge_cellcycle",
-            c_mech_3_c_cellcycle_re_2_R_K = "urn:eigenius:pub:wrn:cc_KM12_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_2_R_S = "urn:eigenius:pub:wrn:cc_SW48_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_2_R_O = "urn:eigenius:pub:wrn:cc_OVK18_plan:result:main_effect",
-            c_mech_3_c_cellcycle_re_2_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_KM12_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_2_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_SW48_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_2_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:cc_OVK18_sampleset"), 0.0),
-            c_mech_3_c_cellcycle_re_2_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
-            c_mech_3_c_cellcycle_re_2_RULE_P = c_mech_3_c_cellcycle_re_2_K -> c_mech_3_c_cellcycle_re_2_S -> c_mech_3_c_cellcycle_re_2_O -> c_mech_3_c_cellcycle_re_2_CA,
-            c_mech_3_c_cellcycle_re_2_cert1 = app(declared(c_mech_3_c_cellcycle_re_2_BRIDGE, c_mech_3_c_cellcycle_re_2_RULE_P), c_mech_3_c_cellcycle_re_2_cs_0),
-            c_mech_3_c_cellcycle_re_2_cert2 = app(c_mech_3_c_cellcycle_re_2_cert1, c_mech_3_c_cellcycle_re_2_cs_1),
-            c_mech_3_c_apoptosis_re_3_CLAIM_0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_3_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
-            c_mech_3_c_apoptosis_re_3_cs_0 = app(declared(c_mech_3_c_apoptosis_re_3_CLAIM_0, c_mech_3_c_apoptosis_re_3_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", c_mech_3_c_apoptosis_re_3_OBSP_0)),
-            c_mech_3_c_apoptosis_re_3_CLAIM_1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_3_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
-            c_mech_3_c_apoptosis_re_3_cs_1 = app(declared(c_mech_3_c_apoptosis_re_3_CLAIM_1, c_mech_3_c_apoptosis_re_3_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", c_mech_3_c_apoptosis_re_3_OBSP_1)),
-            c_mech_3_c_apoptosis_re_3_CLAIM_2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect",
-            c_mech_3_c_apoptosis_re_3_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
-            c_mech_3_c_apoptosis_re_3_cs_2 = app(declared(c_mech_3_c_apoptosis_re_3_CLAIM_2, c_mech_3_c_apoptosis_re_3_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", c_mech_3_c_apoptosis_re_3_OBSP_2)),
-            c_mech_3_c_apoptosis_re_3_BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis",
-            c_mech_3_c_apoptosis_re_3_R_K = "urn:eigenius:pub:wrn:apop_KM12_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_3_R_S = "urn:eigenius:pub:wrn:apop_SW48_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_3_R_O = "urn:eigenius:pub:wrn:apop_OVK18_plan:result:main_effect",
-            c_mech_3_c_apoptosis_re_3_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_3_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_3_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0),
-            c_mech_3_c_apoptosis_re_3_CA = onco:CausesApoptosis("WRN", "MSI"),
-            c_mech_3_c_apoptosis_re_3_RULE_P = c_mech_3_c_apoptosis_re_3_K -> c_mech_3_c_apoptosis_re_3_S -> c_mech_3_c_apoptosis_re_3_O -> c_mech_3_c_apoptosis_re_3_CA,
-            c_mech_3_c_apoptosis_re_3_cert1 = app(declared(c_mech_3_c_apoptosis_re_3_BRIDGE, c_mech_3_c_apoptosis_re_3_RULE_P), c_mech_3_c_apoptosis_re_3_cs_0),
-            c_mech_3_c_apoptosis_re_3_cert2 = app(c_mech_3_c_apoptosis_re_3_cert1, c_mech_3_c_apoptosis_re_3_cs_1),
-            c_mech_3_RULE = "urn:eigenius:pub:wrn:mech_rule",
-            c_mech_3_ART = "urn:eigenius:pub:wrn:mech_dsb",
-            c_mech_3_CC = "urn:eigenius:pub:wrn:concl_cellcycle_recomputed",
-            c_mech_3_AP = "urn:eigenius:pub:wrn:concl_apoptosis_recomputed",
-            c_mech_3_DSB = onco:CausesDSBs("WRN", "MSI"),
-            c_mech_3_CA = onco:CausesCellCycleArrest("WRN", "MSI"),
-            c_mech_3_AA = onco:CausesApoptosis("WRN", "MSI"),
-            c_mech_3_DL = onco:DSBDrivenLethality("WRN", "MSI"),
-            c_mech_3_RULE_P = c_mech_3_DSB -> c_mech_3_CA -> c_mech_3_AA -> c_mech_3_DL,
-            c_mech_3_cert1 = app(declared(c_mech_3_RULE, c_mech_3_RULE_P), declared(c_mech_3_ART, c_mech_3_DSB)),
-            c_mech_3_cert2 = app(c_mech_3_cert1, app(c_mech_3_c_cellcycle_re_0_cert2, c_mech_3_c_cellcycle_re_0_cs_2)),
-            c_mmr_4_c_mmr_restorat_0_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_0_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
-            c_mmr_4_c_mmr_restorat_0_cs_0 = app(declared(c_mmr_4_c_mmr_restorat_0_CLAIM_0, c_mmr_4_c_mmr_restorat_0_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", c_mmr_4_c_mmr_restorat_0_OBSP_0)),
-            c_mmr_4_c_mmr_restorat_0_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_0_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
-            c_mmr_4_c_mmr_restorat_0_cs_1 = app(declared(c_mmr_4_c_mmr_restorat_0_CLAIM_1, c_mmr_4_c_mmr_restorat_0_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", c_mmr_4_c_mmr_restorat_0_OBSP_1)),
-            c_mmr_4_c_mmr_restorat_0_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_0_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
-            c_mmr_4_c_mmr_restorat_0_cs_2 = app(declared(c_mmr_4_c_mmr_restorat_0_CLAIM_2, c_mmr_4_c_mmr_restorat_0_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", c_mmr_4_c_mmr_restorat_0_OBSP_2)),
-            c_mmr_4_c_mmr_restorat_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-            c_mmr_4_c_mmr_restorat_0_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_0_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_0_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_0_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_0_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_0_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_0_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_4_c_mmr_restorat_0_RULE_P = c_mmr_4_c_mmr_restorat_0_K -> c_mmr_4_c_mmr_restorat_0_S -> c_mmr_4_c_mmr_restorat_0_O -> c_mmr_4_c_mmr_restorat_0_RP,
-            c_mmr_4_c_mmr_restorat_0_cert1 = app(declared(c_mmr_4_c_mmr_restorat_0_BRIDGE, c_mmr_4_c_mmr_restorat_0_RULE_P), c_mmr_4_c_mmr_restorat_0_cs_0),
-            c_mmr_4_c_mmr_restorat_0_cert2 = app(c_mmr_4_c_mmr_restorat_0_cert1, c_mmr_4_c_mmr_restorat_0_cs_1),
-            c_mmr_4_c_mmr_restorat_1_CLAIM_0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_1_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:mmr_rescue_sampleset"),
-            c_mmr_4_c_mmr_restorat_1_cs_0 = app(declared(c_mmr_4_c_mmr_restorat_1_CLAIM_0, c_mmr_4_c_mmr_restorat_1_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_rescue_sampleset", c_mmr_4_c_mmr_restorat_1_OBSP_0)),
-            c_mmr_4_c_mmr_restorat_1_CLAIM_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_1_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens1_sampleset"),
-            c_mmr_4_c_mmr_restorat_1_cs_1 = app(declared(c_mmr_4_c_mmr_restorat_1_CLAIM_1, c_mmr_4_c_mmr_restorat_1_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens1_sampleset", c_mmr_4_c_mmr_restorat_1_OBSP_1)),
-            c_mmr_4_c_mmr_restorat_1_CLAIM_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect",
-            c_mmr_4_c_mmr_restorat_1_OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:mmr_resens2_sampleset"),
-            c_mmr_4_c_mmr_restorat_1_cs_2 = app(declared(c_mmr_4_c_mmr_restorat_1_CLAIM_2, c_mmr_4_c_mmr_restorat_1_OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:mmr_resens2_sampleset", c_mmr_4_c_mmr_restorat_1_OBSP_2)),
-            c_mmr_4_c_mmr_restorat_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration",
-            c_mmr_4_c_mmr_restorat_1_R_R = "urn:eigenius:pub:wrn:mmr_rescue_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_1_R_1 = "urn:eigenius:pub:wrn:mmr_resens1_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_1_R_2 = "urn:eigenius:pub:wrn:mmr_resens2_plan:result:main_effect",
-            c_mmr_4_c_mmr_restorat_1_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_rescue_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_1_S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens1_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_1_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_resens2_sampleset"), 0.0),
-            c_mmr_4_c_mmr_restorat_1_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_4_c_mmr_restorat_1_RULE_P = c_mmr_4_c_mmr_restorat_1_K -> c_mmr_4_c_mmr_restorat_1_S -> c_mmr_4_c_mmr_restorat_1_O -> c_mmr_4_c_mmr_restorat_1_RP,
-            c_mmr_4_c_mmr_restorat_1_cert1 = app(declared(c_mmr_4_c_mmr_restorat_1_BRIDGE, c_mmr_4_c_mmr_restorat_1_RULE_P), c_mmr_4_c_mmr_restorat_1_cs_0),
-            c_mmr_4_c_mmr_restorat_1_cert2 = app(c_mmr_4_c_mmr_restorat_1_cert1, c_mmr_4_c_mmr_restorat_1_cs_1),
-            c_mmr_4_RULE = "urn:eigenius:pub:wrn:mmr_rule",
-            c_mmr_4_CONCL = "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
-            c_mmr_4_RP = onco:RestorationPartiallyRescues("dMMR", "WRN"),
-            c_mmr_4_CD = onco:ContributesToDependence("dMMR", "WRN"),
-            RULE = "urn:eigenius:pub:wrn:synthesis_rule",
-            SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
-            IVD = onco:InVivoDependence("WRN", "MSI"),
-            RA  = onco:RequiresActivity("WRN", "helicase"),
-            DL  = onco:DSBDrivenLethality("WRN", "MSI"),
-            CD  = onco:ContributesToDependence("dMMR", "WRN"),
-            PAR = onco:NotExplainedByParalogLoss("WRN", "MSI"),
-            SL  = onco:SyntheticLethal("WRN", "MSI"),
-            RULE_P = SVD -> IVD -> RA -> DL -> CD -> PAR -> SL,
-            // antecedent justification terms — lemma citations of conclusions
-            // antecedent certificates — one verified(conclusion, P) each
-            cSVD = app(c_val_recomput_0_cert1, c_val_recomput_0_cs_1),
-            cIVD = app(declared("urn:eigenius:pub:wrn:vivo_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:vivo_xenograft_table") -> onco:InVivoDependence("WRN", "MSI")),
-                       observed("urn:eigenius:pub:wrn:vivo_xenograft_table", core:Asserts("urn:eigenius:pub:wrn:vivo_xenograft_table"))),
-            cRA  = app(c_helicase_req_2_cert1, declared(c_helicase_req_2_ART, c_helicase_req_2_FR)),
-            cDL  = app(c_mech_3_cert2, app(c_mech_3_c_apoptosis_re_1_cert2, c_mech_3_c_apoptosis_re_1_cs_2)),
-            cCD  = app(declared(c_mmr_4_RULE, c_mmr_4_RP -> c_mmr_4_CD), app(c_mmr_4_c_mmr_restorat_0_cert2, c_mmr_4_c_mmr_restorat_0_cs_2)),
-            cPAR = app(declared("urn:eigenius:pub:wrn:paralog_ctrl_yields_result", core:Asserts("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed") -> onco:NotExplainedByParalogLoss("WRN", "MSI")),
-                       observed("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed", core:Asserts("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed"))),
-            // modus-ponens spine (unchanged — the "from A follows B" backbone)
-            c1 = app(declared(RULE, RULE_P), cSVD),
-            c2 = app(c1, cIVD),
-            c3 = app(c2, cRA),
-            c4 = app(c3, cDL),
-            c5 = app(c4, cCD)
-        in
-        justification:Grounds(
+        app(app(app(app(app(app(app(declared(RULE, RULE_P), sum_l(sum_l(sum_l(s_lane_wilcoxon, s_lane_two_screen), s_lane_gdsc_limma), s_lane_pcr_wilcoxon)), sum_l(app(v_cert1, v_cs_1), app(app(declared("urn:eigenius:pub:wrn:bridge_viability_biological", onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18") -> onco:SelectiveViabilityDependence("WRN", "MSI")), app(declared("urn:eigenius:pub:wrn:viab_KM12_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12")), observed("urn:eigenius:pub:wrn:viab_KM12_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table")))), app(declared("urn:eigenius:pub:wrn:viab_OVK18_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")), observed("urn:eigenius:pub:wrn:viab_OVK18_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table")))))), app(declared("urn:eigenius:pub:wrn:vivo_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:vivo_xenograft_table") -> onco:InVivoDependence("WRN", "MSI")), observed("urn:eigenius:pub:wrn:vivo_xenograft_table", core:Asserts("urn:eigenius:pub:wrn:vivo_xenograft_table")))), app(app(h_cert1, app(app(declared(h_ot_RULE, onco:SelectiveViabilityDependence("WRN", "MSI") -> h_ot_RES -> h_ot_OT), sum_l(app(h_ot_v_cert1, h_ot_v_cs_1), app(app(declared("urn:eigenius:pub:wrn:bridge_viability_biological", onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18") -> onco:SelectiveViabilityDependence("WRN", "MSI")), app(declared("urn:eigenius:pub:wrn:viab_KM12_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12")), observed("urn:eigenius:pub:wrn:viab_KM12_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table")))), app(declared("urn:eigenius:pub:wrn:viab_OVK18_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")), observed("urn:eigenius:pub:wrn:viab_OVK18_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table")))))), app(declared(h_ot_c_rescue_wt_re_0_BRIDGE, h_ot_c_rescue_wt_re_0_STAT -> h_ot_c_rescue_wt_re_0_RD), h_ot_c_rescue_wt_re_0_cs))), declared(h_ART, h_FR))), app(app(app(declared(m_RULE, m_RULE_P), sum_l(app(app(declared("urn:eigenius:pub:wrn:gh2ax_yields_result", core:Asserts("urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:CausesDSBs("WRN", "MSI")), observed("urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95", core:Asserts("urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))), app(app(declared("urn:eigenius:pub:wrn:foci_dsb_yields_result", core:Asserts("urn:eigenius:ingest:file:1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:CausesDSBs("WRN", "MSI")), observed("urn:eigenius:ingest:file:1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83", core:Asserts("urn:eigenius:ingest:file:1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))))), app(m_cc_cert2, m_cc_cs_2)), sum_l(app(m_ap_cert2, m_ap_cs_2), app(declared(m_ap_sh_BRIDGE, m_ap_sh_STAT -> m_ap_sh_CA), m_ap_sh_cs )))), app(app(declared(r_RULE, onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5") -> r_RP -> r_CD), app(declared(r_h_BRIDGE, r_h_STAT -> r_h_MR), r_h_cs )), app(r_c_mmr_restorat_0_cert2, r_c_mmr_restorat_0_cs_2))), app(app(declared("urn:eigenius:pub:wrn:paralog_ctrl_yields_result", core:Asserts("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:NotExplainedByParalogLoss("WRN", "MSI")), observed("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed", core:Asserts("urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))))),
+               type_expr(justification:Grounds(
                    onco:SyntheticLethal("WRN", "MSI") )) );
-
-    // Modus ponens over the five findings — each antecedent discharged by
-    // CITING its phase conclusion as a lemma (D54: a Holds justification:Conclusion
-    // is admitted as a Verified witness keyed on its IRI). The leaf proofs
-    // live in the phase conclusions; C-MAIN references them by name.
-
 }
 
 // ── Warrants (D72 §3.3) ──────────────────────────────────────────────

@@ -32,11 +32,11 @@ namespace onco       = "urn:eigenius:benchmark:onco";
 // taken from it, not the event, and belongs on the observed resource. Fifty
 // distinct strings collapse to twenty-five activities on that reading, which is
 // the measure of how much of each string was slice rather than source.
-
-resource wrnact:dd_recompute : prov:Activity {
-    core:description = "Differential-dependency recompute: limma moderated-t over the pinned Achilles matrix, via programs/differential-dependency/dd-achilles-limma-program.json under R 4.3.3 (D56 wrapped-R, substrate-spawned worker), against the snapshot data/MANIFEST.md pins.";
-    core:short_name = "dd_recompute";
-}
+//
+// A run that reads a pinned file (sample-set extraction, slice derivation) is an
+// Activity too and names the file in `prov:used`. The validator refuses a
+// `prov:used` that does not resolve, so those runs are defined in the layers that
+// load after the files: wrn-program-inputs.esl, 08a and 03.
 
 resource wrnact:depmap_18q4 : prov:Activity {
     core:description = "DepMap 18Q4 release — the Achilles CRISPR-CERES gene-effect matrix, the DEMETER2 RNAi scores, the curated omics bundle and Supplementary Table 1, as a pinned snapshot.";
@@ -168,11 +168,6 @@ resource wrnact:phase1_encoding : prov:Activity {
     core:short_name = "phase1_encoding";
 }
 
-resource wrnact:program_input_extraction : prov:Activity {
-    core:description = "Extraction of a content-addressed input slice for a wrapped-R program; the slice each run consumed is pinned under programs/*/**-input.json.";
-    core:short_name = "program_input_extraction";
-}
-
 // ── Entities (Observed anchors) ──────────────────────────────────────
 
 class onco:Gene {
@@ -261,11 +256,10 @@ data onco:RequiresActivity : core:string -> core:string -> Prop {
 //
 // Phase 2 validates the computational call in the lab. Its statistics are
 // the authors' own assays (competitive-growth / viability, two-way ANOVA,
-// contrast-test-of-least-squares-means) whose raw data is not in any public
-// slice we hold — so those readouts are LINKED-EXTERNAL bench:ToolArtifacts
-// citing the reported values, NOT kernel-recomputed. The encodable
-// contribution is the Declared experimental-design reasoning (the rescue /
-// control logic) that lifts those readouts into the conclusions.
+// two-sample rescue comparisons), recomputed in layers 03 and 04 from the
+// pinned Nature Source Data workbooks. Layer 07 adds the declared
+// experimental-design reasoning (the rescue / control logic) that lifts
+// those readouts into the conclusions.
 
 // (rescue_construct, depletion_reagent): re-expressing the construct restores
 // viability lost to the depletion reagent. A positive, measured readout.

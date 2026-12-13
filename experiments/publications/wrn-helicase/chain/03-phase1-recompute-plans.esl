@@ -1,37 +1,37 @@
-// WRN Phase-1 recompute — PLANS layer (emitters).
+// WRN recompute — PLANS layer (emitters).
 // SampleSets + StatisticalAnalysisPlans + directionality witnesses +
-// statistical->domain bridges. Loading this commits the SampleSet/bridge
-// witnesses and (via AutoOnLoad) the StatisticalAnalysisResult IsDerivedAs
-// witnesses. The recomputed CONCLUSIONS that cite those witnesses live in
-// wrn-phase1-recompute-conclusions.esl and MUST load AFTER this layer
-// (D54 lemma citation: a witness must be in an ancestor layer).
+// statistical->domain bridges + the extraction runs the sample-set traces
+// name. Loading this commits the SampleSet/bridge witnesses and (via
+// AutoOnLoad) the StatisticalAnalysisResults. The recomputed CONCLUSIONS
+// that compose them live in 04-phase1-recompute-conclusions.esl and MUST
+// load AFTER this layer (a witness must be in an ancestor layer).
 //
-// (Was wrn-phase1-recompute.esl; split for live two-phase loading.)
-// WRN Phase-1 — institution-recomputed statistical warrants.
+// (Plans and conclusions were one file; split for live two-phase loading.)
 //
-// The kernel-recomputed layer of the WRN Phase-1 chain: the statistics
-// institution RECOMPUTES every headline statistic from chain-resident
-// data (the pinned public-data snapshot, inlined as SampleSets) and emits
-// StatisticalAnalysisResults whose IsDerivedAs the reasoning certificates
-// consume. Declared statistical→domain bridges lift each statistical claim
-// to its domain conclusion. This replaces the recorded bench:ToolArtifacts
-// (agent-attested) of the narrative layer (wrn-phase1.esl, which stacks on
-// top of this one) for the institution-recomputable tier (D50 §2.2):
+// The statistics institution RECOMPUTES every statistic in these two layers
+// from chain-resident data (slices of the pinned files, inlined as
+// SampleSets) and emits StatisticalAnalysisResults. A declared
+// `<plan>_yields_<result>` claim states that applying the plan to its
+// recorded sample set yields that result, and a declared statistical→domain
+// bridge lifts the statistical proposition to its domain conclusion. The
+// file names say Phase 1; the layers hold the sample-set statistics of every
+// phase (29 sample sets and plans):
 //
-//   C-WRN     SelectivelyEssential(WRN, MSI)                — Wilcoxon (37 vs 91)
-//   D-REFINE  DependencyCorrelatesWithMutatorLoad(WRN, MSI) — Spearman (51 pairs)
-//   D-RECQ    OnlyMSISelectiveInFamily(WRN, RecQ_helicases) — Wilcoxon (32 vs 413)
-//                                                             + declared uniqueness
-//   D-BIOM    StrongBiomarker(MSI, WRN_dependency)          — PPV/sensitivity classifier
+//   Supplementary Table 1 — C-WRN (Wilcoxon, 37 vs 91), D-REFINE (Spearman,
+//     51 pairs), D-RECQ (Wilcoxon, 32 vs 413, + declared uniqueness), D-BIOM
+//     (PPV/sensitivity classifier), the lineage and PCR-MSI variants;
+//   Source Data workbooks — viability (ED Fig 3), rescue (Fig 2c), cell
+//     cycle and apoptosis (ED Fig 4), colocalisation (ED Fig 8), HCR and MMR
+//     restoration (ED Fig 10).
 //
-// Only the limma moderated-t differential-dependency (D-DIFF) stays a
-// linked-external bench:ToolArtifact in the narrative layer (Phase 2.5).
+// The limma differential dependency (D-DIFF) and the other wrapped-R analyses
+// are programs declared in 08a-program-provenance.esl, not plans here.
 //
 // Two institutions compose through the shared chain (the stats-and-
-// reasoning.json pattern): statistics writes the IsDerivedAs witness;
-// reasoning reads it. The result resource is emitted by the statistics
-// institution at commit and added to the chain by the test
-// (crates/eigenius-reasoning/tests/wrn_phase1_recompute.rs).
+// reasoning.json pattern): statistics writes the result; reasoning composes
+// it. The result resource is emitted by the statistics institution at commit
+// and added to the chain by the test
+// (crates/eigenius-statistics/tests/wrn_phase1_recompute.rs).
 //
 // Directionality: the SampleSet places MSI first (group_a), so
 // mean_diff_of(s) = mean(MSI) − mean(MSS); the OneSidedWitnessed test
@@ -48,6 +48,47 @@ namespace agent      = "urn:eigenius:prov:agent";
 namespace prov       = "urn:eigenius:prov";
 namespace justification = "urn:eigenius:justification";
 namespace wrnact     = "urn:eigenius:pub:wrn:activity";
+
+// Sample-set extraction from the pinned slices (extract/extract_samplesets.py). A sample set's
+// ObservationTrace names the extraction run, and the run's `prov:used` names the files it
+// read, so "which results rest on Supplementary Table 1" is a walk from the trace, not a
+// hand-kept list. The sample set's own `prov:was_generated_by` still names where its values
+// were measured or released: the figure panel's assay, or the DepMap release.
+// `extract_samplesets.py --check` compares each run's `prov:used` with the slices the recipe
+// opens.
+//
+// Two more runs are defined in 08a-program-provenance.esl, which loads first and shares them:
+// `wrnact:sourcedata_fig2_extraction` (Fig 2c rescue sample sets, Fig 2d xenograft table) and
+// `wrnact:sourcedata_edfig3_extraction` (ED Fig 3b sample sets and competition tables).
+resource wrnact:supp_table1_sample_extraction : prov:Activity {
+    core:description = "Extraction of per-cell-line sample sets from the Supplementary Table 1 CSV slice: MSI class, lineage, WRN dependency, microsatellite deletions and TP53 status columns.";
+    core:short_name = "supp_table1_sample_extraction";
+    prov:used = ["urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"];
+}
+
+resource wrnact:recq_sample_extraction : prov:Activity {
+    core:description = "Extraction of the RecQ sample set: the WRN column of the Achilles gene-effect matrix, joined by DepMap_ID through the Achilles sample-info table to the MSI class in Supplementary Table 1.";
+    core:short_name = "recq_sample_extraction";
+    prov:used = ["urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", "urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"];
+}
+
+resource wrnact:sourcedata_edfig4_extraction : prov:Activity {
+    core:description = "Extraction from the Source Data workbook for Extended Data Fig. 4 (wrn_sourcedata_EDFig4_MOESM7.xlsx): the ED Fig 4b cell-cycle, ED Fig 4c apoptosis and ED Fig 4d shRNA apoptotic-death sample sets.";
+    core:short_name = "sourcedata_edfig4_extraction";
+    prov:used = ["urn:eigenius:ingest:file:bba867f2778ee2ad0c7be4bdd4613e8711614da1c9592d32e90a471855178549"];
+}
+
+resource wrnact:sourcedata_edfig8_extraction : prov:Activity {
+    core:description = "Extraction from the Source Data workbook for Extended Data Fig. 8 (wrn_sourcedata_EDFig8_MOESM11.xlsx): the ED Fig 8d WRN-fibrillarin colocalization sample set.";
+    core:short_name = "sourcedata_edfig8_extraction";
+    prov:used = ["urn:eigenius:ingest:file:a8b533a5b506457878a51941455a717b552b69e63900fbc21f277652b3c1c47a"];
+}
+
+resource wrnact:sourcedata_edfig10_extraction : prov:Activity {
+    core:description = "Extraction from the Source Data workbook for Extended Data Fig. 10 (wrn_sourcedata_EDFig10_MOESM12.xlsx): the ED Fig 10a host-cell reactivation, ED Fig 10c relative-viability and ED Fig 10f clonogenic sample sets.";
+    core:short_name = "sourcedata_edfig10_extraction";
+    prov:used = ["urn:eigenius:ingest:file:3fc08ebadbc282ac7bdb4f87d73e704e79e216b611e5357302d17e4e32cdb33c"];
+}
 
 // ─── Directionality witness (D52 §7.1) ───────────────────────────────
 // Licenses the one-sided test: the synthetic-lethal hypothesis is
@@ -100,7 +141,7 @@ resource wrn:wrn_dep_sampleset : stats:SampleSetResource {
 
 resource wrn:wrn_dep_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:wrn_dep_sampleset;
-    prov:was_generated_by    = wrnact:depmap_18q4;
+    prov:was_generated_by    = wrnact:supp_table1_sample_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -205,7 +246,7 @@ resource wrn:wrn_corr_sampleset : stats:SampleSetResource {
 
 resource wrn:wrn_corr_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:wrn_corr_sampleset;
-    prov:was_generated_by    = wrnact:depmap_18q4;
+    prov:was_generated_by    = wrnact:supp_table1_sample_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -295,7 +336,7 @@ resource wrn:mutator_load_sampleset : stats:SampleSetResource {
 
 resource wrn:mutator_load_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:mutator_load_sampleset;
-    prov:was_generated_by    = wrnact:depmap_18q4;
+    prov:was_generated_by    = wrnact:supp_table1_sample_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -370,7 +411,7 @@ resource wrn:coloc_sampleset : stats:SampleSetResource {
 
 resource wrn:coloc_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:coloc_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_8d;
+    prov:was_generated_by    = wrnact:sourcedata_edfig8_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -443,7 +484,7 @@ resource wrn:hcr_sampleset : stats:SampleSetResource {
 
 resource wrn:hcr_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:hcr_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_10a;
+    prov:was_generated_by    = wrnact:sourcedata_edfig10_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -577,7 +618,7 @@ resource wrn:wrn_recq_sampleset : stats:SampleSetResource {
 
 resource wrn:wrn_recq_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:wrn_recq_sampleset;
-    prov:was_generated_by    = wrnact:depmap_18q4;
+    prov:was_generated_by    = wrnact:recq_sample_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -708,7 +749,7 @@ resource wrn:p53_dep_sampleset : stats:SampleSetResource {
 
 resource wrn:p53_dep_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:p53_dep_sampleset;
-    prov:was_generated_by    = wrnact:depmap_18q4;
+    prov:was_generated_by    = wrnact:supp_table1_sample_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -731,9 +772,11 @@ resource wrn:p53_dep_plan_trace : prov:ProgramTrace {
 resource wrn:bridge_p53_modulates : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_p53_contribution_criterion;
-    prov:rationale   = "If WRN dependence differs by p53 status across MSI lines (p53-intact mean strictly below p53-impaired — more dependent), then p53 status modulates WRN dependence: it contributes to, but does not solely determine, the dependence (both strata remain dependent; DSBs are toxic independent of p53).";
+    prov:rationale   = "If WRN dependence differs by p53 status across MSI lines (p53-intact mean strictly below p53-impaired — more dependent), then p53 status modulates WRN dependence: it contributes to, but does not solely determine, the dependence (both strata remain dependent; DSBs are toxic independent of p53). The comparison is within MSI lines only, so it reads as modulation of WRN dependence only given that MSI lines are WRN-dependent: SelectivelyEssential(WRN, MSI) is a premise.";
 
     eigentt:proposition = type_expr(
+        onco:SelectivelyEssential("WRN", "MSI")
+        ->
         stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:p53_dep_sampleset"), 0.0)
         ->
         onco:ModulatesDependence("TP53", "WRN")
@@ -796,7 +839,7 @@ resource wrn:viab_KM12_sampleset : stats:SampleSetResource {
 }
 resource wrn:viab_KM12_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:viab_KM12_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_3b;
+    prov:was_generated_by    = wrnact:sourcedata_edfig3_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:viab_KM12_plan : stats:StatisticalAnalysisPlan {
@@ -840,7 +883,7 @@ resource wrn:viab_OVK18_sampleset : stats:SampleSetResource {
 }
 resource wrn:viab_OVK18_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:viab_OVK18_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_3b;
+    prov:was_generated_by    = wrnact:sourcedata_edfig3_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:viab_OVK18_plan : stats:StatisticalAnalysisPlan {
@@ -918,7 +961,7 @@ resource wrn:cc_KM12_sampleset : stats:SampleSetResource {
 }
 resource wrn:cc_KM12_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:cc_KM12_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_4b;
+    prov:was_generated_by    = wrnact:sourcedata_edfig4_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:cc_KM12_plan : stats:StatisticalAnalysisPlan {
@@ -955,7 +998,7 @@ resource wrn:cc_SW48_sampleset : stats:SampleSetResource {
 }
 resource wrn:cc_SW48_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:cc_SW48_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_4b;
+    prov:was_generated_by    = wrnact:sourcedata_edfig4_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:cc_SW48_plan : stats:StatisticalAnalysisPlan {
@@ -992,7 +1035,7 @@ resource wrn:cc_OVK18_sampleset : stats:SampleSetResource {
 }
 resource wrn:cc_OVK18_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:cc_OVK18_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_4b;
+    prov:was_generated_by    = wrnact:sourcedata_edfig4_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:cc_OVK18_plan : stats:StatisticalAnalysisPlan {
@@ -1070,7 +1113,7 @@ resource wrn:apop_KM12_sampleset : stats:SampleSetResource {
 }
 resource wrn:apop_KM12_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:apop_KM12_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_4c;
+    prov:was_generated_by    = wrnact:sourcedata_edfig4_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:apop_KM12_plan : stats:StatisticalAnalysisPlan {
@@ -1107,7 +1150,7 @@ resource wrn:apop_SW48_sampleset : stats:SampleSetResource {
 }
 resource wrn:apop_SW48_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:apop_SW48_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_4c;
+    prov:was_generated_by    = wrnact:sourcedata_edfig4_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:apop_SW48_plan : stats:StatisticalAnalysisPlan {
@@ -1144,7 +1187,7 @@ resource wrn:apop_OVK18_sampleset : stats:SampleSetResource {
 }
 resource wrn:apop_OVK18_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:apop_OVK18_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_4c;
+    prov:was_generated_by    = wrnact:sourcedata_edfig4_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:apop_OVK18_plan : stats:StatisticalAnalysisPlan {
@@ -1211,7 +1254,7 @@ resource wrn:apop_shrna_KM12_sampleset : stats:SampleSetResource {
 
 resource wrn:apop_shrna_KM12_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:apop_shrna_KM12_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_4d;
+    prov:was_generated_by    = wrnact:sourcedata_edfig4_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 
@@ -1302,7 +1345,7 @@ resource wrn:mmr_rescue_sampleset : stats:SampleSetResource {
 }
 resource wrn:mmr_rescue_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:mmr_rescue_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_10c;
+    prov:was_generated_by    = wrnact:sourcedata_edfig10_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:mmr_rescue_plan : stats:StatisticalAnalysisPlan {
@@ -1342,7 +1385,7 @@ resource wrn:mmr_resens1_sampleset : stats:SampleSetResource {
 }
 resource wrn:mmr_resens1_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:mmr_resens1_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_10c;
+    prov:was_generated_by    = wrnact:sourcedata_edfig10_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:mmr_resens1_plan : stats:StatisticalAnalysisPlan {
@@ -1382,7 +1425,7 @@ resource wrn:mmr_resens2_sampleset : stats:SampleSetResource {
 }
 resource wrn:mmr_resens2_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:mmr_resens2_sampleset;
-    prov:was_generated_by    = wrnact:ed_fig_10c;
+    prov:was_generated_by    = wrnact:sourcedata_edfig10_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:mmr_resens2_plan : stats:StatisticalAnalysisPlan {
@@ -1463,7 +1506,7 @@ resource wrn:rescue_wt_sampleset : stats:SampleSetResource {
 }
 resource wrn:rescue_wt_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:rescue_wt_sampleset;
-    prov:was_generated_by    = wrnact:fig_2c;
+    prov:was_generated_by    = wrnact:sourcedata_fig2_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:rescue_wt_plan : stats:StatisticalAnalysisPlan {
@@ -1498,7 +1541,7 @@ resource wrn:rescue_e84a_sampleset : stats:SampleSetResource {
 }
 resource wrn:rescue_e84a_sampleset_trace : prov:ObservationTrace {
     prov:resource  = wrn:rescue_e84a_sampleset;
-    prov:was_generated_by    = wrnact:fig_2c;
+    prov:was_generated_by    = wrnact:sourcedata_fig2_extraction;
     prov:timestamp = "2019-01-01T00:00:00Z";
 }
 resource wrn:rescue_e84a_plan : stats:StatisticalAnalysisPlan {
@@ -2141,7 +2184,7 @@ resource wrn:pcr_msi_achilles_sampleset : stats:SampleSetResource {
 }
 resource wrn:pcr_msi_achilles_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:pcr_msi_achilles_sampleset;
-    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:was_generated_by = wrnact:supp_table1_sample_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:pcr_msi_achilles_plan : stats:StatisticalAnalysisPlan {
@@ -2209,7 +2252,7 @@ resource wrn:pcr_msi_drive_sampleset : stats:SampleSetResource {
 }
 resource wrn:pcr_msi_drive_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:pcr_msi_drive_sampleset;
-    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:was_generated_by = wrnact:supp_table1_sample_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:pcr_msi_drive_plan : stats:StatisticalAnalysisPlan {
@@ -2275,7 +2318,7 @@ resource wrn:lineage_wrn_dep_sampleset : stats:SampleSetResource {
 }
 resource wrn:lineage_wrn_dep_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:lineage_wrn_dep_sampleset;
-    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:was_generated_by = wrnact:supp_table1_sample_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:lineage_wrn_dep_plan : stats:StatisticalAnalysisPlan {
@@ -2333,7 +2376,7 @@ resource wrn:biomarker_lineage_precision_sampleset : stats:SampleSetResource {
 }
 resource wrn:biomarker_lineage_precision_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:biomarker_lineage_precision_sampleset;
-    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:was_generated_by = wrnact:supp_table1_sample_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:biomarker_lineage_precision_plan : stats:StatisticalAnalysisPlan {
@@ -2353,11 +2396,9 @@ resource wrn:biomarker_lineage_precision_plan_trace : prov:ProgramTrace {
 resource wrn:bridge_biomarker_lineage : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_biomarker_criterion;
-    prov:rationale   = "Within MSI-predominant lineages, MSI achieves PPV >= 0.70 (27/37 = 0.730) and sensitivity >= 0.90 (27/27 = 1.000), whereas rare-lineage MSI lines have a significantly lower WRN-dependent fraction (2/14 = 0.143 vs 27/37 = 0.730, Wilcoxon P=1.8e-4), lowering pan-lineage PPV to 29/51 = 0.569. Delineating MSI-predominant cancer types therefore improves the precision/specificity of MSI as a biomarker for WRN dependency (ED Fig 1d-e).";
+    prov:rationale   = "Within MSI-predominant lineages, MSI achieves PPV >= 0.70 (27/37 = 0.730) and sensitivity >= 0.90 (27/27 = 1.000), whereas rare-lineage MSI lines have a significantly lower WRN-dependent fraction (2/14 = 0.143 vs 27/37 = 0.730, Wilcoxon P=1.8e-4), lowering pan-lineage PPV to 29/51 = 0.569. Delineating MSI-predominant cancer types therefore improves the precision/specificity of MSI as a biomarker for WRN dependency (ED Fig 1d-e). The improvement is over the all-lineage biomarker, so StrongBiomarker(MSI, WRN_dependency) is the premise (it replaces the two plan statistics it is derived from).";
     eigentt:proposition = type_expr(
-        stats:ge(stats:ppv("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.7)
-        ->
-        stats:ge(stats:sensitivity("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.9)
+        onco:StrongBiomarker("MSI", "WRN_dependency")
         ->
         stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:biomarker_lineage_precision_sampleset"), 0.0)
         ->
@@ -2398,7 +2439,7 @@ resource wrn:wrn_corr_common_sampleset : stats:SampleSetResource {
 }
 resource wrn:wrn_corr_common_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:wrn_corr_common_sampleset;
-    prov:was_generated_by = wrnact:depmap_18q4;
+    prov:was_generated_by = wrnact:supp_table1_sample_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:wrn_corr_common_plan : stats:StatisticalAnalysisPlan {
@@ -2453,7 +2494,7 @@ resource wrn:mmr_clono_rescue_sampleset : stats:SampleSetResource {
 }
 resource wrn:mmr_clono_rescue_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:mmr_clono_rescue_sampleset;
-    prov:was_generated_by = wrnact:ed_fig_10f;
+    prov:was_generated_by = wrnact:sourcedata_edfig10_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:mmr_clono_rescue_plan : stats:StatisticalAnalysisPlan {
@@ -2490,7 +2531,7 @@ resource wrn:mmr_clono_resens1_sampleset : stats:SampleSetResource {
 }
 resource wrn:mmr_clono_resens1_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:mmr_clono_resens1_sampleset;
-    prov:was_generated_by = wrnact:ed_fig_10f;
+    prov:was_generated_by = wrnact:sourcedata_edfig10_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:mmr_clono_resens1_plan : stats:StatisticalAnalysisPlan {
@@ -2527,7 +2568,7 @@ resource wrn:mmr_clono_resens2_sampleset : stats:SampleSetResource {
 }
 resource wrn:mmr_clono_resens2_sampleset_trace : prov:ObservationTrace {
     prov:resource         = wrn:mmr_clono_resens2_sampleset;
-    prov:was_generated_by = wrnact:ed_fig_10f;
+    prov:was_generated_by = wrnact:sourcedata_edfig10_extraction;
     prov:timestamp        = "2019-01-01T00:00:00Z";
 }
 resource wrn:mmr_clono_resens2_plan : stats:StatisticalAnalysisPlan {
@@ -2547,8 +2588,10 @@ resource wrn:mmr_clono_resens2_plan_trace : prov:ProgramTrace {
 resource wrn:bridge_mmr_clonogenic : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_mmr_restoration_criterion;
-    prov:rationale   = "In longer-term HCT116 clonogenic assays (ED Fig 10e-f), Ch3+5 MMR restoration substantially raises shWRN colony staining above Ch2 control (crossed two-way ANOVA P=3.59e-6), and CRISPR knockout of MLH1 in Ch3+5 abolishes the clonogenic rescue for both guides (sgMLH1-1 P=8.47e-8; sgMLH1-2 P=2.83e-8).";
+    prov:rationale   = "In longer-term HCT116 clonogenic assays (ED Fig 10e-f), Ch3+5 MMR restoration substantially raises shWRN colony staining above Ch2 control (crossed two-way ANOVA P=3.59e-6), and CRISPR knockout of MLH1 in Ch3+5 abolishes the clonogenic rescue for both guides (sgMLH1-1 P=8.47e-8; sgMLH1-2 P=2.83e-8). Ch3+5 transfers two whole chromosomes; attributing the rescue to MMR needs the functional repair assay, so MMRRestorationRestoresRepair(HCT116, Ch3plus5) is a premise.";
     eigentt:proposition = type_expr(
+        onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5")
+        ->
         stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_clono_rescue_sampleset"), 0.0)
         ->
         stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:mmr_clono_resens1_sampleset"), 0.0)

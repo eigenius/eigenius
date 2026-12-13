@@ -32,10 +32,10 @@
 //! - `D-RECQ` → `OnlyMSISelectiveInFamily(WRN, RecQ_helicases)` — WRN derived + declared uniqueness over the kernel-computed n.s. p-values of the other RecQ helicases (a null is not derivable, so the negatives are an explicit judgment)
 //! - `D-BIOM` → `StrongBiomarker(MSI, WRN_dependency)` (two derived facts)
 //!
-//! It also checks the **linked-external** two-screen `concl_wrn_selective`
-//! (the paper's independent-replication argument; the limma genome-wide
-//! ranking awaits Phase 2.5) and that the Phase-1 `bench:TaskOutput`
-//! deliverable cites the four recomputed conclusions.
+//! It also checks `concl_wrn_selective`, whose four alternative grounds are the
+//! kernel Wilcoxon, the paper's two-screen replication argument over the
+//! wrapped-R limma conclusions, and both again under GDSC PCR MSI calls, and
+//! that the Phase-1 `bench:TaskOutput` deliverable cites six conclusions.
 //!
 //! The two institutions never call each other — they compose through the
 //! shared chain-witness admission. This turns the institution-recomputable
@@ -254,9 +254,14 @@ fn wrn_warrants_kernel_recomputed() {
         &bench_core,
         "harness",
     );
+    let vocab = esl_against(
+        include_str!("../../../experiments/publications/wrn-helicase/chain/00-wrn-vocabulary.esl"),
+        &harness,
+        "wrn-vocabulary",
+    );
     let onco = esl_against(
         include_str!("../../../experiments/publications/wrn-helicase/chain/01-onco.esl"),
-        &harness,
+        &vocab,
         "onco",
     );
     // 02-literature declares `wrn:authors`, the agent every plan declaration in 03
@@ -267,6 +272,21 @@ fn wrn_warrants_kernel_recomputed() {
         &onco,
         "wrn-literature",
     );
+    // The programs' pinned inputs and their reproducibility declarations come before the
+    // sample sets: `03` records which pinned files each sample set was extracted from
+    // (`prov:used`), and `04`/`05` conclusions cite wrapped-R results as alternatives.
+    let program_inputs = esl_against(
+        include_str!("../../../experiments/publications/wrn-helicase/prose/wrn-program-inputs.esl"),
+        &literature,
+        "wrn-program-inputs",
+    );
+    let provenance = esl_against(
+        include_str!(
+            "../../../experiments/publications/wrn-helicase/chain/08a-program-provenance.esl"
+        ),
+        &program_inputs,
+        "wrn-08a",
+    );
     // D54 two-phase load: the plans (emitters: SampleSets +
     // StatisticalAnalysisPlans + ImpossibilityWitnesses + the plan-reproducibility
     // Claims) must load before the conclusions (consumers: the
@@ -275,7 +295,7 @@ fn wrn_warrants_kernel_recomputed() {
         include_str!(
             "../../../experiments/publications/wrn-helicase/chain/03-phase1-recompute-plans.esl"
         ),
-        &literature,
+        &provenance,
         "wrn-recompute-plans",
     );
     let recompute = esl_against(
@@ -368,7 +388,7 @@ fn wrn_warrants_kernel_recomputed() {
 
     // ── Step 3: the reasoning institution type-checks every kernel-
     //            recomputed conclusion against the proposition-bearing
-    //            results, plus the linked-external two-screen C-WRN ──
+    //            results, plus the four-alternative C-WRN ──
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_wrn_selective_recomputed");
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_refine_recomputed");
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_recq_recomputed");
@@ -406,11 +426,15 @@ fn wrn_warrants_kernel_recomputed() {
     // predominant-lineage Spearman, and ED Fig 10f clonogenic rescue/KO):
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_pcr_msi_recomputed");
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_lineage_dep_recomputed");
-    assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed");
+    assert_reasoning_holds(
+        &ctx,
+        "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed",
+    );
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_refine_common_recomputed");
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_mmr_clonogenic_recomputed");
-    // The paper's two-screen independent-replication argument (D-DIFF →
-    // discovery rule), warranted by the linked-external ToolArtifacts.
+    // C-WRN: the kernel Wilcoxon, the paper's two-screen replication argument
+    // (discovery rule over the wrapped-R limma conclusions), and both again under
+    // GDSC PCR MSI calls, joined as four alternatives.
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_wrn_selective");
 
     // ── Step 4: the Phase-1 deliverable resolves and cites the six

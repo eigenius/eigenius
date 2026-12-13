@@ -1,28 +1,32 @@
 #!/usr/bin/env python3
-"""Generate Phase-2 claim-to-evidence bridges, compression records, and exemptions.
+"""Generate the grounds of every prose claim, the compression records and the exemptions.
 
-Connects the 734 parsed EigenTT propositions in `wrn-prose-claims.esl` (`wrn_prose:claim_*`)
-to the WRN Helicase recomputation and provenance chain (`chain/00..09-*.esl`,
-`wrn-program-inputs.esl`, `wrn-domain-entities.esl`, `wrn-entity-alignment.esl`) via:
+Each parsed proposition `P_k` in `wrn-prose-claims.esl` (`wrn_prose:claim_k`) gets a
+kernel-checked `justification:Conclusion` (`wrn_bridge:concl_claim_k`) of
+`justification:Grounds(P_k)`. Its term is one of three kinds (see GROUND KINDS below):
 
-1. `justification:Declaration` (`wrn_bridge:bridge_claim_{k}`) + `prov:DeclarationTrace`
-   linking the exact upstream statistical/program/literature premise `Q` to the parsed
-   prose proposition `P_k` (`Q -> P_k`).
-2. Kernel-checked `justification:Conclusion` (`wrn_bridge:concl_claim_{k}`) proving
-   `justification:Grounds(P_k)` by applying `bridge_claim_{k}` to the full EigenTT
-   proof certificate of `Q` (`observed(sampleset/pinned_file)` + `declared(plan/rule/lit)`).
-3. D103 §7.2 `align:CompressionRecord`s (`wrn_bridge:comp_*`) for Abstract thesis claims,
-   all 14 Figure / Extended Data Figure title claims, and Discussion synthesis claims,
-   explicitly tracking and discharging non-droppable scope/mechanism qualifiers.
-4. D103 §7.2 `align:ExemptionRecord`s (`wrn_bridge:exempt_*`) for institutional IRB/IACUC
-   compliance, reagent/data availability statements, and supplementary-material labels.
+- `authors`: the authors state the sentence; the encoder declares the reading
+  (`wrn_bridge:reading_claim_k`).
+- `chain`: the sentence states results the chain establishes; the encoder declares the
+  readout (`wrn_bridge:readout_claim_k`) and the term applies it to the grounds of those
+  results, read from `chain/` by `chain_terms`. No grounds term is written in this file.
+- `citation`: the sentence restates a claim imported from a cited reference
+  (`wrn_bridge:citing_claim_k`).
+
+Also emitted: D103 §7.2 `align:CompressionRecord`s (`wrn_bridge:comp_*`) for the abstract
+thesis claims, the figure titles and the discussion synthesis claims, and
+`align:ExemptionRecord`s (`wrn_bridge:exempt_*`) for compliance, availability and
+supplementary-label units.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
+
+import chain_terms
 
 PROSE_DIR = Path(__file__).resolve().parent
 ALIGN_JSON = PROSE_DIR / "cnl-alignment.json"
@@ -72,7 +76,12 @@ def extract_claim_propositions(esl_text: str) -> dict[int, str]:
     return props
 
 
-# ── Reusable EigenTT proof threads mirroring chain/02..09 ────────────────────
+# ── Evidence threads ─────────────────────────────────────────────────────────
+# One entry per argument node of the reader. `chain_anchor` names the chain resource the
+# thread stands for. For a `justification:Conclusion` the grounds term and the proposition
+# are read from the chain (`chain_terms`); nothing here restates them. A thread that is one
+# leaf (a literature claim, the hypothesis, the pinned table) gives that leaf's proposition
+# as `premise`. `label` describes the evidence and must match the chain conclusion.
 
 PROOF_THREADS: dict[str, dict] = {
     "lit_synthetic_lethality": {
@@ -80,689 +89,196 @@ PROOF_THREADS: dict[str, dict] = {
         "tier": "literature_warrant",
         "chain_anchor": "urn:eigenius:pub:wrn:lit:lit_synthetic_lethality",
         "premise": 'litclaim:SyntheticLethalityExploitable("anticancer_therapy")',
-        "aliases": [],
-        "cert": 'declared("urn:eigenius:pub:wrn:lit:lit_synthetic_lethality", litclaim:SyntheticLethalityExploitable("anticancer_therapy"))',
     },
     "h1_msi_vulnerability": {
         "label": "Declared MSI/dMMR synthetic-lethal vulnerability hypothesis (wrn:h1)",
         "tier": "declared_hypothesis",
         "chain_anchor": "urn:eigenius:pub:wrn:h1",
         "premise": 'onco:SelectivelyEssential("some_gene", "MSI")',
-        "aliases": [],
-        "cert": 'declared("urn:eigenius:pub:wrn:h1", onco:SelectivelyEssential("some_gene", "MSI"))',
     },
     "dd_achilles": {
         "label": "Wrapped-R limma moderated-t CRISPR-CERES differential dependency in Project Achilles (Fig 1c, Q = 4.81e-24)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_dd_achilles",
-        "premise": 'onco:TopDifferentialDependency("WRN", "Achilles_MSI")',
-        "aliases": [
-            'B_FILE = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"',
-            'B_PROG = "urn:eigenius:pub:wrn:dd_achilles_limma_yields_result"',
-            "B_OBS = core:Asserts(B_FILE)",
-            'B_TDD = onco:TopDifferentialDependency("WRN", "Achilles_MSI")',
-        ],
-        "cert": "app(declared(B_PROG, B_OBS -> B_TDD), observed(B_FILE, B_OBS))",
     },
     "dd_drive": {
         "label": "Wrapped-R limma moderated-t RNAi DEMETER2 differential dependency in Project DRIVE (Fig 1c, Q = 1.46e-45)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_dd_drive",
-        "premise": 'onco:TopDifferentialDependency("WRN", "DRIVE_MSI")',
-        "aliases": [
-            'B_FILE = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"',
-            'B_PROG = "urn:eigenius:pub:wrn:dd_drive_limma_yields_result"',
-            "B_OBS = core:Asserts(B_FILE)",
-            'B_TDD = onco:TopDifferentialDependency("WRN", "DRIVE_MSI")',
-        ],
-        "cert": "app(declared(B_PROG, B_OBS -> B_TDD), observed(B_FILE, B_OBS))",
     },
     "dd_gdsc_pcr": {
         "label": "Wrapped-R limma moderated-t under GDSC multiplex-PCR MSI calls in Achilles (Q = 4.66e-20) & DRIVE (Q = 3.66e-28, ED Fig 1b)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_dd_gdsc_two_screen",
-        "premise": 'onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen")',
-        "aliases": [
-            'B_F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"',
-            'B_F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"',
-            'B_P_ACH = "urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result"',
-            'B_P_DRV = "urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result"',
-            'B_BR = "urn:eigenius:pub:wrn:bridge_dd_gdsc_two_screen"',
-            "B_O_ACH = core:Asserts(B_F_ACH)",
-            "B_O_DRV = core:Asserts(B_F_DRV)",
-            'B_T_ACH = onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI")',
-            'B_T_DRV = onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI")',
-            'B_T_TWO = onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen")',
-            "B_C_ACH = app(declared(B_P_ACH, B_O_ACH -> B_T_ACH), observed(B_F_ACH, B_O_ACH))",
-            "B_C_DRV = app(declared(B_P_DRV, B_O_DRV -> B_T_DRV), observed(B_F_DRV, B_O_DRV))",
-        ],
-        "cert": "app(app(declared(B_BR, B_T_ACH -> B_T_DRV -> B_T_TWO), B_C_ACH), B_C_DRV)",
     },
     "pcr_msi_recomputed": {
         "label": "Kernel-recomputed GDSC multiplex-PCR MSI-H vs MSS/MSI-L WRN dependency Wilcoxons in Achilles (19 vs 292) & DRIVE (23 vs 253, ED Fig 1b)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_pcr_msi_recomputed",
-        "premise": 'onco:SelectivelyEssential("WRN", "MSI_PCR")',
-        "aliases": [
-            'B_SS0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_sampleset"',
-            'B_SS1 = "urn:eigenius:pub:wrn:pcr_msi_drive_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_plan_yields_main_effect"',
-            'B_C1 = "urn:eigenius:pub:wrn:pcr_msi_drive_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_pcr_msi_selective"',
-            "B_OBS0 = core:Asserts(B_SS0)",
-            "B_OBS1 = core:Asserts(B_SS1)",
-            "B_K = measurements:lt(measurements:mean_diff_of(B_SS0), 0.0)",
-            "B_O = measurements:lt(measurements:mean_diff_of(B_SS1), 0.0)",
-            'B_SE = onco:SelectivelyEssential("WRN", "MSI_PCR")',
-            "B_CS0 = app(declared(B_C0, B_OBS0 -> B_K), observed(B_SS0, B_OBS0))",
-            "B_CS1 = app(declared(B_C1, B_OBS1 -> B_O), observed(B_SS1, B_OBS1))",
-        ],
-        "cert": "app(app(declared(B_BRIDGE, B_K -> B_O -> B_SE), B_CS0), B_CS1)",
     },
     "msi_classification_and_omics": {
         "label": "Pinned Supplementary Table 1 MSI, MMR-loss, and dependency annotations (1,415 cell lines)",
         "tier": "pinned_dataset_observation",
-        "chain_anchor": "urn:eigenius:pub:wrn:ds_supp1",
-        "premise": 'core:Asserts("urn:eigenius:pub:wrn:ds_supp1")',
-        "aliases": [],
-        "cert": 'observed("urn:eigenius:pub:wrn:ds_supp1", core:Asserts("urn:eigenius:pub:wrn:ds_supp1"))',
+        "chain_anchor": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+        "premise": 'core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")',
     },
     "wrn_selective_recomputed": {
-        "label": "Kernel-recomputed MSI vs MSS WRN dependency Wilcoxon rank-sum in MSI-predominant lineages (ED Fig 2a, n = 37 vs 91)",
+        "label": "WRN selectively essential in MSI on any of four grounds: kernel-recomputed Wilcoxon in MSI-predominant lineages (ED Fig 2a, n = 37 vs 91); two-screen limma discovery rule (Fig 1c); two-screen limma under GDSC PCR MSI calls (ED Fig 1b); kernel-recomputed Wilcoxons under GDSC PCR MSI calls",
         "tier": "kernel_recomputed_statistics",
-        "chain_anchor": "urn:eigenius:pub:wrn:concl_wrn_selective_recomputed",
-        "premise": 'onco:SelectivelyEssential("WRN", "MSI")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:wrn_dep_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:wrn_dep_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_msi_selective"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_SE = onco:SelectivelyEssential("WRN", "MSI")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_SE), B_CS)",
+        "chain_anchor": "urn:eigenius:pub:wrn:concl_wrn_selective",
     },
     "recq_recomputed": {
         "label": "Kernel-recomputed RecQ helicase family WRN Wilcoxon test + family-uniqueness rule (ED Fig 1c, n = 32 vs 413)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_recq_recomputed",
-        "premise": 'onco:OnlyMSISelectiveInFamily("WRN", "RecQ_helicases")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:wrn_recq_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:wrn_recq_plan_yields_main_effect"',
-            'B_RULE = "urn:eigenius:pub:wrn:recq_uniqueness_rule"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_OM = onco:OnlyMSISelectiveInFamily("WRN", "RecQ_helicases")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_RULE, B_STAT -> B_OM), B_CS)",
     },
     "biomarker_recomputed": {
         "label": "Kernel-recomputed MSI biomarker PPV >= 0.7 & sensitivity >= 0.9 classifier (ED Fig 1d-e, n = 37 vs 91)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_biomarker_recomputed",
-        "premise": 'onco:StrongBiomarker("MSI", "WRN_dependency")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:wrn_dep_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv"',
-            'B_C1 = "urn:eigenius:pub:wrn:biomarker_plan_yields_sensitivity"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_biomarker"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_PPV = measurements:ge(measurements:ppv(B_SS), 0.7)",
-            "B_SENS = measurements:ge(measurements:sensitivity(B_SS), 0.9)",
-            'B_SB = onco:StrongBiomarker("MSI", "WRN_dependency")',
-            "B_CS0 = app(declared(B_C0, B_OBS -> B_PPV), observed(B_SS, B_OBS))",
-            "B_CS1 = app(declared(B_C1, B_OBS -> B_SENS), observed(B_SS, B_OBS))",
-            "B_CERT1 = app(declared(B_BRIDGE, B_PPV -> B_SENS -> B_SB), B_CS0)",
-        ],
-        "cert": "app(B_CERT1, B_CS1)",
     },
     "biomarker_lineage_recomputed": {
-        "label": "Kernel-recomputed MSI biomarker lineage-delineation precision Wilcoxon (ED Fig 1d-e, 27/37 predominant vs 2/14 rare, P = 1.8e-4)",
+        "label": "Kernel-recomputed MSI biomarker lineage-delineation precision Wilcoxon (ED Fig 1d-e, 27/37 predominant vs 2/14 rare, P = 1.8e-4) over the all-lineage biomarker result",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed",
-        "premise": 'onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency")',
-        "aliases": [
-            'B_SS_DEP = "urn:eigenius:pub:wrn:wrn_dep_sampleset"',
-            'B_SS_LIN = "urn:eigenius:pub:wrn:biomarker_lineage_precision_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv"',
-            'B_C1 = "urn:eigenius:pub:wrn:biomarker_plan_yields_sensitivity"',
-            'B_C2 = "urn:eigenius:pub:wrn:biomarker_lineage_precision_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_biomarker_lineage"',
-            "B_O_DEP = core:Asserts(B_SS_DEP)",
-            "B_O_LIN = core:Asserts(B_SS_LIN)",
-            "B_PPV = measurements:ge(measurements:ppv(B_SS_DEP), 0.7)",
-            "B_SENS = measurements:ge(measurements:sensitivity(B_SS_DEP), 0.9)",
-            "B_LIN = measurements:lt(measurements:mean_diff_of(B_SS_LIN), 0.0)",
-            'B_LB = onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency")',
-            "B_CS0 = app(declared(B_C0, B_O_DEP -> B_PPV), observed(B_SS_DEP, B_O_DEP))",
-            "B_CS1 = app(declared(B_C1, B_O_DEP -> B_SENS), observed(B_SS_DEP, B_O_DEP))",
-            "B_CS2 = app(declared(B_C2, B_O_LIN -> B_LIN), observed(B_SS_LIN, B_O_LIN))",
-        ],
-        "cert": "app(app(app(declared(B_BRIDGE, B_PPV -> B_SENS -> B_LIN -> B_LB), B_CS0), B_CS1), B_CS2)",
     },
     "lineage_mutator_recomputed": {
         "label": "Kernel-recomputed MSI-predominant vs rare-lineage microsatellite deletion load Wilcoxon (ED Fig 2b, P = 1.7e-9)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_lineage_mutator_recomputed",
-        "premise": 'onco:ElevatedMutatorLoadInCommonLineages("MSI_common", "MSI_uncommon")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:mutator_load_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:mutator_load_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_lineage_mutator"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_EM = onco:ElevatedMutatorLoadInCommonLineages("MSI_common", "MSI_uncommon")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_EM), B_CS)",
     },
     "lineage_dep_recomputed": {
         "label": "Kernel-recomputed predominant-lineage vs rare-lineage MSI WRN dependency Wilcoxon (ED Fig 2c, n = 37 vs 14, P = 1.1e-5)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_lineage_dep_recomputed",
-        "premise": 'onco:ElevatedDependenceInCommonLineages("MSI_common", "MSI_uncommon")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:lineage_wrn_dep_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:lineage_wrn_dep_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_lineage_wrn_dep"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_ED = onco:ElevatedDependenceInCommonLineages("MSI_common", "MSI_uncommon")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_ED), B_CS)",
     },
     "refine_recomputed": {
         "label": "Kernel-recomputed Spearman correlation between MS deletion load and WRN dependency across all MSI lines (ED Fig 2c, n = 51)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_refine_recomputed",
-        "premise": 'onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:wrn_corr_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:wrn_corr_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_mutator_load"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:spearman_rho(B_SS), 0.0)",
-            'B_DC = onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_DC), B_CS)",
     },
     "refine_common_recomputed": {
         "label": "Kernel-recomputed Spearman correlation between MS deletions and WRN dependency in MSI-predominant lineages (ED Fig 2d, n = 37, rho = -0.57)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_refine_common_recomputed",
-        "premise": 'onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI_common")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:wrn_corr_common_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:wrn_corr_common_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_mutator_load_common"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:spearman_rho(B_SS), 0.0)",
-            'B_DC = onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI_common")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_DC), B_CS)",
     },
     "val_recomputed": {
-        "label": "Kernel-recomputed competitive-growth two-way ANOVAs in KM12 (P = 2.74e-19) & OVK18 (P = 1.2e-7, ED Fig 3b)",
+        "label": "Competitive-growth viability loss in KM12 & OVK18 (ED Fig 3b) under either analysis: kernel-recomputed two-way ANOVAs with guide as fixed effect (P = 2.74e-19, 1.2e-7) or wrapped-R lme4 likelihood-ratio tests with guide as random effect",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_val_recomputed",
-        "premise": 'onco:SelectiveViabilityDependence("WRN", "MSI")',
-        "aliases": [
-            'B_SS0 = "urn:eigenius:pub:wrn:viab_KM12_sampleset"',
-            'B_SS1 = "urn:eigenius:pub:wrn:viab_OVK18_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect"',
-            'B_C1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability"',
-            "B_OBS0 = core:Asserts(B_SS0)",
-            "B_OBS1 = core:Asserts(B_SS1)",
-            "B_K = measurements:lt(measurements:mean_diff_of(B_SS0), 0.0)",
-            "B_O = measurements:lt(measurements:mean_diff_of(B_SS1), 0.0)",
-            'B_SVD = onco:SelectiveViabilityDependence("WRN", "MSI")',
-            "B_CS0 = app(declared(B_C0, B_OBS0 -> B_K), observed(B_SS0, B_OBS0))",
-            "B_CS1 = app(declared(B_C1, B_OBS1 -> B_O), observed(B_SS1, B_OBS1))",
-            "B_CERT1 = app(declared(B_BRIDGE, B_K -> B_O -> B_SVD), B_CS0)",
-        ],
-        "cert": "app(B_CERT1, B_CS1)",
     },
     "ontarget_rescue_wt": {
-        "label": "Kernel-recomputed sgWRN-EIJ wild-type WRN cDNA rescue t-test (Fig 2c, P = 2.4e-7) + on-target specificity rule",
+        "label": "Kernel-recomputed sgWRN-EIJ wild-type WRN cDNA rescue t-test (Fig 2c, P = 2.4e-7) + on-target specificity rule over the competitive-growth viability loss",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
-        "premise": 'onco:OnTarget("WRN", "MSI_viability")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt"',
-            'B_RULE = "urn:eigenius:pub:wrn:ontarget_rule"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ")',
-            'B_OT = onco:OnTarget("WRN", "MSI_viability")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_RULE, B_RD -> B_OT), app(declared(B_BRIDGE, B_STAT -> B_RD), B_CS))",
     },
     "exo_dispensable_recomputed": {
-        "label": "Kernel-recomputed exonuclease-dead E84A WRN cDNA rescue (Fig 2c, P = 3.4e-6) + Swanson 2004 [14]",
+        "label": "Kernel-recomputed exonuclease-dead E84A WRN cDNA rescue (Fig 2c, P = 3.4e-6) + Swanson 2004 [14] + the on-target wild-type rescue",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_exo_dispensable",
-        "premise": 'onco:DispensableActivity("WRN", "exonuclease")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:rescue_e84a_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:rescue_e84a_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_e84a"',
-            'B_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable"',
-            'B_RULE = "urn:eigenius:pub:wrn:exo_rule"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_SEP = litclaim:WRNActivitiesSeparable("WRN")',
-            'B_RD = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ")',
-            'B_DA = onco:DispensableActivity("WRN", "exonuclease")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-            "B_CERT1 = app(declared(B_RULE, B_SEP -> B_RD -> B_DA), declared(B_LIT, B_SEP))",
-        ],
-        "cert": "app(B_CERT1, app(declared(B_BRIDGE, B_STAT -> B_RD), B_CS))",
     },
     "helicase_required": {
-        "label": "Declared helicase-dead K577M non-rescue readout (Fig 2c) + Swanson 2004 [14] structure-function deduction",
+        "label": "Declared helicase-dead K577M non-rescue readout (Fig 2c) + Swanson 2004 [14] structure-function deduction + the on-target wild-type rescue",
         "tier": "experimental_design_deduction",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_helicase_required",
-        "premise": 'onco:RequiresActivity("WRN", "helicase")',
-        "aliases": [
-            'B_RULE = "urn:eigenius:pub:wrn:helicase_rule"',
-            'B_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable"',
-            'B_ART = "urn:eigenius:pub:wrn:va_fail_k577m"',
-            'B_SEP = litclaim:WRNActivitiesSeparable("WRN")',
-            'B_FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ")',
-            'B_RA = onco:RequiresActivity("WRN", "helicase")',
-            "B_CERT1 = app(declared(B_RULE, B_SEP -> B_FR -> B_RA), declared(B_LIT, B_SEP))",
-        ],
-        "cert": "app(B_CERT1, declared(B_ART, B_FR))",
     },
     "invivo_xenograft_lme4": {
         "label": "Wrapped-R lme4 random-slope mixed-model LRT & negative Dox slope on KM12 shWRN1 xenografts (Fig 2d, 73 obs, P = 0.048)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo",
-        "premise": 'onco:InVivoDependence("WRN", "MSI")',
-        "aliases": [
-            'B_TBL = "urn:eigenius:pub:wrn:vivo_xenograft_table"',
-            'B_PROG = "urn:eigenius:pub:wrn:vivo_lme4_yields_result"',
-            "B_OBS = core:Asserts(B_TBL)",
-            'B_IVD = onco:InVivoDependence("WRN", "MSI")',
-        ],
-        "cert": "app(declared(B_PROG, B_OBS -> B_IVD), observed(B_TBL, B_OBS))",
     },
     "invivo_seed_control": {
-        "label": "C911 seed-matched shRNA control deduction in KM12 xenografts (Fig 2d) + Buehler 2012 [16]",
+        "label": "C911 seed-matched shRNA control deduction over the KM12 xenograft growth impairment (Fig 2d) + Buehler 2012 [16]",
         "tier": "experimental_design_deduction",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_vivo_ontarget",
-        "premise": 'onco:OnTarget("WRN", "xenograft_growth")',
-        "aliases": [
-            'B_RULE = "urn:eigenius:pub:wrn:seed_control_rule"',
-            'B_LIT = "urn:eigenius:pub:wrn:lit:lit_c911_design"',
-            'B_ART = "urn:eigenius:pub:wrn:vivo_seed_control"',
-            'B_C911 = litclaim:C911ControlIsValid("shRNA")',
-            'B_SC = onco:SeedControlInert("WRN", "xenograft_growth")',
-            'B_OT = onco:OnTarget("WRN", "xenograft_growth")',
-            "B_CERT1 = app(declared(B_RULE, B_C911 -> B_SC -> B_OT), declared(B_LIT, B_C911))",
-        ],
-        "cert": "app(B_CERT1, declared(B_ART, B_SC))",
     },
     "cellcycle_recomputed": {
         "label": "Kernel-recomputed EdU S-phase two-way ANOVAs across KM12, SW48, and OVK18 (ED Fig 4b)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_cellcycle_recomputed",
-        "premise": 'onco:CausesCellCycleArrest("WRN", "MSI")',
-        "aliases": [
-            'B_SS0 = "urn:eigenius:pub:wrn:cc_KM12_sampleset"',
-            'B_SS1 = "urn:eigenius:pub:wrn:cc_SW48_sampleset"',
-            'B_SS2 = "urn:eigenius:pub:wrn:cc_OVK18_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:cc_KM12_plan_yields_main_effect"',
-            'B_C1 = "urn:eigenius:pub:wrn:cc_SW48_plan_yields_main_effect"',
-            'B_C2 = "urn:eigenius:pub:wrn:cc_OVK18_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_cellcycle"',
-            "B_OBS0 = core:Asserts(B_SS0)",
-            "B_OBS1 = core:Asserts(B_SS1)",
-            "B_OBS2 = core:Asserts(B_SS2)",
-            "B_K = measurements:lt(measurements:mean_diff_of(B_SS0), 0.0)",
-            "B_S = measurements:lt(measurements:mean_diff_of(B_SS1), 0.0)",
-            "B_O = measurements:lt(measurements:mean_diff_of(B_SS2), 0.0)",
-            'B_CA = onco:CausesCellCycleArrest("WRN", "MSI")',
-            "B_CS0 = app(declared(B_C0, B_OBS0 -> B_K), observed(B_SS0, B_OBS0))",
-            "B_CS1 = app(declared(B_C1, B_OBS1 -> B_S), observed(B_SS1, B_OBS1))",
-            "B_CS2 = app(declared(B_C2, B_OBS2 -> B_O), observed(B_SS2, B_OBS2))",
-            "B_CERT1 = app(declared(B_BRIDGE, B_K -> B_S -> B_O -> B_CA), B_CS0)",
-            "B_CERT2 = app(B_CERT1, B_CS1)",
-        ],
-        "cert": "app(B_CERT2, B_CS2)",
     },
     "apoptosis_recomputed": {
-        "label": "Kernel-recomputed Annexin V / PI total-apoptosis two-way ANOVAs across KM12, SW48, and OVK18 (ED Fig 4c)",
+        "label": "Apoptosis after WRN loss on either ground: kernel-recomputed Annexin V / PI two-way ANOVAs across KM12, SW48, and OVK18 with CRISPR (ED Fig 4c) or the kernel-recomputed shRNA apoptotic-fraction Welch test in KM12 (ED Fig 4d)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_apoptosis_recomputed",
-        "premise": 'onco:CausesApoptosis("WRN", "MSI")',
-        "aliases": [
-            'B_SS0 = "urn:eigenius:pub:wrn:apop_KM12_sampleset"',
-            'B_SS1 = "urn:eigenius:pub:wrn:apop_SW48_sampleset"',
-            'B_SS2 = "urn:eigenius:pub:wrn:apop_OVK18_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect"',
-            'B_C1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect"',
-            'B_C2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis"',
-            "B_OBS0 = core:Asserts(B_SS0)",
-            "B_OBS1 = core:Asserts(B_SS1)",
-            "B_OBS2 = core:Asserts(B_SS2)",
-            "B_K = measurements:lt(measurements:mean_diff_of(B_SS0), 0.0)",
-            "B_S = measurements:lt(measurements:mean_diff_of(B_SS1), 0.0)",
-            "B_O = measurements:lt(measurements:mean_diff_of(B_SS2), 0.0)",
-            'B_CA = onco:CausesApoptosis("WRN", "MSI")',
-            "B_CS0 = app(declared(B_C0, B_OBS0 -> B_K), observed(B_SS0, B_OBS0))",
-            "B_CS1 = app(declared(B_C1, B_OBS1 -> B_S), observed(B_SS1, B_OBS1))",
-            "B_CS2 = app(declared(B_C2, B_OBS2 -> B_O), observed(B_SS2, B_OBS2))",
-            "B_CERT1 = app(declared(B_BRIDGE, B_K -> B_S -> B_O -> B_CA), B_CS0)",
-            "B_CERT2 = app(B_CERT1, B_CS1)",
-        ],
-        "cert": "app(B_CERT2, B_CS2)",
     },
     "gsea_rnaseq": {
         "label": "Wrapped-R limma-voom + fgsea Hallmark mRNA-seq GSEA on WRN-silenced MSI cells (Fig 3a, GEO GSE126464)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_gsea_transcriptional",
-        "premise": 'onco:TranscriptionalDDRResponse("WRN", "MSI")',
-        "aliases": [
-            'B_FILE = "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5"',
-            "B_OBS = core:Asserts(B_FILE)",
-            'B_P_PROL = "urn:eigenius:pub:wrn:gsea_mech_yields_g2m_e2f"',
-            'B_P_APOP = "urn:eigenius:pub:wrn:gsea_mech_yields_apoptosis"',
-            'B_P_P53 = "urn:eigenius:pub:wrn:gsea_mech_yields_p53"',
-            'B_BR = "urn:eigenius:pub:wrn:bridge_gsea_transcriptional"',
-            'B_PROL = onco:DepletesProliferationSignatures("WRN", "MSI")',
-            'B_APOP = onco:UpregulatesApoptosisSignatures("WRN", "MSI")',
-            'B_P53 = onco:EnrichesP53PathwaySignature("WRN", "MSI")',
-            'B_ALL = onco:TranscriptionalDDRResponse("WRN", "MSI")',
-            "B_C_PROL = app(declared(B_P_PROL, B_OBS -> B_PROL), observed(B_FILE, B_OBS))",
-            "B_C_APOP = app(declared(B_P_APOP, B_OBS -> B_APOP), observed(B_FILE, B_OBS))",
-            "B_C_P53 = app(declared(B_P_P53, B_OBS -> B_P53), observed(B_FILE, B_OBS))",
-        ],
-        "cert": "app(app(app(declared(B_BR, B_PROL -> B_APOP -> B_P53 -> B_ALL), B_C_PROL), B_C_APOP), B_C_P53)",
     },
     "p53_activation_and_gsea": {
         "label": "Wrapped-R emmeans nuclear p-p53(S15) & p21 IF over 175,974 cells (ED Fig 5b/d/f) + Loughery 2014 [17]",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_activation",
-        "premise": 'onco:ActivatesP53Response("WRN", "MSI")',
-        "aliases": [
-            'B_RULE = "urn:eigenius:pub:wrn:p53_activation_rule"',
-            'B_LIT = "urn:eigenius:pub:wrn:lit:lit_ps15_readout"',
-            'B_FILE = "urn:eigenius:ingest:file:8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519"',
-            'B_PROG = "urn:eigenius:pub:wrn:if_ed5_yields_result"',
-            'B_PS15 = litclaim:pS15MarksP53Activation("p53")',
-            'B_RM = onco:RaisesP53DamageMarkers("WRN", "MSI")',
-            'B_AP = onco:ActivatesP53Response("WRN", "MSI")',
-            "B_OBS = core:Asserts(B_FILE)",
-            "B_CERT1 = app(declared(B_RULE, B_PS15 -> B_RM -> B_AP), declared(B_LIT, B_PS15))",
-        ],
-        "cert": "app(B_CERT1, app(declared(B_PROG, B_OBS -> B_RM), observed(B_FILE, B_OBS)))",
     },
     "p53_modulates_recomputed": {
-        "label": "Kernel-recomputed TP53-intact vs TP53-impaired MSI WRN dependency Wilcoxon (ED Fig 5g, n = 23 vs 13, P = 0.02)",
+        "label": "Kernel-recomputed TP53-intact vs TP53-impaired MSI WRN dependency Wilcoxon (ED Fig 5g, n = 23 vs 13, P = 0.02) over WRN's selective essentiality in MSI",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_p53_modulates",
-        "premise": 'onco:ModulatesDependence("TP53", "WRN")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:p53_dep_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:p53_dep_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_p53_modulates"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_MD = onco:ModulatesDependence("TP53", "WRN")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_MD), B_CS)",
     },
     "dsb_gh2ax_recomputed": {
-        "label": "Wrapped-R per-cell nuclear gamma-H2AX intensity emmeans interaction in OVK18 vs ES2 (ED Fig 6c, 32,882 cells)",
+        "label": "Double-strand breaks after WRN loss on either ground: wrapped-R per-cell nuclear gamma-H2AX intensity emmeans interaction in OVK18 vs ES2 (ED Fig 6c, 32,882 cells) or wrapped-R Apple-53BP1 foci interaction lm (ED Fig 6f/h)",
         "tier": "reproduced_external_r",
-        "chain_anchor": "urn:eigenius:pub:wrn:concl_dsb_gh2ax",
-        "premise": 'onco:CausesDSBs("WRN", "MSI")',
-        "aliases": [
-            'B_FILE = "urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95"',
-            'B_PROG = "urn:eigenius:pub:wrn:gh2ax_yields_result"',
-            "B_OBS = core:Asserts(B_FILE)",
-            'B_DSB = onco:CausesDSBs("WRN", "MSI")',
-        ],
-        "cert": "app(declared(B_PROG, B_OBS -> B_DSB), observed(B_FILE, B_OBS))",
+        "chain_anchor": "urn:eigenius:pub:wrn:concl_dsb",
     },
     "ddr_signaling_recomputed": {
         "label": "Wrapped-R per-cell nuclear phospho-ATM(S1981) foci interaction lm (ED Fig 7b/d, 191,241 cells)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_ddr_signaling",
-        "premise": 'onco:ActivatesDSBResponse("WRN", "MSI")',
-        "aliases": [
-            'B_FILE = "urn:eigenius:ingest:file:9a718df80087dece5ca9c36af2cb647f06913e1a4a54b7dd038a60ba2cc325de"',
-            'B_PROG = "urn:eigenius:pub:wrn:patm_yields_result"',
-            "B_OBS = core:Asserts(B_FILE)",
-            'B_DDR = onco:ActivatesDSBResponse("WRN", "MSI")',
-        ],
-        "cert": "app(declared(B_PROG, B_OBS -> B_DDR), observed(B_FILE, B_OBS))",
     },
     "not_telomere_fish": {
         "label": "Declared telomere PNA-FISH metaphase readout ruling out telomeric fusion/loss defect (Fig 4d-e, ED Fig 8a)",
         "tier": "experimental_design_deduction",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_not_telomere",
-        "premise": 'onco:NotViaTelomereDefect("WRN", "MSI")',
-        "aliases": [],
-        "cert": 'declared("urn:eigenius:pub:wrn:fish_readout", onco:NotViaTelomereDefect("WRN", "MSI"))',
     },
     "coloc_recomputed": {
         "label": "Kernel-recomputed WRN-fibrillarin Pearson colocalization t-test in MSI vs MSS cells (ED Fig 8d, P = 3.2e-8)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_coloc_recomputed",
-        "premise": 'onco:ReducedNucleolarColocalization("WRN", "MSI")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:coloc_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:coloc_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_coloc"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_RC = onco:ReducedNucleolarColocalization("WRN", "MSI")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_RC), B_CS)",
     },
     "rpl22l1_paralog_hit": {
         "label": "Wrapped-R limma moderated-t ranking RPL22L1 #2 genome-wide in Achilles (Q = 4.50e-12) & DRIVE (Q = 1.48e-26, Fig 1c)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_rpl22l1_two_screen",
-        "premise": 'onco:SecondDifferentialDependency("RPL22L1", "MSI_two_screen")',
-        "aliases": [
-            'B_F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"',
-            'B_F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"',
-            'B_P_ACH = "urn:eigenius:pub:wrn:dd_rpl22l1_achilles_yields_result"',
-            'B_P_DRV = "urn:eigenius:pub:wrn:dd_rpl22l1_drive_yields_result"',
-            'B_BR = "urn:eigenius:pub:wrn:bridge_rpl22l1_two_screen"',
-            "B_O_ACH = core:Asserts(B_F_ACH)",
-            "B_O_DRV = core:Asserts(B_F_DRV)",
-            'B_R_ACH = onco:SecondDifferentialDependency("RPL22L1", "Achilles_MSI")',
-            'B_R_DRV = onco:SecondDifferentialDependency("RPL22L1", "DRIVE_MSI")',
-            'B_R_TWO = onco:SecondDifferentialDependency("RPL22L1", "MSI_two_screen")',
-            "B_C_ACH = app(declared(B_P_ACH, B_O_ACH -> B_R_ACH), observed(B_F_ACH, B_O_ACH))",
-            "B_C_DRV = app(declared(B_P_DRV, B_O_DRV -> B_R_DRV), observed(B_F_DRV, B_O_DRV))",
-        ],
-        "cert": "app(app(declared(B_BR, B_R_ACH -> B_R_DRV -> B_R_TWO), B_C_ACH), B_C_DRV)",
     },
     "paralog_recomputed": {
         "label": "Wrapped-R single-gene-loss linear regression over 1.6 GB DepMap omics container (ED Fig 9a, worst P ~ 1e-58)",
         "tier": "reproduced_external_r",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_paralog",
-        "premise": 'onco:NotExplainedByParalogLoss("WRN", "MSI")',
-        "aliases": [
-            'B_FILE = "urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed"',
-            'B_PROG = "urn:eigenius:pub:wrn:paralog_ctrl_yields_result"',
-            "B_OBS = core:Asserts(B_FILE)",
-            'B_PAR = onco:NotExplainedByParalogLoss("WRN", "MSI")',
-        ],
-        "cert": "app(declared(B_PROG, B_OBS -> B_PAR), observed(B_FILE, B_OBS))",
     },
     "hcr_recomputed": {
         "label": "Kernel-recomputed FM-HCR plasmid mismatch-repair reactivation t-test in HCT116 Ch3+5 (ED Fig 10a, P = 2.3e-3)",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_hcr_recomputed",
-        "premise": 'onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5")',
-        "aliases": [
-            'B_SS = "urn:eigenius:pub:wrn:hcr_sampleset"',
-            'B_CLAIM = "urn:eigenius:pub:wrn:hcr_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_hcr"',
-            "B_OBS = core:Asserts(B_SS)",
-            "B_STAT = measurements:lt(measurements:mean_diff_of(B_SS), 0.0)",
-            'B_MR = onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5")',
-            "B_CS = app(declared(B_CLAIM, B_OBS -> B_STAT), observed(B_SS, B_OBS))",
-        ],
-        "cert": "app(declared(B_BRIDGE, B_STAT -> B_MR), B_CS)",
     },
     "mmr_restoration_recomputed": {
-        "label": "Kernel-recomputed 7-day viability HCT116 Ch3+5 MMR restoration & MLH1-KO re-sensitization crossed ANOVAs (ED Fig 10c, P = 5.7e-20)",
+        "label": "Kernel-recomputed 7-day viability HCT116 Ch3+5 MMR restoration & MLH1-KO re-sensitization crossed ANOVAs (ED Fig 10c, P = 5.7e-20) over the FM-HCR repair-restoration control",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_mmr",
-        "premise": 'onco:ContributesToDependence("dMMR", "WRN")',
-        "aliases": [
-            'B_SS0 = "urn:eigenius:pub:wrn:mmr_rescue_sampleset"',
-            'B_SS1 = "urn:eigenius:pub:wrn:mmr_resens1_sampleset"',
-            'B_SS2 = "urn:eigenius:pub:wrn:mmr_resens2_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect"',
-            'B_C1 = "urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect"',
-            'B_C2 = "urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_restoration"',
-            'B_RULE = "urn:eigenius:pub:wrn:mmr_rule"',
-            "B_OBS0 = core:Asserts(B_SS0)",
-            "B_OBS1 = core:Asserts(B_SS1)",
-            "B_OBS2 = core:Asserts(B_SS2)",
-            "B_K = measurements:lt(measurements:mean_diff_of(B_SS0), 0.0)",
-            "B_S = measurements:lt(measurements:mean_diff_of(B_SS1), 0.0)",
-            "B_O = measurements:lt(measurements:mean_diff_of(B_SS2), 0.0)",
-            'B_RP = onco:RestorationPartiallyRescues("dMMR", "WRN")',
-            'B_CD = onco:ContributesToDependence("dMMR", "WRN")',
-            "B_CS0 = app(declared(B_C0, B_OBS0 -> B_K), observed(B_SS0, B_OBS0))",
-            "B_CS1 = app(declared(B_C1, B_OBS1 -> B_S), observed(B_SS1, B_OBS1))",
-            "B_CS2 = app(declared(B_C2, B_OBS2 -> B_O), observed(B_SS2, B_OBS2))",
-            "B_CERT1 = app(declared(B_BRIDGE, B_K -> B_S -> B_O -> B_RP), B_CS0)",
-            "B_CERT2 = app(B_CERT1, B_CS1)",
-            "B_CERT_RP = app(B_CERT2, B_CS2)",
-        ],
-        "cert": "app(declared(B_RULE, B_RP -> B_CD), B_CERT_RP)",
     },
     "mmr_clonogenic_recomputed": {
-        "label": "Kernel-recomputed 15-day clonogenic HCT116 Ch3+5 MMR rescue & MLH1-KO reversal crossed ANOVAs (ED Fig 10f, rescue P = 3.59e-6)",
+        "label": "Kernel-recomputed 15-day clonogenic HCT116 Ch3+5 MMR rescue & MLH1-KO reversal crossed ANOVAs (ED Fig 10f, rescue P = 3.59e-6) over the FM-HCR repair-restoration control",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_mmr_clonogenic_recomputed",
-        "premise": 'onco:ClonogenicRestorationPartiallyRescues("dMMR", "WRN")',
-        "aliases": [
-            'B_SS0 = "urn:eigenius:pub:wrn:mmr_clono_rescue_sampleset"',
-            'B_SS1 = "urn:eigenius:pub:wrn:mmr_clono_resens1_sampleset"',
-            'B_SS2 = "urn:eigenius:pub:wrn:mmr_clono_resens2_sampleset"',
-            'B_C0 = "urn:eigenius:pub:wrn:mmr_clono_rescue_plan_yields_main_effect"',
-            'B_C1 = "urn:eigenius:pub:wrn:mmr_clono_resens1_plan_yields_main_effect"',
-            'B_C2 = "urn:eigenius:pub:wrn:mmr_clono_resens2_plan_yields_main_effect"',
-            'B_BRIDGE = "urn:eigenius:pub:wrn:bridge_mmr_clonogenic"',
-            "B_OBS0 = core:Asserts(B_SS0)",
-            "B_OBS1 = core:Asserts(B_SS1)",
-            "B_OBS2 = core:Asserts(B_SS2)",
-            "B_K = measurements:lt(measurements:mean_diff_of(B_SS0), 0.0)",
-            "B_S = measurements:lt(measurements:mean_diff_of(B_SS1), 0.0)",
-            "B_O = measurements:lt(measurements:mean_diff_of(B_SS2), 0.0)",
-            'B_CR = onco:ClonogenicRestorationPartiallyRescues("dMMR", "WRN")',
-            "B_CS0 = app(declared(B_C0, B_OBS0 -> B_K), observed(B_SS0, B_OBS0))",
-            "B_CS1 = app(declared(B_C1, B_OBS1 -> B_S), observed(B_SS1, B_OBS1))",
-            "B_CS2 = app(declared(B_C2, B_OBS2 -> B_O), observed(B_SS2, B_OBS2))",
-        ],
-        "cert": "app(app(app(declared(B_BRIDGE, B_K -> B_S -> B_O -> B_CR), B_CS0), B_CS1), B_CS2)",
     },
     "main_synthesis": {
-        "label": "Capstone 6-premise synthesis modus ponens (C-VAL + C-VIVO + D-HELICASE + C-MECH + C-MMR + C-PARALOG -> SyntheticLethal)",
+        "label": "Capstone 7-premise synthesis modus ponens (C-WRN + C-VAL + C-VIVO + D-HELICASE + C-MECH + C-MMR + R-PARALOG -> SyntheticLethal)",
         "tier": "capstone_synthesis",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_main",
-        "premise": 'onco:SyntheticLethal("WRN", "MSI")',
-        "aliases": [
-            # 1. C-VAL (SelectiveViabilityDependence)
-            'M_V_SS0 = "urn:eigenius:pub:wrn:viab_KM12_sampleset"',
-            'M_V_SS1 = "urn:eigenius:pub:wrn:viab_OVK18_sampleset"',
-            'M_V_K = measurements:lt(measurements:mean_diff_of(M_V_SS0), 0.0)',
-            'M_V_O = measurements:lt(measurements:mean_diff_of(M_V_SS1), 0.0)',
-            'M_SVD = onco:SelectiveViabilityDependence("WRN", "MSI")',
-            'M_V_CS0 = app(declared("urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect", core:Asserts(M_V_SS0) -> M_V_K), observed(M_V_SS0, core:Asserts(M_V_SS0)))',
-            'M_V_CS1 = app(declared("urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect", core:Asserts(M_V_SS1) -> M_V_O), observed(M_V_SS1, core:Asserts(M_V_SS1)))',
-            'M_C_SVD = app(app(declared("urn:eigenius:pub:wrn:bridge_viability", M_V_K -> M_V_O -> M_SVD), M_V_CS0), M_V_CS1)',
-            # 2. C-VIVO (InVivoDependence)
-            'M_IV_TBL = "urn:eigenius:pub:wrn:vivo_xenograft_table"',
-            'M_IVD = onco:InVivoDependence("WRN", "MSI")',
-            'M_C_IVD = app(declared("urn:eigenius:pub:wrn:vivo_lme4_yields_result", core:Asserts(M_IV_TBL) -> M_IVD), observed(M_IV_TBL, core:Asserts(M_IV_TBL)))',
-            # 3. D-HELICASE (RequiresActivity)
-            'M_SEP = litclaim:WRNActivitiesSeparable("WRN")',
-            'M_FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ")',
-            'M_RA = onco:RequiresActivity("WRN", "helicase")',
-            'M_C_RA = app(app(declared("urn:eigenius:pub:wrn:helicase_rule", M_SEP -> M_FR -> M_RA), declared("urn:eigenius:pub:wrn:lit:lit_wrn_separable", M_SEP)), declared("urn:eigenius:pub:wrn:va_fail_k577m", M_FR))',
-            # 4. C-MECH (DSBDrivenLethality)
-            'M_CC0 = "urn:eigenius:pub:wrn:cc_KM12_sampleset"',
-            'M_CC1 = "urn:eigenius:pub:wrn:cc_SW48_sampleset"',
-            'M_CC2 = "urn:eigenius:pub:wrn:cc_OVK18_sampleset"',
-            'M_CC_K = measurements:lt(measurements:mean_diff_of(M_CC0), 0.0)',
-            'M_CC_S = measurements:lt(measurements:mean_diff_of(M_CC1), 0.0)',
-            'M_CC_O = measurements:lt(measurements:mean_diff_of(M_CC2), 0.0)',
-            'M_CA = onco:CausesCellCycleArrest("WRN", "MSI")',
-            'M_CC_CS0 = app(declared("urn:eigenius:pub:wrn:cc_KM12_plan_yields_main_effect", core:Asserts(M_CC0) -> M_CC_K), observed(M_CC0, core:Asserts(M_CC0)))',
-            'M_CC_CS1 = app(declared("urn:eigenius:pub:wrn:cc_SW48_plan_yields_main_effect", core:Asserts(M_CC1) -> M_CC_S), observed(M_CC1, core:Asserts(M_CC1)))',
-            'M_CC_CS2 = app(declared("urn:eigenius:pub:wrn:cc_OVK18_plan_yields_main_effect", core:Asserts(M_CC2) -> M_CC_O), observed(M_CC2, core:Asserts(M_CC2)))',
-            'M_C_CA = app(app(app(declared("urn:eigenius:pub:wrn:bridge_cellcycle", M_CC_K -> M_CC_S -> M_CC_O -> M_CA), M_CC_CS0), M_CC_CS1), M_CC_CS2)',
-            'M_AP0 = "urn:eigenius:pub:wrn:apop_KM12_sampleset"',
-            'M_AP1 = "urn:eigenius:pub:wrn:apop_SW48_sampleset"',
-            'M_AP2 = "urn:eigenius:pub:wrn:apop_OVK18_sampleset"',
-            'M_AP_K = measurements:lt(measurements:mean_diff_of(M_AP0), 0.0)',
-            'M_AP_S = measurements:lt(measurements:mean_diff_of(M_AP1), 0.0)',
-            'M_AP_O = measurements:lt(measurements:mean_diff_of(M_AP2), 0.0)',
-            'M_AA = onco:CausesApoptosis("WRN", "MSI")',
-            'M_AP_CS0 = app(declared("urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect", core:Asserts(M_AP0) -> M_AP_K), observed(M_AP0, core:Asserts(M_AP0)))',
-            'M_AP_CS1 = app(declared("urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect", core:Asserts(M_AP1) -> M_AP_S), observed(M_AP1, core:Asserts(M_AP1)))',
-            'M_AP_CS2 = app(declared("urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect", core:Asserts(M_AP2) -> M_AP_O), observed(M_AP2, core:Asserts(M_AP2)))',
-            'M_C_AA = app(app(app(declared("urn:eigenius:pub:wrn:bridge_apoptosis", M_AP_K -> M_AP_S -> M_AP_O -> M_AA), M_AP_CS0), M_AP_CS1), M_AP_CS2)',
-            'M_DSB = onco:CausesDSBs("WRN", "MSI")',
-            'M_DL = onco:DSBDrivenLethality("WRN", "MSI")',
-            'M_C_DL = app(app(app(declared("urn:eigenius:pub:wrn:mech_rule", M_DSB -> M_CA -> M_AA -> M_DL), declared("urn:eigenius:pub:wrn:mech_dsb", M_DSB)), M_C_CA), M_C_AA)',
-            # 5. C-MMR (ContributesToDependence)
-            'M_MM0 = "urn:eigenius:pub:wrn:mmr_rescue_sampleset"',
-            'M_MM1 = "urn:eigenius:pub:wrn:mmr_resens1_sampleset"',
-            'M_MM2 = "urn:eigenius:pub:wrn:mmr_resens2_sampleset"',
-            'M_MM_K = measurements:lt(measurements:mean_diff_of(M_MM0), 0.0)',
-            'M_MM_S = measurements:lt(measurements:mean_diff_of(M_MM1), 0.0)',
-            'M_MM_O = measurements:lt(measurements:mean_diff_of(M_MM2), 0.0)',
-            'M_RP = onco:RestorationPartiallyRescues("dMMR", "WRN")',
-            'M_CD = onco:ContributesToDependence("dMMR", "WRN")',
-            'M_MM_CS0 = app(declared("urn:eigenius:pub:wrn:mmr_rescue_plan_yields_main_effect", core:Asserts(M_MM0) -> M_MM_K), observed(M_MM0, core:Asserts(M_MM0)))',
-            'M_MM_CS1 = app(declared("urn:eigenius:pub:wrn:mmr_resens1_plan_yields_main_effect", core:Asserts(M_MM1) -> M_MM_S), observed(M_MM1, core:Asserts(M_MM1)))',
-            'M_MM_CS2 = app(declared("urn:eigenius:pub:wrn:mmr_resens2_plan_yields_main_effect", core:Asserts(M_MM2) -> M_MM_O), observed(M_MM2, core:Asserts(M_MM2)))',
-            'M_C_RP = app(app(app(declared("urn:eigenius:pub:wrn:bridge_mmr_restoration", M_MM_K -> M_MM_S -> M_MM_O -> M_RP), M_MM_CS0), M_MM_CS1), M_MM_CS2)',
-            'M_C_CD = app(declared("urn:eigenius:pub:wrn:mmr_rule", M_RP -> M_CD), M_C_RP)',
-            # 6. C-PARALOG (NotExplainedByParalogLoss)
-            'M_PF = "urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed"',
-            'M_PAR = onco:NotExplainedByParalogLoss("WRN", "MSI")',
-            'M_C_PAR = app(declared("urn:eigenius:pub:wrn:paralog_ctrl_yields_result", core:Asserts(M_PF) -> M_PAR), observed(M_PF, core:Asserts(M_PF)))',
-            # Synthesis spine
-            'M_SL = onco:SyntheticLethal("WRN", "MSI")',
-            'M_RULE_P = M_SVD -> M_IVD -> M_RA -> M_DL -> M_CD -> M_PAR -> M_SL',
-            'M_S1 = app(declared("urn:eigenius:pub:wrn:synthesis_rule", M_RULE_P), M_C_SVD)',
-            'M_S2 = app(M_S1, M_C_IVD)',
-            'M_S3 = app(M_S2, M_C_RA)',
-            'M_S4 = app(M_S3, M_C_DL)',
-            'M_S5 = app(M_S4, M_C_CD)',
-        ],
-        "cert": "app(M_S5, M_C_PAR)",
     },
 }
 
+
+def _load_thread_propositions() -> None:
+    """Give each conclusion-anchored thread the proposition its chain conclusion carries."""
+    for t in PROOF_THREADS.values():
+        name = t["chain_anchor"].rsplit(":", 1)[-1]
+        if name.startswith("concl_"):
+            t["premise"] = chain_terms.block("wrn:" + name).prop
+
+
+_load_thread_propositions()
 
 # ── Explicit D103 §7.2 Exempt Discourse Units ────────────────────────────────
 
@@ -805,12 +321,14 @@ EXEMPT_LOCATORS: dict[str, str] = {
 #               Leaves: the sentence itself, declared by `wdoc:authors` (the trace is in
 #               wrn-document-model.esl), and the encoder's reading of it as P_k.
 #
-#   chain       The sentence states a result an evidence thread establishes (CHAIN_READOUTS).
-#                   app(declared(readout_claim_k, R -> P_k), <the thread's grounds of R>)
-#               R is the proposition the thread establishes that the sentence states: the
-#               thread's conclusion by default, or a named intermediate result. The thread is
-#               the only branch: the paper argues the sentence from the data, so it is
-#               unsupported without the thread. (No sum with the authors ground.)
+#   chain       The sentence states results the chain establishes (CHAIN_READOUTS).
+#                   app(declared(readout_claim_k, R1 -> ... -> Rn -> P_k), <grounds of R1>, ...)
+#               Each R is a chain conclusion, taken whole with every alternative of its
+#               grounds, or one plan or program applied to its recorded inputs. The term is
+#               read from the chain, never written here. A sentence that two analyses of the
+#               same data each support carries one readout per analysis, joined by `sum_l`.
+#               No sum with the authors ground: the paper argues the sentence from the data,
+#               so it is unsupported once every alternative is withdrawn.
 #
 #   citation    The sentence restates cited prior work that chain/02-literature.esl carries
 #               as a warrant with an imported claim L (CITATION_READOUTS).
@@ -825,21 +343,44 @@ EXEMPT_LOCATORS: dict[str, str] = {
 #     it: the authors wrote the sentence, not the reading the ranker selected.
 #   - null results ("spared", "no significant increase") are `authors`; revisit.
 
-_RM = "app(declared(B_PROG, B_OBS -> B_RM), observed(B_FILE, B_OBS))"
-_STAT = {"premise": "B_STAT", "cert": "app(declared(B_READOUT, B_STAT -> P_CLAIM), B_CS)"}
-_THREE = {
-    "premise": "B_K -> B_S -> B_O",
-    "cert": "app(app(app(declared(B_READOUT, B_K -> B_S -> B_O -> P_CLAIM), B_CS0), B_CS1), B_CS2)",
-}
-_ARREST_AND_APOPTOSIS = {
-    "aliases_from": ["main_synthesis"],
-    "premise": "M_CA -> M_AA",
-    "cert": "app(app(declared(B_READOUT, M_CA -> M_AA -> P_CLAIM), M_C_CA), M_C_AA)",
-}
+@dataclass(frozen=True)
+class Result:
+    """A result the chain establishes, cited by a sentence."""
 
-# ordinal -> spec. {} means: R is the conclusion of the thread the sentence is filed under.
-# Keys: premise, cert (over the aliases plus B_READOUT and P_CLAIM, the sentence's proposition); aliases_from (threads
-# whose alias sets the term uses, default the filed thread); aliases (extra alias lines);
+    curie: str
+    block: chain_terms.Block
+    whole: bool  # a conclusion with all its alternatives, or one declaration applied
+
+
+def concl(name: str) -> Result:
+    """Chain conclusion `wrn:<name>`. The sentence inherits every alternative of its grounds."""
+    return Result(f"wrn:{name}", chain_terms.block(f"wrn:{name}"), True)
+
+
+def applied(name: str) -> Result:
+    """Plan or program declaration `wrn:<name>` applied to its recorded inputs: one statistic."""
+    return Result(f"wrn:{name}", chain_terms.applied(f"wrn:{name}"), False)
+
+
+def one_of(*alternatives: list[Result]) -> tuple[list[Result], ...]:
+    """Several analyses, any one of which supports the sentence."""
+    return alternatives
+
+
+def _plans(*names: str) -> list[Result]:
+    return [applied(f"{n}_plan_yields_main_effect") for n in names]
+
+
+THREAD = None
+_ARREST_AND_APOPTOSIS = [concl("concl_cellcycle_recomputed"), concl("concl_apoptosis_recomputed")]
+
+# ordinal -> the chain results the sentence restates.
+#   THREAD          the conclusion of the thread the sentence is filed under
+#   [r1, r2, ...]   these results jointly: the readout is `R1 -> R2 -> ... -> sentence`
+#   one_of(a, b)    either list suffices; each gets its own readout declaration
+# A sentence that states a conclusion cites it with `concl`, so it stands while any
+# alternative of that conclusion stands. A sentence that states one analysis (#84: the
+# 37-vs-91 Wilcoxon readout) cites that plan with `applied` and falls with it.
 #
 # Reviewed 2026-12-12 by an independent reader against the chain and the data slices. Rules
 # the review enforced: a null result is `authors`; a sentence that quotes a number is
@@ -861,127 +402,109 @@ _ARREST_AND_APOPTOSIS = {
 #   #146, #189, #191, #410 -> `authors` per rulings (#146 null phrasing; #189 G1/G2-M interpretation
 #                       over %S plans; #191 PI staining vs total Annexin-V+PI plans; #410 "abolished"
 #                       while one MLH1-KO derivative remains slightly above parental baseline).
-CHAIN_READOUTS: dict[int, dict] = {
+# Counterfactual edge calls, 2026-12-12 (docs/08): #14, #17, #163, #194, #236, #442, #443
+# state conclusions that now have alternatives (C-WRN, C-VAL, C-APOP, C-DSB) and cite them
+# whole; #114 states the two MSI competition-assay effects and carries both analyses of them.
+CHAIN_READOUTS: dict[int, list[Result] | tuple[list[Result], ...] | None] = {
     # wrn_selective_recomputed. #14 says "in vitro and in vivo": screen result and xenograft.
-    14: {
-        "aliases_from": ["wrn_selective_recomputed", "main_synthesis"],
-        "premise": "B_SE -> M_IVD",
-        "cert": "app(app(declared(B_READOUT, B_SE -> M_IVD -> P_CLAIM), app(declared(B_BRIDGE, B_STAT -> B_SE), B_CS)), M_C_IVD)",
-    },
-    66: {},
-    84: dict(_STAT),  # the plan's own readout: 37 MSI vs 91 MSS, MSI-predominant lineages
+    14: [concl("concl_wrn_selective"), concl("concl_vivo")],
+    66: THREAD,
+    84: _plans("wrn_dep"),  # the plan's own readout: 37 MSI vs 91 MSS, MSI-predominant lineages
     # dd_achilles / dd_drive / dd_gdsc_pcr (ED Fig. 1b) / Fig. 1 title (#58)
-    50: {}, 51: {}, 52: {},
-    58: {
-        "aliases_from": [],
-        "aliases": [
-            'X_ACH_F = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"',
-            'X_DRV_F = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"',
-            'X_W_ACH = onco:TopDifferentialDependency("WRN", "Achilles_MSI")',
-            'X_W_DRV = onco:TopDifferentialDependency("WRN", "DRIVE_MSI")',
-            'X_R_ACH = onco:SecondDifferentialDependency("RPL22L1", "Achilles_MSI")',
-            'X_R_DRV = onco:SecondDifferentialDependency("RPL22L1", "DRIVE_MSI")',
-            'X_CW_ACH = app(declared("urn:eigenius:pub:wrn:dd_achilles_limma_yields_result", core:Asserts(X_ACH_F) -> X_W_ACH), observed(X_ACH_F, core:Asserts(X_ACH_F)))',
-            'X_CW_DRV = app(declared("urn:eigenius:pub:wrn:dd_drive_limma_yields_result", core:Asserts(X_DRV_F) -> X_W_DRV), observed(X_DRV_F, core:Asserts(X_DRV_F)))',
-            'X_CR_ACH = app(declared("urn:eigenius:pub:wrn:dd_rpl22l1_achilles_yields_result", core:Asserts(X_ACH_F) -> X_R_ACH), observed(X_ACH_F, core:Asserts(X_ACH_F)))',
-            'X_CR_DRV = app(declared("urn:eigenius:pub:wrn:dd_rpl22l1_drive_yields_result", core:Asserts(X_DRV_F) -> X_R_DRV), observed(X_DRV_F, core:Asserts(X_DRV_F)))',
-        ],
-        "premise": "X_W_ACH -> X_W_DRV -> X_R_ACH -> X_R_DRV",
-        "cert": "app(app(app(app(declared(B_READOUT, X_W_ACH -> X_W_DRV -> X_R_ACH -> X_R_DRV -> P_CLAIM), X_CW_ACH), X_CW_DRV), X_CR_ACH), X_CR_DRV)",
-    },
+    50: THREAD, 51: THREAD, 52: THREAD,
+    58: [concl("concl_dd_achilles"), concl("concl_dd_drive"), concl("concl_rpl22l1_achilles"), concl("concl_rpl22l1_drive")],
     # lineage_dep_recomputed / biomarker_lineage_recomputed / refine_recomputed / refine_common_recomputed
-    89: {},
-    91: {},
+    89: THREAD,
+    91: THREAD,
     # The ED Fig. 2 title: greater mutational burden (ED Fig. 2b) and greater WRN dependency (ED Fig. 2a/c).
-    96: {
-        "aliases_from": [],
-        "aliases": [
-            'X_MUT = "urn:eigenius:pub:wrn:mutator_load_sampleset"',
-            'X_DEP = "urn:eigenius:pub:wrn:wrn_dep_sampleset"',
-            'X_LDEP = "urn:eigenius:pub:wrn:lineage_wrn_dep_sampleset"',
-            "X_MUT_LT = measurements:lt(measurements:mean_diff_of(X_MUT), 0.0)",
-            "X_DEP_LT = measurements:lt(measurements:mean_diff_of(X_DEP), 0.0)",
-            "X_LDEP_LT = measurements:lt(measurements:mean_diff_of(X_LDEP), 0.0)",
-            'X_C_MUT = app(declared("urn:eigenius:pub:wrn:mutator_load_plan_yields_main_effect", core:Asserts(X_MUT) -> X_MUT_LT), observed(X_MUT, core:Asserts(X_MUT)))',
-            'X_C_DEP = app(declared("urn:eigenius:pub:wrn:wrn_dep_plan_yields_main_effect", core:Asserts(X_DEP) -> X_DEP_LT), observed(X_DEP, core:Asserts(X_DEP)))',
-            'X_C_LDEP = app(declared("urn:eigenius:pub:wrn:lineage_wrn_dep_plan_yields_main_effect", core:Asserts(X_LDEP) -> X_LDEP_LT), observed(X_LDEP, core:Asserts(X_LDEP)))',
-        ],
-        "premise": "X_MUT_LT -> X_DEP_LT -> X_LDEP_LT",
-        "cert": "app(app(app(declared(B_READOUT, X_MUT_LT -> X_DEP_LT -> X_LDEP_LT -> P_CLAIM), X_C_MUT), X_C_DEP), X_C_LDEP)",
-    },
-    94: dict(_STAT),
-    95: dict(_STAT),
-    414: dict(_STAT),
-    # val_recomputed: #114 states the two MSI competition-assay effects (ED Fig. 3b)
-    114: {
-        "premise": "B_K -> B_O",
-        "cert": "app(app(declared(B_READOUT, B_K -> B_O -> P_CLAIM), B_CS0), B_CS1)",
-    },
-    125: {},
-    # ontarget_rescue_wt
-    122: {
-        "premise": "B_RD",
-        "cert": "app(declared(B_READOUT, B_RD -> P_CLAIM), app(declared(B_BRIDGE, B_STAT -> B_RD), B_CS))",
-    },
-    124: {},
+    96: _plans("mutator_load", "wrn_dep", "lineage_wrn_dep"),
+    94: _plans("wrn_corr"),
+    95: _plans("wrn_corr_common"),
+    414: _plans("wrn_corr"),
+    # val_recomputed: #114 states the two MSI competition-assay effects (ED Fig. 3b), which the
+    # published ANOVAs and the guide-as-random-effect lme4 tests each establish from the same data.
+    114: one_of(
+        _plans("viab_KM12", "viab_OVK18"),
+        [concl("concl_viab_KM12_biological"), concl("concl_viab_OVK18_biological")],
+    ),
+    125: THREAD,
+    # ontarget_rescue_wt: #122 states the rescue, #124 the on-target attribution
+    122: [concl("concl_rescue_wt_recomputed")],
+    124: THREAD,
     # exo_dispensable_recomputed / helicase_required
-    19: {}, 147: {}, 18: {},
+    19: THREAD, 147: THREAD, 18: THREAD,
     # invivo_xenograft_lme4. #153 is the direct shWRN1 xenograft impairment readout; the Fig. 2 title spans the viability and xenograft results.
-    153: {},
-    163: {
-        "aliases_from": ["main_synthesis"],
-        "premise": "M_SVD -> M_IVD",
-        "cert": "app(app(declared(B_READOUT, M_SVD -> M_IVD -> P_CLAIM), M_C_SVD), M_C_IVD)",
-    },
-    # cellcycle_recomputed / apoptosis_recomputed (#189 and #191 are `authors` per ruling)
-    187: dict(_THREE), 190: dict(_THREE),
-    17: dict(_ARREST_AND_APOPTOSIS), 194: dict(_ARREST_AND_APOPTOSIS), 443: dict(_ARREST_AND_APOPTOSIS),
+    153: THREAD,
+    163: [concl("concl_val_recomputed"), concl("concl_vivo")],
+    # cellcycle_recomputed / apoptosis_recomputed (#189 and #191 are `authors` per ruling).
+    # #190 names Annexin V staining across the three MSI lines: the CRISPR plans, not the shRNA one.
+    187: _plans("cc_KM12", "cc_SW48", "cc_OVK18"),
+    190: _plans("apop_KM12", "apop_SW48", "apop_OVK18"),
+    17: _ARREST_AND_APOPTOSIS, 194: _ARREST_AND_APOPTOSIS, 443: _ARREST_AND_APOPTOSIS,
     # gsea_rnaseq (GEO GSE126464 Hallmark GSEA, Fig. 3a) & p53_activation_and_gsea (ED Fig. 5 IF)
-    220: {"premise": "B_PROL", "cert": "app(declared(B_READOUT, B_PROL -> P_CLAIM), B_C_PROL)"},
-    221: {"premise": "B_APOP", "cert": "app(declared(B_READOUT, B_APOP -> P_CLAIM), B_C_APOP)"},
-    222: {"premise": "B_P53", "cert": "app(declared(B_READOUT, B_P53 -> P_CLAIM), B_C_P53)"},
-    223: {"premise": "B_RM", "cert": f"app(declared(B_READOUT, B_RM -> P_CLAIM), {_RM})"},
-    226: {"premise": "B_RM", "cert": f"app(declared(B_READOUT, B_RM -> P_CLAIM), {_RM})"},
-    233: {}, 252: {},
+    220: [concl("concl_gsea_proliferation")],
+    221: [concl("concl_gsea_apoptosis")],
+    222: [concl("concl_gsea_p53")],
+    223: [applied("if_ed5_yields_result")],
+    226: [applied("if_ed5_yields_result")],
+    233: THREAD, 252: THREAD,
     # The Fig. 3 title: arrest, apoptosis and the p53 response.
-    236: {
-        "aliases_from": ["main_synthesis", "p53_activation_and_gsea"],
-        "premise": "M_CA -> M_AA -> B_AP",
-        "cert": f"app(app(app(declared(B_READOUT, M_CA -> M_AA -> B_AP -> P_CLAIM), M_C_CA), M_C_AA), app(B_CERT1, {_RM}))",
-    },
+    236: _ARREST_AND_APOPTOSIS + [concl("concl_p53_activation")],
     # p53_modulates_recomputed
-    234: {},
+    234: THREAD,
     # dsb_gh2ax_recomputed
-    16: {}, 296: {}, 324: {},
+    16: THREAD, 296: THREAD, 324: THREAD,
     # ddr_signaling_recomputed / coloc / rpl22l1_paralog_hit (RPL22L1 rank #2 in Achilles & DRIVE, Fig. 1c)
-    340: {}, 365: dict(_STAT),
-    382: {},
+    340: THREAD,
+    365: _plans("coloc"),
+    382: THREAD,
     # mmr_restoration_recomputed (7-day viability ED Fig. 10c) / mmr_clonogenic_recomputed (15-day clonogenic ED Fig. 10f; #410 is `authors` per ruling) / hcr_recomputed
-    405: {"premise": "B_K", "cert": "app(declared(B_READOUT, B_K -> P_CLAIM), B_CS0)"},
-    406: {
-        "premise": "B_S -> B_O",
-        "cert": "app(app(declared(B_READOUT, B_S -> B_O -> P_CLAIM), B_CS1), B_CS2)",
-    },
-    408: {"premise": "B_RP", "cert": "app(declared(B_READOUT, B_RP -> P_CLAIM), B_CERT_RP)"},
-    409: {"premise": "B_K", "cert": "app(declared(B_READOUT, B_K -> P_CLAIM), B_CS0)"},
-    411: {}, 423: {}, 399: {},
+    405: _plans("mmr_rescue"),
+    406: _plans("mmr_resens1", "mmr_resens2"),
+    408: [concl("concl_mmr_restoration_recomputed")],
+    409: _plans("mmr_clono_rescue"),
+    411: THREAD, 423: THREAD, 399: THREAD,
     # main_synthesis
-    20: {},
-    # "induces DSBs and activates DSB responses": the two recomputed results, not mech_dsb.
-    442: {
-        "aliases_from": [],
-        "aliases": [
-            'X_GH2AX = "urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95"',
-            'X_PATM = "urn:eigenius:ingest:file:9a718df80087dece5ca9c36af2cb647f06913e1a4a54b7dd038a60ba2cc325de"',
-            'X_DSB = onco:CausesDSBs("WRN", "MSI")',
-            'X_DDR = onco:ActivatesDSBResponse("WRN", "MSI")',
-            'X_C_DSB = app(declared("urn:eigenius:pub:wrn:gh2ax_yields_result", core:Asserts(X_GH2AX) -> X_DSB), observed(X_GH2AX, core:Asserts(X_GH2AX)))',
-            'X_C_DDR = app(declared("urn:eigenius:pub:wrn:patm_yields_result", core:Asserts(X_PATM) -> X_DDR), observed(X_PATM, core:Asserts(X_PATM)))',
-        ],
-        "premise": "X_DSB -> X_DDR",
-        "cert": "app(app(declared(B_READOUT, X_DSB -> X_DDR -> P_CLAIM), X_C_DSB), X_C_DDR)",
-    },
+    20: THREAD,
+    # "induces DSBs and activates DSB responses"
+    442: [concl("concl_dsb"), concl("concl_ddr_signaling")],
 }
+
+
+def chain_ground(k: int, alternatives: tuple[list[Result], ...]) -> tuple[list[dict], list[str], str]:
+    """Readout declarations, alias lines and grounds term for a sentence stating chain results.
+
+    One readout per alternative: `R1 -> ... -> Rn -> P_CLAIM`, applied to the grounds of each
+    R in turn. Each result's aliases are prefixed so two results never share a name.
+    """
+    several = len(alternatives) > 1
+    readouts, alias_lines, terms = [], [], []
+    for a, results in enumerate(alternatives, 1):
+        name = f"readout_claim_{k}" if a == 1 else f"readout_claim_{k}_alt{a}"
+        tag = "B_READOUT" if a == 1 else f"B_READOUT_ALT{a}"
+        blocks = [res.block.prefixed(f"A{a}R{r}_" if several else f"R{r}_") for r, res in enumerate(results, 1)]
+        # No parentheses round the premise: `A -> B -> P` takes A and B in turn.
+        premise = " -> ".join(
+            f"({b.prop})" if len(chain_terms.split_top(b.prop, "->")) > 1 else b.prop for b in blocks
+        )
+        term = f"declared({tag}, {premise} -> P_CLAIM)"
+        for b in blocks:
+            alias_lines += b.alias_lines()
+            term = f"app({term}, {b.term})"
+        alias_lines.append(f'{tag} = "urn:eigenius:pub:wrn-bridge:{name}"')
+        readouts.append(
+            {
+                "curie": f"wrn_bridge:{name}",
+                "premise": premise,
+                "results": [{"curie": res.curie, "whole": res.whole} for res in results],
+            }
+        )
+        terms.append(term)
+    cert = terms[0]
+    for t in terms[1:]:
+        cert = f"sum_l({cert}, {t})"
+    return readouts, alias_lines, cert
+
 
 # Literature warrants of chain/02-literature.esl that carry an imported claim.
 LIT_WARRANTS: dict[str, tuple[str, str]] = {
@@ -1005,144 +528,6 @@ CITATION_READOUTS: dict[int, str] = {
     224: "lit_ps15_readout",
     367: "lit_wrn_nucleolar",
 }
-
-
-def expand_premise_aliases(alias_lines: list[str], expr: str) -> str:
-    """Expand alias symbols in `premise` for reader UI display without altering ESL output."""
-    defs = dict(line.split(" = ", 1) for line in alias_lines)
-    out = expr
-    for _ in range(4):
-        changed = False
-        for name, val in defs.items():
-            new_out = re.sub(rf"\b{re.escape(name)}\b", lambda _, v=val: v, out)
-            if new_out != out:
-                out = new_out
-                changed = True
-        if not changed:
-            break
-    return out
-
-
-def expand_term(alias_lines: list[str], cert: str) -> str:
-    """The grounds term with every alias it uses substituted, so it can be read as written."""
-    defs = dict(line.split(" = ", 1) for line in alias_lines)
-    name = re.compile(r"\b[A-Z][A-Za-z0-9]*_[A-Za-z0-9_]*\b|\b[A-Z][A-Z0-9]+\b")
-    term = cert
-    for _ in range(64):
-        nxt = name.sub(lambda m: f"({defs[m.group(0)]})" if m.group(0) in defs and not defs[m.group(0)].startswith('"') else defs.get(m.group(0), m.group(0)), term)
-        if nxt == term:
-            return term
-        term = nxt
-    raise ValueError("alias cycle")
-
-
-def _second_arg(term: str, start: int) -> str:
-    """Second argument of the call whose `(` is at `start`."""
-    depth, comma, i = 0, None, start
-    while True:
-        ch = term[i]
-        if ch == '"':
-            i = term.index('"', i + 1)
-        elif ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-            if depth == 0:
-                return term[comma + 1 : i]
-        elif ch == "," and depth == 1 and comma is None:
-            comma = i
-        i += 1
-
-
-def _top_level_arrow(prop: str) -> bool:
-    prop = prop.strip()
-    while prop.startswith("(") and _closes_at_end(prop):
-        prop = prop[1:-1].strip()
-    depth = 0
-    for i, ch in enumerate(prop):
-        depth += ch == "("
-        depth -= ch == ")"
-        if depth == 0 and prop.startswith("->", i):
-            return True
-    return False
-
-
-def _closes_at_end(prop: str) -> bool:
-    depth = 0
-    for i, ch in enumerate(prop):
-        depth += ch == "("
-        depth -= ch == ")"
-        if depth == 0:
-            return i == len(prop) - 1
-    return False
-
-
-def term_shape(alias_lines: list[str], cert: str) -> dict:
-    """What a grounds term rests on, read off the term itself.
-
-      declared   IRIs cited by `declared(...)`, in order
-      observed   IRIs cited by `observed(...)`
-      premises   declared IRIs whose proposition is not an implication: a bare premise taken
-                 on an agent's word (a literature claim, a hypothesis, a qualitative readout),
-                 as opposed to a declared function applied to something
-    """
-    term = expand_term(alias_lines, cert)
-    declared, observed, premises = [], [], []
-    for m in re.finditer(r'\b(declared|observed)\(\s*"(urn:[^"]+)"', term):
-        kind, iri = m.group(1), m.group(2)
-        bucket = declared if kind == "declared" else observed
-        if iri not in bucket:
-            bucket.append(iri)
-        if kind == "declared" and not _top_level_arrow(_second_arg(term, m.start() + len(kind))):
-            if iri not in premises:
-                premises.append(iri)
-    return {"declared": declared, "observed": observed, "premises": premises}
-
-
-def shape_status(shape: dict) -> str:
-    """Reader status of a grounds term (justification.esl: Computed is
-    `app(declared(f), observed(x))`, a reading of the term, never a stored grade).
-
-      no observed leaf                    -> "declared"
-      observed leaves, no declaration     -> "observed"
-      declared functions over SampleSets  -> "verified"  (shown as Recomputed: the kernel
-                                             re-runs the plan on the recorded sample set)
-      anything else over observed data    -> "derived"   (an external program over a pinned
-                                             file or table, or a bare declared premise
-                                             beside the computed limb)
-    """
-    if not shape["observed"]:
-        return "declared"
-    if not shape["declared"]:
-        return "observed"
-    if shape["premises"] or not all(o.endswith("_sampleset") for o in shape["observed"]):
-        return "derived"
-    return "verified"
-
-
-def thread_shape(tid: str) -> dict:
-    t = PROOF_THREADS[tid]
-    return term_shape(t["aliases"], t["cert"])
-
-
-def is_literature(iri: str) -> bool:
-    return iri.startswith("urn:eigenius:pub:wrn:lit:")
-
-
-def depends_on(tid: str, default_spec: bool, shape: dict) -> list[str]:
-    """Thread nodes a chain sentence rests on: the filed thread when the sentence states its
-    conclusion, otherwise every thread (the capstone aside, which re-cites all of them) whose
-    grounds use one of the declarations the sentence's term uses. A sentence grounded on
-    evidence no thread carries depends on none, and no switch in the reader affects it."""
-    if default_spec:
-        return [tid]
-    mine = {d for d in shape["declared"] if not is_literature(d)}
-    return [
-        t
-        for t, spec in PROOF_THREADS.items()
-        if spec["tier"] != "capstone_synthesis"
-        and mine & {d for d in thread_shape(t)["declared"] if not is_literature(d)}
-    ]
 
 
 def authors_ground(k: int, unit_iri: str, term_k: str) -> tuple[list[str], str]:
@@ -1624,6 +1009,7 @@ def main() -> None:
         'namespace onco          = "urn:eigenius:benchmark:onco";',
         'namespace ontology      = "urn:eigenius:ontology";',
         'namespace prov          = "urn:eigenius:prov";',
+        'namespace stats         = "urn:eigenius:measurements";',
         'namespace umlscui       = "urn:eigenius:umlscui";',
         'namespace units         = "urn:eigenius:units";',
         'namespace wdoc          = "urn:eigenius:pub:wrn-doc";',
@@ -1773,100 +1159,95 @@ def main() -> None:
                 "thread_id": thread_id,
             }
 
+            # Each branch yields the declarations the grounds term cites (name, proposition,
+            # rationale), the aliases of the term, and the term.
             if k in CHAIN_READOUTS:
-                spec = CHAIN_READOUTS[k]
-                prop_aliases = [
-                    line
-                    for tid in spec.get("aliases_from", [thread_id])
-                    for line in PROOF_THREADS[tid]["aliases"]
-                ] + spec.get("aliases", [])
-                premise = spec.get("premise", thread["premise"])
-                cert_expr = spec.get(
-                    "cert", f"app(declared(B_READOUT, {premise} -> P_CLAIM), {thread['cert']})"
-                )
-                kind, decl, source = "chain", f"readout_claim_{k}", "warrant_prose_claim_alignment"
-                # No parentheses round the premise: `A -> B -> P` takes A and B in turn.
-                prop = f"{premise} -> ({term_k})"
-                rationale = f"{where} states the result {premise} of {thread['label']}."
-                alias_lines = prop_aliases + [
-                    f'B_READOUT = "urn:eigenius:pub:wrn-bridge:{decl}"',
-                    f"P_CLAIM = {term_k}",
+                results = CHAIN_READOUTS[k]
+                if results is THREAD:
+                    results = [concl(thread["chain_anchor"].rsplit(":", 1)[-1])]
+                alternatives = results if isinstance(results, tuple) else (results,)
+                readouts, alias_lines, cert_expr = chain_ground(k, alternatives)
+                kind, source = "chain", "warrant_prose_claim_alignment"
+                decls = [
+                    (
+                        r["curie"].split(":", 1)[1],
+                        f"{r['premise']} -> ({term_k})",
+                        f"{where} states the result {r['premise']}, established by "
+                        + ", ".join(x["curie"] for x in r["results"])
+                        + ".",
+                    )
+                    for r in readouts
                 ]
-                shape = term_shape(alias_lines, cert_expr)
-                depends = depends_on(thread_id, not spec, shape)
-                assert depends, f"chain claim_{k} has empty depends (orphan chain sentence)!"
-                rec.update(
-                    ground_kind=kind,
-                    readout_curie=f"wrn_bridge:{decl}",
-                    status=shape_status(shape),
-                    depends=depends,
-                    # The thread's tier and anchor describe this sentence only if it rests on it.
-                    tier=thread["tier"] if thread_id in depends else None,
-                    chain_anchor=thread["chain_anchor"] if thread_id in depends else None,
-                    premise=premise,
-                    leaves=shape["declared"] + shape["observed"],
-                )
+                alias_lines.append(f"P_CLAIM = {term_k}")
+                rec.update(ground_kind=kind, readouts=readouts, premise=None)
             elif k in CITATION_READOUTS:
                 wname = CITATION_READOUTS[k]
                 label, lit_prop = LIT_WARRANTS[wname]
                 warrant_iri = f"urn:eigenius:pub:wrn:lit:{wname}"
-                kind, decl, source = "citation", f"citing_claim_{k}", "warrant_prose_claim_alignment"
-                prop_aliases = []
-                prop = f"({lit_prop}) -> ({term_k})"
-                rationale = f"{where} restates the claim imported from reference [{label}] ({wname})."
+                kind, source = "citation", "warrant_prose_claim_alignment"
+                decls = [
+                    (
+                        f"citing_claim_{k}",
+                        f"({lit_prop}) -> ({term_k})",
+                        f"{where} restates the claim imported from reference [{label}] ({wname}).",
+                    )
+                ]
                 alias_lines = [
                     f'L_WARRANT = "{warrant_iri}"',
                     f"L_CLAIM = {lit_prop}",
-                    f'L_CITING = "urn:eigenius:pub:wrn-bridge:{decl}"',
+                    f'L_CITING = "urn:eigenius:pub:wrn-bridge:citing_claim_{k}"',
                     f"P_CLAIM = {term_k}",
                 ]
                 cert_expr = "app(declared(L_CITING, L_CLAIM -> P_CLAIM), declared(L_WARRANT, L_CLAIM))"
                 rec.update(
                     ground_kind=kind,
-                    citing_curie=f"wrn_bridge:{decl}",
+                    citing_curie=f"wrn_bridge:citing_claim_{k}",
                     tier="literature_warrant",
                     chain_anchor=warrant_iri,
                     premise=lit_prop,
                     reference_label=label,
-                    depends=[],
-                    leaves=[warrant_iri, f"urn:eigenius:pub:wrn-bridge:{decl}"],
                 )
             else:
-                kind, decl, source = "authors", f"reading_claim_{k}", "warrant_prose_reading"
-                prop_aliases = []
-                prop = f'core:Asserts("{unit_iri}") -> ({term_k})'
-                rationale = f"{where} is the encoder reading of what {uid} states."
+                kind, source = "authors", "warrant_prose_reading"
+                decls = [
+                    (
+                        f"reading_claim_{k}",
+                        f'core:Asserts("{unit_iri}") -> ({term_k})',
+                        f"{where} is the encoder reading of what {uid} states.",
+                    )
+                ]
                 alias_lines, cert_expr = authors_ground(k, unit_iri, term_k)
                 rec.update(
                     ground_kind=kind,
-                    reading_curie=f"wrn_bridge:{decl}",
+                    reading_curie=f"wrn_bridge:reading_claim_{k}",
                     tier="authors_statement",
                     chain_anchor=None,
                     premise=None,
-                    depends=[],
-                    leaves=[unit_iri, f"urn:eigenius:pub:wrn-bridge:{decl}"],
                 )
 
-            if prop_aliases:
-                prop = "alias\n            " + ",\n            ".join(prop_aliases) + f"\n        in\n            {prop}"
+            for decl, prop, rationale in decls:
+                lines.extend(
+                    [
+                        f"resource wrn_bridge:{decl} : justification:Declaration {{",
+                        f'    core:short_name         = "{decl}";',
+                        "    prov:was_attributed_to  = wdoc:encoding_agent;",
+                        f"    prov:had_primary_source = wrn_bridge:{source};",
+                        f'    prov:rationale          = "{esc(rationale)}";',
+                        "    eigentt:proposition     = type_expr(",
+                        f"        {prop}",
+                        "    );",
+                        "}",
+                        f"resource wrn_bridge:{decl}_trace : prov:DeclarationTrace {{",
+                        f"    prov:resource           = wrn_bridge:{decl};",
+                        "    prov:was_attributed_to  = wdoc:encoding_agent;",
+                        f"    prov:had_primary_source = wrn_bridge:{source};",
+                        f'    prov:timestamp          = "{TIMESTAMP}";',
+                        "}",
+                    ]
+                )
             alias_block = ",\n                     ".join(alias_lines)
             lines.extend(
                 [
-                    f"resource wrn_bridge:{decl} : justification:Declaration {{",
-                    f'    core:short_name         = "{decl}";',
-                    "    prov:was_attributed_to  = wdoc:encoding_agent;",
-                    f"    prov:had_primary_source = wrn_bridge:{source};",
-                    f'    prov:rationale          = "{esc(rationale)}";',
-                    "    eigentt:proposition     = type_expr(",
-                    f"        {prop}",
-                    "    );",
-                    "}",
-                    f"resource wrn_bridge:{decl}_trace : prov:DeclarationTrace {{",
-                    f"    prov:resource           = wrn_bridge:{decl};",
-                    "    prov:was_attributed_to  = wdoc:encoding_agent;",
-                    f"    prov:had_primary_source = wrn_bridge:{source};",
-                    f'    prov:timestamp          = "{TIMESTAMP}";',
-                    "}",
                     f"resource wrn_bridge:concl_claim_{k} : justification:Conclusion {{",
                     "    justification:grounds_judgement =",
                     "        holds(eigentt:logic_kernel,",
@@ -1900,12 +1281,8 @@ def main() -> None:
             tid: {
                 "label": t["label"],
                 "tier": t["tier"],
-                "status": shape_status(thread_shape(tid)),
                 "chain_anchor": t["chain_anchor"],
                 "premise": t["premise"],
-                # Read off the cert. The hand-set `leaves` lists in PROOF_THREADS name evidence
-                # some certs do not use and are not published.
-                "leaves": thread_shape(tid)["declared"] + thread_shape(tid)["observed"],
             }
             for tid, t in PROOF_THREADS.items()
         },
@@ -1916,13 +1293,9 @@ def main() -> None:
     }
     OUT_SUMMARY_JSON.write_text(json.dumps(summary, indent=2) + "\n")
 
-    total_esl_resources = (
-        2  # warrant_prose_claim_alignment, warrant_prose_reading
-        + len(exempt_unit_records)
-        + len(compression_records_meta)
-        + 3 * len(warranted_claim_records)
-    )
-    print(f"Wrote {OUT_ESL.name}: {total_esl_resources} resources ({len(lines)} lines)")
+    text = OUT_ESL.read_text()
+    total_esl_resources = len(re.findall(r"^resource ", text, re.M))
+    print(f"Wrote {OUT_ESL.name}: {total_esl_resources} resources ({text.count(chr(10))} lines)")
     print(
         f"  Warranted claims:   {len(warranted_claim_records)} / {len(claim_props)} landed "
         f"(+{sum(len(x['cnl_ordinals']) for x in exempt_unit_records)} exempt = "

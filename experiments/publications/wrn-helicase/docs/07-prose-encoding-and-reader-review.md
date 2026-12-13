@@ -130,6 +130,23 @@ of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) or
     plus `F5` ED Fig. 1b `292 / 253` vs caption `291 / 252`).
   - Final tally: `614` `authors`, `51` `chain`, `7` `citation`; units Recomputed `21`, Derived `21`,
     Declared `441` (`435` Authors, `5` Citation, `1` Deduction), Open cut `26`, Exempt `22`.
+- Counterfactual pass, 2026-12-13 (§3.2; `24` layers, `8,315` resources, `0` errors). Current tally, read
+  from the regenerated bundle:
+  - Grounds unchanged: `614` `authors`, `51` `chain`, `7` `citation`.
+  - Units: Recomputed `21`, Derived `22`, Declared `440` (`435` Authors, `5` Citation, `0` Deduction),
+    Open cut `26`, Exempt `22`. One unit moved: `wdoc:u0006` Declared (Deduction) → Derived.
+  - Nodes: Recomputed `18`, Derived `14`, Declared `3` (`L-SL`, `H1-MSI`, `R-TELO`), Observed `1` (`OBS-MSI`).
+    Two moved: `D-HELICASE` and `D-C911` Declared → Derived; each now inlines a recomputed premise
+    (`C-VAL`, `C-VIVO`).
+  - A `chain` sentence takes its term from the chain (`chain_terms.py`): `concl("name")` inlines a
+    conclusion's grounds term with its alternatives, `applied("name")` one plan or program declaration
+    applied to its recorded inputs, `one_of(a, b)` joins two readouts with `sum_l`. #114 has two readouts
+    (the ANOVA plans, or the two biological-unit conclusions).
+  - Status is read from the support export per alternative (no observed leaf → Declared; a bare declared
+    premise or an observed leaf that is not a sample set → Derived; otherwise Recomputed); a conclusion
+    takes its strongest alternative, a unit the weakest of its `chain` sentences. `shape_status`,
+    `term_shape` and `depends_on` are gone. Source files reached through lineage are switches and do not
+    change a status.
 
 ### 2.2 The compression gate cannot fail
 
@@ -206,8 +223,11 @@ Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ l
   Declared. `NODE_SPECS` no longer carries `warrant_category`. Changes: `helicase_required` Recomputed →
   Declared, `not_telomere_fish` Derived → Declared, `exo_dispensable_recomputed` and `main_synthesis`
   Recomputed → Derived (`dd_achilles` and `dd_drive` Derived once grounded on pinned CERES/DEMETER2 matrices
-  via `08a-program-provenance.esl`). Current unit tally (§2.1): Recomputed 21, Derived 21, Observed 0,
+  via `08a-program-provenance.esl`). Unit tally on 2026-12-12: Recomputed 21, Derived 21, Observed 0,
   Declared 441 (435 Authors, 5 Citation, 1 Deduction), Open cut 26, Exempt 22.
+- Updated 2026-12-13: statuses come from the kernel's support export (§2.1, last entry). Unit tally:
+  Recomputed 21, Derived 22, Declared 440 (435 Authors, 5 Citation), Open cut 26, Exempt 22.
+  `helicase_required` and `invivo_seed_control` read Derived; `not_telomere_fish` stays Declared.
 
 ### 3.2 Counterfactuals run on a hand-written graph
 
@@ -215,6 +235,34 @@ Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ l
   over `NODE_SPECS` lanes. Four nodes have multiple lanes; the chain has 0 `sum_l`/`sum_r`.
 - Disabling both competitive-growth lanes marks 139 units unsupported, including "The medium was supplemented
   with 10% FBS", "Calipers measured tumors twice weekly" and CNL #663 — §2.1 made visible.
+- Fixed 2026-12-13. The graph is derived from the chain:
+  - `validate-esl-chain --emit-support` writes `prose/grounds-support.json`: the kernel's `support` of each
+    of the 831 conclusions, the lineage of 38 observed leaves, the declared rules and premises, the stack
+    size. Lineage follows `prov:ObservationTrace → prov:was_generated_by → prov:used`: a trace names the run
+    that put the observation on chain (extraction or slice derivation) and the run names the pinned files
+    it read; the resource's own `prov:was_generated_by` still names the assay or data release.
+  - `build_reader_bundle.py` reads nodes, lanes, switches and edges from that export (`grounds_support.py`).
+    A node is a thread's chain conclusion; a lane is one minimal alternative closed over lineage; a node
+    stands while every switch of one lane is on; an edge B → A is drawn where a lane of A contains a whole
+    alternative of B. `NODE_SPECS` carries titles, stages and metrics only.
+  - The chain has `sum_l` where a result has several analyses: `C-WRN` 4 alternatives, `C-VAL` 2, `C-APOP` 2,
+    `C-DSB` 2, `D-TP53` 4; `D-ONTARGET`, `D-EXO` and `D-HELICASE` inherit `C-VAL`'s two; `C-MAIN` has 64
+    alternatives, 32 minimal. 36 nodes, 36 edges (was 43), 143 switches (83 declared rules, 8 declared
+    premises, 52 observed inputs and source files).
+  - Switching off the ED Fig. 3 Source Data workbook, which both `C-VAL` analyses read, breaks 5 nodes
+    (`C-VAL`, `D-ONTARGET`, `D-EXO`, `D-HELICASE`, `C-MAIN`) and marks 7 units unsupported (was 139 for the
+    two competitive-growth lanes). Switching off the published ANOVA plan alone breaks nothing: the lme4
+    alternative carries `C-VAL`.
+  - Checked in a headless browser on the built page: 36 nodes render, no console errors, and for 85
+    switch-off sets (each of `C-MAIN`'s 81 switches alone, plus four on `C-VAL` and `C-WRN`) the nodes the
+    page marks unsupported equal those recomputed from the bundle. 38 of `C-MAIN`'s 81 switches break it
+    alone.
+  - `kernel/tests/wrn_phase2.rs` (`wrn_conclusions_project_their_alternatives`) asserts the projections of
+    `C-WRN` and `C-VAL` on the terms decoded from the chain; `extract/extract_samplesets.py --check` fails
+    when an extraction run's `prov:used` differs from the files its recipe opens.
+  - The reviewer's edge calls and how each was implemented: [08-counterfactual-edge-calls.md](08-counterfactual-edge-calls.md).
+  - Not changed: a unit's displayed status is static (its strongest alternative) and is not recomputed
+    while switches are off; the unit is marked unsupported instead.
 
 ### 3.3 Volcano plots mix two statistics on one axis
 
@@ -263,7 +311,7 @@ labels and plot subtitles no longer repeat the old claims. `docs/03-recompute-fi
 3. Human adjudication of readings (D103 §3.2) before any certification claim (§2.3); fix the passive-PP
    false identity and the designator-after-preposition gap in the grammar; remove `C4224854` from the snapshot.
 4. Derive reader statuses and counterfactuals from the chain's grounds terms (a `support` walk), not from
-   `NODE_SPECS` (§3.1–3.2). Depends on 1.
+   `NODE_SPECS` (§3.1–3.2). Depends on 1. Done 2026-12-13.
 5. Volcano: one statistic for all genes (§3.3). Independent.
 6. Correct `DISCREPANCIES` and `docs/03-recompute-findings.md` per §5. Independent; do before the author sees the site.
    `DISCREPANCIES` done 2026-12-09; `docs/03-recompute-findings.md` done 2026-12-12.

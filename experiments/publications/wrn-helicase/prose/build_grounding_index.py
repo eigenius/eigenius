@@ -22,6 +22,8 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import grounds_support
+
 PROSE_DIR = Path(__file__).resolve().parent
 PUB_DIR = PROSE_DIR.parent
 CHAIN_DIR = PUB_DIR / "chain"
@@ -387,17 +389,12 @@ def main() -> None:
                 claim_entry["grounding"] = {
                     "ground_kind": w["ground_kind"],
                     "reading_curie": w.get("reading_curie"),
-                    "readout_curie": w.get("readout_curie"),
+                    "readouts": w.get("readouts"),
                     "citing_curie": w.get("citing_curie"),
                     "reference_label": w.get("reference_label"),
-                    "depends": w["depends"],
-                    "status": w.get("status"),
                     "conclusion_curie": w["conclusion_curie"],
                     "thread_id": w["thread_id"],
-                    "tier": w["tier"],
-                    "chain_anchor": w["chain_anchor"],
                     "premise": w["premise"],
-                    "leaves": w["leaves"],
                 }
             if comp is not None:
                 claim_entry["compression"] = comp
@@ -479,8 +476,8 @@ def main() -> None:
             "source_xml_sha256": doc_model["source_sha256"],
         },
         "metrics": {
-            "validation_layers": 24,
-            "total_chain_and_prose_resources": 8301,
+            "validation_layers": grounds_support.stack()["layers"],
+            "total_chain_and_prose_resources": grounds_support.stack()["resources"],
             "sections": len(doc_model["sections"]),
             "paragraphs": len(doc_model["paragraphs"]),
             "discourse_units": len(enriched_units),

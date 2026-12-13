@@ -259,12 +259,27 @@ fn build_phase3_ctx() -> ExecutionContext {
         &onco,
         "wrn-literature",
     );
+    // The programs' pinned inputs and their reproducibility declarations come before the
+    // sample sets: `03` records which pinned files each sample set was extracted from
+    // (`prov:used`), and `04`/`05` conclusions cite wrapped-R results as alternatives.
+    let program_inputs = esl_against(
+        include_str!("../../experiments/publications/wrn-helicase/prose/wrn-program-inputs.esl"),
+        &literature,
+        "wrn-program-inputs",
+    );
+    let provenance = esl_against(
+        include_str!(
+            "../../experiments/publications/wrn-helicase/chain/08a-program-provenance.esl"
+        ),
+        &program_inputs,
+        "wrn-08a",
+    );
     // D54 two-phase load: plans (emitters) before conclusions (consumers).
     let recompute_plans = esl_against(
         include_str!(
             "../../experiments/publications/wrn-helicase/chain/03-phase1-recompute-plans.esl"
         ),
-        &literature,
+        &provenance,
         "wrn-recompute-plans",
     );
     let recompute = esl_against_pending(
@@ -285,68 +300,11 @@ fn build_phase3_ctx() -> ExecutionContext {
         &phase1,
         "wrn-phase2",
     );
-    // 08a commits the out-of-band programs' inputs (as observations) and their
-    // reproducibility claims (as declarations). It must precede 08, whose
-    // conclusions cite both: `emit_from_trace` resolves a trace's target on the
-    // chain, so the targets have to be in an ancestor layer.
-    // The programs' real inputs: content-addressed PinnedExternalFiles with
-    // reference + content_hash + media_type, declared beside each program.
-    // 08a used to mint hash-less stand-ins whose IRIs were TRUNCATED PREFIXES of
-    // these — `wrn:input_8d26fbb8aafb610a` for
-    // `ingest:file:8d26fbb8aafb610a4952…` — so an observation named 16 hex digits
-    // of a hash instead of pointing at the bytes.
-    let program_inputs = {
-        let mut b = LayerBuilder::new("wrn-program-inputs", Some(phase2.clone()));
-        for src in [
-            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-achilles-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-achilles-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-drive-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/foci-ed6-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-foci-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-intensity-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gsea-mech-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gsea-mech-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/if-ed5-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/patm-foci-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/specificity/paralog-ed9a-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/invivo/xenograft-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/invivo/km12-competition-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/foci-ed6-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-foci-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-intensity-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/if-ed5-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/patm-foci-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/specificity/paralog-ed9a-input.json"),
-        ] {
-            for r in eigon_json::parse_document(src).unwrap() {
-                b.add_resource(r).unwrap();
-            }
-        }
-        // VALIDATE, like every other layer this test builds. Without it these inputs enter
-        // the chain through a path the live loader does not have: `esl_against` runs the
-        // structural gate on each ESL layer, but this one was a bare `build`. That is how 13
-        // `prov:was_generated_by` values holding prose instead of an Activity IRI stayed green
-        // here while the demo, going through the real commit pipeline, refused them.
-        let layer = Arc::new(b.build(LayerStorage::in_memory()));
-        let errors = eigenius_kernel::validation::Validator::new(layer.clone()).validate();
-        assert!(
-            errors.is_empty(),
-            "wrn-program-inputs must validate structurally — the live loader runs this: {errors:?}"
-        );
-        layer
-    };
-    let provenance = esl_against(
-        include_str!(
-            "../../experiments/publications/wrn-helicase/chain/08a-program-provenance.esl"
-        ),
-        &program_inputs,
-        "wrn-08a",
-    );
     let phase3 = esl_against_pending(
         include_str!(
             "../../experiments/publications/wrn-helicase/chain/08-phase3-invivo-mechanism.esl"
         ),
-        &provenance,
+        &phase2,
         "wrn-phase3",
         // No pending allowance. Under the three grounds a computed conclusion is
         // `App(Declared(plan), Observed(input))`, and BOTH witnesses are chain-resident
@@ -519,8 +477,10 @@ fn wrn_08a_declarations_match_r_program_outputs() {
     subdirs.sort();
 
     let mut input_info: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
-    // (subdir_name, input_type, pred_iri, arg1, arg2)
-    let mut emitted_props: BTreeSet<(String, String, String, String, String)> = BTreeSet::new();
+    // (subdir_name, input_type, pred_iri, arg1, arg2) -> the `runtime:additional_inputs` lists
+    // of the programs that emit that proposition.
+    type Emitted = (String, String, String, String, String);
+    let mut emitted_props: BTreeMap<Emitted, BTreeSet<Vec<String>>> = BTreeMap::new();
 
     for dir in &subdirs {
         let dir_name = dir.file_name().unwrap().to_string_lossy().to_string();
@@ -548,10 +508,14 @@ fn wrn_08a_declarations_match_r_program_outputs() {
                         .as_str()
                         .unwrap()
                         .to_string();
-                    let r_src = obj["urn:eigenius:program:body"]
-                        ["urn:eigenius:program:component_argument"]["urn:eigenius:runtime:source"]
-                        .as_str()
-                        .unwrap();
+                    let component = &obj["urn:eigenius:program:body"]
+                        ["urn:eigenius:program:component_argument"];
+                    let r_src = component["urn:eigenius:runtime:source"].as_str().unwrap();
+                    let additional: Vec<String> = component
+                        ["urn:eigenius:runtime:additional_inputs"]
+                        .as_array()
+                        .map(|a| a.iter().map(|x| x.as_str().unwrap().to_string()).collect())
+                        .unwrap_or_default();
 
                     // Check all r_eigon_set_f64 keys against 00-wrn-vocabulary.esl
                     let mut rest = r_src;
@@ -585,75 +549,95 @@ fn wrn_08a_declarations_match_r_program_outputs() {
                             .map(|s| s.trim().trim_matches('"').to_string())
                             .collect();
                         assert_eq!(args.len(), 2, "{fname}: expected 2 proposition args");
-                        emitted_props.insert((
-                            dir_name.clone(),
-                            in_ty.clone(),
-                            pred_iri,
-                            args[0].clone(),
-                            args[1].clone(),
-                        ));
+                        emitted_props
+                            .entry((
+                                dir_name.clone(),
+                                in_ty.clone(),
+                                pred_iri,
+                                args[0].clone(),
+                                args[1].clone(),
+                            ))
+                            .or_default()
+                            .insert(additional.clone());
                         found_any = true;
                     }
-                    assert!(
-                        found_any,
-                        "{fname}: emits no r_eigon_set_proposition call"
-                    );
+                    assert!(found_any, "{fname}: emits no r_eigon_set_proposition call");
                 }
             }
         }
     }
 
-    // Verify every justification:Declaration in 08a-program-provenance.esl
+    // Verify every justification:Declaration in 08a-program-provenance.esl: a program emits its
+    // proposition, and the declaration's antecedents are exactly that program's primary input
+    // followed by its `runtime:additional_inputs` — a program that reads three files is typed
+    // as reading three, so every file it reads is a leaf of each conclusion that applies it.
     let prov_src =
         std::fs::read_to_string(wrn_dir.join("chain/08a-program-provenance.esl")).unwrap();
+    let prop_re = regex::Regex::new(
+        r#"((?:core:Asserts\("[^"]+"\)\s*->\s*)+)onco:([A-Za-z0-9_]+)\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)"#,
+    )
+    .unwrap();
+    let asserts_re = regex::Regex::new(r#"core:Asserts\("([^"]+)"\)"#).unwrap();
     let mut decl_count = 0usize;
     for chunk in prov_src.split("resource wrn:").skip(1) {
-        let (header, body) = chunk.split_once('{').expect("resource body");
+        let (header, rest) = chunk.split_once('{').expect("resource body");
         if !header.contains("justification:Declaration") {
             continue;
         }
         let decl_name = header.split(':').next().unwrap().trim();
-        let a_pos = body
-            .find("core:Asserts(\"")
-            .unwrap_or_else(|| panic!("08a wrn:{decl_name} missing core:Asserts"));
-        let after_a = &body[a_pos + "core:Asserts(\"".len()..];
-        let a_end = after_a.find('"').unwrap();
-        let in_iri = &after_a[..a_end];
-
-        let o_pos = after_a
-            .find("onco:")
-            .unwrap_or_else(|| panic!("08a wrn:{decl_name} missing onco: consequent"));
-        let after_o = &after_a[o_pos + "onco:".len()..];
-        let p_open = after_o.find('(').unwrap();
-        let pred_short = after_o[..p_open].trim();
-        let p_close = after_o[p_open + 1..].find(')').unwrap();
-        let args: Vec<String> = after_o[p_open + 1..p_open + 1 + p_close]
-            .split(',')
-            .map(|s| s.trim().trim_matches('"').to_string())
+        let body = rest.split("\n}").next().unwrap();
+        let caps = prop_re.captures(body).unwrap_or_else(|| {
+            panic!(
+                "08a wrn:{decl_name}: proposition is not `core:Asserts(..) -> .. -> onco:P(a, b)`"
+            )
+        });
+        let antecedents: Vec<String> = asserts_re
+            .captures_iter(&caps[1])
+            .map(|c| c[1].to_string())
             .collect();
-        assert_eq!(args.len(), 2, "08a wrn:{decl_name} expected 2 args");
+        let in_iri = &antecedents[0];
+        let (pred_short, arg1, arg2) = (&caps[2], &caps[3], &caps[4]);
 
         let (in_dir, in_classes) = input_info
             .get(in_iri)
             .unwrap_or_else(|| panic!("08a wrn:{decl_name} cites unknown input `{in_iri}`"));
         let pred_iri = format!("urn:eigenius:benchmark:onco:{pred_short}");
-        let matched = in_classes.iter().any(|cls| {
-            emitted_props.contains(&(
-                in_dir.clone(),
-                cls.clone(),
-                pred_iri.clone(),
-                args[0].clone(),
-                args[1].clone(),
-            ))
-        });
+        let expected: BTreeSet<Vec<String>> = in_classes
+            .iter()
+            .filter_map(|cls| {
+                emitted_props.get(&(
+                    in_dir.clone(),
+                    cls.clone(),
+                    pred_iri.clone(),
+                    arg1.to_string(),
+                    arg2.to_string(),
+                ))
+            })
+            .flatten()
+            .map(|additional| {
+                let mut inputs = vec![in_iri.clone()];
+                inputs.extend(additional.iter().cloned());
+                inputs
+            })
+            .collect();
         assert!(
-            matched,
-            "08a wrn:{decl_name} declares `{in_iri} -> onco:{pred_short}({:?}, {:?})`, \
-             but no *-program.json in `programs/{in_dir}/` emits that proposition!",
-            args[0], args[1]
+            !expected.is_empty(),
+            "08a wrn:{decl_name} declares `{in_iri} -> onco:{pred_short}({arg1:?}, {arg2:?})`, \
+             but no *-program.json in `programs/{in_dir}/` emits that proposition!"
+        );
+        assert_eq!(
+            expected,
+            BTreeSet::from([antecedents.clone()]),
+            "08a wrn:{decl_name}: the declaration's antecedents must be the program's primary \
+             input followed by its runtime:additional_inputs"
         );
         decl_count += 1;
     }
+    assert_eq!(
+        decl_count,
+        prov_src.matches(": justification:Declaration").count(),
+        "every declaration in 08a must be checked against its program"
+    );
     assert!(
         decl_count >= 16,
         "expected >= 16 program declarations in 08a, checked {decl_count}"

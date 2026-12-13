@@ -50,11 +50,13 @@ interface ClaimItem {
   // How the sentence is grounded (build_claim_bridges.py, GROUND KINDS).
   ground?: "authors" | "chain" | "citation";
   reading?: string;
-  readout?: string;
+  /** Chain sentences: one readout per alternative, each over the chain results it names. */
+  readouts?: { curie: string; premise: string; results: { curie: string; whole: boolean }[] }[];
   citing?: string;
   ref?: string;
   concl?: string;
-  premise?: string | null;
+  /** Citation sentences: the imported claim the sentence restates. */
+  premise?: string;
   compression?: CompressionMeta;
   compressed_into?: string[];
   qualifier_for?: string[];
@@ -72,6 +74,8 @@ interface UnitRecord {
   threads: string[];
   // Threads the unit's grounds fail without. Sentences the authors state depend on none.
   depends: string[];
+  /** Per chain or citation sentence, its alternatives as lists of switch ids. */
+  alts: string[][][];
   // What a Declared unit rests on: "Authors", "Citation [n]" or "Deduction".
   basis: string | null;
   xrefs: XrefItem[];
@@ -84,13 +88,19 @@ interface WarrantAtom {
   id: string;
   label: string;
   desc: string;
+  /** How the grounds term cites this leaf. */
+  ground: "declared" | "observed" | "verified";
+  /** A declared leaf is a rule (a function the term applies) or a bare premise. */
+  kind: "rule" | "premise" | "data";
 }
 
+/** One alternative of a node's support: the node stands while every switch of some lane is on. */
 interface SupportLane {
   id: string;
   label: string;
   warrants: WarrantAtom[];
-  requires: string[];
+  /** Nodes one of whose alternatives lies inside this lane. Display only. */
+  uses: string[];
 }
 
 interface ArgNode {
@@ -117,7 +127,10 @@ interface ArgNode {
 interface ArgEdge {
   source: string;
   target: string;
-  lane_id: string;
+  /** Lanes of the target that use the source. */
+  lanes: string[];
+  /** True when every lane of the target uses the source. */
+  all: boolean;
 }
 
 type DiscrepancyStatus = "paper_error" | "question" | "reproduces";
@@ -275,7 +288,7 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   arg: {
     title: "Argument Position & Counterfactual Sandbox",
-    body: "Shows where this claim sits in the 6-stage scientific argument DAG (upstream premises ▲ and downstream conclusions ▼) and lets you run live survives_without counterfactuals. Toggle individual warrants off to see whether a conclusion breaks or survives via an independent parallel evidence lane (for example, CRISPR vs. RNAi screening).",
+    body: "Shows where this claim sits in the 6-stage argument graph (the results it builds on ▲ and the conclusions that build on it ▼) and lets you run survives_without counterfactuals. Each switch is a leaf of the node's grounds term (a declared rule or premise, an observed input) or a pinned file an input was extracted from. A node with several alternatives stands while every switch of at least one alternative is on. For example, C-VAL survives without the published ANOVA through the lme4 likelihood-ratio test, and falls when the Source Data workbook both analyses read is switched off.",
   },
   grounded: {
     title: "Related Publication Sentences",
@@ -347,7 +360,7 @@ export async function initWrnReader(): Promise<void> {
   const bibByRid = new Map<string, any>();
   bundle.bibliography.forEach((b) => bibByRid.set(b.rid, b));
 
-  // Precompute upstream / downstream adjacency on the 28-node argument graph
+  // Precompute upstream / downstream adjacency on the argument graph
   const nodeUpstream = new Map<string, Set<string>>();
   const nodeDownstream = new Map<string, Set<string>>();
   bundle.argument_nodes.forEach((n) => {
@@ -410,7 +423,57 @@ export async function initWrnReader(): Promise<void> {
     welcomeOpen: true,
   };
 
-  // Fixed-point counterfactual evaluation (`survives_without`)
+  // A node's alternatives. Switches every alternative shares are listed once; each alternative
+  // then lists only what sets it apart. Past six alternatives the differing switches are
+  // listed once as well, since the alternatives are their combinations.
+  function renderLanes(node: ArgNode, laneValid: Record<string, boolean>): string {
+    const row = (w: WarrantAtom): string => {
+      const isOn = !state.disabledWarrants.has(w.id);
+      const tag = w.ground === "observed" ? "data" : w.kind;
+      return `
+        <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
+          <div style="min-width:0;">
+            <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)} <span style="font-weight:400;color:var(--eigenius-grey-4);">· ${esc(tag)}</span></div>
+            <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
+          </div>
+          <div class="er-switch ${isOn ? "is-on" : ""}"></div>
+        </div>`;
+    };
+    const group = (title: string, ok: boolean | null, warrants: WarrantAtom[]): string => `
+      <div class="er-lane ${ok === false ? "is-broken" : ""}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+          <span style="font-size:0.74rem;font-weight:700;color:${ok === false ? "#FDA4AF" : "#E2E8F0"};">${esc(title)}</span>
+          ${ok === null ? "" : `<span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>`}
+        </div>
+        ${warrants.map(row).join("")}
+      </div>`;
+
+    if (node.lanes.length === 1) return group(node.lanes[0].label, laneValid[node.lanes[0].id], node.lanes[0].warrants);
+
+    const inAll = (id: string) => node.lanes.every((l) => l.warrants.some((w) => w.id === id));
+    const shared = node.lanes[0].warrants.filter((w) => inAll(w.id));
+    let html = shared.length ? group("In every alternative", null, shared) : "";
+    if (node.lanes.length <= 6) {
+      html += node.lanes.map((l) => group(l.label, laneValid[l.id], l.warrants.filter((w) => !inAll(w.id)))).join("");
+    } else {
+      const seen = new Set<string>();
+      const differing: WarrantAtom[] = [];
+      for (const l of node.lanes) {
+        for (const w of l.warrants) {
+          if (inAll(w.id) || seen.has(w.id)) continue;
+          seen.add(w.id);
+          differing.push(w);
+        }
+      }
+      const standing = node.lanes.filter((l) => laneValid[l.id]).length;
+      html += group(`${node.lanes.length} alternatives combine these (${standing} stand)`, standing > 0, differing);
+    }
+    return html;
+  }
+
+  // Counterfactual evaluation (`survives_without`), on the kernel's support: a node's lanes are
+  // the alternatives of its grounds term and a lane's switches are its leaves, so a node stands
+  // while some lane has every switch on. A sentence carries its own alternatives.
   function evaluateCounterfactuals(): {
     nodeValid: Record<string, boolean>;
     laneValid: Record<string, boolean>;
@@ -418,40 +481,26 @@ export async function initWrnReader(): Promise<void> {
     unsupportedUnitCount: number;
     unsupportedNodeCount: number;
   } {
+    const off = state.disabledWarrants;
     const nodeValid: Record<string, boolean> = {};
     const laneValid: Record<string, boolean> = {};
-    bundle.argument_nodes.forEach((n) => {
-      nodeValid[n.id] = false;
-    });
-
-    let changed = true;
-    let guard = 0;
-    while (changed && guard < 64) {
-      changed = false;
-      guard++;
-      for (const n of bundle.argument_nodes) {
-        let anyActive = false;
-        for (const lane of n.lanes) {
-          const wOk = lane.warrants.every((w) => !state.disabledWarrants.has(w.id));
-          const rOk = lane.requires.every((req) => nodeValid[req]);
-          const active = wOk && rOk;
-          laneValid[lane.id] = active;
-          if (active) anyActive = true;
-        }
-        if (nodeValid[n.id] !== anyActive) {
-          nodeValid[n.id] = anyActive;
-          changed = true;
-        }
+    for (const n of bundle.argument_nodes) {
+      let anyActive = false;
+      for (const lane of n.lanes) {
+        const active = lane.warrants.every((w) => !off.has(w.id));
+        laneValid[lane.id] = active;
+        if (active) anyActive = true;
       }
+      nodeValid[n.id] = anyActive;
     }
 
     const unitValid: Record<string, boolean> = {};
     let unsupportedUnitCount = 0;
     for (const u of bundle.units) {
-      if (u.warrant === "exempt" || u.warrant === "cut" || u.depends.length === 0) {
+      if (u.warrant === "exempt" || u.warrant === "cut" || u.alts.length === 0) {
         unitValid[u.id] = true;
       } else {
-        const ok = u.depends.every((tid) => nodeValid[tid] !== false);
+        const ok = u.alts.every((claimAlts) => claimAlts.some((alt) => alt.every((w) => !off.has(w))));
         unitValid[u.id] = ok;
         if (!ok) unsupportedUnitCount++;
       }
@@ -648,7 +697,7 @@ export async function initWrnReader(): Promise<void> {
               <span class="er-welcome-card-title">Argument Map</span>
               <span class="er-welcome-card-desc">
                 Explore the <strong>6-stage, ${bundle.argument_nodes.length}-node scientific argument DAG</strong> from genome-scale screens to therapeutic synthesis.
-                Toggle upstream warrants off in the Inspector to run live <code>survives_without</code> counterfactuals across parallel evidence lanes.
+                Switch a rule, an input or a source file off in the Inspector to run <code>survives_without</code> counterfactuals: a result stands while one of its alternatives is intact.
               </span>
             </button>
 
@@ -1676,7 +1725,21 @@ export async function initWrnReader(): Promise<void> {
             if (c.ground === "citation") {
               return `// Restates the claim imported from reference [${c.ref}].\nresource ${c.citing} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    (${c.premise}) -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.citing}", ...), declared(<literature warrant [${c.ref}]>, ...))),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
             }
-            return `// States a result the ${c.thread} thread establishes.\nresource ${c.readout} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    ${c.premise} -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.readout}", ...), cert_${c.thread})),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+            const readouts = c.readouts ?? [];
+            const decls = readouts
+              .map(
+                (r) =>
+                  `resource ${r.curie} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    ${r.premise} -> P_claim_${c.ord}\n  );\n}`,
+              )
+              .join("\n");
+            const terms = readouts.map((r) =>
+              r.results.reduce(
+                (acc, x) => `app(${acc}, ${x.whole ? "grounds" : "applied"}(${x.curie}))`,
+                `declared("${r.curie}", ...)`,
+              ),
+            );
+            const term = terms.slice(1).reduce((acc, t) => `sum_l(${acc},\n          ${t})`, terms[0] ?? "");
+            return `// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.\n${decls}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${term}),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
           })
           .join("\n\n");
         formalContent = `<pre class="er-code-box">${esc(eslBlocks)}</pre>`;
@@ -1820,7 +1883,7 @@ export async function initWrnReader(): Promise<void> {
           <div class="er-card-head">
             ${renderCardToggle("arg", `Argument &amp; Counterfactuals (${esc(node.code)})`)}
             <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-              <span style="font-family:var(--er-mono);font-size:0.7rem;font-weight:700;color:${activeLanes > 0 ? "#6EE7B7" : "#FDA4AF"};">${activeLanes}/${node.lanes.length} lanes active</span>
+              <span style="font-family:var(--er-mono);font-size:0.7rem;font-weight:700;color:${activeLanes > 0 ? "#6EE7B7" : "#FDA4AF"};">${activeLanes}/${node.lanes.length} alternatives stand</span>
               ${state.tab === "pub" ? `<button class="er-link-btn" data-open-dag="${esc(node.id)}" type="button">Argument Map →</button>` : ""}
             </div>
           </div>
@@ -1855,33 +1918,7 @@ export async function initWrnReader(): Promise<void> {
               }
             </div>
 
-            ${node.lanes
-              .map((lane) => {
-                const ok = cf.laneValid[lane.id];
-                return `
-                  <div class="er-lane ${ok ? "" : "is-broken"}">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                      <span style="font-size:0.74rem;font-weight:700;color:${ok ? "#E2E8F0" : "#FDA4AF"};">${esc(lane.label)}</span>
-                      <span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>
-                    </div>
-                    ${lane.warrants
-                      .map((w) => {
-                        const isOn = !state.disabledWarrants.has(w.id);
-                        return `
-                          <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
-                            <div style="min-width:0;">
-                              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)}</div>
-                              <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
-                            </div>
-                            <div class="er-switch ${isOn ? "is-on" : ""}"></div>
-                          </div>
-                        `;
-                      })
-                      .join("")}
-                  </div>
-                `;
-              })
-              .join("")}
+            ${renderLanes(node, cf.laneValid)}
           </div>
         </div>
       `;
@@ -2083,7 +2120,7 @@ export async function initWrnReader(): Promise<void> {
       const y2 = tr.top - wrapRect.top;
       const midY = (y1 + y2) / 2;
 
-      const broken = !cf.nodeValid[e.source] || !cf.laneValid[e.lane_id];
+      const broken = !cf.nodeValid[e.source] || !e.lanes.some((l) => cf.laneValid[l]);
       const isUpEdge = (e.target === focusNid || ancs.has(e.target)) && (e.source === focusNid || ancs.has(e.source));
       const isDownEdge = (e.source === focusNid || descs.has(e.source)) && (e.target === focusNid || descs.has(e.target));
 
