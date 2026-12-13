@@ -58,6 +58,11 @@ resource wrnact:ed_fig_10c : prov:Activity {
     core:short_name = "ed_fig_10c";
 }
 
+resource wrnact:ed_fig_10f : prov:Activity {
+    core:description = "ED Fig 10f longer-term clonogenic assay: HCT116 MLH1 restoration and MLH1-KO re-sensitization under shWRN1+shWRN2.";
+    core:short_name = "ed_fig_10f";
+}
+
 resource wrnact:ed_fig_3b : prov:Activity {
     core:description = "ED Fig 3b day-10 competition assay: Firefly:Renilla ratio normalised to the mean of negatives.";
     core:short_name = "ed_fig_3b";
@@ -388,4 +393,51 @@ data onco:RestorationPartiallyRescues : core:string -> core:string -> Prop {
 // (factor, gene): the factor contributes to (but does not solely determine)
 // dependence on the gene — partial, not complete, rescue.
 data onco:ContributesToDependence : core:string -> core:string -> Prop {
+}
+
+// ── Additional discovery, transcriptional & clonogenic predicates ─────
+
+// (gene, screen_context): the gene is the SECOND most significant preferential
+// dependency in the context (ranked #2 across the genome-scale screen after WRN;
+// Fig 1c RPL22L1, driven by MSI-associated RPL22 frameshift inactivation).
+data onco:SecondDifferentialDependency : core:string -> core:string -> Prop {
+}
+
+// (common_context, uncommon_context): MSI models from MSI-predominant lineages
+// exhibit significantly stronger WRN dependency (more negative avg_WRN_dep) than
+// rare-lineage MSI models (ED Fig 2c, Wilcoxon rank-sum, kernel-recomputed).
+data onco:ElevatedDependenceInCommonLineages : core:string -> core:string -> Prop {
+}
+
+// (biomarker_context, target_phenotype): restricting the MSI biomarker to
+// MSI-predominant lineages improves biomarker precision/PPV over rare-lineage MSI
+// while achieving high PPV and sensitivity (ED Fig 1d-e, kernel-recomputed).
+data onco:LineageDelineationImprovesBiomarker : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing depletes Hallmark G2/M-checkpoint and E2F-target
+// proliferation signatures in mRNA-seq GSEA (Fig 3a, GSE126464 limma-voom + fgsea).
+data onco:DepletesProliferationSignatures : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing enriches the Hallmark p53-pathway transcriptional
+// signature in mRNA-seq GSEA (Fig 3a, GSE126464 limma-voom + fgsea).
+data onco:EnrichesP53PathwaySignature : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing enriches the Hallmark apoptosis transcriptional
+// signature in mRNA-seq GSEA (Fig 3a, GSE126464 limma-voom + fgsea).
+data onco:UpregulatesApoptosisSignatures : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing induces the combined mRNA-seq Hallmark GSEA
+// transcriptional response — depleting G2/M & E2F proliferation signatures while
+// enriching apoptosis and p53-pathway signatures (Fig 3a, GSE126464).
+data onco:TranscriptionalDDRResponse : core:string -> core:string -> Prop {
+}
+
+// (factor, gene): restoring the factor partially rescues WRN dependence in
+// longer-term clonogenic survival assays, and MLH1 knockout abolishes the rescue
+// (ED Fig 10e-f, HCT116 Ch3+5 crossed two-way ANOVAs, kernel-recomputed).
+data onco:ClonogenicRestorationPartiallyRescues : core:string -> core:string -> Prop {
 }

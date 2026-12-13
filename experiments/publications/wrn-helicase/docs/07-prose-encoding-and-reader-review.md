@@ -43,6 +43,93 @@ of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) or
   lets one bridge serve many claims. The generator instead writes 660 unquantified per-sentence bridges.
   Protocol and methods sentences are the authors' assertions; their ground is `declared` by `wdoc:authors`.
 
+- Fixed 2026-12-12 (`build_claim_bridges.py`, "GROUND KINDS"). The locator bridge is gone; `assign_thread`
+  only files a sentence under a topic. Each of the 660 sentences has one of three grounds:
+
+  | Kind | n | Grounds |
+  |---|---:|---|
+  | `authors` | 609 | `app(declared(reading_claim_k, Asserts(unit) -> P), declared(unit, Asserts(unit)))`; unit trace attributed to `wdoc:authors` in `wrn-document-model.esl` |
+  | `chain` | 42 | `app(declared(readout_claim_k, R -> P), <thread grounds of R>)`, listed in `CHAIN_READOUTS`; no sum with the authors ground, so the sentence is unsupported without the thread |
+  | `citation` | 9 | `app(declared(citing_claim_k, L -> P), declared(warrant, L))`, listed in `CITATION_READOUTS` |
+
+  24 layers validate, 8,114 resources, 0 errors; a copy whose ground cites an undeclared resource fails
+  with `TermIllTyped`. Null results ("spared", "no significant increase") are `authors`.
+- Independent review, 2026-12-12 (fresh agent, read-only; 71 chain, 19 citation and 333 authors sentences
+  examined). Applied after checking each against the data slices and `chain/08a`: 23 chain → authors
+  (nulls #53, #148, #354, #355, #384; interpretation #369; MSS contrasts the ED Fig. 5 program does not fit
+  #225, #228, #229; all 15 legend values, six of them from Fig. 3c / 4c data no program reads); 7 citation →
+  authors (#1–3 definition; #454, #488, #508, #513 say what this study did with a cited method); #84
+  authors → chain; premises widened for #14, #163, #236, #442; #287 re-grounded on the 53BP1 foci program;
+  `leaves` now read off each grounds term.
+- Second opinion, 2026-12-12, applied: the doubtful sentences #47, #55, #88, #161, #289, #387 and
+  #39, #278, #279 → authors; #96 names both results (mutator load and WRN dependency); #18 and #367 kept.
+  A unit resting on several threads now takes the weakest status (declared < derived < verified <
+  observed; was the first thread's), so #14 and #236 read Derived. In the Publication tab the inspector
+  shows a thread's plot and switches only for a sentence that rests on it; an authors sentence gets a
+  "Topic" card. Declared badges carry the basis: Authors, Citation [n], Deduction.
+- Chain gaps the review found (result stated, no thread): #52 PCR-based MSI classification, #89 and #91
+  lineage comparisons, #95 Spearman in MSI-predominant lineages, #220 and #222 GSEA, #382 RPL22L1 rank,
+  #409 clonogenic rescue. `dd_achilles` and `dd_drive` carry tier `reproduced_external_r` but their cert is
+  a bare declaration. #153 and #223, the direct statements of the xenograft and p-p53 results, are cut.
+- Chain gaps closed, 2026-12-12:
+  - Added 8 SHA-256-checked `SampleSetResource`s + `StatisticalAnalysisPlan`s (`29` total) and 5 kernel-recomputed
+    `justification:Conclusion`s (`20` total) in `03-phase1-recompute-plans.esl` / `04-phase1-recompute-conclusions.esl`
+    for PCR-based MSI in Achilles & DRIVE (#52), predominant- vs. rare-lineage WRN dependency (#89), lineage
+    biomarker precision (#91), Spearman within MSI-predominant lineages (#95), and 15-day clonogenic MMR rescue
+    & MLH1-KO reversal (#409, #410).
+  - Added wrapped-R provenance & conclusions in `08a-program-provenance.esl` / `08-phase3-invivo-mechanism.esl`
+    for `dd_achilles` (#50), `dd_drive` (#51), `RPL22L1` rank #2 in Achilles & DRIVE (#382, #58), and `gsea_mech`
+    G2-M/E2F depletion (#220) & p53 pathway enrichment (#222), upgrading `dd_achilles` and `dd_drive` from
+    `Declared` to `Derived`.
+  - Added `prose/reading-pins.tsv` (#153, #154, #410), rewrote garden-pathed #223, and reran `run_prose_to_esl.py`
+    with `wrn-agent.esl` loaded ahead of the document model (`694 / 740` landed, `46` cuts; `672` warranted:
+    `54` `chain`, `9` `citation`, `609` `authors`; `24` layers, `8,280` resources, `0` errors).
+- Open: the one-leaf authors ground (re-attribute `wrn_prose:claim_k` to `wdoc:authors`) as a comparison;
+  null results.
+
+- Second independent review, 2026-12-12, after the chain gaps were closed (672 sentences landed; 24 layers,
+  8,280 resources, 0 errors). Now 614 `authors`, 51 `chain`, 7 `citation`; units Recomputed 22, Derived 18,
+  Declared 443 (437 Authors, 5 Citation, 1 Deduction), cut 26, exempt 22. Applied:
+  - `chain` → `authors`: #220, #222 (`gsea_mech_yields_g2m_e2f` and `gsea_mech_yields_p53` in `chain/08a`
+    declare `DepletesProliferationSignatures` / `EnrichesP53PathwaySignature`; `programs/mechanism/gsea-mech.R`
+    emits only `CausesCellCycleArrest` and records E2F without a gate), #287 (states γH2AX and 53BP1 foci;
+    only the 53BP1 program supports it). `citation` → `authors`: #152, #455.
+  - Status, leaves and thread dependencies are read off each sentence's own grounds term (`term_shape`,
+    `shape_status`, `depends_on`); the hand-set `depends` lists and the `tier` test are gone. A term is
+    Recomputed only if every observed leaf is a sample set and it has no bare declared premise, so
+    `exo_dispensable_recomputed` (bare literature premise) reads Derived. #52, #89, #95, #382, #409, #410
+    rest on evidence no thread node carries: they depend on no node and no reader switch affects them.
+- Open from that review: fix `gsea-mech.R` to emit the two declared propositions (then #220, #222, and #221
+  with an apoptosis gate, can be `chain`); thread nodes for the eight new conclusions; a check that a
+  wrapped-R declaration matches what its program emits; `xenograft-lme4` gates on P without the sign (#153);
+  ED Fig. 1b MSS counts 292 / 253 vs the legend's 291 / 252 (#52); the two `dd-rpl22l1-*-program.json` are
+  untracked and absent from `demo/wrn-helicase/run.sh`; thread labels and the hand-set `leaves` in
+  `PROOF_THREADS` name evidence ten certs do not use; `docs/03` still calls sheet "ED Fig 10f" a decoy.
+  Doubtful, kept: #52, #153, #189, #191, #410; #146 needs a ruling (null, or the E84A rescue).
+- Rulings and remaining chain/reader items closed, 2026-12-12 (`24` layers, `8,301` resources, `0` errors):
+  - Rulings applied: `#146` kept `authors`; `#189`, `#191`, `#410` → `authors`; `#52` upgraded to two-screen
+    GDSC multiplex-PCR `limma` (`dd-gdsc-limma-program.json` + `dd-gdsc-drive-limma-program.json` →
+    `wrn:concl_dd_gdsc_two_screen`, `Derived`).
+  - GSEA programs fixed: `gsea-mech.R` / `gsea-mech-program.json` now gate `E2F_TARGETS` (`padj = 2.50e-49`)
+    and `APOPTOSIS` (`padj = 6.00e-4`) on `padj < 0.05`, paired with single-proposition D56 wrappers
+    `gsea-{proliferation,apoptosis,p53}-program.json` → `wrn:concl_gsea_transcriptional`; `#220`, `#221`,
+    and `#222` promoted to `chain` (`Derived`).
+  - Automated `08a` ↔ R-program check added in `prose/build_program_inputs.py` and
+    `kernel/tests/wrn_phase3.rs` (`wrn_08a_declarations_match_r_program_outputs`), enforcing that all 17
+    wrapped-R declarations in `08a-program-provenance.esl` match an existing `*-program.json`'s
+    `r_eigon_set_proposition` predicate/arguments and that all `r_eigon_set_f64` keys are declared in
+    `00-wrn-vocabulary.esl`.
+  - `xenograft-lme4-program.json` now sets `Dox` levels `c("N", "Y")`, records `wrn:vivo_dox_slope`
+    (`-29.45 mm^3/day`), and gates on `pval < 0.05 && slope_dox < 0` (#153).
+  - All 8 new conclusions added as first-class threads in `PROOF_THREADS` and `NODE_SPECS` (`36` nodes,
+    `43` edges, `16` empirical plots, `0` orphan `chain` sentences), hand-set `leaves` deleted from
+    `PROOF_THREADS`, all stale thread/node labels trimmed to match their certificates, dynamic Tab 3 badge
+    counts wired in `wrn-reader.ts`, all new programs wired into `demo/wrn-helicase/run.sh`, and `docs/03`
+    updated (`F3` `"ED Fig 10f"` exponent-parsing correction and `F5` ED Fig. 1b `292 / 253` vs caption
+    `291 / 252` count note).
+  - Final tally: `614` `authors`, `51` `chain`, `7` `citation`; units Recomputed `21`, Derived `21`,
+    Declared `441` (`435` Authors, `5` Citation, `1` Deduction), Open cut `26`, Exempt `22`.
+
 ### 2.2 The compression gate cannot fail
 
 - In all 24 records `align:required_qualifiers` = `align:discharged_qualifiers`; `build_claim_bridges.py`
@@ -110,6 +197,15 @@ Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ l
 - The reader shows CNL #663 (the wash step) as Verified next to its own gloss "cell is a React water".
 - *Interim, 2026-12-12:* the display label is now "Recomputed" (reader legend, status chips, site copy). The
   label is still hand-set per node and inherited by every sentence on its thread; CNL #663 now reads "Recomputed".
+
+- Fixed 2026-12-12: `thread_status` in `build_claim_bridges.py` reads each thread's status off its grounds
+  term (no observed leaf → Declared; declared function over observed data → Recomputed or Derived), and a
+  unit takes the status of the thread its `chain` sentence rests on, else Declared. `NODE_SPECS` no longer
+  carries `warrant_category`. Changes: `helicase_required` Recomputed → Declared, `main_synthesis`
+  Recomputed → Derived, `not_telomere_fish` Derived → Declared (`dd_achilles` and `dd_drive` subsequently
+  restored to Derived once grounded on pinned CERES/DEMETER2 matrices via `08a-program-provenance.esl`).
+  Units after closing the chain gaps: Recomputed 23, Derived 20, Observed 0, Declared 440 (432 Authors,
+  7 Citation, 1 Deduction), Open cut 26, Exempt 22.
 
 ### 3.2 Counterfactuals run on a hand-written graph
 

@@ -204,8 +204,11 @@ if [ -f "$SLICES/achilles_18Q4_gene_effect.csv" ]; then
         docker cp "$SLICES/$name" "$ORCH:$CACHE/$hex/$name"
     done
     eig load "$PROGRAMS/differential-dependency/dd-achilles-files.json"   # sample_info + supp1 (the additional_inputs)
+    eig load "$PROGRAMS/differential-dependency/dd-achilles-input.json"   # Achilles CERES PinnedExternalFile node
     run_r_program "$PROGRAMS/differential-dependency/dd-achilles-limma-program.json" \
         "$PROGRAMS/differential-dependency/dd-achilles-input.json" "adj_p_value|differential_rank|TopDifferentialDependency"
+    run_r_program "$PROGRAMS/differential-dependency/dd-rpl22l1-achilles-program.json" \
+        "$PROGRAMS/differential-dependency/dd-achilles-input.json" "adj_p_value|differential_rank|SecondDifferentialDependency"
 else
     echo "  3c. D-DIFF limma -> SKIPPED (data/slices/ not vended; see data/MANIFEST.md)"
 fi
@@ -230,8 +233,15 @@ if [ -f "$SLICES/GSE126464_STAR_Gene_Counts.csv.gz" ] && [ -f "$SLICES/h.all.v6.
         docker cp "$SLICES/$name" "$ORCH:$CACHE/$hex/$name"
     done
     eig load "$PROGRAMS/mechanism/gsea-mech-files.json"   # Hallmark .gmt + Collection schema (the additional_input)
+    eig load "$PROGRAMS/mechanism/gsea-mech-input.json"   # GSE126464 STAR counts PinnedExternalFile node
     run_r_program "$PROGRAMS/mechanism/gsea-mech-program.json" \
         "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|CausesCellCycleArrest"
+    run_r_program "$PROGRAMS/mechanism/gsea-proliferation-program.json" \
+        "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|DepletesProliferationSignatures"
+    run_r_program "$PROGRAMS/mechanism/gsea-p53-program.json" \
+        "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|EnrichesP53PathwaySignature"
+    run_r_program "$PROGRAMS/mechanism/gsea-apoptosis-program.json" \
+        "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|UpregulatesApoptosisSignatures"
 else
     echo "  3d. C-MECH GSEA -> SKIPPED (data/slices/ not vended; see data/MANIFEST.md)"
 fi
@@ -257,6 +267,10 @@ if [ -f "$SLICES/drive_D2_DRIVE_gene_dep_scores.csv" ]; then
     eig load "$PROGRAMS/differential-dependency/dd-achilles-files.json"   # supp1 (the additional_input; sample_info unused here)
     eig load "$PROGRAMS/differential-dependency/dd-drive-input.json"
     run_r_program "$PROGRAMS/differential-dependency/dd-drive-limma-program.json" \
+        "$PROGRAMS/differential-dependency/dd-drive-input.json" "adj_p_value|differential_rank|TopDifferentialDependency"
+    run_r_program "$PROGRAMS/differential-dependency/dd-rpl22l1-drive-program.json" \
+        "$PROGRAMS/differential-dependency/dd-drive-input.json" "adj_p_value|differential_rank|SecondDifferentialDependency"
+    run_r_program "$PROGRAMS/differential-dependency/dd-gdsc-drive-limma-program.json" \
         "$PROGRAMS/differential-dependency/dd-drive-input.json" "adj_p_value|differential_rank|TopDifferentialDependency"
 else
     echo "  3e. D-DIFF DRIVE -> SKIPPED (data/slices/ not vended; see data/MANIFEST.md)"

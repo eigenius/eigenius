@@ -369,6 +369,105 @@ def _extract_mmr(group_a_key, group_b_key):
     return {"kind": "IID", "group_a": _ed10c_block(group_a_key), "group_b": _ed10c_block(group_b_key)}
 
 
+# ── Recipe 8b: mmr_clono_{rescue,resens1,resens2}_sampleset (ED Fig 10f, n=3) ─
+#   slice  : wrn_sourcedata_EDFig10_MOESM12.xlsx, sheet "ED Fig 10f" (sheet3)
+#   readout: relative clonogenic staining intensity (normalized to shRFP),
+#            shWRN1 (c4) + shWRN2 (c5), 3 biological replicates each.
+#   blocks : ∗ Ch2+sgCh2-2 rows 7..9; † Ch3+5+sgCh2-2 rows 17..19;
+#            ‡ Ch3+5+sgMLH1-1 rows 27..29; § Ch3+5+sgMLH1-2 rows 37..39.
+_ED10F_NORM_ROWS = {
+    "star": range(7, 10),
+    "dag": range(17, 20),
+    "ddag": range(27, 30),
+    "sect": range(37, 40),
+}
+
+
+def _ed10f_block(key):
+    rows = _read_xlsx_cells("wrn_sourcedata_EDFig10_MOESM12.xlsx", sheet=3)
+    rr = _ED10F_NORM_ROWS[key]
+    w1 = [round(float(rows[ri][4]), 6) for ri in rr]  # shWRN1
+    w2 = [round(float(rows[ri][5]), 6) for ri in rr]  # shWRN2
+    return w1 + w2
+
+
+def _extract_mmr_clono(group_a_key, group_b_key):
+    return {"kind": "IID", "group_a": _ed10f_block(group_a_key), "group_b": _ed10f_block(group_b_key)}
+
+
+# ── Recipe 10: pcr_msi_{achilles,drive}_sampleset (ED Fig 1b, GDSC PCR-MSI) ──
+#   slice  : wrn_supplementary_table_1.csv
+#   columns: GDSC_MSI ("MSI-H" vs "MSS/MSI-L") x CRISPR_WRN_CERES / DRIVE_WRN_D2
+def _extract_pcr_msi(score_col):
+    supp = _supp()
+
+    def grp(label):
+        vals = [
+            _realnum(r[score_col])
+            for r in supp
+            if r["GDSC_MSI"].strip() == label
+        ]
+        return sorted(v for v in vals if v is not None)
+
+    return {"kind": "IID", "group_a": grp("MSI-H"), "group_b": grp("MSS/MSI-L")}
+
+
+# ── Recipe 11: lineage_wrn_dep_sampleset (ED Fig 2c, 37 common vs 14 rare MSI) ─
+#   slice  : wrn_supplementary_table_1.csv
+#   column : avg_WRN_dep for CCLE_MSI = MSI; group A = common_MSI_lineage (37,
+#            more negative = stronger WRN dependency), group B = rare (14).
+def extract_lineage_wrn_dep():
+    supp = _supp()
+
+    def grp(common):
+        vals = [
+            _realnum(r["avg_WRN_dep"])
+            for r in supp
+            if r["CCLE_MSI"].strip() == "MSI" and _truthy(r["common_MSI_lineage"]) == common
+        ]
+        return sorted(v for v in vals if v is not None)
+
+    return {"kind": "IID", "group_a": grp(True), "group_b": grp(False)}
+
+
+# ── Recipe 12: biomarker_lineage_precision_sampleset (ED Fig 1d-e, is_WRN_dep) ─
+#   slice  : wrn_supplementary_table_1.csv
+#   column : is_WRN_dep (0/1 indicator of avg_WRN_dep < -0.5) among CCLE_MSI = MSI;
+#            group A = rare-lineage MSI (n=14, 2/14 = 0.143), group B = predominant-
+#            lineage MSI (n=37, 27/37 = 0.730). Rare below predominant => lt(mean_diff, 0).
+def extract_biomarker_lineage_precision():
+    supp = _supp()
+
+    def grp(common):
+        vals = [
+            _realnum(r["is_WRN_dep"])
+            for r in supp
+            if r["CCLE_MSI"].strip() == "MSI" and _truthy(r["common_MSI_lineage"]) == common
+        ]
+        return sorted(v for v in vals if v is not None)
+
+    return {"kind": "IID", "group_a": grp(False), "group_b": grp(True)}
+
+
+# ── Recipe 13: wrn_corr_common_sampleset (ED Fig 2d, 37 common-lineage pairs) ─
+#   slice  : wrn_supplementary_table_1.csv
+#   columns: x = ms_deletions_normed, y = avg_WRN_dep
+#   filter : CCLE_MSI = MSI ∧ common_MSI_lineage = 1 ∧ both x,y real (n = 37)
+def extract_wrn_corr_common():
+    supp = _supp()
+    pairs = []
+    for r in supp:
+        if r["CCLE_MSI"].strip() != "MSI" or not _truthy(r["common_MSI_lineage"]):
+            continue
+        x = _realnum(r["ms_deletions_normed"])
+        y = _realnum(r["avg_WRN_dep"])
+        if x is not None and y is not None:
+            pairs.append((x, y))
+    pairs.sort()
+    flat = [v for p in pairs for v in p]
+    return {"kind": "Paired", "flat": flat, "n_pairs": len(pairs)}
+
+
 # ── Recipe 9: rescue_{wt,e84a}_sampleset (Fig 2c, KM12 cDNA rescue, n=6) ──
 #   slice  : wrn_sourcedata_Fig2_MOESM3.xlsx, sheet "Fig 2c" (sheet2)
 #   readout: "Relative ratio" (firefly/renilla, normalized to sgCh2-2=1), rows
@@ -475,6 +574,14 @@ RECIPES = {
     "wrn:mmr_resens2_sampleset": lambda: _extract_mmr("sect", "dag"),
     "wrn:rescue_wt_sampleset": lambda: _extract_rescue(12),
     "wrn:rescue_e84a_sampleset": lambda: _extract_rescue(19),
+    "wrn:pcr_msi_achilles_sampleset": lambda: _extract_pcr_msi("CRISPR_WRN_CERES"),
+    "wrn:pcr_msi_drive_sampleset": lambda: _extract_pcr_msi("DRIVE_WRN_D2"),
+    "wrn:lineage_wrn_dep_sampleset": extract_lineage_wrn_dep,
+    "wrn:biomarker_lineage_precision_sampleset": extract_biomarker_lineage_precision,
+    "wrn:wrn_corr_common_sampleset": extract_wrn_corr_common,
+    "wrn:mmr_clono_rescue_sampleset": lambda: _extract_mmr_clono("star", "dag"),
+    "wrn:mmr_clono_resens1_sampleset": lambda: _extract_mmr_clono("ddag", "dag"),
+    "wrn:mmr_clono_resens2_sampleset": lambda: _extract_mmr_clono("sect", "dag"),
 }
 
 

@@ -173,12 +173,24 @@ property wrn:p21_p_value : core:float {
     description = "p-value of the p21 induction contrast.";
 }
 
+property wrn:padj_apoptosis : core:float {
+    description = "fgsea adjusted p-value, HALLMARK_APOPTOSIS.";
+}
+
+property wrn:padj_e2f_targets : core:float {
+    description = "fgsea adjusted p-value, HALLMARK_E2F_TARGETS.";
+}
+
 property wrn:padj_g2m_checkpoint : core:float {
     description = "fgsea adjusted p-value, HALLMARK_G2M_CHECKPOINT.";
 }
 
 property wrn:padj_p53_pathway : core:float {
     description = "fgsea adjusted p-value, HALLMARK_P53_PATHWAY.";
+}
+
+property wrn:vivo_dox_slope : core:float {
+    description = "Day:DoxY fixed-effect interaction slope (mm^3/day) in the KM12 shWRN1 lme4 random-slope xenograft model.";
 }
 
 property wrn:paralog_baseline_msi_beta : core:float {

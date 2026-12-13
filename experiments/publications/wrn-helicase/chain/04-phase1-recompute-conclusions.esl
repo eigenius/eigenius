@@ -654,3 +654,119 @@ resource wrn:concl_rescue_e84a_recomputed : justification:Conclusion {
         justification:Grounds(
                    onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ") )) );
 }
+
+
+// ════════════════════════════════════════════════════════════════════
+// Closed chain-gap recomputed conclusions (2026-12-12 review)
+// ════════════════════════════════════════════════════════════════════
+
+// ─── PCR-based MSI selectivity (ED Fig 1b, #52): Achilles + DRIVE GDSC PCR-MSI.
+resource wrn:concl_pcr_msi_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_sampleset",
+            SS1 = "urn:eigenius:pub:wrn:pcr_msi_drive_sampleset",
+            C0  = "urn:eigenius:pub:wrn:pcr_msi_achilles_plan_yields_main_effect",
+            C1  = "urn:eigenius:pub:wrn:pcr_msi_drive_plan_yields_main_effect",
+            BR  = "urn:eigenius:pub:wrn:bridge_pcr_msi_selective",
+            O0  = core:Asserts(SS0),
+            O1  = core:Asserts(SS1),
+            S0  = stats:lt(stats:mean_diff_of(SS0), 0.0),
+            S1  = stats:lt(stats:mean_diff_of(SS1), 0.0),
+            SE  = onco:SelectivelyEssential("WRN", "MSI_PCR"),
+            cs0 = app(declared(C0, O0 -> S0), observed(SS0, O0)),
+            cs1 = app(declared(C1, O1 -> S1), observed(SS1, O1))
+        in
+        app(app(declared(BR, S0 -> S1 -> SE), cs0), cs1)),
+               type_expr(justification:Grounds(
+                   onco:SelectivelyEssential("WRN", "MSI_PCR") )) );
+}
+
+// ─── Rare vs predominant MSI lineage WRN dependency (ED Fig 2c, #89).
+resource wrn:concl_lineage_dep_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS  = "urn:eigenius:pub:wrn:lineage_wrn_dep_sampleset",
+            CL  = "urn:eigenius:pub:wrn:lineage_wrn_dep_plan_yields_main_effect",
+            BR  = "urn:eigenius:pub:wrn:bridge_lineage_wrn_dep",
+            OBS = core:Asserts(SS),
+            ST  = stats:lt(stats:mean_diff_of(SS), 0.0),
+            ED  = onco:ElevatedDependenceInCommonLineages("MSI_common", "MSI_uncommon")
+        in
+        app(declared(BR, ST -> ED), app(declared(CL, OBS -> ST), observed(SS, OBS)))),
+               type_expr(justification:Grounds(
+                   onco:ElevatedDependenceInCommonLineages("MSI_common", "MSI_uncommon") )) );
+}
+
+// ─── Lineage delineation improves MSI biomarker specificity/PPV (ED Fig 1d-e, #91).
+resource wrn:concl_biomarker_lineage_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS_DEP = "urn:eigenius:pub:wrn:wrn_dep_sampleset",
+            SS_LIN = "urn:eigenius:pub:wrn:biomarker_lineage_precision_sampleset",
+            C_PPV  = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv",
+            C_SENS = "urn:eigenius:pub:wrn:biomarker_plan_yields_sensitivity",
+            C_LIN  = "urn:eigenius:pub:wrn:biomarker_lineage_precision_plan_yields_main_effect",
+            BR     = "urn:eigenius:pub:wrn:bridge_biomarker_lineage",
+            O_DEP  = core:Asserts(SS_DEP),
+            O_LIN  = core:Asserts(SS_LIN),
+            PPVP   = stats:ge(stats:ppv(SS_DEP), 0.7),
+            SENSP  = stats:ge(stats:sensitivity(SS_DEP), 0.9),
+            LINP   = stats:lt(stats:mean_diff_of(SS_LIN), 0.0),
+            LB     = onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency"),
+            cs0    = app(declared(C_PPV, O_DEP -> PPVP), observed(SS_DEP, O_DEP)),
+            cs1    = app(declared(C_SENS, O_DEP -> SENSP), observed(SS_DEP, O_DEP)),
+            cs2    = app(declared(C_LIN, O_LIN -> LINP), observed(SS_LIN, O_LIN))
+        in
+        app(app(app(declared(BR, PPVP -> SENSP -> LINP -> LB), cs0), cs1), cs2)),
+               type_expr(justification:Grounds(
+                   onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency") )) );
+}
+
+// ─── Spearman correlation within MSI-predominant lineages (ED Fig 2d, #95).
+resource wrn:concl_refine_common_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS  = "urn:eigenius:pub:wrn:wrn_corr_common_sampleset",
+            CL  = "urn:eigenius:pub:wrn:wrn_corr_common_plan_yields_main_effect",
+            BR  = "urn:eigenius:pub:wrn:bridge_mutator_load_common",
+            OBS = core:Asserts(SS),
+            ST  = stats:lt(stats:spearman_rho(SS), 0.0),
+            DC  = onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI_common")
+        in
+        app(declared(BR, ST -> DC), app(declared(CL, OBS -> ST), observed(SS, OBS)))),
+               type_expr(justification:Grounds(
+                   onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI_common") )) );
+}
+
+// ─── Longer-term clonogenic rescue & MLH1-KO abolishment (ED Fig 10e-f, #409/#410).
+resource wrn:concl_mmr_clonogenic_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS0 = "urn:eigenius:pub:wrn:mmr_clono_rescue_sampleset",
+            SS1 = "urn:eigenius:pub:wrn:mmr_clono_resens1_sampleset",
+            SS2 = "urn:eigenius:pub:wrn:mmr_clono_resens2_sampleset",
+            C0  = "urn:eigenius:pub:wrn:mmr_clono_rescue_plan_yields_main_effect",
+            C1  = "urn:eigenius:pub:wrn:mmr_clono_resens1_plan_yields_main_effect",
+            C2  = "urn:eigenius:pub:wrn:mmr_clono_resens2_plan_yields_main_effect",
+            BR  = "urn:eigenius:pub:wrn:bridge_mmr_clonogenic",
+            O0  = core:Asserts(SS0),
+            O1  = core:Asserts(SS1),
+            O2  = core:Asserts(SS2),
+            K   = stats:lt(stats:mean_diff_of(SS0), 0.0),
+            S   = stats:lt(stats:mean_diff_of(SS1), 0.0),
+            O   = stats:lt(stats:mean_diff_of(SS2), 0.0),
+            CR  = onco:ClonogenicRestorationPartiallyRescues("dMMR", "WRN"),
+            cs0 = app(declared(C0, O0 -> K), observed(SS0, O0)),
+            cs1 = app(declared(C1, O1 -> S), observed(SS1, O1)),
+            cs2 = app(declared(C2, O2 -> O), observed(SS2, O2))
+        in
+        app(app(app(declared(BR, K -> S -> O -> CR), cs0), cs1), cs2)),
+               type_expr(justification:Grounds(
+                   onco:ClonogenicRestorationPartiallyRescues("dMMR", "WRN") )) );
+}

@@ -47,9 +47,14 @@ interface ClaimItem {
   rank?: string;
   entities: ResolvedEntity[];
   thread?: string;
-  bridge?: string;
+  // How the sentence is grounded (build_claim_bridges.py, GROUND KINDS).
+  ground?: "authors" | "chain" | "citation";
+  reading?: string;
+  readout?: string;
+  citing?: string;
+  ref?: string;
   concl?: string;
-  premise?: string;
+  premise?: string | null;
   compression?: CompressionMeta;
   compressed_into?: string[];
   qualifier_for?: string[];
@@ -65,6 +70,10 @@ interface UnitRecord {
   cert: string;
   warrant: string;
   threads: string[];
+  // Threads the unit's grounds fail without. Sentences the authors state depend on none.
+  depends: string[];
+  // What a Declared unit rests on: "Authors", "Citation [n]" or "Deduction".
+  basis: string | null;
   xrefs: XrefItem[];
   claims: ClaimItem[];
   disc?: string;
@@ -262,15 +271,15 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   formal: {
     title: "Formalization (CNL, EigenTT & ESL Bridge)",
-    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that links this prose claim to the evidence chain; the link is declared by the encoder, not proven).",
+    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that records the grounds of this sentence). Each sentence is grounded in one of three ways. A sentence the authors state (methods, figure descriptions, interpretation, null results, results not recomputed here) is grounded by their declaration plus the encoder's declared reading of it. A sentence that states a result an evidence thread establishes is grounded by that thread alone, through an implication the encoder declares, and becomes unsupported when the thread is switched off. A sentence that restates cited prior work is grounded by the literature warrant for that reference.",
   },
   arg: {
     title: "Argument Position & Counterfactual Sandbox",
     body: "Shows where this claim sits in the 6-stage scientific argument DAG (upstream premises ▲ and downstream conclusions ▼) and lets you run live survives_without counterfactuals. Toggle individual warrants off to see whether a conclusion breaks or survives via an independent parallel evidence lane (for example, CRISPR vs. RNAi screening).",
   },
   grounded: {
-    title: "Grounded Publication Sentences",
-    body: "Lists every sentence across the Abstract, main text, Figure legends, and Methods whose EigenTT claims depend on the selected argument node. Click any sentence to jump directly to its location in the Publication reader.",
+    title: "Related Publication Sentences",
+    body: "Lists every sentence across the Abstract, main text, Figure legends, and Methods filed under the selected argument node: the results it supports and the methods and legend sentences that describe its experiment. Each sentence's own status badge says whether it is recomputed or stated by the authors. Click any sentence to jump directly to its location in the Publication reader.",
   },
   plot: {
     title: "Empirical Grounding & Plot",
@@ -417,7 +426,7 @@ export async function initWrnReader(): Promise<void> {
 
     let changed = true;
     let guard = 0;
-    while (changed && guard < 24) {
+    while (changed && guard < 64) {
       changed = false;
       guard++;
       for (const n of bundle.argument_nodes) {
@@ -439,10 +448,10 @@ export async function initWrnReader(): Promise<void> {
     const unitValid: Record<string, boolean> = {};
     let unsupportedUnitCount = 0;
     for (const u of bundle.units) {
-      if (u.warrant === "exempt" || u.warrant === "cut" || u.threads.length === 0) {
+      if (u.warrant === "exempt" || u.warrant === "cut" || u.depends.length === 0) {
         unitValid[u.id] = true;
       } else {
-        const ok = u.threads.every((tid) => nodeValid[tid] !== false);
+        const ok = u.depends.every((tid) => nodeValid[tid] !== false);
         unitValid[u.id] = ok;
         if (!ok) unsupportedUnitCount++;
       }
@@ -586,11 +595,11 @@ export async function initWrnReader(): Promise<void> {
       <!-- TAB 3: Data & Recomputations Split Workbench -->
       <div class="er-data-catalog er-hidden" id="er-data-catalog">
         <div class="er-cat-tabs" id="er-cat-tabs">
-          <button class="er-seg-btn is-active" data-cat="warrants" type="button">Warrants (28)</button>
-          <button class="er-seg-btn" data-cat="discrepancies" type="button">⚠ Findings (5)</button>
-          <button class="er-seg-btn" data-cat="samplesets" type="button">SampleSets (21)</button>
-          <button class="er-seg-btn" data-cat="cells" type="button">Cell Lines (12)</button>
-          <button class="er-seg-btn" data-cat="files" type="button">Pinned Files (47)</button>
+          <button class="er-seg-btn is-active" data-cat="warrants" type="button">Warrants (${bundle.argument_nodes.length})</button>
+          <button class="er-seg-btn" data-cat="discrepancies" type="button">⚠ Findings (${bundle.discrepancies.length})</button>
+          <button class="er-seg-btn" data-cat="samplesets" type="button">SampleSets (${Object.keys(bundle.samplesets).length})</button>
+          <button class="er-seg-btn" data-cat="cells" type="button">Cell Lines (${bundle.cell_lines.length})</button>
+          <button class="er-seg-btn" data-cat="files" type="button">Pinned Files (${bundle.pinned_files.length})</button>
         </div>
         <div class="er-cat-list" id="er-cat-list"></div>
       </div>
@@ -726,8 +735,8 @@ export async function initWrnReader(): Promise<void> {
           ${esc(authorPreview)}
         </p>
         <div class="er-cert-strip">
-          <span class="er-cert-pill">✓ 23 ESL Layers Valid · 0 Errors</span>
-          <span><strong>${m.landed_claims}/${m.cnl_sentences}</strong> CNL claims encoded (99.2%)</span>
+          <span class="er-cert-pill">✓ ${m.validation_layers || 24} ESL Layers Valid · 0 Errors</span>
+          <span><strong>${m.landed_claims}/${m.cnl_sentences}</strong> CNL claims encoded (${((100 * m.landed_claims) / m.cnl_sentences).toFixed(1)}%)</span>
           <span>·</span>
           <span><strong>${m.warranted_claims}</strong> kernel-warranted + <strong>${m.exempt_claims}</strong> D103 exempt</span>
           <span>·</span>
@@ -905,9 +914,9 @@ export async function initWrnReader(): Promise<void> {
     const u = unitsById.get(uid);
     if (!u) return;
     const cf = evaluateCounterfactuals();
-    const isSup = cf.unitValid[uid];
-    const effWarrant = isSup ? u.warrant : "unsupported";
+    const effWarrant = (cf.unitValid[u.id] ? u.warrant : "unsupported");
     const nodeCode = u.threads[0] ? nodesById.get(u.threads[0])?.code || u.threads[0] : "—";
+    const pillBasis = effWarrant === "declared" && u.basis ? ` · ${u.basis}` : "";
     const pill = document.getElementById("er-hover-pill")!;
     pill.innerHTML = `
       <span class="er-dot er-dot-${esc(effWarrant)}"></span>
@@ -915,7 +924,7 @@ export async function initWrnReader(): Promise<void> {
       <span style="opacity:0.55;">·</span>
       <span style="font-family:var(--er-mono);color:#93C5FD;">${esc(nodeCode)}</span>
       <span style="opacity:0.55;">·</span>
-      <span>${esc(WARRANT_LABEL[effWarrant])}</span>
+      <span>${esc(WARRANT_LABEL[effWarrant] + pillBasis)}</span>
       <span style="opacity:0.55;">·</span>
       <span>${u.claims.length} CNL</span>
       ${u.disc ? `<span style="color:#FCD34D;font-weight:700;">⚠ ${esc(u.disc)}</span>` : ""}
@@ -938,7 +947,7 @@ export async function initWrnReader(): Promise<void> {
       const gutter = document.getElementById(`gutter-${u.id}`);
       const mm = document.getElementById(`mm-${u.id}`);
       const isSup = cf.unitValid[u.id];
-      const effWarrant = isSup ? u.warrant : "unsupported";
+      const effWarrant = (cf.unitValid[u.id] ? u.warrant : "unsupported");
 
       const isSelected = u.id === state.selectedUnitId;
       const isUp = !isSelected && u.threads.some((t) => upTids.has(t));
@@ -1421,25 +1430,26 @@ export async function initWrnReader(): Promise<void> {
     const activeNodeId =
       state.tab === "dag"
         ? state.selectedNodeId
-        : u.threads[0] || state.selectedNodeId;
+        : u.depends[0] || "";
+    // In the Publication tab the inspector shows a thread only if the sentence rests on it.
     const node = nodesById.get(activeNodeId);
+    const topicNode = state.tab === "pub" && !node && u.threads[0] ? nodesById.get(u.threads[0]) : undefined;
 
     const effWarrant =
       state.tab === "dag" && node
         ? cf.nodeValid[node.id]
           ? node.warrant
           : "unsupported"
-        : cf.unitValid[u.id]
-          ? u.warrant
-          : "unsupported";
+        : (cf.unitValid[u.id] ? u.warrant : "unsupported");
 
     document.getElementById("er-insp-id")!.textContent =
       state.tab === "dag" && node ? `${node.code} · ${node.title}` : `${u.id} (${node ? node.code : u.warrant})`;
     const badge = document.getElementById("er-insp-badge")!;
     badge.className = `er-badge er-badge-${effWarrant}`;
-    badge.innerHTML = `<span class="er-dot er-dot-${effWarrant}"></span>${esc(WARRANT_LABEL[effWarrant])}`;
+    const basisLabel = state.tab === "pub" && effWarrant === "declared" && u.basis ? ` · ${u.basis}` : "";
+    badge.innerHTML = `<span class="er-dot er-dot-${effWarrant}"></span>${esc(WARRANT_LABEL[effWarrant] + basisLabel)}`;
     document.getElementById("er-insp-loc")!.textContent =
-      state.tab === "dag" && node ? `${node.unit_count} grounded units` : u.loc;
+      state.tab === "dag" && node ? `${node.unit_count} related sentences` : u.loc;
 
     // Breadcrumbs
     const bc = document.getElementById("er-breadcrumbs")!;
@@ -1659,7 +1669,14 @@ export async function initWrnReader(): Promise<void> {
             if (!c.concl) {
               return `resource ${c.curie} : encoding:EncodedClaim {\n  encoding:from_unit = "${u.id}";\n  // Exempted via ${u.exemption?.exemption_curie || "align:ExemptionRecord"}\n}`;
             }
-            return `resource ${c.bridge} : justification:Declaration {\n  eigentt:proposition = type_expr(\n    (${c.premise}) -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.bridge}", ...), cert_${c.thread})),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+            const authors = `app(declared("${c.reading}", Asserts("${u.id}") -> P_claim_${c.ord}),\n        declared("${u.id}", Asserts("${u.id}")))`;
+            if (c.ground === "authors") {
+              return `// Stated by the authors; the encoder declares the reading.\nresource ${c.reading} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    Asserts("${u.id}") -> P_claim_${c.ord}\n  );\n}\nresource ${u.id}_trace : prov:DeclarationTrace {\n  prov:was_attributed_to = wdoc:authors;\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${authors}),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+            }
+            if (c.ground === "citation") {
+              return `// Restates the claim imported from reference [${c.ref}].\nresource ${c.citing} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    (${c.premise}) -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.citing}", ...), declared(<literature warrant [${c.ref}]>, ...))),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+            }
+            return `// States a result the ${c.thread} thread establishes.\nresource ${c.readout} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    ${c.premise} -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.readout}", ...), cert_${c.thread})),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
           })
           .join("\n\n");
         formalContent = `<pre class="er-code-box">${esc(eslBlocks)}</pre>`;
@@ -1785,7 +1802,7 @@ export async function initWrnReader(): Promise<void> {
         ? node?.plot_id
           ? node
           : undefined
-        : u.threads.map((tid) => nodesById.get(tid)).find((n): n is ArgNode => Boolean(n?.plot_id));
+        : u.depends.map((tid) => nodesById.get(tid)).find((n): n is ArgNode => Boolean(n?.plot_id));
 
     if (node) {
       const ups = Array.from(nodeUpstream.get(node.id) ?? []);
@@ -1876,7 +1893,7 @@ export async function initWrnReader(): Promise<void> {
         bodyHtml += `
           <div class="${cardCls("grounded")}">
             <div class="er-card-head">
-              ${renderCardToggle("grounded", `Grounded Publication Sentences (${node.unit_count})`)}
+              ${renderCardToggle("grounded", `Related Publication Sentences (${node.unit_count})`)}
               <span style="font-size:0.68rem;color:var(--eigenius-grey-4);">Click to open in Publication</span>
             </div>
             ${renderCardHelpBanner("grounded")}
@@ -1967,6 +1984,20 @@ export async function initWrnReader(): Promise<void> {
           </div>
         `;
       }
+    } else if (topicNode) {
+      bodyHtml += `
+        <div class="er-card">
+          <div class="er-card-head">
+            <span class="er-card-title">Topic</span>
+            <button class="er-link-btn" data-open-dag="${esc(topicNode.id)}" type="button">Argument Map →</button>
+          </div>
+          <div class="er-card-body" style="font-size:0.76rem;line-height:1.5;color:var(--eigenius-grey-4);">
+            Filed under <strong style="color:#FFFFFF;">${esc(topicNode.code)} · ${esc(topicNode.title)}</strong>.
+            This sentence is ${esc(u.basis === "Authors" ? "stated by the authors" : u.basis ? "grounded by " + u.basis.toLowerCase() : "grounded on chain evidence that has no node in the argument map (see the ESL Bridge view)")};
+            it does not rest on that thread's computation, so the thread's plot and counterfactual switches are not shown here.
+          </div>
+        </div>
+      `;
     }
 
     document.getElementById("er-insp-body")!.innerHTML = bodyHtml;
@@ -2156,7 +2187,7 @@ export async function initWrnReader(): Promise<void> {
           }
 
           <div class="er-card">
-            <div class="er-card-head"><span class="er-card-title">Prose Sentences Grounded by ${esc(n.code)} (${n.unit_count})</span></div>
+            <div class="er-card-head"><span class="er-card-title">Prose Sentences Related to ${esc(n.code)} (${n.unit_count})</span></div>
             <div class="er-card-body">
               ${(state.showAllGroundedUnits ? n.units : n.units.slice(0, 12))
                 .map(
@@ -2379,7 +2410,7 @@ export async function initWrnReader(): Promise<void> {
     const u = unitsById.get(uid);
     if (!u) return;
     state.selectedUnitId = uid;
-    if (u.threads[0]) state.selectedNodeId = u.threads[0];
+    if (u.depends[0] || u.threads[0]) state.selectedNodeId = u.depends[0] || u.threads[0];
     state.breadcrumbs = state.breadcrumbs.filter((x) => x !== uid);
     state.breadcrumbs.push(uid);
     if (state.breadcrumbs.length > 6) state.breadcrumbs.shift();

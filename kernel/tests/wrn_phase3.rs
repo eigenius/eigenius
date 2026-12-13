@@ -59,6 +59,11 @@ const STATS_RECOMPUTED: &[&str] = &[
     "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
+    "urn:eigenius:pub:wrn:concl_pcr_msi_recomputed",
+    "urn:eigenius:pub:wrn:concl_lineage_dep_recomputed",
+    "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed",
+    "urn:eigenius:pub:wrn:concl_refine_common_recomputed",
+    "urn:eigenius:pub:wrn:concl_mmr_clonogenic_recomputed",
 ];
 
 fn esl_against(source: &str, parent: &Arc<Layer>, name: &str) -> Arc<Layer> {
@@ -293,9 +298,14 @@ fn build_phase3_ctx() -> ExecutionContext {
     let program_inputs = {
         let mut b = LayerBuilder::new("wrn-program-inputs", Some(phase2.clone()));
         for src in [
+            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-achilles-files.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-achilles-input.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-drive-input.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/foci-ed6-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-foci-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-intensity-files.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gsea-mech-files.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gsea-mech-input.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/if-ed5-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/patm-foci-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/specificity/paralog-ed9a-files.json"),
@@ -455,4 +465,197 @@ fn wrn_phase3_ddr_signaling_validates() {
 fn wrn_phase3_paralog_validates() {
     let ctx = build_phase3_ctx();
     assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_paralog");
+}
+
+#[test]
+fn wrn_phase3_dd_and_gsea_validate() {
+    let ctx = build_phase3_ctx();
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_dd_achilles");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_dd_drive");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_dd_gdsc");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_dd_gdsc_drive");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_rpl22l1_achilles");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_rpl22l1_drive");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_gsea_proliferation");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_gsea_p53");
+    assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_gsea_apoptosis");
+}
+
+/// Every `justification:Declaration` in `08a-program-provenance.esl` must be backed by a
+/// `*-program.json` in the matching `programs/<dir>/` folder whose `program:input_type` matches
+/// the declared input's class and whose R script emits the exact `r_eigon_set_proposition`
+/// predicate IRI and string arguments; and every `r_eigon_set_f64` measurement key across all
+/// wrapped-R programs must be declared in `00-wrn-vocabulary.esl`.
+#[test]
+fn wrn_08a_declarations_match_r_program_outputs() {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::path::Path;
+
+    let wrn_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("experiments/publications/wrn-helicase");
+    let vocab_src = std::fs::read_to_string(wrn_dir.join("chain/00-wrn-vocabulary.esl")).unwrap();
+    let mut declared_f64_keys = BTreeSet::new();
+    for line in vocab_src.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("property wrn:") {
+            if let Some((name, ty)) = rest.split_once(':') {
+                if ty.contains("core:float") {
+                    declared_f64_keys.insert(format!("urn:eigenius:pub:wrn:{}", name.trim()));
+                }
+            }
+        }
+    }
+
+    let programs_dir = wrn_dir.join("programs");
+    let mut subdirs = Vec::new();
+    for entry in std::fs::read_dir(&programs_dir).unwrap() {
+        let p = entry.unwrap().path();
+        if p.is_dir() {
+            subdirs.push(p);
+        }
+    }
+    subdirs.sort();
+
+    let mut input_info: BTreeMap<String, (String, BTreeSet<String>)> = BTreeMap::new();
+    // (subdir_name, input_type, pred_iri, arg1, arg2)
+    let mut emitted_props: BTreeSet<(String, String, String, String, String)> = BTreeSet::new();
+
+    for dir in &subdirs {
+        let dir_name = dir.file_name().unwrap().to_string_lossy().to_string();
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let fname = path.file_name().unwrap().to_string_lossy().to_string();
+            if fname.ends_with("-input.json") {
+                let v: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                for obj in v.as_array().unwrap() {
+                    let id = obj["@id"].as_str().unwrap().to_string();
+                    let classes = obj["urn:eigenius:core:is_a"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|x| x.as_str().unwrap().to_string())
+                        .collect();
+                    input_info.insert(id, (dir_name.clone(), classes));
+                }
+            } else if fname.ends_with("-program.json") {
+                let v: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                for obj in v.as_array().unwrap() {
+                    let in_ty = obj["urn:eigenius:program:input_type"]
+                        .as_str()
+                        .unwrap()
+                        .to_string();
+                    let r_src = obj["urn:eigenius:program:body"]
+                        ["urn:eigenius:program:component_argument"]["urn:eigenius:runtime:source"]
+                        .as_str()
+                        .unwrap();
+
+                    // Check all r_eigon_set_f64 keys against 00-wrn-vocabulary.esl
+                    let mut rest = r_src;
+                    while let Some(pos) = rest.find("\"r_eigon_set_f64\"") {
+                        rest = &rest[pos + "\"r_eigon_set_f64\"".len()..];
+                        if let Some(q1) = rest.find("\"urn:eigenius:") {
+                            let after_q1 = &rest[q1 + 1..];
+                            let q2 = after_q1.find('"').expect("closing quote on f64 key");
+                            let key_iri = &after_q1[..q2];
+                            assert!(
+                                declared_f64_keys.contains(key_iri),
+                                "{fname}: undeclared r_eigon_set_f64 key `{key_iri}` (missing in 00-wrn-vocabulary.esl)"
+                            );
+                        }
+                    }
+
+                    // Extract r_eigon_set_proposition(b, "<pred_iri>", c("<arg1>", "<arg2>"))
+                    let mut found_any = false;
+                    let mut prest = r_src;
+                    while let Some(pos) = prest.find("\"r_eigon_set_proposition\"") {
+                        prest = &prest[pos + "\"r_eigon_set_proposition\"".len()..];
+                        let q1 = prest.find('"').expect("pred_iri open quote");
+                        let after1 = &prest[q1 + 1..];
+                        let q2 = after1.find('"').expect("pred_iri close quote");
+                        let pred_iri = after1[..q2].to_string();
+                        let c_pos = after1[q2..].find("c(").expect("c(...) args");
+                        let c_body = &after1[q2 + c_pos + 2..];
+                        let c_end = c_body.find(')').expect("closing ) on c(...)");
+                        let args: Vec<String> = c_body[..c_end]
+                            .split(',')
+                            .map(|s| s.trim().trim_matches('"').to_string())
+                            .collect();
+                        assert_eq!(args.len(), 2, "{fname}: expected 2 proposition args");
+                        emitted_props.insert((
+                            dir_name.clone(),
+                            in_ty.clone(),
+                            pred_iri,
+                            args[0].clone(),
+                            args[1].clone(),
+                        ));
+                        found_any = true;
+                    }
+                    assert!(
+                        found_any,
+                        "{fname}: emits no r_eigon_set_proposition call"
+                    );
+                }
+            }
+        }
+    }
+
+    // Verify every justification:Declaration in 08a-program-provenance.esl
+    let prov_src =
+        std::fs::read_to_string(wrn_dir.join("chain/08a-program-provenance.esl")).unwrap();
+    let mut decl_count = 0usize;
+    for chunk in prov_src.split("resource wrn:").skip(1) {
+        let (header, body) = chunk.split_once('{').expect("resource body");
+        if !header.contains("justification:Declaration") {
+            continue;
+        }
+        let decl_name = header.split(':').next().unwrap().trim();
+        let a_pos = body
+            .find("core:Asserts(\"")
+            .unwrap_or_else(|| panic!("08a wrn:{decl_name} missing core:Asserts"));
+        let after_a = &body[a_pos + "core:Asserts(\"".len()..];
+        let a_end = after_a.find('"').unwrap();
+        let in_iri = &after_a[..a_end];
+
+        let o_pos = after_a
+            .find("onco:")
+            .unwrap_or_else(|| panic!("08a wrn:{decl_name} missing onco: consequent"));
+        let after_o = &after_a[o_pos + "onco:".len()..];
+        let p_open = after_o.find('(').unwrap();
+        let pred_short = after_o[..p_open].trim();
+        let p_close = after_o[p_open + 1..].find(')').unwrap();
+        let args: Vec<String> = after_o[p_open + 1..p_open + 1 + p_close]
+            .split(',')
+            .map(|s| s.trim().trim_matches('"').to_string())
+            .collect();
+        assert_eq!(args.len(), 2, "08a wrn:{decl_name} expected 2 args");
+
+        let (in_dir, in_classes) = input_info
+            .get(in_iri)
+            .unwrap_or_else(|| panic!("08a wrn:{decl_name} cites unknown input `{in_iri}`"));
+        let pred_iri = format!("urn:eigenius:benchmark:onco:{pred_short}");
+        let matched = in_classes.iter().any(|cls| {
+            emitted_props.contains(&(
+                in_dir.clone(),
+                cls.clone(),
+                pred_iri.clone(),
+                args[0].clone(),
+                args[1].clone(),
+            ))
+        });
+        assert!(
+            matched,
+            "08a wrn:{decl_name} declares `{in_iri} -> onco:{pred_short}({:?}, {:?})`, \
+             but no *-program.json in `programs/{in_dir}/` emits that proposition!",
+            args[0], args[1]
+        );
+        decl_count += 1;
+    }
+    assert!(
+        decl_count >= 16,
+        "expected >= 16 program declarations in 08a, checked {decl_count}"
+    );
 }

@@ -29,6 +29,8 @@ from typing import Dict, List, Optional, Tuple
 PROSE_DIR = Path(__file__).resolve().parent
 WRN_DIR = PROSE_DIR.parent
 XML_PATH = WRN_DIR / "data/slices/PMC6580861.xml"
+# Nature published the article online on this date.
+PUBLISHED = "2019-04-10T00:00:00Z"
 OUT_ESL = PROSE_DIR / "wrn-document-model.esl"
 OUT_JSON = PROSE_DIR / "wrn-document-model.json"
 
@@ -562,6 +564,7 @@ def main() -> None:
         'namespace core      = "urn:eigenius:core";',
         'namespace reference = "urn:eigenius:reference";',
         'namespace enc       = "urn:eigenius:encoding";',
+        'namespace prov      = "urn:eigenius:prov";',
         'namespace wdoc      = "urn:eigenius:pub:wrn-doc";',
         "",
         "resource wdoc:work : reference:Reference {",
@@ -617,6 +620,14 @@ def main() -> None:
             f'    enc:locator    = "{esc(um["locator"])}";',
             f"    enc:span_start = {um['span_start']};",
             f"    enc:span_end   = {um['span_end']};",
+            "}",
+            # The authors wrote this sentence. The trace mints
+            # IsDeclaredAs(unit, core:Asserts(unit)), the leaf every prose ground in
+            # wrn-claim-bridges.esl cites for "the authors state this".
+            f"resource {um['unit_iri']}_trace : prov:DeclarationTrace {{",
+            f"    prov:resource          = {um['unit_iri']};",
+            "    prov:was_attributed_to = wdoc:authors;",
+            f'    prov:timestamp         = "{PUBLISHED}";',
             "}",
         ])
     esl.append("")

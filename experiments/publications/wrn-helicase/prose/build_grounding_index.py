@@ -385,7 +385,13 @@ def main() -> None:
             }
             if w is not None:
                 claim_entry["grounding"] = {
-                    "bridge_curie": w["bridge_curie"],
+                    "ground_kind": w["ground_kind"],
+                    "reading_curie": w.get("reading_curie"),
+                    "readout_curie": w.get("readout_curie"),
+                    "citing_curie": w.get("citing_curie"),
+                    "reference_label": w.get("reference_label"),
+                    "depends": w["depends"],
+                    "status": w.get("status"),
                     "conclusion_curie": w["conclusion_curie"],
                     "thread_id": w["thread_id"],
                     "tier": w["tier"],
@@ -474,7 +480,7 @@ def main() -> None:
         },
         "metrics": {
             "validation_layers": 24,
-            "total_chain_and_prose_resources": 7582,
+            "total_chain_and_prose_resources": 8301,
             "sections": len(doc_model["sections"]),
             "paragraphs": len(doc_model["paragraphs"]),
             "discourse_units": len(enriched_units),

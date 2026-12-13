@@ -60,6 +60,12 @@ def main() -> int:
         help="Output D63 reading-adjudications TSV ledger",
     )
     ap.add_argument(
+        "--reading-pins",
+        type=Path,
+        default=PROSE_DIR / "reading-pins.tsv",
+        help="Optional D63/D103 sense-resolved `correct` reading pins TSV overlaying --selections",
+    )
+    ap.add_argument(
         "--ranks",
         type=Path,
         default=PROSE_DIR / "ranks.json",
@@ -121,12 +127,13 @@ def main() -> int:
         str(REPO_ROOT / "ontologies/encoding/encoding.esl"),
         "--chain-load",
         str(REPO_ROOT / "ontologies/encoding/claim-kind-alignment.esl"),
+        # wrn-agent.esl first: the document model attributes every sentence to wdoc:authors.
+        "--chain-load",
+        str(PROSE_DIR / "wrn-agent.esl"),
         "--chain-load",
         str(PROSE_DIR / "wrn-document-model.esl"),
         "--chain-load",
         str(PROSE_DIR / "wrn-doc-panels.esl"),
-        "--chain-load",
-        str(PROSE_DIR / "wrn-agent.esl"),
         "--document-iri",
         "urn:eigenius:pub:wrn-doc:article",
         "--doc-unit-map",
@@ -144,6 +151,8 @@ def main() -> int:
         "--out",
         str(args.out),
     ]
+    if args.reading_pins and args.reading_pins.exists():
+        cmd.extend(["--reading-pins", str(args.reading_pins)])
     if args.cost_first:
         cmd.append("--cost-first")
         recording_selections = False

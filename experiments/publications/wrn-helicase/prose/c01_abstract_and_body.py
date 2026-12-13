@@ -256,7 +256,7 @@ ABSTRACT_AND_BODY_CNL: Dict[str, List[str]] = {
         "Messenger RNA sequencing additionally revealed p53 activation in WRN-depleted MSI cells.",
     ],
     "#body.p8.s2": [
-        "Immunofluorescence in MSI models after WRN silencing demonstrated increased phosphorylation of p53 at serine 15.",
+        "Immunofluorescence demonstrated increased phosphorylation of p53 at serine 15 in MSI cells after WRN silencing.",
         "Phosphorylation of p53 at serine 15 indicates p53 activation.",
     ],
     "#body.p8.s3": [

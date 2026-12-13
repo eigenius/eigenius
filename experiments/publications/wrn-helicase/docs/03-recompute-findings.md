@@ -49,14 +49,20 @@ values, filter to the **shWRN guides** (shWRN1+shWRN2 — the bars the ∗†‡
 | † vs ‡ | Ch3+5 → +sgMLH1-1 (re-sensitize) | 3.3e-12 | **3.26e-12** |
 | † vs § | Ch3+5 → +sgMLH1-2 (re-sensitize) | 1.6e-16 | **1.56e-16** |
 
-**Correction of an earlier mis-call.** A first pass reported this as "blocked — public data ≠
-analysis data," for two wrong reasons: (1) it analyzed the wrong sheet — "ED Fig 10f" (n = 3, a
-secondary clonogenic-adjacent panel with duplicate-fill replicates like Ch2/shWRN1 = `0.10, 9.19,
-9.19`), not the n = 6 viability sheet "ED Fig 10c" that backs the reported p-values; (2) it tested
-the CL main effect over **all** guides (≈7e-5), diluting the shWRN-specific rescue with the
-shRFP/pan-essential bars. With the right sheet + shWRN-only contrast the public data reproduces
-the paper exactly. The non-public `reformattedforstats.xlsx` is merely a relabeled concatenation
-of these same published display numbers — not a different (cleaner) dataset.
+**Correction of an earlier mis-call (and sheet `"ED Fig 10f"` follow-up).** A first pass reported
+ED Fig 10c as "blocked — public data ≠ analysis data," for two wrong reasons: (1) it read sheet
+`"ED Fig 10f"` (the **15-day clonogenic colony-staining** panel, n = 3) with a cell parser that
+dropped scientific-notation exponents (`9.19E-2` read as `9.19`), rather than the n = 6 7-day
+viability sheet `"ED Fig 10c"`; (2) it tested the CL main effect over **all** guides (≈7e-5),
+diluting the shWRN-specific rescue with the shRFP/pan-essential bars. With the right sheet +
+shWRN-only contrast, `"ED Fig 10c"` reproduces the three 7-day viability P-values (`5.74e-20`,
+`3.26e-12`, `1.56e-16`), and with scientific notation parsed properly, `"ED Fig 10f"` **also
+reproduces all three published 15-day clonogenic P-values** (`3.59e-6`, `8.47e-8`, `2.83e-8` vs
+published `3.6e-6`, `8.5e-8`, `2.8e-8`; now kernel-recomputed via
+`wrn:mmr_clono_rescue/resens1/resens2_plan` → `wrn:concl_mmr_clonogenic_recomputed`). Note also
+that the published ED Fig 10 legend repeats panel letter `c` (`a, b, c, c, d, e` where the figure
+and Source Data workbook use `a–f`). The non-public `reformattedforstats.xlsx` is merely a relabeled
+concatenation of these same published display numbers — not a different (cleaner) dataset.
 
 **Status — LIFTED (increment 10).** C-MMR's `mmr_restoration` is now **kernel-recomputed**. A new
 `stats:CrossedAnovaAnalysisPlan` dispatch (`numerics::crossed_two_way_anova`, group = 2-level
@@ -87,12 +93,14 @@ The obstacle chain, in the order it bit:
    **ED10c** / ED10f. The reported viability p-values live in published **10c** (= the code's
    "10b"), while the sheet literally named "ED Fig 10f" is a *different*, n=3 panel. Matching by
    panel letter sends you to the wrong sheet.
-3. **A decoy sheet that looks right.** "ED Fig 10f" (n=3) has the same Ch2/Ch3+5 structure and
-   superficially fits, but its replicates are corrupted (duplicate-fill artifacts like
-   `0.10, 9.19, 9.19`) and it is *not* what the reported p-values come from. It produces garbage
-   p-values (0.80 / 0.082 / 0.011) under the correct model — which reads as "the model is wrong"
-   rather than "the sheet is wrong." The right sheet (10c, n=6) is three rows further down the
-   same file.
+3. **Two assays + a scientific-notation parser trap.** Sheet `"ED Fig 10f"` (n = 3) is the **15-day
+   clonogenic colony-staining** assay (published legend letter `e`, figure panel `f`), not the 7-day
+   viability assay (`"ED Fig 10c"`, n = 6). An earlier custom XLSX cell reader stripped exponents
+   from scientific-notation strings (`9.19E-2` → `9.19`), making `"ED Fig 10f"` look corrupted
+   (`0.80 / 0.082 / 0.011`) when in fact `"ED Fig 10f"` is clean and reproduces the paper's three
+   clonogenic P-values (`3.59e-6`, `8.47e-8`, `2.83e-8`) under the exact same `lm(value ~ CL + guide)`
+   shWRN1+shWRN2 model. Both assays (`10c` 7-day viability and `10f` 15-day clonogenic staining) are
+   now kernel-recomputed on the chain.
 4. **Symbol→condition decoding with unlabeled sub-blocks.** MOESM12 stacks four identically-titled
    "HCT116 Ch3+5" blocks with no sgCh2-2 / sgMLH1-1 / sgMLH1-2 annotation; the figure's ∗ † ‡ §
    symbols (which the legend compares pairwise) had to be matched to blocks by cross-referencing
@@ -298,11 +306,24 @@ IsDerivedAs witness. This lifts D-DIFF from **linked-external** to **reproduced-
   direct to Supp Table 1 — no sample_info bridge). **WRN rank 1 of 4,591, Q = 1.46e-45** — the
   paper's **1.5e-45**. WRN is #1 in *both* the CRISPR (Achilles) and RNAi (DRIVE) screens; commits
   `wrn:dd_drive:result` → `TopDifferentialDependency("WRN","DRIVE_MSI")`.
-- **GDSC PCR-MSI robustness (ED Fig 1b)** — `programs/differential-dependency/dd-gdsc-limma-program.json`, the Achilles
-  D-DIFF re-run grouped by the orthogonal GDSC PCR panel (MSI-H vs MSS/MSI-L; only 19 MSI-H lines)
-  instead of the NGS CCLE_MSI calls. Same pinned matrix + join, only the label column differs.
-  **WRN STILL rank 1 of 9,714, Q = 4.66e-20** — the headline does not depend on the MSI calling
-  method; commits `wrn:dd_gdsc:result` → `TopDifferentialDependency("WRN","Achilles_GDSC_MSI")`.
+- **GDSC PCR-MSI robustness across both screens (ED Fig 1b)** —
+  `programs/differential-dependency/dd-gdsc-limma-program.json` (Achilles CERES) and
+  `programs/differential-dependency/dd-gdsc-drive-limma-program.json` (DRIVE DEMETER2), re-running
+  D-DIFF grouped by the orthogonal GDSC multiplex-PCR panel (`GDSC_MSI`: `MSI-H` vs `MSS/MSI-L`)
+  instead of the NGS `CCLE_MSI` calls. **WRN ranks #1 genome-wide in both screens under PCR calls**:
+  Achilles **rank 1 of 9,714, Q = 4.66e-20** (`19` MSI-H vs `292` MSS/MSI-L; `wrn:dd_gdsc:result` →
+  `TopDifferentialDependency("WRN","Achilles_GDSC_MSI")`) and DRIVE **rank 1, Q = 3.66e-28** (`23`
+  MSI-H vs `253` MSS/MSI-L; `wrn:dd_gdsc_drive:result` →
+  `TopDifferentialDependency("WRN","DRIVE_GDSC_MSI")`), composed in `wrn:concl_dd_gdsc_two_screen`
+  (and corroborated in-kernel by `wrn:pcr_msi_achilles_plan` + `wrn:pcr_msi_drive_plan`).
+  *Caption count note:* `Supplementary Table 1.csv` and the authors' own `src/generate_figs.Rmd:68-71`
+  (`table(GDSC_MSI)` after `!is.na(CRISPR_WRN_CERES)` / `!is.na(DRIVE_WRN_D2)`) yield **19 MSI-H vs
+  292 MSS/MSI-L** in Achilles and **23 MSI-H vs 253 MSS/MSI-L** in DRIVE; the published ED Fig. 1b
+  caption prints `291` and `252` MSS/MSI-L, a `-1` count slip in both screens.
+- **RPL22L1 rank #2 across both screens (Fig 1c)** —
+  `programs/differential-dependency/dd-rpl22l1-achilles-program.json` (**rank 2, Q = 4.50e-12**) and
+  `programs/differential-dependency/dd-rpl22l1-drive-program.json` (**rank 2, Q = 1.48e-26**),
+  verifying `rnk == 2 && q < 0.05` and composing into `wrn:concl_rpl22l1_two_screen`.
 
 ## F6 — C-MECH (Fig 3a GSEA): WRN-KO transcriptional arrest signature, reproduced live through the substrate
 
@@ -325,14 +346,18 @@ enrichment statistic are a multi-stage pipeline; re-deriving them natively (D52)
 re-implementing two established methods. We **wrap the pinned tools** (D53 §6) and make the warrant
 re-checkable by the `content_hash` of both inputs + the image digest.
 
-**End-to-end through Eigenius.** `eig run` dispatches the program; the kernel resolves the `.gmt`
+**End-to-end through Eigenius.** `eig run` dispatches the program family; the kernel resolves the `.gmt`
 from `runtime:additional_inputs`; the substrate materializes + content-verifies both files; a
-DooD-spawned R worker reads them via `r_eigon_materialized_path` and runs limma-voom → fgsea; the
-result commits as `wrn:gsea_mech:result` (the NES/padj measures,
-`canonical_proposition = CausesCellCycleArrest("WRN","MSI")`) under a ProgramTrace → IsDerivedAs
-witness. It is a *transcriptional* corroboration of `concl_mech` alongside the FACS-ANOVA evidence,
-and the first consumer of the D53 Collection profile + the multi-input path for a ragged gene-set
-file. This lifts C-MECH/GSEA from **linked-external** to **reproduced-external**.
+DooD-spawned R worker reads them via `r_eigon_materialized_path` and runs limma-voom → fgsea.
+All four Hallmark gates check `padj < 0.05` (`G2M_CHECKPOINT` `padj = 2.50e-49`, `E2F_TARGETS`
+`padj = 2.50e-49`, `P53_PATHWAY` `padj = 9.87e-21`, `APOPTOSIS` `padj = 6.00e-4`). Because each
+`DerivedResource` carries a single `canonical_proposition`, four companion D56 programs emit the
+exact propositions declared in `08a-program-provenance.esl` (enforced by automated tests in
+`prose/build_program_inputs.py` and `kernel/tests/wrn_phase3.rs`): `gsea-mech-program.json`
+(`CausesCellCycleArrest`), `gsea-proliferation-program.json` (`DepletesProliferationSignatures`),
+`gsea-apoptosis-program.json` (`UpregulatesApoptosisSignatures`), and `gsea-p53-program.json`
+(`EnrichesP53PathwaySignature`), composed in `wrn:concl_gsea_transcriptional`. This lifts
+C-MECH/GSEA from **linked-external** to **reproduced-external**.
 
 ## F7 — C-MECH (ED Fig 5 IF): WRN-KO activates the p53 response, p53-status-gated, reproduced live through the substrate
 

@@ -51,6 +51,11 @@ const STATS_RECOMPUTED: &[&str] = &[
     "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
+    "urn:eigenius:pub:wrn:concl_pcr_msi_recomputed",
+    "urn:eigenius:pub:wrn:concl_lineage_dep_recomputed",
+    "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed",
+    "urn:eigenius:pub:wrn:concl_refine_common_recomputed",
+    "urn:eigenius:pub:wrn:concl_mmr_clonogenic_recomputed",
 ];
 
 fn esl_against(source: &str, parent: &Arc<Layer>, name: &str) -> Arc<Layer> {
@@ -268,9 +273,14 @@ fn build_ctx() -> ExecutionContext {
     let program_inputs = {
         let mut b = LayerBuilder::new("wrn-program-inputs", Some(phase2.clone()));
         for src in [
+            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-achilles-files.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-achilles-input.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/differential-dependency/dd-drive-input.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/foci-ed6-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-foci-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-intensity-files.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gsea-mech-files.json"),
+            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gsea-mech-input.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/if-ed5-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/patm-foci-files.json"),
             include_str!("../../experiments/publications/wrn-helicase/programs/specificity/paralog-ed9a-files.json"),

@@ -214,3 +214,160 @@ resource wrn:patm_yields_result_trace : prov:DeclarationTrace {
     prov:had_primary_source = wrn:warrant_program_reproducibility;
     prov:timestamp    = "2026-08-29T00:00:00Z";
 }
+
+
+// ── dd_achilles_limma, dd_gdsc_limma & dd_rpl22l1_achilles_limma ────────
+resource wrn:input_2186669de8ade17b_obs : prov:ObservationTrace {
+    prov:resource         = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b";
+    prov:was_generated_by = wrnact:figshare_achilles;
+    prov:timestamp        = "2019-04-10T00:00:00Z";
+}
+
+resource wrn:dd_achilles_limma_yields_result : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the dd_achilles_limma program (limma moderated-t across 17,634 genes over the pinned Achilles 18Q4 CERES matrix joined to DepMap sample_info and Supplementary Table 1 CCLE_MSI calls) yields onco:TopDifferentialDependency('WRN', 'Achilles_MSI') (WRN rank #1, Q = 4.81e-24).";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> onco:TopDifferentialDependency("WRN", "Achilles_MSI")
+    );
+}
+resource wrn:dd_achilles_limma_yields_result_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:dd_achilles_limma_yields_result;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+resource wrn:dd_gdsc_limma_yields_result : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the dd_gdsc_limma program (limma moderated-t over the pinned Achilles 18Q4 CERES matrix grouped by orthogonal GDSC multiplex-PCR MSI calls, n=19 MSI-H vs 292 MSS/MSI-L) yields onco:TopDifferentialDependency('WRN', 'Achilles_GDSC_MSI') (WRN rank #1, Q = 4.66e-20).";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI")
+    );
+}
+resource wrn:dd_gdsc_limma_yields_result_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:dd_gdsc_limma_yields_result;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+resource wrn:dd_rpl22l1_achilles_yields_result : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the dd_rpl22l1_achilles_limma program (limma moderated-t over the pinned Achilles 18Q4 CERES matrix) yields onco:SecondDifferentialDependency('RPL22L1', 'Achilles_MSI') (RPL22L1 rank #2 after WRN).";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> onco:SecondDifferentialDependency("RPL22L1", "Achilles_MSI")
+    );
+}
+resource wrn:dd_rpl22l1_achilles_yields_result_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:dd_rpl22l1_achilles_yields_result;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+// ── dd_drive_limma, dd_gdsc_drive_limma & dd_rpl22l1_drive_limma ───────
+resource wrn:input_3f863c296188be1a_obs : prov:ObservationTrace {
+    prov:resource         = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b";
+    prov:was_generated_by = wrnact:figshare_drive;
+    prov:timestamp        = "2019-04-10T00:00:00Z";
+}
+
+resource wrn:dd_drive_limma_yields_result : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the dd_drive_limma program (limma moderated-t over the pinned Project DRIVE DEMETER2 RNAi dependency matrix joined to Supplementary Table 1 CCLE_MSI calls) yields onco:TopDifferentialDependency('WRN', 'DRIVE_MSI') (WRN rank #1, Q = 1.46e-45).";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> onco:TopDifferentialDependency("WRN", "DRIVE_MSI")
+    );
+}
+resource wrn:dd_drive_limma_yields_result_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:dd_drive_limma_yields_result;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+resource wrn:dd_gdsc_drive_limma_yields_result : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the dd_gdsc_drive_limma program (limma moderated-t over the pinned Project DRIVE DEMETER2 RNAi matrix grouped by orthogonal GDSC multiplex-PCR MSI calls, MSI-H vs MSS/MSI-L) yields onco:TopDifferentialDependency('WRN', 'DRIVE_GDSC_MSI') (WRN rank #1, Q = 3.66e-28).";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI")
+    );
+}
+resource wrn:dd_gdsc_drive_limma_yields_result_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:dd_gdsc_drive_limma_yields_result;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+resource wrn:dd_rpl22l1_drive_yields_result : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the dd_rpl22l1_drive_limma program (limma moderated-t over the pinned Project DRIVE DEMETER2 RNAi matrix) yields onco:SecondDifferentialDependency('RPL22L1', 'DRIVE_MSI') (RPL22L1 rank #2 after WRN, mean diff = -0.721).";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> onco:SecondDifferentialDependency("RPL22L1", "DRIVE_MSI")
+    );
+}
+resource wrn:dd_rpl22l1_drive_yields_result_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:dd_rpl22l1_drive_yields_result;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+// ── gsea_mech (GEO GSE126464 STAR counts + MSigDB Hallmark v6.2) ───────
+resource wrn:input_e66c70f32079bc13_obs : prov:ObservationTrace {
+    prov:resource         = "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5";
+    prov:was_generated_by = wrnact:geo_gse126464;
+    prov:timestamp        = "2019-04-10T00:00:00Z";
+}
+
+resource wrn:gsea_mech_yields_g2m_e2f : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the gsea_mech program (limma-voom + fgsea over pinned GEO GSE126464 WRN-KO STAR gene counts across OVK18 and SW48 MSI cells against MSigDB Hallmark v6.2) yields downregulated HALLMARK_G2M_CHECKPOINT (NES = -3.5, padj ~ 1e-49) and HALLMARK_E2F_TARGETS (NES = -3.4) signatures: onco:DepletesProliferationSignatures('WRN', 'MSI').";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5") -> onco:DepletesProliferationSignatures("WRN", "MSI")
+    );
+}
+resource wrn:gsea_mech_yields_g2m_e2f_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:gsea_mech_yields_g2m_e2f;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+resource wrn:gsea_mech_yields_p53 : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the gsea_p53 program (limma-voom + fgsea over pinned GEO GSE126464 WRN-KO STAR gene counts against MSigDB Hallmark v6.2) yields enriched HALLMARK_P53_PATHWAY (NES = +2.89, padj = 9.9e-21): onco:EnrichesP53PathwaySignature('WRN', 'MSI').";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5") -> onco:EnrichesP53PathwaySignature("WRN", "MSI")
+    );
+}
+resource wrn:gsea_mech_yields_p53_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:gsea_mech_yields_p53;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}
+
+resource wrn:gsea_mech_yields_apoptosis : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale    = "Applying the gsea_apoptosis program (limma-voom + fgsea over pinned GEO GSE126464 WRN-KO STAR gene counts against MSigDB Hallmark v6.2) yields enriched HALLMARK_APOPTOSIS (NES = +1.78, padj = 6.0e-4): onco:UpregulatesApoptosisSignatures('WRN', 'MSI').";
+    eigentt:proposition = type_expr(
+        core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5") -> onco:UpregulatesApoptosisSignatures("WRN", "MSI")
+    );
+}
+resource wrn:gsea_mech_yields_apoptosis_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:gsea_mech_yields_apoptosis;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T00:00:00Z";
+}

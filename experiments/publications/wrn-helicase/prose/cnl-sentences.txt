@@ -220,7 +220,7 @@ The flow-cytometry experiments were performed twice.
 Messenger RNA sequencing of WRN silencing in MSI cells revealed downregulated G2-M checkpoint signatures and E2F target signatures.
 Messenger RNA sequencing of WRN silencing in MSI cells revealed upregulated apoptosis signatures.
 Messenger RNA sequencing additionally revealed p53 activation in WRN-depleted MSI cells.
-Immunofluorescence in MSI models after WRN silencing demonstrated increased phosphorylation of p53 at serine 15.
+Immunofluorescence demonstrated increased phosphorylation of p53 at serine 15 in MSI cells after WRN silencing.
 Phosphorylation of p53 at serine 15 indicates p53 activation.
 In contrast, phosphorylated p53 intensity changes in WRN-depleted MSS models were substantially weaker than intensity changes in MSI models.
 WRN depletion in TP53 wild-type MSI cells increased protein levels of the kinase inhibitor p21.

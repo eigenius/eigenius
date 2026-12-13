@@ -644,3 +644,210 @@ resource wrn:warrant_p53_activation_readout : prov:Source {
     core:short_name = "warrant_p53_activation_readout";
 }
 
+resource wrn:warrant_two_screen_concordance : prov:Source {
+    prov:was_attributed_to = wrn:authors;
+    core:description = "Warrant for two-screen orthogonal CRISPR-CERES (Project Achilles) and RNAi-DEMETER2 (Project DRIVE) differential-dependency concordance (ED Fig 1b GDSC PCR-MSI WRN #1 and Fig 1c RPL22L1 #2).";
+    core:short_name = "warrant_two_screen_concordance";
+}
+
+
+
+// ════════════════════════════════════════════════════════════════════
+// Reproduced-external wrapped-R conclusions closing 2026-12-12 chain gaps:
+// D-DIFF (Achilles, DRIVE, GDSC PCR-MSI), RPL22L1 rank #2, and RNA-seq GSEA
+// ════════════════════════════════════════════════════════════════════
+
+resource wrn:concl_dd_achilles : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:dd_achilles_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> onco:TopDifferentialDependency("WRN", "Achilles_MSI")),
+                       observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "Achilles_MSI") )) );
+}
+
+resource wrn:concl_dd_drive : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:dd_drive_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> onco:TopDifferentialDependency("WRN", "DRIVE_MSI")),
+                       observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "DRIVE_MSI") )) );
+}
+
+resource wrn:concl_dd_gdsc : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI")),
+                       observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI") )) );
+}
+
+resource wrn:concl_dd_gdsc_drive : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI")),
+                       observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI") )) );
+}
+
+resource wrn:concl_rpl22l1_achilles : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:dd_rpl22l1_achilles_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> onco:SecondDifferentialDependency("RPL22L1", "Achilles_MSI")),
+                       observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b")))),
+               type_expr(justification:Grounds(
+                   onco:SecondDifferentialDependency("RPL22L1", "Achilles_MSI") )) );
+}
+
+resource wrn:concl_rpl22l1_drive : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:dd_rpl22l1_drive_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> onco:SecondDifferentialDependency("RPL22L1", "DRIVE_MSI")),
+                       observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b")))),
+               type_expr(justification:Grounds(
+                   onco:SecondDifferentialDependency("RPL22L1", "DRIVE_MSI") )) );
+}
+
+resource wrn:concl_gsea_proliferation : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:gsea_mech_yields_g2m_e2f", core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5") -> onco:DepletesProliferationSignatures("WRN", "MSI")),
+                       observed("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5", core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5")))),
+               type_expr(justification:Grounds(
+                   onco:DepletesProliferationSignatures("WRN", "MSI") )) );
+}
+
+resource wrn:concl_gsea_p53 : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:gsea_mech_yields_p53", core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5") -> onco:EnrichesP53PathwaySignature("WRN", "MSI")),
+                       observed("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5", core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5")))),
+               type_expr(justification:Grounds(
+                   onco:EnrichesP53PathwaySignature("WRN", "MSI") )) );
+}
+
+resource wrn:concl_gsea_apoptosis : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:gsea_mech_yields_apoptosis", core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5") -> onco:UpregulatesApoptosisSignatures("WRN", "MSI")),
+                       observed("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5", core:Asserts("urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5")))),
+               type_expr(justification:Grounds(
+                   onco:UpregulatesApoptosisSignatures("WRN", "MSI") )) );
+}
+
+// ── Multi-arm compositions for two-screen PCR limma, RPL22L1 #2, and 3-arm GSEA ──
+
+resource wrn:bridge_dd_gdsc_two_screen : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:rationale   = "WRN ranks #1 genome-wide under GDSC multiplex-PCR MSI-H vs MSS/MSI-L classifications in both Project Achilles CRISPR-CERES (19 vs 292, Q = 4.66e-20) and Project DRIVE RNAi-DEMETER2 (23 vs 253, Q = 3.66e-28; ED Fig 1b).";
+    eigentt:proposition = type_expr(
+        onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI")
+        ->
+        onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI")
+        ->
+        onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen")
+    );
+}
+resource wrn:bridge_dd_gdsc_two_screen_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:bridge_dd_gdsc_two_screen;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:timestamp          = "2026-12-12T12:00:00Z";
+}
+
+resource wrn:concl_dd_gdsc_two_screen : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+            F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+            P_ACH = onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI"),
+            P_DRV = onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI"),
+            P_TWO = onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen"),
+            c_ach = app(declared("urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result", core:Asserts(F_ACH) -> P_ACH), observed(F_ACH, core:Asserts(F_ACH))),
+            c_drv = app(declared("urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result", core:Asserts(F_DRV) -> P_DRV), observed(F_DRV, core:Asserts(F_DRV)))
+        in
+        app(app(declared("urn:eigenius:pub:wrn:bridge_dd_gdsc_two_screen", P_ACH -> P_DRV -> P_TWO), c_ach), c_drv)),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen") )) );
+}
+
+resource wrn:bridge_rpl22l1_two_screen : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:rationale   = "RPL22L1 ranks #2 genome-wide (immediately after WRN) as a preferential MSI dependency in both Project Achilles CRISPR-CERES (Q = 4.50e-12) and Project DRIVE RNAi-DEMETER2 (Q = 1.48e-26; Fig 1c).";
+    eigentt:proposition = type_expr(
+        onco:SecondDifferentialDependency("RPL22L1", "Achilles_MSI")
+        ->
+        onco:SecondDifferentialDependency("RPL22L1", "DRIVE_MSI")
+        ->
+        onco:SecondDifferentialDependency("RPL22L1", "MSI_two_screen")
+    );
+}
+resource wrn:bridge_rpl22l1_two_screen_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:bridge_rpl22l1_two_screen;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:timestamp          = "2026-12-12T12:00:00Z";
+}
+
+resource wrn:concl_rpl22l1_two_screen : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+            F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+            P_ACH = onco:SecondDifferentialDependency("RPL22L1", "Achilles_MSI"),
+            P_DRV = onco:SecondDifferentialDependency("RPL22L1", "DRIVE_MSI"),
+            P_TWO = onco:SecondDifferentialDependency("RPL22L1", "MSI_two_screen"),
+            c_ach = app(declared("urn:eigenius:pub:wrn:dd_rpl22l1_achilles_yields_result", core:Asserts(F_ACH) -> P_ACH), observed(F_ACH, core:Asserts(F_ACH))),
+            c_drv = app(declared("urn:eigenius:pub:wrn:dd_rpl22l1_drive_yields_result", core:Asserts(F_DRV) -> P_DRV), observed(F_DRV, core:Asserts(F_DRV)))
+        in
+        app(app(declared("urn:eigenius:pub:wrn:bridge_rpl22l1_two_screen", P_ACH -> P_DRV -> P_TWO), c_ach), c_drv)),
+               type_expr(justification:Grounds(
+                   onco:SecondDifferentialDependency("RPL22L1", "MSI_two_screen") )) );
+}
+
+resource wrn:bridge_gsea_transcriptional : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_dsb_ddr_mechanism;
+    prov:rationale   = "In GEO GSE126464 mRNA-seq Hallmark GSEA of WRN-silenced MSI cells (Fig 3a), significant depletion of G2/M-checkpoint and E2F-target proliferation signatures alongside significant enrichment of apoptosis and p53-pathway signatures establishes the combined transcriptional DDR response.";
+    eigentt:proposition = type_expr(
+        onco:DepletesProliferationSignatures("WRN", "MSI")
+        ->
+        onco:UpregulatesApoptosisSignatures("WRN", "MSI")
+        ->
+        onco:EnrichesP53PathwaySignature("WRN", "MSI")
+        ->
+        onco:TranscriptionalDDRResponse("WRN", "MSI")
+    );
+}
+resource wrn:bridge_gsea_transcriptional_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:bridge_gsea_transcriptional;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_dsb_ddr_mechanism;
+    prov:timestamp          = "2026-12-12T12:00:00Z";
+}
+
+resource wrn:concl_gsea_transcriptional : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            F_GSEA = "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5",
+            O_GSEA = core:Asserts(F_GSEA),
+            P_PROL = onco:DepletesProliferationSignatures("WRN", "MSI"),
+            P_APOP = onco:UpregulatesApoptosisSignatures("WRN", "MSI"),
+            P_P53  = onco:EnrichesP53PathwaySignature("WRN", "MSI"),
+            P_ALL  = onco:TranscriptionalDDRResponse("WRN", "MSI"),
+            c_prol = app(declared("urn:eigenius:pub:wrn:gsea_mech_yields_g2m_e2f", O_GSEA -> P_PROL), observed(F_GSEA, O_GSEA)),
+            c_apop = app(declared("urn:eigenius:pub:wrn:gsea_mech_yields_apoptosis", O_GSEA -> P_APOP), observed(F_GSEA, O_GSEA)),
+            c_p53  = app(declared("urn:eigenius:pub:wrn:gsea_mech_yields_p53", O_GSEA -> P_P53), observed(F_GSEA, O_GSEA))
+        in
+        app(app(app(declared("urn:eigenius:pub:wrn:bridge_gsea_transcriptional", P_PROL -> P_APOP -> P_P53 -> P_ALL), c_prol), c_apop), c_p53)),
+               type_expr(justification:Grounds(
+                   onco:TranscriptionalDDRResponse("WRN", "MSI") )) );
+}

@@ -331,13 +331,24 @@ fn wrn_warrants_kernel_recomputed() {
         // two-sample t-tests (WT + E84A rescue sgWRN-EIJ).
         "urn:eigenius:pub:wrn:rescue_wt_plan",
         "urn:eigenius:pub:wrn:rescue_e84a_plan",
+        // Closed chain gaps (2026-12-12 review): PCR-MSI (Achilles + DRIVE),
+        // rare-vs-predominant MSI lineage WRN dep, biomarker lineage precision,
+        // predominant-lineage Spearman, and ED Fig 10f clonogenic rescue/KO.
+        "urn:eigenius:pub:wrn:pcr_msi_achilles_plan",
+        "urn:eigenius:pub:wrn:pcr_msi_drive_plan",
+        "urn:eigenius:pub:wrn:lineage_wrn_dep_plan",
+        "urn:eigenius:pub:wrn:biomarker_lineage_precision_plan",
+        "urn:eigenius:pub:wrn:wrn_corr_common_plan",
+        "urn:eigenius:pub:wrn:mmr_clono_rescue_plan",
+        "urn:eigenius:pub:wrn:mmr_clono_resens1_plan",
+        "urn:eigenius:pub:wrn:mmr_clono_resens2_plan",
     ] {
         emitted.extend(recompute_finalized(&stats_inst, &phase1, plan_iri));
     }
     assert_eq!(
         emitted.len(),
-        23,
-        "21 single-effect results + the classification plan's 2 (ppv + sensitivity)"
+        31,
+        "29 single-effect results + the classification plan's 2 (ppv + sensitivity)"
     );
 
     // ── Step 2: commit every institution-emitted result onto the chain ──
@@ -391,6 +402,13 @@ fn wrn_warrants_kernel_recomputed() {
     // D-ONTARGET / D-HELICASE(exo) recomputed (Fig 2c cDNA rescue):
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed");
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed");
+    // Closed chain gaps (PCR-MSI, lineage WRN dep, biomarker lineage precision,
+    // predominant-lineage Spearman, and ED Fig 10f clonogenic rescue/KO):
+    assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_pcr_msi_recomputed");
+    assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_lineage_dep_recomputed");
+    assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed");
+    assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_refine_common_recomputed");
+    assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_mmr_clonogenic_recomputed");
     // The paper's two-screen independent-replication argument (D-DIFF →
     // discovery rule), warranted by the linked-external ToolArtifacts.
     assert_reasoning_holds(&ctx, "urn:eigenius:pub:wrn:concl_wrn_selective");
