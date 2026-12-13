@@ -392,6 +392,7 @@ def main() -> None:
                     "readouts": w.get("readouts"),
                     "citing_curie": w.get("citing_curie"),
                     "reference_label": w.get("reference_label"),
+                    "chain_anchor": w.get("chain_anchor"),
                     "conclusion_curie": w["conclusion_curie"],
                     "thread_id": w["thread_id"],
                     "premise": w["premise"],

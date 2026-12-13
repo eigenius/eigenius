@@ -1140,6 +1140,84 @@
   outline: none;
 }
 
+/* Interactive ESL Bridge Tokens */
+.er-esl-tok {
+  appearance: none;
+  border: none;
+  border-bottom: 1px dotted currentColor;
+  font: inherit;
+  font-weight: 600;
+  display: inline;
+  padding: 0.03rem 0.24rem;
+  margin: 0 0.02rem;
+  border-radius: 0.24rem;
+  text-decoration: none;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+}
+
+.er-esl-tok.is-claim {
+  color: #93C5FD;
+  background: rgba(58, 124, 165, 0.18);
+}
+
+.er-esl-tok.is-verified {
+  color: #6EE7B7;
+  background: rgba(46, 157, 93, 0.15);
+}
+
+.er-esl-tok.is-derived {
+  color: #FDBA74;
+  background: rgba(217, 140, 95, 0.16);
+}
+
+.er-esl-tok.is-observed {
+  color: #7DD3FC;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.er-esl-tok.is-declared {
+  color: #D8B4FE;
+  background: rgba(139, 92, 176, 0.17);
+}
+
+.er-esl-tok.is-bridge {
+  color: #CBD5E1;
+  background: rgba(148, 163, 184, 0.13);
+}
+
+.er-esl-tok.is-broken {
+  color: #FDA4AF;
+  background: rgba(244, 63, 94, 0.18);
+  text-decoration: line-through;
+}
+
+.er-esl-tok:hover,
+.er-esl-tok:focus-visible {
+  filter: brightness(1.18);
+  box-shadow: 0 0 0 1px currentColor;
+  outline: none;
+}
+
+button.er-lex-link {
+  appearance: none;
+  cursor: pointer;
+}
+
+@keyframes erPulseRing {
+  0% {
+    box-shadow: 0 0 0 2px #38BDF8, 0 0 14px rgba(56, 189, 248, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+  }
+}
+
+.er-flash-target {
+  animation: erPulseRing 1.35s ease-out;
+  border-radius: 0.28rem;
+}
+
 .er-lex-list {
   display: flex;
   flex-direction: column;

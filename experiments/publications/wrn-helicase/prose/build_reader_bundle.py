@@ -18,6 +18,7 @@ import re
 import urllib.parse
 from pathlib import Path
 
+import chain_terms
 import grounds_support
 from grounds_support import STATUS_ORDER
 
@@ -1827,6 +1828,8 @@ def main() -> None:
                 cc["concl"] = g["conclusion_curie"]
                 if g["premise"]:
                     cc["premise"] = g["premise"]
+                if g["ground_kind"] == "citation" and g.get("chain_anchor"):
+                    cc["lit_warrant"] = grounds_support.curie(g["chain_anchor"])
             if "compression" in c:
                 cc["compression"] = c["compression"]
             if "compressed_into" in c:
@@ -1934,6 +1937,127 @@ def main() -> None:
     for e in arg_edges:
         e["all"] = len(e["lanes"]) == len(next(n for n in arg_nodes if n["id"] == e["target"])["lanes"])
 
+    # Interactive ESL Bridge target catalog: every chain conclusion (`grounds(...)`), plan or
+    # program declaration (`applied(...)`), and cited literature warrant (`wrnlit:*`) referenced
+    # in the ESL formalization view, resolved to its argument node, SampleSets, and switches.
+    esl_targets: dict[str, dict] = {}
+    seen_results: dict[str, bool] = {}
+    seen_lit: dict[str, tuple[str, str]] = {}
+    for cu in compact_units:
+        for cc in cu["claims"]:
+            for r in cc.get("readouts") or []:
+                for res in r["results"]:
+                    seen_results[res["curie"]] = res["whole"]
+            if cc.get("ground") == "citation" and cc.get("lit_warrant"):
+                seen_lit[cc["lit_warrant"]] = (cc.get("ref", ""), cc.get("premise", ""))
+
+    for res_curie, whole in sorted(seen_results.items()):
+        iri = grounds_support.expand(res_curie)
+        if whole:
+            blk = chain_terms.block(res_curie)
+            exact_tid = next((t for t, a in anchors.items() if a == iri), None)
+            if exact_tid:
+                node_id, exact_node, other_nodes = exact_tid, True, []
+            else:
+                containing = [
+                    t
+                    for t, a_iri in anchors.items()
+                    if any(alt_c <= alt_n for alt_c in support.alternatives(iri) for alt_n in support.alternatives(a_iri))
+                ]
+                minimal = [
+                    t
+                    for t in containing
+                    if not any(o != t and support.requires(anchors[t], anchors[o]) for o in containing)
+                ]
+                node_id = minimal[0] if minimal else None
+                other_nodes = minimal[1:]
+                exact_node = False
+            raw_obs = {
+                l
+                for a in support.raw_alternatives(iri)
+                for l in a
+                if support.ground.get(l) == "observed"
+            }
+            ss_list = sorted(
+                c for c in ("wrn:" + o.rsplit(":", 1)[-1] for o in raw_obs) if c in samplesets
+            )
+            alts = [
+                sorted(switch_id(l) for l in alt if l in switchable)
+                for alt in support.alternatives(iri)
+            ]
+            alts = [list(a) for a in dict.fromkeys(map(tuple, alts)) if a]
+            esl_targets[res_curie] = {
+                "kind": "conclusion",
+                "curie": res_curie,
+                "iri": iri,
+                "warrant": support.status(iri),
+                "prop": blk.prop,
+                "node_id": node_id,
+                "other_nodes": other_nodes,
+                "exact_node": exact_node,
+                "samplesets": ss_list,
+                "alts": alts,
+            }
+        else:
+            blk = chain_terms.applied(res_curie)
+            obs_iris = re.findall(r'observed\(\s*"([^"]+)"', blk.term)
+            closed = support.closure(frozenset([iri] + obs_iris))
+            alt_sw = sorted(switch_id(l) for l in closed if l in switchable)
+            warrant = (
+                "verified"
+                if obs_iris and all(o.endswith("_sampleset") for o in obs_iris)
+                else "derived"
+            )
+            ss_list = [
+                c for c in ("wrn:" + o.rsplit(":", 1)[-1] for o in obs_iris) if c in samplesets
+            ]
+            sharing = [t for t, a_iri in anchors.items() if iri in support.leaves(a_iri)]
+            minimal = [
+                t
+                for t in sharing
+                if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)
+            ]
+            sid = switch_id(iri)
+            desc = descriptions.get(iri, "")
+            esl_targets[res_curie] = {
+                "kind": "applied",
+                "curie": res_curie,
+                "iri": iri,
+                "switch_id": sid if sid in all_warrants else None,
+                "warrant": warrant,
+                "prop": blk.prop,
+                "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
+                "node_id": minimal[0] if minimal else None,
+                "other_nodes": minimal[1:],
+                "samplesets": ss_list,
+                "alts": [alt_sw] if alt_sw else [],
+            }
+
+    for lit_curie, (ref_lbl, lit_prop) in sorted(seen_lit.items()):
+        iri = grounds_support.expand(lit_curie)
+        sid = switch_id(iri)
+        sharing = [t for t, a_iri in anchors.items() if iri in support.leaves(a_iri)]
+        minimal = [
+            t
+            for t in sharing
+            if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)
+        ]
+        desc = descriptions.get(iri, "")
+        esl_targets[lit_curie] = {
+            "kind": "literature",
+            "curie": lit_curie,
+            "iri": iri,
+            "switch_id": sid if sid in all_warrants else None,
+            "warrant": "declared",
+            "prop": lit_prop,
+            "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
+            "ref_label": ref_lbl,
+            "node_id": minimal[0] if minimal else None,
+            "other_nodes": minimal[1:],
+            "samplesets": [],
+            "alts": [[sid]] if sid in all_warrants else [],
+        }
+
     # Enrich cell-line profiles with Supp Table 1 MSI/MMR/TP53/MS-deletions
     enriched_cells: list[dict] = []
     for cl in gi["cell_lines"]:
@@ -1966,6 +2090,7 @@ def main() -> None:
         "cell_lines": enriched_cells,
         "entities": gi["entities"],
         "lexicon": lexicon_catalog,
+        "esl_targets": esl_targets,
         "bibliography": gi["bibliography"],
         "pinned_files": gi["pinned_files"],
     }

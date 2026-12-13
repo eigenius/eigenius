@@ -57,6 +57,8 @@ interface ClaimItem {
   concl?: string;
   /** Citation sentences: the imported claim the sentence restates. */
   premise?: string;
+  /** Citation sentences: the chain CURIE of the literature warrant (`wrnlit:*`). */
+  lit_warrant?: string;
   compression?: CompressionMeta;
   compressed_into?: string[];
   qualifier_for?: string[];
@@ -209,6 +211,22 @@ interface LexiconEntry {
   alt_label?: string;
 }
 
+interface EslTargetMeta {
+  kind: "conclusion" | "applied" | "literature";
+  curie: string;
+  iri: string;
+  switch_id?: string | null;
+  warrant: string;
+  prop: string;
+  desc?: string;
+  ref_label?: string;
+  node_id: string | null;
+  other_nodes: string[];
+  exact_node?: boolean;
+  samplesets: string[];
+  alts: string[][];
+}
+
 interface ReaderBundle {
   schema_version: string;
   publication: {
@@ -238,6 +256,7 @@ interface ReaderBundle {
   cell_lines: any[];
   entities: Record<string, any>;
   lexicon: Record<string, LexiconEntry>;
+  esl_targets?: Record<string, EslTargetMeta>;
   bibliography: any[];
   pinned_files: any[];
 }
@@ -284,7 +303,7 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   formal: {
     title: "Formalization (CNL, EigenTT & ESL Bridge)",
-    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that records the grounds of this sentence). Each sentence is grounded in one of three ways. A sentence the authors state (methods, figure descriptions, interpretation, null results, results not recomputed here) is grounded by their declaration plus the encoder's declared reading of it. A sentence that states a result an evidence thread establishes is grounded by that thread alone, through an implication the encoder declares, and becomes unsupported when the thread is switched off. A sentence that restates cited prior work is grounded by the literature warrant for that reference.",
+    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that records the grounds of this sentence, with interactive references to claims, chain conclusions, statistical plans, SampleSets, and literature warrants—hover any highlighted symbol to preview or click to jump). Each sentence is grounded in one of three ways: stated by the authors plus the encoder's declared reading; grounded on a chain result (becoming unsupported when its thread is switched off); or grounded on a cited literature warrant.",
   },
   arg: {
     title: "Argument Position & Counterfactual Sandbox",
@@ -338,11 +357,15 @@ export async function initWrnReader(): Promise<void> {
   // Lookup maps
   const unitsById = new Map<string, UnitRecord>();
   const unitByOrd = new Map<number, UnitRecord>();
+  const claimByOrd = new Map<number, ClaimItem>();
   const unitOrder: string[] = [];
   bundle.units.forEach((u) => {
     unitsById.set(u.id, u);
     unitOrder.push(u.id);
-    u.claims.forEach((c) => unitByOrd.set(c.ord, u));
+    u.claims.forEach((c) => {
+      unitByOrd.set(c.ord, u);
+      claimByOrd.set(c.ord, c);
+    });
   });
 
   const parasById = new Map<string, ParagraphRecord>();
@@ -358,7 +381,11 @@ export async function initWrnReader(): Promise<void> {
   bundle.discrepancies.forEach((d) => discById.set(d.id, d));
 
   const bibByRid = new Map<string, any>();
-  bundle.bibliography.forEach((b) => bibByRid.set(b.rid, b));
+  const bibByLabel = new Map<string, any>();
+  bundle.bibliography.forEach((b) => {
+    bibByRid.set(b.rid, b);
+    if (b.label !== undefined && b.label !== null) bibByLabel.set(String(b.label), b);
+  });
 
   // Precompute upstream / downstream adjacency on the argument graph
   const nodeUpstream = new Map<string, Set<string>>();
@@ -1407,10 +1434,283 @@ export async function initWrnReader(): Promise<void> {
     positionPopoverNear(pop, el);
   }
 
+  function flashElement(el: HTMLElement | null | undefined): void {
+    if (!el) return;
+    el.classList.remove("er-flash-target");
+    void el.offsetWidth;
+    el.classList.add("er-flash-target");
+  }
+
+  function splitTopArrow(src: string): string[] {
+    const out: string[] = [];
+    let depth = 0;
+    let inStr = false;
+    let start = 0;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inStr) {
+        if (ch === "\\" && i + 1 < src.length) i++;
+        else if (ch === '"') inStr = false;
+      } else if (ch === '"') {
+        inStr = true;
+      } else if (ch === "(") {
+        depth++;
+      } else if (ch === ")") {
+        depth--;
+      } else if (depth === 0 && src.startsWith("->", i)) {
+        out.push(src.slice(start, i).trim());
+        i += 1;
+        start = i + 1;
+      }
+    }
+    out.push(src.slice(start).trim());
+    return out;
+  }
+
+  function isEslTargetBroken(tgt: EslTargetMeta | undefined): { broken: boolean; standing: number; total: number } {
+    if (!tgt || tgt.alts.length === 0) return { broken: false, standing: 1, total: 1 };
+    const standing = tgt.alts.filter((alt) => alt.every((sw) => !state.disabledWarrants.has(sw))).length;
+    return { broken: standing === 0, standing, total: tgt.alts.length };
+  }
+
+  function isSampleSetBroken(ssCurie: string): boolean {
+    if (state.disabledWarrants.has(ssCurie)) return true;
+    const targets = bundle.esl_targets;
+    if (!targets) return false;
+    for (const t of Object.values(targets)) {
+      if (t.kind === "applied" && t.samplesets.includes(ssCurie) && t.alts[0]) {
+        const lineageLeaves = t.alts[0].filter((sw) => sw !== t.switch_id);
+        if (lineageLeaves.some((sw) => state.disabledWarrants.has(sw))) return true;
+      }
+    }
+    return false;
+  }
+
+  function showEslPopForToken(el: HTMLElement): void {
+    const kind = el.dataset.eslKind || "";
+    const target = el.dataset.eslTarget || "";
+    if (!kind || !target) return;
+    cancelHideHelpPop();
+    const pop = document.getElementById("er-help-pop")!;
+    const linksWrap = (inner: string) =>
+      inner
+        ? `<div class="er-lex-links" style="margin-top:0.45rem;padding-top:0.38rem;border-top:1px solid var(--eigenius-navy-5);">${inner}</div>`
+        : "";
+
+    if (kind === "claim") {
+      const ord = Number(target);
+      const c = claimByOrd.get(ord);
+      const cu = unitByOrd.get(ord);
+      if (!c) return;
+      const semPreview = c.sem
+        ? `<div style="font-family:var(--er-mono);font-size:0.68rem;color:#CBD5E1;background:var(--eigenius-navy-1);padding:0.32rem 0.45rem;border-radius:0.3rem;margin-top:0.3rem;overflow-wrap:anywhere;">${esc(c.sem.length > 160 ? c.sem.slice(0, 157) + "…" : c.sem)}</div>`
+        : "";
+      const btns = [
+        c.sem
+          ? `<button class="er-lex-link" data-jump-claim-mode="eigentt" data-claim-ord="${c.ord}" type="button">Open in EigenTT →</button>`
+          : "",
+        `<button class="er-lex-link" data-jump-claim-mode="cnl" data-claim-ord="${c.ord}" type="button">CNL &amp; Gloss →</button>`,
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">Prose Claim · ${esc(c.curie || `wrn_prose:cut_${c.ord}`)} <span style="opacity:0.75;text-transform:none;letter-spacing:0;">(CNL #${c.ord}${cu ? ` · ${esc(cu.loc)}` : ""})</span></div>
+        <div style="font-weight:600;color:#FFFFFF;margin-bottom:0.2rem;">“${esc(c.cnl)}”</div>
+        ${c.gloss ? `<div style="color:var(--eigenius-grey-3);"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
+        ${semPreview}
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "result") {
+      const tgt = bundle.esl_targets?.[target];
+      if (!tgt) return;
+      const st = isEslTargetBroken(tgt);
+      const effWar = st.broken ? "unsupported" : tgt.warrant;
+      const tNode = tgt.node_id ? nodesById.get(tgt.node_id) : undefined;
+      const shortProp = tgt.prop.replace(/urn:eigenius:pub:wrn:/g, "wrn:");
+
+      if (tgt.kind === "conclusion") {
+        const subNote = tNode
+          ? `${tNode.code} · ${tNode.title}${tgt.exact_node === false ? " (sub-arm)" : ""}`
+          : tgt.curie;
+        const btns = [
+          tNode
+            ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>`
+            : "",
+          tNode
+            ? `<button class="er-lex-link" data-open-data="${esc(tNode.id)}" type="button">Data &amp; SAPs →</button>`
+            : "",
+          tgt.samplesets.length === 1
+            ? `<button class="er-lex-link" data-open-sampleset="${esc(tgt.samplesets[0])}" type="button">SampleSet →</button>`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("");
+        pop.innerHTML = `
+          <div class="er-help-pop-title">Chain Conclusion · ${esc(tgt.curie)} <span style="color:${WARRANT_HEX[effWar]};">(${esc(WARRANT_LABEL[effWar])})</span></div>
+          <div style="font-weight:700;color:#FFFFFF;margin-bottom:0.22rem;">${esc(subNote)}</div>
+          <div style="font-family:var(--er-mono);font-size:0.68rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.32rem 0.45rem;border-radius:0.3rem;margin-bottom:0.26rem;overflow-wrap:anywhere;">${esc(shortProp)}</div>
+          <div style="font-size:0.7rem;color:${st.broken ? "#FDA4AF" : "#6EE7B7"};font-family:var(--er-mono);">${st.standing}/${st.total} alternative${st.total === 1 ? "" : "s"} stand</div>
+          ${linksWrap(btns)}
+        `;
+        positionPopoverNear(pop, el);
+        return;
+      }
+
+      // `applied` plan or wrapped-R program declaration
+      const swOff = tgt.switch_id ? state.disabledWarrants.has(tgt.switch_id) : false;
+      const kindTitle = tgt.samplesets.length ? "Statistical Plan Warrant" : "Wrapped-R Program Warrant";
+      const btns = [
+        tgt.samplesets[0]
+          ? `<button class="er-lex-link" data-open-sampleset="${esc(tgt.samplesets[0])}" type="button">SampleSet (${esc(tgt.samplesets[0])}) →</button>`
+          : "",
+        tNode
+          ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>`
+          : "",
+        !tgt.samplesets.length && tNode
+          ? `<button class="er-lex-link" data-open-data="${esc(tNode.id)}" type="button">Data &amp; Plot →</button>`
+          : "",
+        tgt.switch_id
+          ? `<button class="er-lex-link" data-toggle-warrant="${esc(tgt.switch_id)}" type="button">${swOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">${kindTitle} · ${esc(tgt.curie)} <span style="color:${WARRANT_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Input OFF") : esc(WARRANT_LABEL[effWar])})</span></div>
+        ${tNode ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(tNode.code)} · ${esc(tNode.title)}</div>` : ""}
+        <div style="font-family:var(--er-mono);font-size:0.68rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.3rem 0.45rem;border-radius:0.3rem;margin-bottom:0.25rem;overflow-wrap:anywhere;">${esc(shortProp)}</div>
+        ${tgt.desc ? `<div style="color:var(--eigenius-grey-3);">${esc(tgt.desc)}</div>` : ""}
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "sampleset") {
+      const ss = bundle.samplesets[target];
+      if (!ss) return;
+      const isOff = state.disabledWarrants.has(ss.curie);
+      const broken = isSampleSetBroken(ss.curie);
+      const statsLine =
+        ss.n_a !== undefined
+          ? `Group A (n=${ss.n_a}, mean=${ss.mean_a}) vs. Group B (n=${ss.n_b}, mean=${ss.mean_b})`
+          : `Paired observations: n = ${ss.n_total}`;
+      const btns = [
+        `<button class="er-lex-link" data-open-sampleset="${esc(ss.curie)}" type="button">Open SampleSet →</button>`,
+        ss.curie in bundle.warrants
+          ? `<button class="er-lex-link" data-toggle-warrant="${esc(ss.curie)}" type="button">${isOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">In-Kernel SampleSet · ${esc(ss.curie)} <span style="opacity:0.8;text-transform:none;letter-spacing:0;">(stats:${esc(ss.kind)}${broken ? " · OFF" : ""})</span></div>
+        <div style="font-family:var(--er-mono);font-size:0.71rem;font-weight:700;color:#6EE7B7;margin-bottom:0.2rem;">${esc(statsLine)}</div>
+        <div style="color:var(--eigenius-grey-3);font-size:0.71rem;">Slice: <code>${esc(ss.slice)}</code> · sha256:${esc(ss.sha256.slice(0, 14))}…</div>
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "lit") {
+      const refLbl = el.dataset.refLabel || "";
+      const tgt = bundle.esl_targets?.[target];
+      const bib = bibByLabel.get(refLbl || tgt?.ref_label || "");
+      const swOff = tgt?.switch_id ? state.disabledWarrants.has(tgt.switch_id) : false;
+      const tNode = tgt?.node_id ? nodesById.get(tgt.node_id) : undefined;
+      const citoRole = ((bib?.citation_type as string) || "reference:cites").replace("reference:", "").replace(/_/g, " ");
+      const btns = [
+        bib ? `<button class="er-lex-link" data-jump-bib="${esc(bib.rid)}" type="button">Ref [${esc(String(bib.label))}] in Paper ↓</button>` : "",
+        tNode ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>` : "",
+        bib?.pmid ? `<a class="er-lex-link" href="https://pubmed.ncbi.nlm.nih.gov/${esc(bib.pmid)}/" target="_blank" rel="noopener noreferrer">PMID:${esc(bib.pmid)} ↗</a>` : "",
+        bib?.doi ? `<a class="er-lex-link" href="https://doi.org/${esc(bib.doi)}" target="_blank" rel="noopener noreferrer">DOI ↗</a>` : "",
+        tgt?.switch_id
+          ? `<button class="er-lex-link" data-toggle-warrant="${esc(tgt.switch_id)}" type="button">${swOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">CiTO Literature Warrant [${esc(refLbl || tgt?.ref_label || "?")}] · ${esc(target)}</div>
+        ${bib ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(bib.creator)} (${esc(String(bib.issued_year || ""))}) <span style="font-weight:400;color:var(--eigenius-grey-4);">· ${esc(citoRole)}</span></div><div style="color:var(--eigenius-grey-3);margin-bottom:0.25rem;"><em>${esc(bib.title)}</em></div>` : ""}
+        ${tgt?.prop ? `<div style="font-family:var(--er-mono);font-size:0.68rem;color:#D8B4FE;background:var(--eigenius-navy-1);padding:0.28rem 0.45rem;border-radius:0.3rem;overflow-wrap:anywhere;">${esc(tgt.prop)}</div>` : ""}
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "unit") {
+      const tu = unitsById.get(target);
+      if (!tu) return;
+      pop.innerHTML = `
+        <div class="er-help-pop-title">Manuscript Discourse Unit · ${esc(tu.id)} <span style="opacity:0.75;text-transform:none;letter-spacing:0;">(${esc(tu.loc)})</span></div>
+        <div style="font-size:0.7rem;color:#D8B4FE;margin-bottom:0.2rem;">Declared by <code>wdoc:authors</code> (Chan et al., Nature 2019)</div>
+        <div style="color:var(--eigenius-grey-2);font-family:var(--er-serif);">“${esc(tu.prose.length > 200 ? tu.prose.slice(0, 197) + "…" : tu.prose)}”</div>
+        ${linksWrap(`<button class="er-lex-link" data-jump-unit="${esc(tu.id)}" type="button">Highlight in Manuscript ←</button>`)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "exempt") {
+      const u = unitsById.get(state.selectedUnitId);
+      const reason = u?.exemption?.reason || "D103 §7.2 non-empirical governance / availability exemption.";
+      pop.innerHTML = `
+        <div class="er-help-pop-title">D103 §7.2 Exemption Record · ${esc(target)}</div>
+        <div style="color:var(--eigenius-grey-3);">${esc(reason)}</div>
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "bridge" || kind === "concl_self") {
+      const ord = Number(el.dataset.claimOrd || "0");
+      const c = claimByOrd.get(ord);
+      const cu = unitByOrd.get(ord);
+      const depNodeId = cu?.depends?.[0];
+      const dNode = depNodeId ? nodesById.get(depNodeId) : undefined;
+      const roleDesc =
+        kind === "concl_self"
+          ? "Kernel-checked justification:Conclusion proving Grounds(P_claim) in eigentt:logic_kernel."
+          : c?.ground === "authors"
+            ? "Encoder reading bridge (wdoc:encoding_agent) translating the authors' statement into its parsed EigenTT proposition."
+            : c?.ground === "citation"
+              ? `Encoder citation bridge aligning imported literature warrant [${c.ref}] with this sentence's proposition.`
+              : "Encoder readout bridge aligning the upstream recomputed chain premise(s) with this sentence's proposition.";
+      const btns = [
+        c?.sem
+          ? `<button class="er-lex-link" data-jump-claim-mode="eigentt" data-claim-ord="${ord}" type="button">EigenTT (#${ord}) →</button>`
+          : "",
+        dNode
+          ? `<button class="er-lex-link" data-open-dag="${esc(dNode.id)}" type="button">Argument Map (${esc(dNode.code)}) →</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">${kind === "concl_self" ? "Prose Claim Conclusion" : "Encoder Bridge Declaration"} · ${esc(target)}</div>
+        <div style="color:var(--eigenius-grey-3);">${esc(roleDesc)}</div>
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+    }
+  }
+
   root.addEventListener("mouseover", (ev) => {
     const target = ev.target as HTMLElement;
     if (target.closest?.("#er-help-pop")) {
       cancelHideHelpPop();
+      return;
+    }
+    const eslEl = target.closest?.("[data-esl-kind]") as HTMLElement | null;
+    if (eslEl) {
+      showEslPopForToken(eslEl);
       return;
     }
     const lexEl = target.closest?.("[data-lex-tok]") as HTMLElement | null;
@@ -1438,10 +1738,10 @@ export async function initWrnReader(): Promise<void> {
   });
   root.addEventListener("mouseout", (ev) => {
     const target = ev.target as HTMLElement;
-    const popZone = target.closest?.("[data-card-help], [data-lex-tok], #er-help-pop") as HTMLElement | null;
+    const popZone = target.closest?.("[data-card-help], [data-lex-tok], [data-esl-kind], #er-help-pop") as HTMLElement | null;
     if (popZone) {
       const rel = (ev as MouseEvent).relatedTarget as HTMLElement | null;
-      if (rel && (popZone.contains(rel) || rel.closest?.("#er-help-pop") || rel.closest?.("[data-lex-tok], [data-card-help]"))) {
+      if (rel && (popZone.contains(rel) || rel.closest?.("#er-help-pop") || rel.closest?.("[data-lex-tok], [data-esl-kind], [data-card-help]"))) {
         cancelHideHelpPop();
       } else {
         scheduleHideHelpPop();
@@ -1452,6 +1752,11 @@ export async function initWrnReader(): Promise<void> {
     }
   });
   root.addEventListener("focusin", (ev) => {
+    const eslEl = (ev.target as HTMLElement).closest?.("[data-esl-kind]") as HTMLElement | null;
+    if (eslEl) {
+      showEslPopForToken(eslEl);
+      return;
+    }
     const lexEl = (ev.target as HTMLElement).closest?.("[data-lex-tok]") as HTMLElement | null;
     if (lexEl) {
       showLexPopForToken(lexEl);
@@ -1462,7 +1767,7 @@ export async function initWrnReader(): Promise<void> {
   });
   root.addEventListener("focusout", (ev) => {
     const rel = (ev as FocusEvent).relatedTarget as HTMLElement | null;
-    if ((ev.target as HTMLElement).closest?.("[data-card-help], [data-lex-tok], #er-help-pop")) {
+    if ((ev.target as HTMLElement).closest?.("[data-card-help], [data-lex-tok], [data-esl-kind], #er-help-pop")) {
       if (!rel || !rel.closest?.("#er-help-pop")) {
         scheduleHideHelpPop();
       }
@@ -1622,7 +1927,7 @@ export async function initWrnReader(): Promise<void> {
         formalContent = u.claims
           .map(
             (c) => `
-            <div class="er-cnl-item">
+            <div class="er-cnl-item" id="er-claim-anchor-${c.ord}">
               <div style="display:flex;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem;">
                 <span style="font-family:var(--er-mono);font-size:0.68rem;font-weight:700;color:var(--eigenius-brand-bright);">${esc(c.curie || `cut_${c.ord}`)}</span>
                 <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
@@ -1667,7 +1972,7 @@ export async function initWrnReader(): Promise<void> {
               ? highlightSem(c.sem)
               : `<span class="er-code-comment">(OPEN D62/D47 cut item — hypothetical proof obligation)</span>`;
             const ftr = c.rank ? `\n<span class="er-code-comment">// ${esc(c.rank)}</span>` : "";
-            return `${hdr}\n${body}${ftr}`;
+            return `<span id="er-claim-anchor-${c.ord}">${hdr}\n${body}${ftr}</span>`;
           })
           .join("\n\n");
 
@@ -1712,37 +2017,103 @@ export async function initWrnReader(): Promise<void> {
 
         formalContent = `<pre class="er-code-box">${semBlocksHtml}</pre>${lexRowsHtml}`;
       } else {
-        const eslBlocks = u.claims
+        const eslClaimTok = (ord: number, label: string): string =>
+          `<button class="er-esl-tok is-claim" data-esl-kind="claim" data-esl-target="${ord}" type="button">${esc(label)}</button>`;
+        const eslUnitTok = (unitId: string, label = unitId): string =>
+          `<button class="er-esl-tok is-declared" data-esl-kind="unit" data-esl-target="${esc(unitId)}" type="button">${esc(label)}</button>`;
+        const eslExemptTok = (exCurie: string): string =>
+          `<button class="er-esl-tok is-declared" data-esl-kind="exempt" data-esl-target="${esc(exCurie)}" type="button">${esc(exCurie)}</button>`;
+        const eslBridgeTok = (bridgeCurie: string, ord: number, isRef = false): string =>
+          `<button class="er-esl-tok is-bridge" data-esl-kind="bridge" data-esl-target="${esc(bridgeCurie)}" data-claim-ord="${ord}" ${isRef ? "" : `id="er-esl-decl-${esc(bridgeCurie)}"`} type="button">${esc(bridgeCurie)}</button>`;
+        const eslConclSelfTok = (conclCurie: string, ord: number, broken: boolean): string =>
+          `<button class="er-esl-tok is-bridge ${broken ? "is-broken" : ""}" data-esl-kind="concl_self" data-esl-target="${esc(conclCurie)}" data-claim-ord="${ord}" type="button">${esc(conclCurie)}</button>`;
+        const eslSampleSetTok = (ssCurie: string): string => {
+          const broken = isSampleSetBroken(ssCurie);
+          return `<button class="er-esl-tok is-observed ${broken ? "is-broken" : ""}" data-esl-kind="sampleset" data-esl-target="${esc(ssCurie)}" type="button">${esc(ssCurie)}</button>`;
+        };
+        const eslLitTok = (litCurie: string, refLbl: string, label: string): string => {
+          const tgt = bundle.esl_targets?.[litCurie];
+          const broken = isEslTargetBroken(tgt).broken;
+          return `<button class="er-esl-tok is-declared ${broken ? "is-broken" : ""}" data-esl-kind="lit" data-esl-target="${esc(litCurie)}" data-ref-label="${esc(refLbl)}" type="button">${esc(label)}</button>`;
+        };
+        const eslResultTok = (resCurie: string, label = resCurie): string => {
+          const tgt = bundle.esl_targets?.[resCurie];
+          const war = tgt?.warrant || "derived";
+          const broken = isEslTargetBroken(tgt).broken;
+          return `<button class="er-esl-tok is-${esc(war)} ${broken ? "is-broken" : ""}" data-esl-kind="result" data-esl-target="${esc(resCurie)}" type="button">${esc(label)}</button>`;
+        };
+        const formatReadoutPremiseHtml = (r: { premise: string; results: { curie: string; whole: boolean }[] }): string => {
+          const parts = splitTopArrow(r.premise);
+          const ssRe = /"urn:eigenius:pub:wrn:([A-Za-z0-9_]+_sampleset)"/g;
+          return parts
+            .map((part, idx) => {
+              const res = r.results[idx];
+              if (ssRe.test(part)) {
+                ssRe.lastIndex = 0;
+                let out = "";
+                let last = 0;
+                let m: RegExpExecArray | null;
+                while ((m = ssRe.exec(part)) !== null) {
+                  out += esc(part.slice(last, m.index)) + `"${eslSampleSetTok(`wrn:${m[1]}`)}"`;
+                  last = m.index + m[0].length;
+                }
+                out += esc(part.slice(last));
+                return out;
+              }
+              return res ? eslResultTok(res.curie, part) : esc(part);
+            })
+            .join(" -&gt; ");
+        };
+
+        const eslBlocksHtml = u.claims
           .map((c) => {
-            if (!c.curie) return `// wrn_prose:cut_${c.ord} — D62/D47 CutItem`;
-            if (!c.concl) {
-              return `resource ${c.curie} : encoding:EncodedClaim {\n  encoding:from_unit = "${u.id}";\n  // Exempted via ${u.exemption?.exemption_curie || "align:ExemptionRecord"}\n}`;
+            if (!c.curie) {
+              return `<span class="er-code-comment">// </span>${eslClaimTok(c.ord, `wrn_prose:cut_${c.ord}`)}<span class="er-code-comment"> — D62/D47 CutItem</span>`;
             }
-            const authors = `app(declared("${c.reading}", Asserts("${u.id}") -> P_claim_${c.ord}),\n        declared("${u.id}", Asserts("${u.id}")))`;
+            if (!c.concl) {
+              const exPart = u.exemption?.exemption_curie
+                ? eslExemptTok(u.exemption.exemption_curie)
+                : `<span class="er-code-comment">align:ExemptionRecord</span>`;
+              return `resource ${eslClaimTok(c.ord, c.curie)} : encoding:EncodedClaim {\n  encoding:from_unit = "${eslUnitTok(u.id)}";\n  <span class="er-code-comment">// Exempted via </span>${exPart}\n}`;
+            }
+            const pClaim = eslClaimTok(c.ord, `P_claim_${c.ord}`);
             if (c.ground === "authors") {
-              return `// Stated by the authors; the encoder declares the reading.\nresource ${c.reading} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    Asserts("${u.id}") -> P_claim_${c.ord}\n  );\n}\nresource ${u.id}_trace : prov:DeclarationTrace {\n  prov:was_attributed_to = wdoc:authors;\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${authors}),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+              const rdDecl = eslBridgeTok(c.reading || `wrn_bridge:reading_claim_${c.ord}`, c.ord, false);
+              const rdRef = eslBridgeTok(c.reading || `wrn_bridge:reading_claim_${c.ord}`, c.ord, true);
+              const uTok = eslUnitTok(u.id);
+              const authorsTerm = `app(declared("${rdRef}", Asserts("${uTok}") -&gt; ${pClaim}),\n        declared("${uTok}", Asserts("${uTok}")))`;
+              return `<span class="er-code-comment">// Stated by the authors; the encoder declares the reading.</span>\nresource ${rdDecl} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    Asserts("${uTok}") -&gt; ${pClaim}\n  );\n}\nresource ${eslUnitTok(u.id, `${u.id}_trace`)} : prov:DeclarationTrace {\n  prov:was_attributed_to = wdoc:authors;\n}\nresource ${eslConclSelfTok(c.concl, c.ord, false)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${authorsTerm}),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
             }
             if (c.ground === "citation") {
-              return `// Restates the claim imported from reference [${c.ref}].\nresource ${c.citing} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    (${c.premise}) -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.citing}", ...), declared(<literature warrant [${c.ref}]>, ...))),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+              const litCurie = c.lit_warrant || `wrnlit:lit_ref_${c.ref || ""}`;
+              const refLbl = c.ref || "";
+              const ctDecl = eslBridgeTok(c.citing || `wrn_bridge:citing_claim_${c.ord}`, c.ord, false);
+              const ctRef = eslBridgeTok(c.citing || `wrn_bridge:citing_claim_${c.ord}`, c.ord, true);
+              const litBroken = isEslTargetBroken(bundle.esl_targets?.[litCurie]).broken;
+              const premTok = c.premise ? eslLitTok(litCurie, refLbl, c.premise) : "";
+              return `<span class="er-code-comment">// Restates the claim imported from reference </span>${eslLitTok(litCurie, refLbl, `[${refLbl}]`)}<span class="er-code-comment">.</span>\nresource ${ctDecl} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    (${premTok}) -&gt; ${pClaim}\n  );\n}\nresource ${eslConclSelfTok(c.concl, c.ord, litBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${ctRef}", ...), declared("${eslLitTok(litCurie, refLbl, litCurie)}", ...))),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
             }
             const readouts = c.readouts ?? [];
+            const claimBroken =
+              readouts.length > 0 &&
+              readouts.every((r) => r.results.some((x) => isEslTargetBroken(bundle.esl_targets?.[x.curie]).broken));
             const decls = readouts
               .map(
                 (r) =>
-                  `resource ${r.curie} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    ${r.premise} -> P_claim_${c.ord}\n  );\n}`,
+                  `resource ${eslBridgeTok(r.curie, c.ord, false)} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    ${formatReadoutPremiseHtml(r)} -&gt; ${pClaim}\n  );\n}`,
               )
               .join("\n");
             const terms = readouts.map((r) =>
               r.results.reduce(
-                (acc, x) => `app(${acc}, ${x.whole ? "grounds" : "applied"}(${x.curie}))`,
-                `declared("${r.curie}", ...)`,
+                (acc, x) => `app(${acc}, ${x.whole ? "grounds" : "applied"}(${eslResultTok(x.curie)}))`,
+                `declared("${eslBridgeTok(r.curie, c.ord, true)}", ...)`,
               ),
             );
             const term = terms.slice(1).reduce((acc, t) => `sum_l(${acc},\n          ${t})`, terms[0] ?? "");
-            return `// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.\n${decls}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${term}),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+            return `<span class="er-code-comment">// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.</span>\n${decls}\nresource ${eslConclSelfTok(c.concl, c.ord, claimBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${term}),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
           })
           .join("\n\n");
-        formalContent = `<pre class="er-code-box">${esc(eslBlocks)}</pre>`;
+        formalContent = `<pre class="er-code-box">${eslBlocksHtml}</pre>`;
       }
 
       bodyHtml += `
@@ -2562,8 +2933,160 @@ export async function initWrnReader(): Promise<void> {
       return;
     }
 
+    const jumpClaimBtn = el.closest("[data-jump-claim-mode]") as HTMLElement | null;
+    if (jumpClaimBtn?.dataset.jumpClaimMode) {
+      hideHelpPopNow();
+      const mode = jumpClaimBtn.dataset.jumpClaimMode as FormalMode;
+      const ord = Number(jumpClaimBtn.dataset.claimOrd || "0");
+      state.formalMode = mode;
+      renderInspector();
+      window.requestAnimationFrame(() => {
+        const anchor = document.getElementById(`er-claim-anchor-${ord}`);
+        anchor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        flashElement(anchor);
+      });
+      return;
+    }
+
+    const openSampleSetView = (ssCurie: string): void => {
+      state.dataFilter = "samplesets";
+      state.selectedDataItemId = ssCurie;
+      switchTab("data");
+      window.requestAnimationFrame(() => {
+        document.querySelector("#er-cat-list .er-cat-item.is-active")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    };
+
+    const openSS = el.closest("[data-open-sampleset]") as HTMLElement | null;
+    if (openSS?.dataset.openSampleset) {
+      hideHelpPopNow();
+      openSampleSetView(openSS.dataset.openSampleset);
+      return;
+    }
+
+    const eslTokBtn = el.closest("[data-esl-kind]") as HTMLElement | null;
+    if (eslTokBtn?.dataset.eslKind) {
+      hideHelpPopNow();
+      const kind = eslTokBtn.dataset.eslKind;
+      const target = eslTokBtn.dataset.eslTarget || "";
+
+      if (kind === "claim") {
+        const ord = Number(target);
+        const c = claimByOrd.get(ord);
+        state.formalMode = c?.sem ? "eigentt" : "cnl";
+        renderInspector();
+        window.requestAnimationFrame(() => {
+          const anchor = document.getElementById(`er-claim-anchor-${ord}`);
+          anchor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          flashElement(anchor);
+        });
+        return;
+      }
+
+      if (kind === "result") {
+        const tgt = bundle.esl_targets?.[target];
+        if (!tgt) return;
+        if (tgt.kind === "applied" && tgt.samplesets[0]) {
+          openSampleSetView(tgt.samplesets[0]);
+          return;
+        }
+        if (tgt.node_id) {
+          state.selectedNodeId = tgt.node_id;
+          state.showAllGroundedUnits = false;
+          switchTab("dag");
+          window.requestAnimationFrame(() => {
+            const dn = document.getElementById(`dagnode-${tgt.node_id}`);
+            dn?.scrollIntoView({ behavior: "smooth", block: "center" });
+            flashElement(dn);
+          });
+        }
+        return;
+      }
+
+      if (kind === "sampleset") {
+        if (bundle.samplesets[target]) {
+          openSampleSetView(target);
+        }
+        return;
+      }
+
+      if (kind === "lit") {
+        const refLbl = eslTokBtn.dataset.refLabel || bundle.esl_targets?.[target]?.ref_label || "";
+        const bib = bibByLabel.get(refLbl);
+        if (bib) {
+          if (state.tab !== "pub") switchTab("pub");
+          window.requestAnimationFrame(() => {
+            const bibEl = document.getElementById(`bib-${bib.rid}`);
+            bibEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+            flashElement(bibEl);
+          });
+        }
+        return;
+      }
+
+      if (kind === "unit") {
+        selectUnit(target, true);
+        window.requestAnimationFrame(() => {
+          flashElement(document.getElementById(`unit-${target}`));
+        });
+        return;
+      }
+
+      if (kind === "exempt") {
+        state.collapsedCards.delete("exempt");
+        renderInspector();
+        window.requestAnimationFrame(() => {
+          const card = document.querySelector('#er-insp-body [data-toggle-card="exempt"]')?.closest(".er-card") as HTMLElement | null;
+          card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          flashElement(card);
+        });
+        return;
+      }
+
+      if (kind === "bridge") {
+        const declEl = document.getElementById(`er-esl-decl-${target}`);
+        if (declEl && declEl !== eslTokBtn) {
+          declEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          flashElement(declEl);
+        } else {
+          const ord = Number(eslTokBtn.dataset.claimOrd || "0");
+          const c = claimByOrd.get(ord);
+          state.formalMode = c?.sem ? "eigentt" : "cnl";
+          renderInspector();
+          window.requestAnimationFrame(() => {
+            flashElement(document.getElementById(`er-claim-anchor-${ord}`));
+          });
+        }
+        return;
+      }
+
+      if (kind === "concl_self") {
+        const ord = Number(eslTokBtn.dataset.claimOrd || "0");
+        const cu = unitByOrd.get(ord);
+        const argToggle = document.querySelector('#er-insp-body [data-toggle-card="arg"]');
+        if (argToggle && cu?.depends?.length) {
+          state.collapsedCards.delete("arg");
+          renderInspector();
+          window.requestAnimationFrame(() => {
+            const card = document.querySelector('#er-insp-body [data-toggle-card="arg"]')?.closest(".er-card") as HTMLElement | null;
+            card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            flashElement(card);
+          });
+        } else {
+          const c = claimByOrd.get(ord);
+          state.formalMode = c?.sem ? "eigentt" : "cnl";
+          renderInspector();
+          window.requestAnimationFrame(() => {
+            flashElement(document.getElementById(`er-claim-anchor-${ord}`));
+          });
+        }
+        return;
+      }
+    }
+
     const fmodeBtn = el.closest("[data-fmode]") as HTMLElement | null;
     if (fmodeBtn?.dataset.fmode) {
+      hideHelpPopNow();
       state.formalMode = fmodeBtn.dataset.fmode as FormalMode;
       renderInspector();
       return;
@@ -2571,22 +3094,30 @@ export async function initWrnReader(): Promise<void> {
 
     const jumpU = el.closest("[data-jump-unit]") as HTMLElement | null;
     if (jumpU?.dataset.jumpUnit) {
+      hideHelpPopNow();
       selectUnit(jumpU.dataset.jumpUnit, true);
+      window.requestAnimationFrame(() => {
+        flashElement(document.getElementById(`unit-${jumpU.dataset.jumpUnit}`));
+      });
       return;
     }
 
     const jumpPubU = el.closest("[data-jump-pub-unit]") as HTMLElement | null;
     if (jumpPubU?.dataset.jumpPubUnit) {
+      hideHelpPopNow();
       selectUnit(jumpPubU.dataset.jumpPubUnit, true);
       return;
     }
 
     const jumpBib = el.closest("[data-jump-bib]") as HTMLElement | null;
     if (jumpBib?.dataset.jumpBib) {
+      hideHelpPopNow();
       const rid = jumpBib.dataset.jumpBib;
       if (state.tab !== "pub") switchTab("pub");
       window.requestAnimationFrame(() => {
-        document.getElementById(`bib-${rid}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const bibEl = document.getElementById(`bib-${rid}`);
+        bibEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+        flashElement(bibEl);
       });
       return;
     }
@@ -2599,6 +3130,7 @@ export async function initWrnReader(): Promise<void> {
 
     const togW = el.closest("[data-toggle-warrant]") as HTMLElement | null;
     if (togW?.dataset.toggleWarrant) {
+      hideHelpPopNow();
       const wid = togW.dataset.toggleWarrant;
       if (state.disabledWarrants.has(wid)) state.disabledWarrants.delete(wid);
       else state.disabledWarrants.add(wid);
@@ -2630,13 +3162,21 @@ export async function initWrnReader(): Promise<void> {
 
     const openDag = el.closest("[data-open-dag]") as HTMLElement | null;
     if (openDag?.dataset.openDag) {
+      hideHelpPopNow();
       state.selectedNodeId = openDag.dataset.openDag;
+      state.showAllGroundedUnits = false;
       switchTab("dag");
+      window.requestAnimationFrame(() => {
+        const dn = document.getElementById(`dagnode-${state.selectedNodeId}`);
+        dn?.scrollIntoView({ behavior: "smooth", block: "center" });
+        flashElement(dn);
+      });
       return;
     }
 
     const openData = el.closest("[data-open-data]") as HTMLElement | null;
     if (openData?.dataset.openData) {
+      hideHelpPopNow();
       state.dataFilter = "warrants";
       state.selectedDataItemId = openData.dataset.openData;
       switchTab("data");
