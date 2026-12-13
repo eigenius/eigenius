@@ -44,15 +44,16 @@ of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) or
   Protocol and methods sentences are the authors' assertions; their ground is `declared` by `wdoc:authors`.
 
 - Fixed 2026-12-12 (`build_claim_bridges.py`, "GROUND KINDS"). The locator bridge is gone; `assign_thread`
-  only files a sentence under a topic. Each of the 660 sentences has one of three grounds:
+  only files a sentence under a topic. Each of the 672 warranted sentences has one of three grounds
+  (current counts after the chain-gap closures and two reviews below; initial 660-claim pass was 609 / 42 / 9):
 
   | Kind | n | Grounds |
   |---|---:|---|
-  | `authors` | 609 | `app(declared(reading_claim_k, Asserts(unit) -> P), declared(unit, Asserts(unit)))`; unit trace attributed to `wdoc:authors` in `wrn-document-model.esl` |
-  | `chain` | 42 | `app(declared(readout_claim_k, R -> P), <thread grounds of R>)`, listed in `CHAIN_READOUTS`; no sum with the authors ground, so the sentence is unsupported without the thread |
-  | `citation` | 9 | `app(declared(citing_claim_k, L -> P), declared(warrant, L))`, listed in `CITATION_READOUTS` |
+  | `authors` | 614 | `app(declared(reading_claim_k, Asserts(unit) -> P), declared(unit, Asserts(unit)))`; unit trace attributed to `wdoc:authors` in `wrn-document-model.esl` |
+  | `chain` | 51 | `app(declared(readout_claim_k, R -> P), <thread grounds of R>)`, listed in `CHAIN_READOUTS`; no sum with the authors ground, so the sentence is unsupported without the thread |
+  | `citation` | 7 | `app(declared(citing_claim_k, L -> P), declared(warrant, L))`, listed in `CITATION_READOUTS` |
 
-  24 layers validate, 8,114 resources, 0 errors; a copy whose ground cites an undeclared resource fails
+  24 layers validate, 8,301 resources, 0 errors; a copy whose ground cites an undeclared resource fails
   with `TermIllTyped`. Null results ("spared", "no significant increase") are `authors`.
 - Independent review, 2026-12-12 (fresh agent, read-only; 71 chain, 19 citation and 333 authors sentences
   examined). Applied after checking each against the data slices and `chain/08a`: 23 chain → authors
@@ -124,9 +125,9 @@ of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) or
   - All 8 new conclusions added as first-class threads in `PROOF_THREADS` and `NODE_SPECS` (`36` nodes,
     `43` edges, `16` empirical plots, `0` orphan `chain` sentences), hand-set `leaves` deleted from
     `PROOF_THREADS`, all stale thread/node labels trimmed to match their certificates, dynamic Tab 3 badge
-    counts wired in `wrn-reader.ts`, all new programs wired into `demo/wrn-helicase/run.sh`, and `docs/03`
-    updated (`F3` `"ED Fig 10f"` exponent-parsing correction and `F5` ED Fig. 1b `292 / 253` vs caption
-    `291 / 252` count note).
+    counts wired in `wrn-reader.ts`, all new programs wired into `demo/wrn-helicase/run.sh`, and
+    `docs/03-recompute-findings.md` corrected across all §5 items (`F1`–`F4`, `F7`, `F8`, `F14`, `F14b`,
+    plus `F5` ED Fig. 1b `292 / 253` vs caption `291 / 252`).
   - Final tally: `614` `authors`, `51` `chain`, `7` `citation`; units Recomputed `21`, Derived `21`,
     Declared `441` (`435` Authors, `5` Citation, `1` Deduction), Open cut `26`, Exempt `22`.
 
@@ -198,14 +199,15 @@ Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ l
 - *Interim, 2026-12-12:* the display label is now "Recomputed" (reader legend, status chips, site copy). The
   label is still hand-set per node and inherited by every sentence on its thread; CNL #663 now reads "Recomputed".
 
-- Fixed 2026-12-12: `thread_status` in `build_claim_bridges.py` reads each thread's status off its grounds
-  term (no observed leaf → Declared; declared function over observed data → Recomputed or Derived), and a
-  unit takes the status of the thread its `chain` sentence rests on, else Declared. `NODE_SPECS` no longer
-  carries `warrant_category`. Changes: `helicase_required` Recomputed → Declared, `main_synthesis`
-  Recomputed → Derived, `not_telomere_fish` Derived → Declared (`dd_achilles` and `dd_drive` subsequently
-  restored to Derived once grounded on pinned CERES/DEMETER2 matrices via `08a-program-provenance.esl`).
-  Units after closing the chain gaps: Recomputed 23, Derived 20, Observed 0, Declared 440 (432 Authors,
-  7 Citation, 1 Deduction), Open cut 26, Exempt 22.
+- Fixed 2026-12-12: `shape_status` in `build_claim_bridges.py` reads each sentence's and thread's status off
+  its grounds term (no observed leaf → Declared; declared functions over SampleSets with no bare declared
+  premise → Recomputed; external program over a pinned file/table or mixed synthesis with a bare declared
+  premise → Derived), and a unit takes the weakest status across the `chain` sentences it carries, else
+  Declared. `NODE_SPECS` no longer carries `warrant_category`. Changes: `helicase_required` Recomputed →
+  Declared, `not_telomere_fish` Derived → Declared, `exo_dispensable_recomputed` and `main_synthesis`
+  Recomputed → Derived (`dd_achilles` and `dd_drive` Derived once grounded on pinned CERES/DEMETER2 matrices
+  via `08a-program-provenance.esl`). Current unit tally (§2.1): Recomputed 21, Derived 21, Observed 0,
+  Declared 441 (435 Authors, 5 Citation, 1 Deduction), Open cut 26, Exempt 22.
 
 ### 3.2 Counterfactuals run on a hand-written graph
 
@@ -250,7 +252,7 @@ the "#1" label and the 517/398 line counts are gone.
 See §5. The reader shows F4, F7, F14b and F3 with the errors listed there, publicly, as machine-checked.
 *Fixed 2026-12-09:* `DISCREPANCIES` rewritten from §5. Each finding carries a `status` (`paper_error`: F1, F3;
 `question`: F4, F14b; `reproduces`: F7) that sets its icon (⚠ / ? / ✓). The F4, F7 and F14b node metrics, lane
-labels and plot subtitles no longer repeat the old claims. `docs/03-recompute-findings.md` is not yet corrected.
+labels and plot subtitles no longer repeat the old claims. `docs/03-recompute-findings.md` corrected 2026-12-12 per §5.
 
 ## 4. Dependencies between the fixes
 
@@ -264,7 +266,7 @@ labels and plot subtitles no longer repeat the old claims. `docs/03-recompute-fi
    `NODE_SPECS` (§3.1–3.2). Depends on 1.
 5. Volcano: one statistic for all genes (§3.3). Independent.
 6. Correct `DISCREPANCIES` and `docs/03-recompute-findings.md` per §5. Independent; do before the author sees the site.
-   `DISCREPANCIES` done 2026-12-09; doc 03 open.
+   `DISCREPANCIES` done 2026-12-09; `docs/03-recompute-findings.md` done 2026-12-12.
 7. Site copy ("verified") after 1–4.
 
 ## 5. Corrections to the recompute findings (`docs/03-recompute-findings.md`) and the reader's discrepancy lens
