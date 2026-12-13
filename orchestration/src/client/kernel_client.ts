@@ -49,7 +49,7 @@ import {
   type ValidateProgramResponse,
   type ValidationError,
 } from "../gen/eigenius_pb.ts";
-import { encodeResource } from "../codec/cbor.ts";
+import { decodeResource, encodeResource } from "../codec/cbor.ts";
 
 export type {
   CommitPolicy,
@@ -107,14 +107,11 @@ const CONTENT_TYPE_CBOR = "application/eigon+cbor";
  * CBOR. Parser handles both single-resource (object) and document
  * (array) shapes — kernel-side `parse_document` accepts either.
  *
- * Caveat: this conversion uses cbor-x's default encoding, which does
- * NOT wrap `Value::Json` payloads with `EIGENIUS_JSON_TAG`. For the
- * RPCs flipped here (Load / ValidateProgram / RunProgram / Reflect),
- * resources have not historically used `data_type: json` properties so
- * the limitation is invisible. If a future caller needs to round-trip
- * a JSON-typed property through these RPCs, extend this helper to use
- * an Eigon-aware encoder that mirrors the kernel's
- * `eigon_cbor::value_to_cbor` Json branch.
+ * `encodeResource` wraps non-resource plain objects with CBOR tag 27182
+ * (`EIGENIUS_JSON_TAG`) using the same structural predicate as
+ * `kernel/src/ontology/eigon_json.rs`. As with `eigon_json`, this is
+ * shape-based (not schema-driven), so `core:json` objects whose keys all
+ * look like IRIs or top-level JSON arrays follow `eigon_json` semantics.
  */
 function jsonStringToEigonCbor(jsonString: string): Uint8Array {
   return encodeResource(JSON.parse(jsonString));
@@ -327,11 +324,6 @@ export class KernelClient {
 // Result-document row extraction
 // ---------------------------------------------------------------------------
 
-// Avoid importing the full cbor module at the top so this file stays
-// usable from tests that mock the transport — cbor-x pulls in native
-// code behind the scenes.
-import { decode as cborDecode, encode as cborEncode } from "cbor-x";
-
 const IS_A = "urn:eigenius:core:is_a";
 const RESULT_SET_CLASS = "urn:eigenius:query:ResultSet";
 const ROWS_PROP = "urn:eigenius:query:rows";
@@ -340,9 +332,9 @@ const ROWS_PROP = "urn:eigenius:query:rows";
  * Walk an Eigon-CBOR document (D2 Appendix A) and return each embedded
  * row as its own CBOR byte array. Returns `[]` for match-only queries.
  */
-function extractRowBytes(documentBytes: Uint8Array): Uint8Array[] {
+export function extractRowBytes(documentBytes: Uint8Array): Uint8Array[] {
   // deno-lint-ignore no-explicit-any
-  const decoded: any = cborDecode(documentBytes);
+  const decoded: any = decodeResource(documentBytes);
   const resources = Array.isArray(decoded) ? decoded : [decoded];
 
   const resultSet = resources.find((r) =>
@@ -353,5 +345,5 @@ function extractRowBytes(documentBytes: Uint8Array): Uint8Array[] {
   const rows = resultSet[ROWS_PROP];
   if (!Array.isArray(rows)) return [];
 
-  return rows.map((row) => cborEncode(row));
+  return rows.map((row) => encodeResource(row));
 }

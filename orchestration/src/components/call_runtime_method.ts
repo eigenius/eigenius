@@ -49,8 +49,8 @@ export function createCallRuntimeMethodHandler(
 ): ComponentHandler {
   return async (req: ComponentInput): Promise<ComponentOutput> => {
     const startTime = Date.now();
-    const inputCbor = encodeResource(req.input);
-    const argumentCbor = encodeResource(req.argument);
+    const inputCbor = req.inputBytes ?? encodeResource(req.input);
+    const argumentCbor = req.argumentBytes ?? encodeResource(req.argument);
 
     log.debug(operation.COMPONENT_DISPATCH, "CallRuntimeMethod dispatching", {
       input_bytes: inputCbor.byteLength,
@@ -80,6 +80,12 @@ export function createCallRuntimeMethodHandler(
       latency_ms: latencyMs,
     });
 
-    return { output: decodeResource(outcome.output) };
+    // Forward the worker's raw Eigon-CBOR verbatim (outputBytes) so any
+    // `Value::Json` tags (including JSON arrays and IRI-keyed maps) reach
+    // the kernel intact; `output` is the decoded view for inspection/logging.
+    return {
+      output: decodeResource(outcome.output),
+      outputBytes: outcome.output,
+    };
   };
 }

@@ -53,12 +53,11 @@ export function createRunRuntimeScriptHandler(
 ): ComponentHandler {
   return async (req: ComponentInput): Promise<ComponentOutput> => {
     const startTime = Date.now();
-    const inputCbor = encodeResource(req.input);
-    const argumentCbor = encodeResource(req.argument);
+    const inputCbor = req.inputBytes ?? encodeResource(req.input);
+    const argumentCbor = req.argumentBytes ?? encodeResource(req.argument);
     // Auxiliary PinnedExternalFile inputs for a multi-file join (D53 §4.3).
-    const additionalCbors = (req.additionalInputs ?? []).map((r) =>
-      encodeResource(r)
-    );
+    const additionalCbors = req.additionalInputBytes ??
+      (req.additionalInputs ?? []).map((r) => encodeResource(r));
 
     log.debug(operation.COMPONENT_DISPATCH, "RunRuntimeScript dispatching", {
       input_bytes: inputCbor.byteLength,

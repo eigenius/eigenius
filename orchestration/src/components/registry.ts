@@ -40,6 +40,16 @@ export interface ComponentInput {
    * ordered tail of its input list. Empty/absent for single-input components.
    */
   additionalInputs?: EigonResource[];
+  /**
+   * Optional raw Eigon-CBOR bytes from the kernel when the request arrived
+   * over CBOR. Passthrough handlers (`RunRuntimeScript`, `CallRuntimeMethod`)
+   * forward these verbatim to the substrate so `Value::Json` tags — including
+   * `Value::Json(Array)` (e.g. `runtime:source_tree`) and IRI-keyed JSON maps
+   * — survive without a lossy `decodeResource` → `encodeResource` round-trip.
+   */
+  inputBytes?: Uint8Array;
+  argumentBytes?: Uint8Array;
+  additionalInputBytes?: Uint8Array[];
 }
 
 /** Output from a component handler. */

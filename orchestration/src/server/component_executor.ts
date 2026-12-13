@@ -123,6 +123,9 @@ export async function executeComponentRequest(
       input,
       argument,
       additionalInputs,
+      inputBytes: useCbor ? req.input : undefined,
+      argumentBytes: useCbor ? req.argument : undefined,
+      additionalInputBytes: useCbor ? (req.additionalInputs ?? []) : undefined,
     });
 
     // Encode output in the same codec the request used so a
