@@ -3,30 +3,33 @@
 
 `grounds-support.json` is written by `validate-esl-chain --emit-support` (see README.md). It
 holds, for every `justification:Conclusion` in the stack, the support of its grounds term: the
-alternative leaf-sets, any one of which carries the conclusion. Reader status, the switches a
-reader can toggle, and which argument node a sentence depends on are all read from it here.
-Nothing in this module restates the algebra; it only slices the export.
+alternative leaf-sets, any one of which carries the conclusion. Ground combinations (non-empty
+subsets of `{verified, observed, declared}`), the switches a reader can toggle, and which
+argument node a sentence depends on are all read from it here. Nothing in this module restates
+the algebra or grades grounds on a linear scale; it only projects leaf sets from the export.
 
     alternatives(iri)   minimal alternatives, each a frozenset of leaf IRIs, with every observed
                         leaf's provenance sources added (a sample set extracted from a table
                         falls when the table is switched off)
-    status(iri)         declared | derived | verified | observed, of the strongest alternative
+    grounds(iri)        frozenset subset of {"verified", "observed", "declared"} across alternatives
+    combo(iri)          canonical combination key (7 non-empty subsets of GROUND_ATOMS)
     requires(a, b)      does every alternative of `a` contain some alternative of `b`
     stack()             layers and resources of the validated stack the export was read from
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import json
 from functools import lru_cache
 from pathlib import Path
 
 SUPPORT_JSON = Path(__file__).resolve().parent / "grounds-support.json"
 
-# Weakest first. The order counts what is taken on someone's word: a bare declaration, then a
-# declared external program or a bare premise beside observed data, then kernel-recomputed
-# plans over recorded sample sets, then data alone.
-STATUS_ORDER = ["declared", "derived", "verified", "observed"]
+# Canonical primitive ground order for combination keys (2^3 - 1 = 7 non-empty subsets:
+# verified, observed, declared, verified_observed, verified_declared, observed_declared,
+# verified_observed_declared). These are orthogonal ground kinds, never a linear grade.
+GROUND_ATOMS = ("verified", "observed", "declared")
 READOUT_BRIDGE_PREFIX = "urn:eigenius:pub:wrn-bridge:readout_claim_"
 
 PREFIXES = {
@@ -36,6 +39,20 @@ PREFIXES = {
     "urn:eigenius:pub:wrn:": "wrn:",
     "urn:eigenius:ingest:file:": "file:",
 }
+
+
+def sorted_grounds(grounds: Iterable[str]) -> list[str]:
+    """Return active ground atoms in canonical `(verified, observed, declared)` order."""
+    present = set(grounds)
+    parts = [g for g in GROUND_ATOMS if g in present]
+    if not parts:
+        raise ValueError(f"empty or unknown ground set: {grounds!r}")
+    return parts
+
+
+def ground_combo(grounds: Iterable[str]) -> str:
+    """Canonical key for one of the 7 non-empty subsets of `{verified, observed, declared}`."""
+    return "_".join(sorted_grounds(grounds))
 
 
 def curie(iri: str) -> str:
@@ -112,32 +129,26 @@ class Support:
                 seen.setdefault(leaf)
         return list(seen)
 
-    def alternative_status(self, alt: frozenset[str]) -> str:
-        """Status of one alternative, on the leaves the term itself cites.
+    def alternative_grounds(self, alt: frozenset[str]) -> frozenset[str]:
+        """Subset of `{"verified", "observed", "declared"}` cited by one alternative.
 
-        A prose claim's linguistic readout bridge (`wrn_bridge:readout_claim_*`) translates
-        the chain proposition into the sentence's EigenTT proposition; the sentence's
-        evidential status comes from the chain leaves it reads, so a sentence resting on
-        `observed` data alone grades `"observed"`.
+        A prose claim's linguistic readout bridge (`wrn_bridge:readout_claim_*`) aligns the
+        chain proposition with the sentence's parsed EigenTT proposition; discounting that
+        alignment declaration leaves the evidential ground set of the chain leaves it reads
+        (so a sentence resting directly on `observed` dataset bytes projects `{"observed"}`).
         """
-        declared = [
-            l for l in alt
-            if self.ground[l] == "declared" and not l.startswith(READOUT_BRIDGE_PREFIX)
-        ]
-        observed = [l for l in alt if self.ground[l] == "observed"]
-        if not observed:
-            return "declared"
-        if not declared:
-            return "observed"
-        bare = any(self.declared_kind.get(l) == "premise" for l in declared)
-        if bare or not all(o.endswith("_sampleset") for o in observed):
-            return "derived"
-        return "verified"
+        substantive = frozenset(
+            self.ground[l] for l in alt if not l.startswith(READOUT_BRIDGE_PREFIX)
+        )
+        return substantive or frozenset(self.ground[l] for l in alt)
 
-    def status(self, iri: str) -> str:
-        """Sum is disjunctive: one alternative carries the conclusion alone, so the strongest
-        alternative's status is the conclusion's."""
-        return max((self.alternative_status(a) for a in self.raw_alternatives(iri)), key=STATUS_ORDER.index)
+    def grounds(self, iri: str) -> frozenset[str]:
+        """Union of ground atoms across all minimal alternatives of `iri`."""
+        return frozenset().union(*(self.alternative_grounds(a) for a in self.raw_alternatives(iri)))
+
+    def combo(self, iri: str) -> str:
+        """Canonical 7-combination key across all minimal alternatives of `iri`."""
+        return ground_combo(self.grounds(iri))
 
     def requires(self, a: str, b: str) -> bool:
         """Every alternative of `a` contains some alternative of `b`."""

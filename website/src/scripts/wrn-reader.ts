@@ -37,10 +37,35 @@ interface CompressionMeta {
   description: string;
 }
 
+const GROUND_ATOMS = ["verified", "observed", "declared"] as const;
+type GroundAtom = (typeof GROUND_ATOMS)[number];
+type GroundComboKey =
+  | "verified"
+  | "observed"
+  | "declared"
+  | "verified_observed"
+  | "verified_declared"
+  | "observed_declared"
+  | "verified_observed_declared";
+type StatusKey = GroundComboKey | "exempt" | "cut" | "unsupported";
+
+function groundComboKey(grounds: Iterable<GroundAtom>): GroundComboKey {
+  const s = new Set(grounds);
+  return GROUND_ATOMS.filter((g) => s.has(g)).join("_") as GroundComboKey;
+}
+
+interface ClaimAlt {
+  s: string[];
+  g: GroundAtom[];
+}
+
 interface ClaimItem {
   ord: number;
   cnl: string;
   status: string;
+  combo: StatusKey;
+  basis?: string;
+  alts?: ClaimAlt[];
   curie: string | null;
   sem?: string;
   gloss?: string;
@@ -76,13 +101,11 @@ interface UnitRecord {
   loc: string;
   prose: string;
   cert: string;
-  warrant: string;
+  warrant: StatusKey;
   threads: string[];
   // Threads the unit's grounds fail without. Sentences the authors state depend on none.
   depends: string[];
-  /** Per chain or citation sentence, its alternatives as lists of switch ids. */
-  alts: string[][][];
-  // What a Declared unit rests on: "Authors", "Citation [n]" or "Deduction".
+  // What a pure Declared unit rests on: "Authors" or "Citation [n]".
   basis: string | null;
   xrefs: XrefItem[];
   claims: ClaimItem[];
@@ -95,7 +118,7 @@ interface WarrantAtom {
   label: string;
   desc: string;
   /** How the grounds term cites this leaf. */
-  ground: "declared" | "observed" | "verified";
+  ground: GroundAtom;
   /** A declared leaf is a rule (a function the term applies) or a bare premise. */
   kind: "rule" | "premise" | "data";
 }
@@ -104,6 +127,7 @@ interface WarrantAtom {
 interface SupportLane {
   id: string;
   label: string;
+  grounds: GroundAtom[];
   warrants: WarrantAtom[];
   /** Nodes one of whose alternatives lies inside this lane. Display only. */
   uses: string[];
@@ -114,7 +138,7 @@ interface ArgNode {
   code: string;
   title: string;
   stage: string;
-  warrant: string;
+  warrant: GroundComboKey;
   rejected: boolean;
   discrepancy_id?: string;
   label: string;
@@ -221,7 +245,7 @@ interface EslTargetMeta {
   short_label?: string;
   iri: string;
   switch_id?: string | null;
-  warrant: string;
+  warrant: GroundComboKey;
   prop: string;
   desc?: string;
   file_sha256?: string | null;
@@ -232,6 +256,7 @@ interface EslTargetMeta {
   exact_node?: boolean;
   samplesets: string[];
   alts: string[][];
+  alt_grounds?: GroundAtom[][];
 }
 
 interface ReaderBundle {
@@ -275,24 +300,39 @@ type TabKey = "pub" | "dag" | "data";
 type FormalMode = "cnl" | "eigentt" | "esl";
 type DataCatFilter = "warrants" | "discrepancies" | "samplesets" | "cells" | "files";
 
-const WARRANT_HEX: Record<string, string> = {
+/** Discrete 7-swatch palette over non-empty subsets of {Verified, Observed, Declared} + boundary states. */
+const STATUS_HEX: Record<StatusKey, string> = {
   verified: "#2E9D5D",
-  derived: "#D98C5F",
   observed: "#3A7CA5",
   declared: "#8B5CB0",
+  observed_declared: "#D98C5F",
+  verified_observed: "#17A598",
+  verified_declared: "#8EA83B",
+  verified_observed_declared: "#5B6AD0",
   exempt: "#64748B",
   cut: "#94A3B8",
   unsupported: "#F43F5E",
 };
 
-const WARRANT_LABEL: Record<string, string> = {
-  verified: "Recomputed",
-  derived: "Derived",
+const STATUS_LABEL: Record<StatusKey, string> = {
+  verified: "Verified",
   observed: "Observed",
   declared: "Declared",
+  observed_declared: "Observed + Declared",
+  verified_observed: "Verified + Observed",
+  verified_declared: "Verified + Declared",
+  verified_observed_declared: "Verified + Observed + Declared",
   exempt: "Exempt (D103)",
   cut: "Open Cut",
   unsupported: "Unsupported",
+};
+
+/** Chart series colors used inside `grouped_strip` SVG plots (independent of epistemic ground sets). */
+const PLOT_SERIES_HEX: Record<string, string> = {
+  verified: "#2E9D5D",
+  derived: "#D98C5F",
+  observed: "#3A7CA5",
+  declared: "#8B5CB0",
 };
 
 const CARD_HELP: Record<string, { title: string; body: string }> = {
@@ -318,7 +358,7 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   grounded: {
     title: "Related Publication Sentences",
-    body: "Lists every sentence across the Abstract, main text, Figure legends, and Methods filed under the selected argument node: the results it supports and the methods and legend sentences that describe its experiment. Each sentence's own status badge says whether it is recomputed or stated by the authors. Click any sentence to jump directly to its location in the Publication reader.",
+    body: "Lists every sentence across the Abstract, main text, Figure legends, and Methods filed under the selected argument node: the results it supports and the methods and legend sentences that describe its experiment. Each sentence carries its own ground-combination color code (from {Verified, Observed, Declared}). Click any sentence to jump directly to its location in the Publication reader.",
   },
   plot: {
     title: "Empirical Grounding & Plot",
@@ -467,32 +507,43 @@ export async function initWrnReader(): Promise<void> {
   function renderLanes(node: ArgNode, laneValid: Record<string, boolean>): string {
     const row = (w: WarrantAtom): string => {
       const isOn = !state.disabledWarrants.has(w.id);
-      const tag = w.ground === "observed" ? "data" : w.kind;
+      const tag = w.ground === "declared" ? `declared (${w.kind})` : w.ground;
+      const dotCls = isOn ? w.ground : "unsupported";
       return `
         <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
           <div style="min-width:0;">
-            <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)} <span style="font-weight:400;color:var(--eigenius-grey-4);">· ${esc(tag)}</span></div>
+            <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};"><i class="er-dot er-dot-${esc(dotCls)}" style="margin-right:5px;"></i>${esc(w.label)} <span style="font-weight:400;color:var(--eigenius-grey-4);">· ${esc(tag)}</span></div>
             <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
           </div>
           <div class="er-switch ${isOn ? "is-on" : ""}"></div>
         </div>`;
     };
-    const group = (title: string, ok: boolean | null, warrants: WarrantAtom[]): string => `
+    const group = (title: string, ok: boolean | null, warrants: WarrantAtom[], grounds?: GroundAtom[]): string => {
+      const combo = grounds && grounds.length ? groundComboKey(grounds) : null;
+      return `
       <div class="er-lane ${ok === false ? "is-broken" : ""}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
           <span style="font-size:0.74rem;font-weight:700;color:${ok === false ? "#FDA4AF" : "#E2E8F0"};">${esc(title)}</span>
-          ${ok === null ? "" : `<span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>`}
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;">
+            ${combo && ok !== false ? `<span class="er-badge er-badge-${esc(combo)}" style="font-size:0.58rem;padding:0.04rem 0.36rem;"><span class="er-dot er-dot-${esc(combo)}"></span>${esc(STATUS_LABEL[combo])}</span>` : ""}
+            ${ok === null ? "" : `<span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>`}
+          </span>
         </div>
         ${warrants.map(row).join("")}
       </div>`;
+    };
 
-    if (node.lanes.length === 1) return group(node.lanes[0].label, laneValid[node.lanes[0].id], node.lanes[0].warrants);
+    if (node.lanes.length === 1) {
+      return group(node.lanes[0].label, laneValid[node.lanes[0].id], node.lanes[0].warrants, node.lanes[0].grounds);
+    }
 
     const inAll = (id: string) => node.lanes.every((l) => l.warrants.some((w) => w.id === id));
     const shared = node.lanes[0].warrants.filter((w) => inAll(w.id));
     let html = shared.length ? group("In every alternative", null, shared) : "";
     if (node.lanes.length <= 6) {
-      html += node.lanes.map((l) => group(l.label, laneValid[l.id], l.warrants.filter((w) => !inAll(w.id)))).join("");
+      html += node.lanes
+        .map((l) => group(l.label, laneValid[l.id], l.warrants.filter((w) => !inAll(w.id)), l.grounds))
+        .join("");
     } else {
       const seen = new Set<string>();
       const differing: WarrantAtom[] = [];
@@ -503,48 +554,128 @@ export async function initWrnReader(): Promise<void> {
           differing.push(w);
         }
       }
-      const standing = node.lanes.filter((l) => laneValid[l.id]).length;
-      html += group(`${node.lanes.length} alternatives combine these (${standing} stand)`, standing > 0, differing);
+      const standingLanes = node.lanes.filter((l) => laneValid[l.id]);
+      const standingGrounds = standingLanes.flatMap((l) => l.grounds);
+      html += group(
+        `${node.lanes.length} alternatives combine these (${standingLanes.length} stand)`,
+        standingLanes.length > 0,
+        differing,
+        standingGrounds,
+      );
     }
     return html;
   }
 
-  // Counterfactual evaluation (`survives_without`), on the kernel's support: a node's lanes are
-  // the alternatives of its grounds term and a lane's switches are its leaves, so a node stands
-  // while some lane has every switch on. A sentence carries its own alternatives.
+  // Counterfactual evaluation (`survives_without`) + live ground-combination projection:
+  // a node's lanes are the minimal alternatives of its grounds term, and while at least one lane
+  // stands, the node's live color code is the ground combination across its currently standing
+  // alternatives. Likewise, each claim and multi-claim unit recomputes its ground combination live.
   function evaluateCounterfactuals(): {
     nodeValid: Record<string, boolean>;
+    nodeStatus: Record<string, StatusKey>;
     laneValid: Record<string, boolean>;
+    claimStatus: Record<number, StatusKey>;
     unitValid: Record<string, boolean>;
+    unitStatus: Record<string, StatusKey>;
+    unitBasis: Record<string, string | null>;
     unsupportedUnitCount: number;
     unsupportedNodeCount: number;
   } {
     const off = state.disabledWarrants;
     const nodeValid: Record<string, boolean> = {};
+    const nodeStatus: Record<string, StatusKey> = {};
     const laneValid: Record<string, boolean> = {};
     for (const n of bundle.argument_nodes) {
+      const activeGrounds: GroundAtom[] = [];
       let anyActive = false;
       for (const lane of n.lanes) {
         const active = lane.warrants.every((w) => !off.has(w.id));
         laneValid[lane.id] = active;
-        if (active) anyActive = true;
+        if (active) {
+          anyActive = true;
+          activeGrounds.push(...lane.grounds);
+        }
       }
       nodeValid[n.id] = anyActive;
+      nodeStatus[n.id] = anyActive ? groundComboKey(activeGrounds) : "unsupported";
     }
 
+    const claimStatus: Record<number, StatusKey> = {};
     const unitValid: Record<string, boolean> = {};
+    const unitStatus: Record<string, StatusKey> = {};
+    const unitBasis: Record<string, string | null> = {};
     let unsupportedUnitCount = 0;
+
     for (const u of bundle.units) {
-      if (u.warrant === "exempt" || u.warrant === "cut" || u.alts.length === 0) {
+      if (u.warrant === "exempt" || u.warrant === "cut") {
+        for (const c of u.claims) claimStatus[c.ord] = c.combo;
         unitValid[u.id] = true;
+        unitStatus[u.id] = u.warrant;
+        unitBasis[u.id] = null;
+        continue;
+      }
+
+      const unitGrounds: GroundAtom[] = [];
+      const activeRefs = new Set<string>();
+      let hasAuthors = false;
+      let warrantedCount = 0;
+      let allClaimsOk = true;
+
+      for (const c of u.claims) {
+        if (!c.alts) {
+          claimStatus[c.ord] = c.combo;
+          continue;
+        }
+        warrantedCount++;
+        const standing = c.alts.filter((a) => a.s.every((w) => !off.has(w)));
+        if (standing.length === 0) {
+          claimStatus[c.ord] = "unsupported";
+          allClaimsOk = false;
+        } else {
+          const cg = standing.flatMap((a) => a.g);
+          claimStatus[c.ord] = groundComboKey(cg);
+          unitGrounds.push(...cg);
+          if (c.ground === "citation" && c.ref) activeRefs.add(c.ref);
+          if (c.ground === "authors") hasAuthors = true;
+        }
+      }
+
+      if (!allClaimsOk || warrantedCount === 0) {
+        unitValid[u.id] = false;
+        unitStatus[u.id] = "unsupported";
+        unitBasis[u.id] = null;
+        if (!allClaimsOk) unsupportedUnitCount++;
       } else {
-        const ok = u.alts.every((claimAlts) => claimAlts.some((alt) => alt.every((w) => !off.has(w))));
-        unitValid[u.id] = ok;
-        if (!ok) unsupportedUnitCount++;
+        const st = groundComboKey(unitGrounds);
+        unitValid[u.id] = true;
+        unitStatus[u.id] = st;
+        if (st === "declared") {
+          if (activeRefs.size > 0) {
+            const sortedRefs = Array.from(activeRefs).sort((a, b) => Number(a) - Number(b));
+            unitBasis[u.id] = "Citation " + sortedRefs.map((r) => `[${r}]`).join(", ");
+          } else if (hasAuthors) {
+            unitBasis[u.id] = "Authors";
+          } else {
+            unitBasis[u.id] = null;
+          }
+        } else {
+          unitBasis[u.id] = null;
+        }
       }
     }
+
     const unsupportedNodeCount = bundle.argument_nodes.filter((n) => !nodeValid[n.id]).length;
-    return { nodeValid, laneValid, unitValid, unsupportedUnitCount, unsupportedNodeCount };
+    return {
+      nodeValid,
+      nodeStatus,
+      laneValid,
+      claimStatus,
+      unitValid,
+      unitStatus,
+      unitBasis,
+      unsupportedUnitCount,
+      unsupportedNodeCount,
+    };
   }
 
   // Build static shell inside `#er-app`
@@ -590,12 +721,15 @@ export async function initWrnReader(): Promise<void> {
         </button>
       </div>
 
-      <div class="er-legend" aria-label="Warrant categories">
-        <span><i class="er-dot er-dot-verified"></i> Recomputed</span>
-        <span><i class="er-dot er-dot-derived"></i> Derived</span>
-        <span><i class="er-dot er-dot-observed"></i> Observed</span>
-        <span><i class="er-dot er-dot-declared"></i> Declared</span>
-        <span><i class="er-dot er-dot-exempt"></i> Exempt</span>
+      <div class="er-legend" aria-label="Ground combinations ({Verified, Observed, Declared})">
+        <span title="{Verified} — machine-checked formal proof (t : P)"><i class="er-dot er-dot-verified"></i> Verified</span>
+        <span title="{Observed} — direct recorded measurement or SHA-256-pinned dataset"><i class="er-dot er-dot-observed"></i> Observed</span>
+        <span title="{Declared} — asserted by authors, cited literature, or domain premise"><i class="er-dot er-dot-declared"></i> Declared</span>
+        <span title="{Observed, Declared} — statistical / computational inference applying declared plan or rule to observed data"><i class="er-dot er-dot-observed_declared"></i> O+D</span>
+        <span title="{Verified, Observed} — verified proof combined with observed input"><i class="er-dot er-dot-verified_observed"></i> V+O</span>
+        <span title="{Verified, Declared} — verified proof combined with declared premise"><i class="er-dot er-dot-verified_declared"></i> V+D</span>
+        <span title="{Verified, Observed, Declared} — verified proof, observed data, and declared premise"><i class="er-dot er-dot-verified_observed_declared"></i> V+O+D</span>
+        <span title="Exempt (D103) — non-empirical governance, sourcing, or availability statement"><i class="er-dot er-dot-exempt"></i> Exempt</span>
       </div>
 
       <div class="er-controls">
@@ -754,12 +888,16 @@ export async function initWrnReader(): Promise<void> {
 
           <div class="er-welcome-foot">
             <div class="er-welcome-warrants">
-              <strong style="color:var(--eigenius-grey-2);">Warrant colors:</strong>
-              <span><i class="er-dot er-dot-verified"></i> Recomputed</span>
-              <span><i class="er-dot er-dot-derived"></i> Derived</span>
-              <span><i class="er-dot er-dot-observed"></i> Observed</span>
-              <span><i class="er-dot er-dot-declared"></i> Declared</span>
-              <span><i class="er-dot er-dot-exempt"></i> Exempt</span>
+              <strong style="color:var(--eigenius-grey-2);">Ground combinations:</strong>
+              <span title="{Verified} — machine-checked formal proof (t : P)"><i class="er-dot er-dot-verified"></i> Verified (V)</span>
+              <span title="{Observed} — direct recorded measurement or SHA-256-pinned dataset"><i class="er-dot er-dot-observed"></i> Observed (O)</span>
+              <span title="{Declared} — asserted by authors, cited literature, or domain premise"><i class="er-dot er-dot-declared"></i> Declared (D)</span>
+              <span title="{Observed, Declared} — statistical / computational inference applying declared plan or rule to observed data"><i class="er-dot er-dot-observed_declared"></i> Observed + Declared</span>
+              <span title="{Verified, Observed} — verified proof combined with observed input"><i class="er-dot er-dot-verified_observed"></i> Verified + Observed</span>
+              <span title="{Verified, Declared} — verified proof combined with declared premise"><i class="er-dot er-dot-verified_declared"></i> Verified + Declared</span>
+              <span title="{Verified, Observed, Declared} — verified proof, observed data, and declared premise"><i class="er-dot er-dot-verified_observed_declared"></i> Verified + Observed + Declared</span>
+              <span title="Exempt (D103) — non-empirical governance, sourcing, or availability statement"><i class="er-dot er-dot-exempt"></i> Exempt</span>
+              <span title="Open Cut — unlanded proof obligation"><i class="er-dot er-dot-cut"></i> Open Cut</span>
             </div>
             <button class="er-welcome-cta" id="er-welcome-start" type="button">Close &amp; Explore →</button>
           </div>
@@ -843,7 +981,7 @@ export async function initWrnReader(): Promise<void> {
       const gutterSegs = pUnits
         .map(
           (u) =>
-            `<span class="er-gutter-seg" id="gutter-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="background:${WARRANT_HEX[u.warrant] || WARRANT_HEX.declared};" title="${esc(u.loc)} (${esc(WARRANT_LABEL[u.warrant])})"></span>`,
+            `<span class="er-gutter-seg" id="gutter-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="background:${STATUS_HEX[u.warrant] || STATUS_HEX.declared};" title="${esc(u.loc)} (${esc(STATUS_LABEL[u.warrant] + (u.warrant === "declared" && u.basis ? ` · ${u.basis}` : ""))})"></span>`,
         )
         .join("");
 
@@ -984,7 +1122,7 @@ export async function initWrnReader(): Promise<void> {
     minimap.innerHTML = bundle.units
       .map((u, idx) => {
         const pct = ((idx / Math.max(1, total - 1)) * 98 + 1).toFixed(2);
-        const baseColor = u.disc ? "#F59E0B" : WARRANT_HEX[u.warrant] || "#5C7A9E";
+        const baseColor = u.disc ? "#F59E0B" : STATUS_HEX[u.warrant] || "#5C7A9E";
         return `<div class="er-minimap-tick" id="mm-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="top:${pct}%;background:${baseColor};" title="${esc(u.loc)}"></div>`;
       })
       .join("");
@@ -1001,9 +1139,10 @@ export async function initWrnReader(): Promise<void> {
     const u = unitsById.get(uid);
     if (!u) return;
     const cf = evaluateCounterfactuals();
-    const effWarrant = (cf.unitValid[u.id] ? u.warrant : "unsupported");
+    const effWarrant = cf.unitStatus[u.id];
+    const effBasis = cf.unitBasis[u.id];
     const nodeCode = u.threads[0] ? nodesById.get(u.threads[0])?.code || u.threads[0] : "—";
-    const pillBasis = effWarrant === "declared" && u.basis ? ` · ${u.basis}` : "";
+    const pillBasis = effWarrant === "declared" && effBasis ? ` · ${effBasis}` : "";
     const pill = document.getElementById("er-hover-pill")!;
     pill.innerHTML = `
       <span class="er-dot er-dot-${esc(effWarrant)}"></span>
@@ -1011,7 +1150,7 @@ export async function initWrnReader(): Promise<void> {
       <span style="opacity:0.55;">·</span>
       <span style="font-family:var(--er-mono);color:#93C5FD;">${esc(nodeCode)}</span>
       <span style="opacity:0.55;">·</span>
-      <span>${esc(WARRANT_LABEL[effWarrant] + pillBasis)}</span>
+      <span>${esc(STATUS_LABEL[effWarrant] + pillBasis)}</span>
       <span style="opacity:0.55;">·</span>
       <span>${u.claims.length} CNL</span>
       ${u.disc ? `<span style="color:#FCD34D;font-weight:700;">⚠ ${esc(u.disc)}</span>` : ""}
@@ -1034,7 +1173,8 @@ export async function initWrnReader(): Promise<void> {
       const gutter = document.getElementById(`gutter-${u.id}`);
       const mm = document.getElementById(`mm-${u.id}`);
       const isSup = cf.unitValid[u.id];
-      const effWarrant = (cf.unitValid[u.id] ? u.warrant : "unsupported");
+      const effWarrant = cf.unitStatus[u.id];
+      const effBasis = cf.unitBasis[u.id];
 
       const isSelected = u.id === state.selectedUnitId;
       const isUp = !isSelected && u.threads.some((t) => upTids.has(t));
@@ -1054,13 +1194,14 @@ export async function initWrnReader(): Promise<void> {
         span.classList.toggle("is-search-hit", isSearchHit);
       }
       if (gutter) {
-        gutter.style.background = WARRANT_HEX[effWarrant] || WARRANT_HEX.declared;
+        gutter.style.background = STATUS_HEX[effWarrant] || STATUS_HEX.declared;
+        gutter.title = `${u.loc} (${STATUS_LABEL[effWarrant]}${effWarrant === "declared" && effBasis ? ` · ${effBasis}` : ""})`;
         gutter.classList.toggle("is-selected", isSelected);
       }
       if (mm) {
         mm.classList.toggle("is-selected", isSelected);
         if (!isSup) {
-          mm.style.background = WARRANT_HEX.unsupported;
+          mm.style.background = STATUS_HEX.unsupported;
           mm.style.opacity = "0.95";
         } else if (u.disc) {
           mm.style.background = "#F59E0B";
@@ -1069,7 +1210,7 @@ export async function initWrnReader(): Promise<void> {
           mm.style.background = "#FACC15";
           mm.style.opacity = "1";
         } else {
-          mm.style.background = WARRANT_HEX[u.warrant] || "#5C7A9E";
+          mm.style.background = STATUS_HEX[effWarrant] || "#5C7A9E";
           mm.style.opacity = state.discrepancyLens ? "0.18" : "0.62";
         }
       }
@@ -1337,7 +1478,7 @@ export async function initWrnReader(): Promise<void> {
     const colsSvg = groups
       .map((g, giIdx) => {
         const cx = padL + gw * (giIdx + 0.5);
-        const col = WARRANT_HEX[g.color] || "#2E9D5D";
+        const col = PLOT_SERIES_HEX[g.color] || "#2E9D5D";
         const vals = g.points.map((pt: any) => pt.val);
         const avg = vals.length ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : 0;
         const lo = vals.length ? Math.min(...vals) : 0;
@@ -1478,10 +1619,24 @@ export async function initWrnReader(): Promise<void> {
     return out;
   }
 
-  function isEslTargetBroken(tgt: EslTargetMeta | undefined): { broken: boolean; standing: number; total: number } {
-    if (!tgt || tgt.alts.length === 0) return { broken: false, standing: 1, total: 1 };
-    const standing = tgt.alts.filter((alt) => alt.every((sw) => !state.disabledWarrants.has(sw))).length;
-    return { broken: standing === 0, standing, total: tgt.alts.length };
+  function evaluateEslTarget(tgt: EslTargetMeta | undefined): {
+    broken: boolean;
+    standing: number;
+    total: number;
+    status: StatusKey;
+  } {
+    if (!tgt) return { broken: false, standing: 1, total: 1, status: "observed_declared" };
+    if (tgt.alts.length === 0) return { broken: false, standing: 1, total: 1, status: tgt.warrant };
+    const standingIndices: number[] = [];
+    tgt.alts.forEach((alt, idx) => {
+      if (alt.every((sw) => !state.disabledWarrants.has(sw))) standingIndices.push(idx);
+    });
+    if (standingIndices.length === 0) {
+      return { broken: true, standing: 0, total: tgt.alts.length, status: "unsupported" };
+    }
+    const activeGrounds = standingIndices.flatMap((idx) => tgt.alt_grounds?.[idx] ?? []);
+    const status = activeGrounds.length ? groundComboKey(activeGrounds) : tgt.warrant;
+    return { broken: false, standing: standingIndices.length, total: tgt.alts.length, status };
   }
 
   function isSampleSetBroken(ssCurie: string): boolean {
@@ -1513,6 +1668,9 @@ export async function initWrnReader(): Promise<void> {
       const c = claimByOrd.get(ord);
       const cu = unitByOrd.get(ord);
       if (!c) return;
+      const cf = evaluateCounterfactuals();
+      const cSt = cf.claimStatus[c.ord] || c.combo;
+      const cBasis = cSt === "declared" && c.basis ? ` · ${c.basis}` : "";
       const semPreview = c.sem
         ? `<div style="font-family:var(--er-mono);font-size:0.68rem;color:#CBD5E1;background:var(--eigenius-navy-1);padding:0.32rem 0.45rem;border-radius:0.3rem;margin-top:0.3rem;overflow-wrap:anywhere;">${esc(c.sem.length > 160 ? c.sem.slice(0, 157) + "…" : c.sem)}</div>`
         : "";
@@ -1525,7 +1683,8 @@ export async function initWrnReader(): Promise<void> {
         .filter(Boolean)
         .join("");
       pop.innerHTML = `
-        <div class="er-help-pop-title">Prose Claim · ${esc(c.curie || `wrn_prose:cut_${c.ord}`)} <span style="opacity:0.75;text-transform:none;letter-spacing:0;">(CNL #${c.ord}${cu ? ` · ${esc(cu.loc)}` : ""})</span></div>
+        <div class="er-help-pop-title">Prose Claim · ${esc(c.curie || `wrn_prose:cut_${c.ord}`)} <span style="color:${STATUS_HEX[cSt]};text-transform:none;letter-spacing:0;">(${esc(STATUS_LABEL[cSt] + cBasis)})</span></div>
+        <div style="font-size:0.68rem;color:var(--eigenius-grey-4);margin-bottom:0.2rem;">CNL #${c.ord}${cu ? ` · ${esc(cu.loc)}` : ""}</div>
         <div style="font-weight:600;color:#FFFFFF;margin-bottom:0.2rem;">“${esc(c.cnl)}”</div>
         ${c.gloss ? `<div style="color:var(--eigenius-grey-3);"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
         ${semPreview}
@@ -1538,8 +1697,8 @@ export async function initWrnReader(): Promise<void> {
     if (kind === "result") {
       const tgt = bundle.esl_targets?.[target];
       if (!tgt) return;
-      const st = isEslTargetBroken(tgt);
-      const effWar = st.broken ? "unsupported" : tgt.warrant;
+      const st = evaluateEslTarget(tgt);
+      const effWar = st.status;
       const tNode = tgt.node_id ? nodesById.get(tgt.node_id) : undefined;
       const shortProp = tgt.prop.replace(/urn:eigenius:pub:wrn:/g, "wrn:");
 
@@ -1561,7 +1720,7 @@ export async function initWrnReader(): Promise<void> {
           .filter(Boolean)
           .join("");
         pop.innerHTML = `
-          <div class="er-help-pop-title">Chain Conclusion · ${esc(tgt.curie)} <span style="color:${WARRANT_HEX[effWar]};">(${esc(WARRANT_LABEL[effWar])})</span></div>
+          <div class="er-help-pop-title">Chain Conclusion · ${esc(tgt.curie)} <span style="color:${STATUS_HEX[effWar]};">(${esc(STATUS_LABEL[effWar])})</span></div>
           <div style="font-weight:700;color:#FFFFFF;margin-bottom:0.22rem;">${esc(subNote)}</div>
           <div style="font-family:var(--er-mono);font-size:0.68rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.32rem 0.45rem;border-radius:0.3rem;margin-bottom:0.26rem;overflow-wrap:anywhere;">${esc(shortProp)}</div>
           <div style="font-size:0.7rem;color:${st.broken ? "#FDA4AF" : "#6EE7B7"};font-family:var(--er-mono);">${st.standing}/${st.total} alternative${st.total === 1 ? "" : "s"} stand</div>
@@ -1591,7 +1750,7 @@ export async function initWrnReader(): Promise<void> {
           .filter(Boolean)
           .join("");
         pop.innerHTML = `
-          <div class="er-help-pop-title">Pinned Dataset Observation · ${esc(disp)} <span style="color:${WARRANT_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Source OFF") : esc(WARRANT_LABEL[effWar])})</span></div>
+          <div class="er-help-pop-title">Pinned Dataset Observation · ${esc(disp)} <span style="color:${STATUS_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Source OFF") : esc(STATUS_LABEL[effWar])})</span></div>
           ${nodeLabel ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(nodeLabel)}</div>` : ""}
           ${tgt.file_path ? `<div style="font-family:var(--er-mono);font-size:0.7rem;color:#7DD3FC;margin-bottom:0.2rem;">Slice: <code>${esc(tgt.file_path)}</code>${tgt.file_sha256 ? ` · sha256:${esc(tgt.file_sha256.slice(0, 14))}…` : ""}</div>` : ""}
           ${tgt.desc ? `<div style="color:var(--eigenius-grey-3);margin-bottom:0.2rem;">${esc(tgt.desc)}</div>` : ""}
@@ -1622,7 +1781,7 @@ export async function initWrnReader(): Promise<void> {
         .filter(Boolean)
         .join("");
       pop.innerHTML = `
-        <div class="er-help-pop-title">${kindTitle} · ${esc(tgt.curie)} <span style="color:${WARRANT_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Input OFF") : esc(WARRANT_LABEL[effWar])})</span></div>
+        <div class="er-help-pop-title">${kindTitle} · ${esc(tgt.curie)} <span style="color:${STATUS_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Input OFF") : esc(STATUS_LABEL[effWar])})</span></div>
         ${tNode ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(tNode.code)} · ${esc(tNode.title)}</div>` : ""}
         <div style="font-family:var(--er-mono);font-size:0.68rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.3rem 0.45rem;border-radius:0.3rem;margin-bottom:0.25rem;overflow-wrap:anywhere;">${esc(shortProp)}</div>
         ${tgt.desc ? `<div style="color:var(--eigenius-grey-3);">${esc(tgt.desc)}</div>` : ""}
@@ -1833,19 +1992,20 @@ export async function initWrnReader(): Promise<void> {
     const node = nodesById.get(activeNodeId);
     const topicNode = state.tab === "pub" && !node && u.threads[0] ? nodesById.get(u.threads[0]) : undefined;
 
-    const effWarrant =
+    const effWarrant: StatusKey =
       state.tab === "dag" && node
-        ? cf.nodeValid[node.id]
-          ? node.warrant
-          : "unsupported"
-        : (cf.unitValid[u.id] ? u.warrant : "unsupported");
+        ? cf.nodeStatus[node.id]
+        : cf.unitStatus[u.id];
+    const effBasis = state.tab === "pub" ? cf.unitBasis[u.id] : null;
 
     document.getElementById("er-insp-id")!.textContent =
-      state.tab === "dag" && node ? `${node.code} · ${node.title}` : `${u.id} (${node ? node.code : u.warrant})`;
+      state.tab === "dag" && node
+        ? `${node.code} · ${node.title}`
+        : `${u.id}${node ? ` (${node.code})` : topicNode ? ` (${topicNode.code})` : ""}`;
     const badge = document.getElementById("er-insp-badge")!;
     badge.className = `er-badge er-badge-${effWarrant}`;
-    const basisLabel = state.tab === "pub" && effWarrant === "declared" && u.basis ? ` · ${u.basis}` : "";
-    badge.innerHTML = `<span class="er-dot er-dot-${effWarrant}"></span>${esc(WARRANT_LABEL[effWarrant] + basisLabel)}`;
+    const basisLabel = state.tab === "pub" && effWarrant === "declared" && effBasis ? ` · ${effBasis}` : "";
+    badge.innerHTML = `<span class="er-dot er-dot-${effWarrant}"></span>${esc(STATUS_LABEL[effWarrant] + basisLabel)}`;
     document.getElementById("er-insp-loc")!.textContent =
       state.tab === "dag" && node ? `${node.unit_count} related sentences` : u.loc;
 
@@ -1969,18 +2129,23 @@ export async function initWrnReader(): Promise<void> {
       let formalContent = "";
       if (state.formalMode === "cnl") {
         formalContent = u.claims
-          .map(
-            (c) => `
+          .map((c) => {
+            const cSt = cf.claimStatus[c.ord] || c.combo;
+            const cBasis = cSt === "declared" && c.basis ? ` · ${c.basis}` : "";
+            return `
             <div class="er-cnl-item" id="er-claim-anchor-${c.ord}">
-              <div style="display:flex;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.28rem;">
                 <span style="font-family:var(--er-mono);font-size:0.68rem;font-weight:700;color:var(--eigenius-brand-bright);">${esc(c.curie || `cut_${c.ord}`)}</span>
-                <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
+                <span style="display:inline-flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                  <span class="er-badge er-badge-${esc(cSt)}" style="font-size:0.59rem;padding:0.05rem 0.38rem;"><span class="er-dot er-dot-${esc(cSt)}"></span>${esc(STATUS_LABEL[cSt] + cBasis)}</span>
+                  <span style="font-family:var(--er-mono);font-size:0.64rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
+                </span>
               </div>
               <div style="font-size:0.8rem;color:#F8FAFC;line-height:1.48;">“${esc(c.cnl)}”</div>
               ${c.gloss ? `<div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.28rem;line-height:1.45;"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
             </div>
-          `,
-          )
+          `;
+          })
           .join("");
       } else if (state.formalMode === "eigentt") {
         const seenLex = new Map<string, LexiconEntry>();
@@ -2077,15 +2242,15 @@ export async function initWrnReader(): Promise<void> {
         };
         const eslLitTok = (litCurie: string, refLbl: string, label: string): string => {
           const tgt = bundle.esl_targets?.[litCurie];
-          const broken = isEslTargetBroken(tgt).broken;
-          return `<button class="er-esl-tok is-declared ${broken ? "is-broken" : ""}" data-esl-kind="lit" data-esl-target="${esc(litCurie)}" data-ref-label="${esc(refLbl)}" type="button">${esc(label)}</button>`;
+          const st = evaluateEslTarget(tgt);
+          return `<button class="er-esl-tok is-${esc(st.broken ? "declared" : st.status)} ${st.broken ? "is-broken" : ""}" data-esl-kind="lit" data-esl-target="${esc(litCurie)}" data-ref-label="${esc(refLbl)}" type="button">${esc(label)}</button>`;
         };
         const eslResultTok = (resCurie: string, label?: string): string => {
           const tgt = bundle.esl_targets?.[resCurie];
-          const war = tgt?.warrant || "derived";
-          const broken = isEslTargetBroken(tgt).broken;
+          const st = evaluateEslTarget(tgt);
+          const war = st.broken ? tgt?.warrant || "observed_declared" : st.status;
           const disp = label ?? tgt?.short_label ?? resCurie;
-          return `<button class="er-esl-tok is-${esc(war)} ${broken ? "is-broken" : ""}" data-esl-kind="result" data-esl-target="${esc(resCurie)}" type="button">${esc(disp)}</button>`;
+          return `<button class="er-esl-tok is-${esc(war)} ${st.broken ? "is-broken" : ""}" data-esl-kind="result" data-esl-target="${esc(resCurie)}" type="button">${esc(disp)}</button>`;
         };
         const formatReadoutPremiseHtml = (r: {
           premise: string;
@@ -2142,14 +2307,14 @@ export async function initWrnReader(): Promise<void> {
               const refLbl = c.ref || "";
               const ctDecl = eslBridgeTok(c.citing || `wrn_bridge:citing_claim_${c.ord}`, c.ord, false);
               const ctRef = eslBridgeTok(c.citing || `wrn_bridge:citing_claim_${c.ord}`, c.ord, true);
-              const litBroken = isEslTargetBroken(bundle.esl_targets?.[litCurie]).broken;
+              const litBroken = evaluateEslTarget(bundle.esl_targets?.[litCurie]).broken;
               const premTok = c.premise ? eslLitTok(litCurie, refLbl, c.premise) : "";
               return `<span class="er-code-comment">// Restates the claim imported from reference </span>${eslLitTok(litCurie, refLbl, `[${refLbl}]`)}<span class="er-code-comment">.</span>\nresource ${ctDecl} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    (${premTok}) -&gt; ${pClaim}\n  );\n}\nresource ${eslConclSelfTok(c.concl, c.ord, litBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${ctRef}", ...), declared("${eslLitTok(litCurie, refLbl, litCurie)}", ...))),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
             }
             const readouts = c.readouts ?? [];
             const claimBroken =
               readouts.length > 0 &&
-              readouts.every((r) => r.results.some((x) => isEslTargetBroken(bundle.esl_targets?.[x.curie]).broken));
+              readouts.every((r) => r.results.some((x) => evaluateEslTarget(bundle.esl_targets?.[x.curie]).broken));
             const decls = readouts
               .map(
                 (r) =>
@@ -2188,7 +2353,7 @@ export async function initWrnReader(): Promise<void> {
           </div>
           ${renderCardHelpBanner("formal")}
           <div class="er-card-body">
-            <div style="font-family:var(--er-serif);font-size:0.84rem;line-height:1.55;color:var(--eigenius-grey-2);padding:0.45rem 0.6rem;background:var(--eigenius-navy-1);border-left:3px solid ${WARRANT_HEX[effWarrant]};border-radius:0.25rem;">
+            <div style="font-family:var(--er-serif);font-size:0.84rem;line-height:1.55;color:var(--eigenius-grey-2);padding:0.45rem 0.6rem;background:var(--eigenius-navy-1);border-left:3px solid ${STATUS_HEX[effWarrant]};border-radius:0.25rem;">
               ${esc(u.prose)}
             </div>
             ${formalContent}
@@ -2367,14 +2532,20 @@ export async function initWrnReader(): Promise<void> {
             ${renderCardHelpBanner("grounded")}
             <div class="er-card-body">
               ${shownUnits
-                .map(
-                  (gu) => `
+                .map((gu) => {
+                  const guSt = cf.unitStatus[gu.unit_curie] || "declared";
+                  const guBasis = cf.unitBasis[gu.unit_curie];
+                  const guLabel = STATUS_LABEL[guSt] + (guSt === "declared" && guBasis ? ` · ${guBasis}` : "");
+                  return `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
-                    <div style="font-family:var(--er-mono);font-size:0.68rem;color:var(--eigenius-brand-bright);margin-bottom:0.15rem;">${esc(gu.locator)} (${esc(gu.unit_curie)})</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.15rem;">
+                      <span style="font-family:var(--er-mono);font-size:0.68rem;color:var(--eigenius-brand-bright);"><i class="er-dot er-dot-${esc(guSt)}" style="margin-right:5px;"></i>${esc(gu.locator)} (${esc(gu.unit_curie)})</span>
+                      <span style="font-family:var(--er-mono);font-size:0.62rem;color:var(--eigenius-grey-4);">${esc(guLabel)}</span>
+                    </div>
                     <div style="font-size:0.75rem;line-height:1.45;color:var(--eigenius-grey-2);">${esc(gu.prose)}</div>
                   </button>
-                `,
-                )
+                `;
+                })
                 .join("")}
               ${
                 node.units.length > 10
@@ -2494,7 +2665,7 @@ export async function initWrnReader(): Promise<void> {
           </div>
           <div class="er-card-body" style="font-size:0.76rem;line-height:1.5;color:var(--eigenius-grey-4);">
             Filed under <strong style="color:#FFFFFF;">${esc(topicNode.code)} · ${esc(topicNode.title)}</strong>.
-            This sentence is ${esc(u.warrant === "observed" ? "grounded directly on a SHA-256-pinned dataset observation (see the ESL Bridge view)" : u.basis === "Authors" ? "stated by the authors" : u.basis ? "grounded by " + u.basis.toLowerCase() : "grounded on chain evidence that has no node in the argument map (see the ESL Bridge view)")};
+            This sentence is ${esc(u.warrant === "observed" ? "grounded directly on a SHA-256-pinned dataset observation (see the ESL Bridge view)" : u.basis === "Authors" ? "stated by the authors" : u.basis ? "grounded by " + u.basis.toLowerCase() : "grounded on chain evidence outside this node's conclusion (see the ESL Bridge view)")};
             it does not rest on that thread's computation, so the thread's plot and counterfactual switches are not shown here.
           </div>
         </div>
@@ -2525,7 +2696,7 @@ export async function initWrnReader(): Promise<void> {
               ${stNodes
                 .map((n) => {
                   const ok = cf.nodeValid[n.id];
-                  const effW = ok ? n.warrant : "unsupported";
+                  const effW = cf.nodeStatus[n.id];
                   const isSel = n.id === state.selectedNodeId;
                   const isUp = ancs.has(n.id);
                   const isDown = descs.has(n.id);
@@ -2616,24 +2787,27 @@ export async function initWrnReader(): Promise<void> {
     });
 
     if (state.dataFilter === "warrants") {
+      const cf = evaluateCounterfactuals();
       if (!nodesById.has(state.selectedDataItemId)) {
         state.selectedDataItemId = "wrn_selective_recomputed";
       }
       listEl.innerHTML = bundle.argument_nodes
-        .map(
-          (n) => `
+        .map((n) => {
+          const effN = cf.nodeStatus[n.id];
+          return `
           <button class="er-cat-item ${state.selectedDataItemId === n.id ? "is-active" : ""}" data-data-id="${esc(n.id)}" type="button">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FFFFFF;"><i class="er-dot er-dot-${esc(n.warrant)}" style="margin-right:5px;"></i>${esc(n.code)}</span>
-              <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(n.tier.replace(/_/g, " "))}</span>
+              <span style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FFFFFF;"><i class="er-dot er-dot-${esc(effN)}" style="margin-right:5px;"></i>${esc(n.code)}</span>
+              <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(STATUS_LABEL[effN])}</span>
             </div>
             <div style="font-size:0.78rem;font-weight:600;margin-top:0.18rem;">${esc(n.title)}</div>
           </button>
-        `,
-        )
+        `;
+        })
         .join("");
 
       const n = nodesById.get(state.selectedDataItemId)!;
+      const effSel = cf.nodeStatus[n.id];
       const relatedSS = n.leaves.map((iri) => "wrn:" + iri.split(":").pop()).filter((c) => c in bundle.samplesets);
 
       detailEl.innerHTML = `
@@ -2643,7 +2817,7 @@ export async function initWrnReader(): Promise<void> {
               <div style="font-family:var(--er-mono);font-size:0.75rem;color:var(--eigenius-brand-bright);">${esc(n.code)} · ${esc(n.chain_anchor)}</div>
               <h2 style="margin:0.2rem 0 0 0;font-size:1.35rem;color:#FFFFFF;">${esc(n.title)}</h2>
             </div>
-            <span class="er-badge er-badge-${esc(n.warrant)}">${esc(WARRANT_LABEL[n.warrant])}</span>
+            <span class="er-badge er-badge-${esc(effSel)}"><span class="er-dot er-dot-${esc(effSel)}"></span>${esc(STATUS_LABEL[effSel])}</span>
           </div>
           <p style="font-size:0.86rem;color:var(--eigenius-grey-3);margin:0 0 1rem 0;">${esc(n.label)}</p>
 
@@ -2656,13 +2830,21 @@ export async function initWrnReader(): Promise<void> {
               ? `<div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">
                   ${renderPlotSVG(n.plot_id, 240)}
                 </div>`
-              : `<div class="er-card" style="margin-bottom:1rem;">
-                  <div class="er-card-head"><span class="er-card-title">Declared Warrant Basis (Literature / Hypothesis / Qualitative Readout)</span></div>
-                  <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
-                    <div><strong>${esc(n.code)}</strong> carries a <strong>Declared</strong> warrant (<code>${esc(n.chain_anchor)}</code>) rather than an in-paper numeric dataset plot.</div>
-                    <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
-                  </div>
-                </div>`
+              : n.warrant === "observed"
+                ? `<div class="er-card" style="margin-bottom:1rem;">
+                    <div class="er-card-head"><span class="er-card-title">Observed Dataset Basis (SHA-256-Pinned Table)</span></div>
+                    <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
+                      <div><strong>${esc(n.code)}</strong> is an <strong>Observed</strong> dataset leaf (<code>${esc(n.chain_anchor)}</code>) witnessed by <code>prov:ObservationTrace</code> on chain and byte-verified by <code>extract_samplesets.py --check</code>.</div>
+                      <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
+                    </div>
+                  </div>`
+                : `<div class="er-card" style="margin-bottom:1rem;">
+                    <div class="er-card-head"><span class="er-card-title">Declared Ground Basis (Literature / Hypothesis / Qualitative Readout)</span></div>
+                    <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
+                      <div><strong>${esc(n.code)}</strong> rests solely on <strong>Declared</strong> grounds (<code>${esc(n.chain_anchor)}</code>) rather than an in-paper numeric dataset plot.</div>
+                      <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
+                    </div>
+                  </div>`
           }
 
           ${
@@ -2691,13 +2873,14 @@ export async function initWrnReader(): Promise<void> {
             <div class="er-card-head"><span class="er-card-title">Prose Sentences Related to ${esc(n.code)} (${n.unit_count})</span></div>
             <div class="er-card-body">
               ${(state.showAllGroundedUnits ? n.units : n.units.slice(0, 12))
-                .map(
-                  (gu) => `
+                .map((gu) => {
+                  const guSt = cf.unitStatus[gu.unit_curie] || "declared";
+                  return `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
-                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);">${esc(gu.locator)}</span> — <span style="font-size:0.77rem;line-height:1.45;">${esc(gu.prose)}</span>
+                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);"><i class="er-dot er-dot-${esc(guSt)}" style="margin-right:5px;"></i>${esc(gu.locator)}</span> — <span style="font-size:0.77rem;line-height:1.45;">${esc(gu.prose)}</span>
                   </button>
-                `,
-                )
+                `;
+                })
                 .join("")}
               ${
                 n.units.length > 12

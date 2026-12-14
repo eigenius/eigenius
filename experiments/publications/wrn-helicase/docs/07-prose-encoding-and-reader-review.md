@@ -145,7 +145,13 @@ of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) or
   - Status is read from the support export per alternative (no observed leaf → Declared; observed data alone after discounting the prose claim's `wrn_bridge:readout_claim_*` linguistic bridge → Observed; a bare declared premise or an observed leaf that is not a sample set → Derived; otherwise Recomputed); a conclusion takes its strongest alternative, a unit the weakest of its `chain` sentences. `shape_status`, `term_shape` and `depends_on` are gone. Source files reached through lineage are switches and do not change a status.
 - Direct pinned-dataset observation pass, 2026-12-13 (`24` layers, `8,315` resources, `0` errors):
   - Audited all `435` `Declared · Authors` units against the bytes of the pinned data slices. Promoted `8` CNL claims (`#47`, `#48` in `wdoc:u0018`; `#85`, `#86` in `wdoc:u0044`; `#90` in `wdoc:u0046`; `#259` in `wdoc:u0160`; `#478` in `wdoc:u0310`; `#694` in `wdoc:u0489`) to `observed_dataset(...)` readouts over `OBS-MSI` (`wrn_supplementary_table_1.csv`) and `MOESM3` (`wrn_sourcedata_Fig2_MOESM3.xlsx` sheet `Fig 2d`), backed by completeness-and-provenance byte checks in `extract/extract_samplesets.py --check`.
-  - Current tally: grounds `606` `authors`, `59` `chain`, `7` `citation`; units Recomputed `21`, Derived `22`, Observed `5`, Declared `435` (`430` Authors, `5` Citation), Open cut `26`, Exempt `22`.
+  - Tally at that step: grounds `606` `authors`, `59` `chain`, `7` `citation`.
+- Ground-combination color code pass, 2026-12-13 (§3.1, §3.2):
+  - Removed scalar status grading (`STATUS_ORDER`, `Recomputed` vs `Derived`, and `Deduction`) in `grounds_support.py`, `build_reader_bundle.py`, and `wrn-reader.ts`, replacing it with a discrete 7-swatch color code over the non-empty subsets of `{Verified, Observed, Declared}` (discounting encoder `wrn_bridge:readout_claim_*` linguistic alignment declarations so direct dataset readouts remain pure `{Observed}`), recomputed live across currently standing alternatives when counterfactual switches toggle.
+  - Current tally:
+    - Claims (`740`): `{Observed}` `8`, `{Observed, Declared}` `51`, `{Declared}` `613` (`606` Authors, `7` Citation), Exempt `22`, Open cut `46`.
+    - Units (`531`): `{Observed}` `5`, `{Observed, Declared}` `43`, `{Declared}` `435` (`430` Authors, `5` Citation), Exempt `22`, Open cut `26`.
+    - Argument nodes (`36`): `{Observed}` `1` (`OBS-MSI`), `{Observed, Declared}` `32`, `{Declared}` `3` (`L-SL`, `H1-MSI`, `R-TELO`); `{Verified}` combinations `0` (the WRN chain contains no `verified(...)` proof leaves).
 
 ### 2.2 The compression gate cannot fail
 
@@ -224,9 +230,8 @@ Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ l
   Recomputed → Derived (`dd_achilles` and `dd_drive` Derived once grounded on pinned CERES/DEMETER2 matrices
   via `08a-program-provenance.esl`). Unit tally on 2026-12-12: Recomputed 21, Derived 21, Observed 0,
   Declared 441 (435 Authors, 5 Citation, 1 Deduction), Open cut 26, Exempt 22.
-- Updated 2026-12-13: statuses come from the kernel's support export (§2.1, last entry). Unit tally:
-  Recomputed 21, Derived 22, Observed 5, Declared 435 (430 Authors, 5 Citation), Open cut 26, Exempt 22.
-  `helicase_required` and `invivo_seed_control` read Derived; `not_telomere_fish` stays Declared.
+- Updated 2026-12-13 (earlier pass): statuses read from the kernel's support export (`Recomputed` 21, `Derived` 22, `Observed` 5, `Declared` 435).
+- Closed 2026-12-13: retired scalar status grading altogether in favor of a discrete 7-swatch color code over the non-empty subsets of `{Verified, Observed, Declared}` (`grounds_support.py`, `build_reader_bundle.py`, `wrn-reader.ts`, `wrn-reader.css`), matching `judgements-and-warrants.tex` §6 directly (`Computed` = `{Observed, Declared}`, `Sampled` = `{Observed}`, `0` `Verified` leaves in WRN). Every statistical plan and wrapped-R thread now carries `{Observed, Declared}` (`32` nodes, `43` units); `OBS-MSI` and `5` direct dataset-readout units carry `{Observed}`; `3` non-empirical/literature nodes and `435` prose units (`430` Authors, `5` Citation) carry `{Declared}`.
 
 ### 3.2 Counterfactuals run on a hand-written graph
 
@@ -260,8 +265,7 @@ Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ l
     `C-WRN` and `C-VAL` on the terms decoded from the chain; `extract/extract_samplesets.py --check` fails
     when an extraction run's `prov:used` differs from the files its recipe opens.
   - The reviewer's edge calls and how each was implemented: [08-counterfactual-edge-calls.md](08-counterfactual-edge-calls.md).
-  - Not changed: a unit's displayed status is static (its strongest alternative) and is not recomputed
-    while switches are off; the unit is marked unsupported instead.
+  - Closed 2026-12-13: each alternative of every node, claim, and ESL Bridge target carries its `{Verified, Observed, Declared}` ground subset in the bundle, and `evaluateCounterfactuals()` / `evaluateEslTarget()` recompute the active ground-combination color live over the currently standing alternatives (or mark the item `Unsupported` when zero alternatives stand).
 
 ### 3.3 Volcano plots mix two statistics on one axis
 

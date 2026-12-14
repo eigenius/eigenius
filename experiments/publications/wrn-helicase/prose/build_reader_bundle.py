@@ -20,7 +20,6 @@ from pathlib import Path
 
 import chain_terms
 import grounds_support
-from grounds_support import STATUS_ORDER
 
 PROSE_DIR = Path(__file__).resolve().parent
 PUB_DIR = PROSE_DIR.parent
@@ -1749,28 +1748,20 @@ def main() -> None:
                 tids.append(g["thread_id"])
 
         primary_tid = tids[0] if tids else None
-        # Ground kinds of the unit's sentences (build_claim_bridges.py, GROUND KINDS).
-        #   chain     grounded on an evidence thread alone: the thread's status, and
-        #             Unsupported if the reader switches a thread it depends on off.
-        #   citation  grounded on a literature warrant: Declared, independent of every thread.
-        #   authors   the authors' statement: Declared, independent of every thread.
+        # Ground kinds of the unit's sentences (build_claim_bridges.py, GROUND KINDS):
+        #   chain     grounded on an evidence thread (statistical/wrapped-R result or pinned dataset
+        #             observation); Unsupported if every alternative loses a required switch.
+        #   citation  grounded on a cited literature warrant (`{declared}`).
+        #   authors   stated by the authors + encoder reading (`{declared}`).
+        # Rather than collapsing grounds to a linear scalar grade, each alternative projects its
+        # subset of `{verified, observed, declared}` (`grounds_support.py`), and a conjunctive
+        # multi-claim unit projects the union of its warranted claims' active ground sets.
         grounds = [c["grounding"] for c in u["claims"] if c.get("grounding")]
-        # Chain and citation sentences rest on leaves a reader can switch off. Each such sentence
-        # carries its own alternatives (kernel support of its conclusion, restricted to the
-        # switches the argument map offers); the unit stands while every one of them has an
-        # alternative left. A chain sentence's status is the strongest alternative's; a unit
-        # with several chain sentences takes the weakest of them.
-        statuses, unit_alts, depends = [], [], []
+        depends: list[str] = []
         for g in grounds:
             if g["ground_kind"] == "authors":
                 continue
             concl = grounds_support.expand(g["conclusion_curie"])
-            if g["ground_kind"] == "chain":
-                statuses.append(support.status(concl))
-            alts = [sorted(switch_id(l) for l in alt if l in switchable) for alt in support.alternatives(concl)]
-            alts = [a for a in dict.fromkeys(map(tuple, alts))]
-            if all(alts):
-                unit_alts.append([list(a) for a in alts])
             # Nodes this sentence rests on: those every one of its alternatives uses. A sentence
             # that states less than a node's conclusion (one plan's statistic, say) contains no
             # node whole; it is shown with the nodes whose declarations it cites.
@@ -1783,18 +1774,6 @@ def main() -> None:
             for t in sorted(needed, key=lambda t: t != g["thread_id"]):
                 if t not in depends:
                     depends.append(t)
-        citations = sorted({g["reference_label"] for g in grounds if g["ground_kind"] == "citation"}, key=int)
-        if u["certification_status"] == "exempt":
-            wcat, basis = "exempt", None
-        elif u["certification_status"] == "open_cut":
-            wcat, basis = "cut", None
-        elif statuses:
-            wcat = min(statuses, key=STATUS_ORDER.index)
-            basis = "Deduction" if wcat == "declared" else None
-        elif citations:
-            wcat, basis = "declared", "Citation " + ", ".join(f"[{c}]" for c in citations)
-        else:
-            wcat, basis = "declared", "Authors"
 
         for tid in tids:
             if tid in units_by_thread:
@@ -1819,7 +1798,27 @@ def main() -> None:
                 "rank": c.get("rank_info"),
                 "entities": c.get("resolved_entities", []),
             }
-            if g:
+            if u["certification_status"] == "exempt":
+                cc["combo"] = "exempt"
+            elif not g:
+                cc["combo"] = "cut"
+            else:
+                concl = grounds_support.expand(g["conclusion_curie"])
+                seen_c_alts: dict[tuple[tuple[str, ...], tuple[str, ...]], None] = {}
+                for raw_alt in support.raw_alternatives(concl):
+                    alt_g = tuple(grounds_support.sorted_grounds(support.alternative_grounds(raw_alt)))
+                    closed_alt = support.closure(raw_alt)
+                    sw = tuple(sorted(switch_id(l) for l in closed_alt if l in switchable))
+                    seen_c_alts.setdefault((sw, alt_g))
+                c_alts = [{"s": list(sw), "g": list(alt_g)} for sw, alt_g in seen_c_alts]
+                cc["alts"] = c_alts
+                cc["combo"] = grounds_support.ground_combo(
+                    g_atom for a in c_alts for g_atom in a["g"]
+                )
+                if g["ground_kind"] == "citation":
+                    cc["basis"] = f"Citation [{g['reference_label']}]"
+                elif g["ground_kind"] == "authors":
+                    cc["basis"] = "Authors"
                 cc["thread"] = g["thread_id"]
                 cc["ground"] = g["ground_kind"]
                 for key, field in (("reading", "reading_curie"), ("readouts", "readouts"), ("citing", "citing_curie"), ("ref", "reference_label")):
@@ -1838,6 +1837,25 @@ def main() -> None:
                 cc["qualifier_for"] = c["non_droppable_qualifier_for"]
             compact_claims.append(cc)
 
+        citations = sorted({g["reference_label"] for g in grounds if g["ground_kind"] == "citation"}, key=int)
+        if u["certification_status"] == "exempt":
+            wcat, basis = "exempt", None
+        elif u["certification_status"] == "open_cut":
+            wcat, basis = "cut", None
+        else:
+            wcat = grounds_support.ground_combo(
+                g_atom for cc in compact_claims for a in cc.get("alts", ()) for g_atom in a["g"]
+            )
+            if wcat == "declared":
+                if citations:
+                    basis = "Citation " + ", ".join(f"[{c}]" for c in citations)
+                elif any(g["ground_kind"] == "authors" for g in grounds):
+                    basis = "Authors"
+                else:
+                    basis = None
+            else:
+                basis = None
+
         cu: dict = {
             "id": uid,
             "para": u["para_curie"],
@@ -1849,7 +1867,6 @@ def main() -> None:
             "warrant": wcat,
             "threads": tids,
             "depends": depends,
-            "alts": unit_alts,
             "basis": basis,
             "xrefs": u["xrefs"],
             "claims": compact_claims,
@@ -1906,6 +1923,7 @@ def main() -> None:
                 {
                     "id": lane_id,
                     "label": label,
+                    "grounds": grounds_support.sorted_grounds(support.alternative_grounds(alt)),
                     "warrants": [switch(l, tid) for l in sorted(alt, key=lambda l: _leaf_rank(support, l))],
                     "uses": direct,
                 }
@@ -1918,7 +1936,7 @@ def main() -> None:
                 "code": spec["code"],
                 "title": spec["title"],
                 "stage": spec["stage"],
-                "warrant": support.status(anchor),
+                "warrant": support.combo(anchor),
                 "rejected": spec.get("is_rejected_hypothesis", False),
                 "discrepancy_id": spec.get("discrepancy_id"),
                 "label": tmeta["label"],
@@ -1986,22 +2004,26 @@ def main() -> None:
             ss_list = sorted(
                 c for c in ("wrn:" + o.rsplit(":", 1)[-1] for o in raw_obs) if c in samplesets
             )
-            alts = [
-                sorted(switch_id(l) for l in alt if l in switchable)
-                for alt in support.alternatives(iri)
-            ]
-            alts = [list(a) for a in dict.fromkeys(map(tuple, alts)) if a]
+            seen_t_alts: dict[tuple[tuple[str, ...], tuple[str, ...]], None] = {}
+            for raw_alt in support.raw_alternatives(iri):
+                alt_g = tuple(grounds_support.sorted_grounds(support.alternative_grounds(raw_alt)))
+                closed_alt = support.closure(raw_alt)
+                sw = tuple(sorted(switch_id(l) for l in closed_alt if l in switchable))
+                seen_t_alts.setdefault((sw, alt_g))
+            alts = [list(sw) for sw, _ in seen_t_alts]
+            alt_grounds = [list(alt_g) for _, alt_g in seen_t_alts]
             esl_targets[res_curie] = {
                 "kind": "conclusion",
                 "curie": res_curie,
                 "iri": iri,
-                "warrant": support.status(iri),
+                "warrant": support.combo(iri),
                 "prop": blk.prop,
                 "node_id": node_id,
                 "other_nodes": other_nodes,
                 "exact_node": exact_node,
                 "samplesets": ss_list,
                 "alts": alts,
+                "alt_grounds": alt_grounds,
             }
         elif res_kind == "observed":
             closed = support.closure(frozenset([iri]))
@@ -2037,18 +2059,17 @@ def main() -> None:
                 "other_nodes": other_nodes,
                 "exact_node": exact_node,
                 "samplesets": [res_curie] if res_curie in samplesets else [],
-                "alts": [alt_sw] if alt_sw else [],
+                "alts": [alt_sw],
+                "alt_grounds": [["observed"]],
             }
         else:
             blk = chain_terms.applied(res_curie)
             obs_iris = re.findall(r'observed\(\s*"([^"]+)"', blk.term)
-            closed = support.closure(frozenset([iri] + obs_iris))
+            raw_leaves = frozenset([iri] + obs_iris)
+            app_grounds = grounds_support.sorted_grounds(support.alternative_grounds(raw_leaves))
+            closed = support.closure(raw_leaves)
             alt_sw = sorted(switch_id(l) for l in closed if l in switchable)
-            warrant = (
-                "verified"
-                if obs_iris and all(o.endswith("_sampleset") for o in obs_iris)
-                else "derived"
-            )
+            warrant = grounds_support.ground_combo(app_grounds)
             ss_list = [
                 c for c in ("wrn:" + o.rsplit(":", 1)[-1] for o in obs_iris) if c in samplesets
             ]
@@ -2071,7 +2092,8 @@ def main() -> None:
                 "node_id": minimal[0] if minimal else None,
                 "other_nodes": minimal[1:],
                 "samplesets": ss_list,
-                "alts": [alt_sw] if alt_sw else [],
+                "alts": [alt_sw],
+                "alt_grounds": [app_grounds],
             }
 
     for lit_curie, (ref_lbl, lit_prop) in sorted(seen_lit.items()):
@@ -2084,6 +2106,7 @@ def main() -> None:
             if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)
         ]
         desc = descriptions.get(iri, "")
+        lit_sw = [sid] if sid in all_warrants else []
         esl_targets[lit_curie] = {
             "kind": "literature",
             "curie": lit_curie,
@@ -2096,7 +2119,8 @@ def main() -> None:
             "node_id": minimal[0] if minimal else None,
             "other_nodes": minimal[1:],
             "samplesets": [],
-            "alts": [[sid]] if sid in all_warrants else [],
+            "alts": [lit_sw],
+            "alt_grounds": [["declared"]],
         }
 
     # Enrich cell-line profiles with Supp Table 1 MSI/MMR/TP53/MS-deletions

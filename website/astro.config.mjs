@@ -1,6 +1,34 @@
 // @ts-check
+import fs from "node:fs";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+
+const eslGrammar = JSON.parse(
+  fs.readFileSync(new URL("../editors/vscode-esl/syntaxes/esl.tmLanguage.json", import.meta.url), "utf-8"),
+);
+const eigenqlGrammar = JSON.parse(
+  fs.readFileSync(new URL("../editors/vscode-esl/syntaxes/eigenql.tmLanguage.json", import.meta.url), "utf-8"),
+);
+
+/** @type {any} */
+const ebnfGrammar = {
+  name: "ebnf",
+  scopeName: "source.ebnf",
+  patterns: [
+    { name: "comment.block.ebnf", begin: "\\(\\*", end: "\\*\\)" },
+    { name: "comment.line.double-slash.ebnf", begin: "//", end: "$" },
+    { name: "string.quoted.single.ebnf", begin: "'", end: "'" },
+    { name: "string.quoted.double.ebnf", begin: '"', end: '"' },
+    {
+      match: "^(\\s*)([A-Za-z_][A-Za-z0-9_-]*)(?=\\s*(?:::=|=|$))",
+      captures: { 2: { name: "entity.name.type.ebnf" } },
+    },
+    { name: "keyword.operator.definition.ebnf", match: "::=|=" },
+    { name: "keyword.operator.ebnf", match: "\\.\\.|-|\\||[*+?]" },
+    { name: "punctuation.section.ebnf", match: "[()\\[\\]{};,]" },
+    { name: "variable.other.nonterminal.ebnf", match: "\\b[A-Za-z_][A-Za-z0-9_-]*\\b" },
+  ],
+};
 
 // The site has a hand-authored landing page at /src/pages/index.astro
 // and a Starlight-driven docs section under /docs/.
@@ -46,6 +74,15 @@ export default defineConfig({
         },
       ],
       customCss: ["./src/styles/custom.css"],
+      expressiveCode: {
+        shiki: {
+          langs: [
+            { ...eslGrammar, name: "esl", aliases: ["ESL", "Eigenius ESL"] },
+            { ...eigenqlGrammar, name: "eigenql", aliases: ["EigenQL", "eql"] },
+            ebnfGrammar,
+          ],
+        },
+      },
     }),
   ],
 });
