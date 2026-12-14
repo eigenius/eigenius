@@ -24,6 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 
 CHAIN_DIR = Path(__file__).resolve().parent.parent / "chain"
+PROSE_DIR = Path(__file__).resolve().parent
 WRN = "urn:eigenius:pub:wrn:"
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -244,6 +245,36 @@ def applied(curie: str) -> Block:
             term = f"app({term}, observed({a[len('core:Asserts('):-1]}, {a}))"
         return Block((), term, result)
     raise KeyError(curie)
+
+
+def observed(iri: str) -> Block:
+    """Recorded measurement or SHA-256-pinned dataset `iri` witnessed by `prov:ObservationTrace`."""
+    candidates = list(sorted(CHAIN_DIR.glob("*.esl"))) + [PROSE_DIR / "wrn-program-inputs.esl"]
+    found = False
+    for path in candidates:
+        text = _layer_text(path)
+        ns = dict(re.findall(r'^namespace\s+(\w+)\s*=\s*"([^"]+)";', text, re.M))
+        for m in re.finditer(r"resource\s+\S+\s*:\s*prov:ObservationTrace\s*\{([^}]+)\}", text):
+            rm = re.search(r"prov:resource\s*=\s*([^;\n]+);", m.group(1))
+            if not rm:
+                continue
+            raw = rm.group(1).strip()
+            if raw.startswith('"') and raw.endswith('"'):
+                resolved = raw[1:-1]
+            elif ":" in raw:
+                p, loc = raw.split(":", 1)
+                resolved = f"{ns.get(p, p)}:{loc.strip(chr(39))}"
+            else:
+                resolved = raw
+            if resolved == iri:
+                found = True
+                break
+        if found:
+            break
+    if not found:
+        raise KeyError(f"No prov:ObservationTrace on chain for {iri}")
+    prop = f'core:Asserts("{iri}")'
+    return Block((), f'observed("{iri}", {prop})', prop)
 
 
 def render(curie: str, blk: Block) -> str:

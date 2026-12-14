@@ -321,14 +321,17 @@ EXEMPT_LOCATORS: dict[str, str] = {
 #               Leaves: the sentence itself, declared by `wdoc:authors` (the trace is in
 #               wrn-document-model.esl), and the encoder's reading of it as P_k.
 #
-#   chain       The sentence states results the chain establishes (CHAIN_READOUTS).
+#   chain       The sentence states results or direct dataset observations the chain establishes
+#               (CHAIN_READOUTS).
 #                   app(declared(readout_claim_k, R1 -> ... -> Rn -> P_k), <grounds of R1>, ...)
 #               Each R is a chain conclusion, taken whole with every alternative of its
-#               grounds, or one plan or program applied to its recorded inputs. The term is
-#               read from the chain, never written here. A sentence that two analyses of the
-#               same data each support carries one readout per analysis, joined by `sum_l`.
-#               No sum with the authors ground: the paper argues the sentence from the data,
-#               so it is unsupported once every alternative is withdrawn.
+#               grounds; one plan or program applied to its recorded inputs; or a SHA-256-pinned
+#               dataset witnessed by `prov:ObservationTrace` (byte-checked against the pinned
+#               slice by `extract/extract_samplesets.py --check`). The term is read from the
+#               chain, never written here. A sentence that two analyses of the same data each
+#               support carries one readout per analysis, joined by `sum_l`. No sum with the
+#               authors ground: the paper argues the sentence from the data, so it is
+#               unsupported once every alternative is withdrawn.
 #
 #   citation    The sentence restates cited prior work that chain/02-literature.esl carries
 #               as a warrant with an imported claim L (CITATION_READOUTS).
@@ -345,21 +348,40 @@ EXEMPT_LOCATORS: dict[str, str] = {
 
 @dataclass(frozen=True)
 class Result:
-    """A result the chain establishes, cited by a sentence."""
+    """A result or observed dataset the chain establishes, cited by a sentence."""
 
     curie: str
     block: chain_terms.Block
-    whole: bool  # a conclusion with all its alternatives, or one declaration applied
+    kind: str  # "conclusion" | "applied" | "observed"
+
+    @property
+    def whole(self) -> bool:
+        return self.kind == "conclusion"
 
 
 def concl(name: str) -> Result:
     """Chain conclusion `wrn:<name>`. The sentence inherits every alternative of its grounds."""
-    return Result(f"wrn:{name}", chain_terms.block(f"wrn:{name}"), True)
+    return Result(f"wrn:{name}", chain_terms.block(f"wrn:{name}"), "conclusion")
 
 
 def applied(name: str) -> Result:
     """Plan or program declaration `wrn:<name>` applied to its recorded inputs: one statistic."""
-    return Result(f"wrn:{name}", chain_terms.applied(f"wrn:{name}"), False)
+    return Result(f"wrn:{name}", chain_terms.applied(f"wrn:{name}"), "applied")
+
+
+SUPP_TABLE_1_CSV = "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
+SOURCEDATA_FIG2_XLSX = "urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e"
+
+
+def observed_dataset(iri: str) -> Result:
+    """Direct descriptive readout from SHA-256-pinned dataset `iri` on chain (`core:Asserts(iri)`)."""
+    if iri.startswith("urn:eigenius:ingest:file:"):
+        curie = f"file:{iri.rsplit(':', 1)[-1]}"
+    elif iri.startswith("urn:eigenius:pub:wrn:"):
+        curie = f"wrn:{iri.rsplit(':', 1)[-1]}"
+    else:
+        curie = iri
+    return Result(curie, chain_terms.observed(iri), "observed")
 
 
 def one_of(*alternatives: list[Result]) -> tuple[list[Result], ...]:
@@ -405,7 +427,20 @@ _ARREST_AND_APOPTOSIS = [concl("concl_cellcycle_recomputed"), concl("concl_apopt
 # Counterfactual edge calls, 2026-12-12 (docs/08): #14, #17, #163, #194, #236, #442, #443
 # state conclusions that now have alternatives (C-WRN, C-VAL, C-APOP, C-DSB) and cite them
 # whole; #114 states the two MSI competition-assay effects and carries both analyses of them.
+# Direct pinned-dataset observations, 2026-12-13: #47, #48, #85, #86, #90, #259, #478 (over
+# pinned Supplementary Table 1 `OBS-MSI`) and #694 (over pinned Fig. 2 Source Data `MOESM3`
+# sheet `Fig 2d`) cite `observed_dataset(...)`; `extract/extract_samplesets.py --check`
+# enforces byte-level verification of every `observed_dataset` entry against the pinned slices.
 CHAIN_READOUTS: dict[int, list[Result] | tuple[list[Result], ...] | None] = {
+    # Direct dataset observations over pinned Supplementary Table 1 (`OBS-MSI`) & Fig. 2 Source Data (`MOESM3`).
+    47: [observed_dataset(SUPP_TABLE_1_CSV)],
+    48: [observed_dataset(SUPP_TABLE_1_CSV)],
+    85: [observed_dataset(SUPP_TABLE_1_CSV)],
+    86: [observed_dataset(SUPP_TABLE_1_CSV)],
+    90: [observed_dataset(SUPP_TABLE_1_CSV)],
+    259: [observed_dataset(SUPP_TABLE_1_CSV)],
+    478: [observed_dataset(SUPP_TABLE_1_CSV)],
+    694: [observed_dataset(SOURCEDATA_FIG2_XLSX)],
     # wrn_selective_recomputed. #14 says "in vitro and in vivo": screen result and xenograft.
     14: [concl("concl_wrn_selective"), concl("concl_vivo")],
     66: THREAD,
@@ -496,7 +531,7 @@ def chain_ground(k: int, alternatives: tuple[list[Result], ...]) -> tuple[list[d
             {
                 "curie": f"wrn_bridge:{name}",
                 "premise": premise,
-                "results": [{"curie": res.curie, "whole": res.whole} for res in results],
+                "results": [{"curie": res.curie, "whole": res.whole, "kind": res.kind} for res in results],
             }
         )
         terms.append(term)

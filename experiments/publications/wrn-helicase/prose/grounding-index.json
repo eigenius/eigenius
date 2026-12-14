@@ -77,7 +77,7 @@
     "stage_a_entity_alignments": 90,
     "bibliography_references": 49,
     "evidence_threads": 36,
-    "pinned_source_files": 47
+    "pinned_source_files": 27
   },
   "sections": [
     {
@@ -2882,333 +2882,247 @@
   ],
   "pinned_files": [
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "achilles_gene_effect",
+      "kind": "raw",
+      "local_path": "slices/achilles_18Q4_gene_effect.csv",
+      "sha256": "2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+      "file_iri": "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+      "origin_url": "https://ndownloader.figshare.com/files/13396070",
+      "role": "achilles_gene_effect (raw) \u2014 https://ndownloader.figshare.com/files/13396070"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "achilles_sample_info",
+      "kind": "raw",
+      "local_path": "slices/achilles_18Q4_sample_info.csv",
+      "sha256": "c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498",
+      "file_iri": "urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498",
+      "origin_url": "https://ndownloader.figshare.com/files/13396100",
+      "role": "achilles_sample_info (raw) \u2014 https://ndownloader.figshare.com/files/13396100"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "drive_dep_scores",
+      "kind": "raw",
+      "local_path": "slices/drive_D2_DRIVE_gene_dep_scores.csv",
+      "sha256": "3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+      "file_iri": "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+      "origin_url": "https://ndownloader.figshare.com/files/11489693",
+      "role": "drive_dep_scores (raw) \u2014 https://ndownloader.figshare.com/files/11489693"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "depmap_18q4_rds",
+      "kind": "raw",
+      "local_path": "large/DepMap_18Q4_data.rds",
+      "sha256": "14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed",
+      "file_iri": "urn:eigenius:ingest:file:14e82c398188b9f61ad2255301726551884354e90d1fd4ea612bfe6c709c85ed",
+      "origin_url": "https://ndownloader.figshare.com/files/14357999",
+      "role": "depmap_18q4_rds (raw) \u2014 https://ndownloader.figshare.com/files/14357999"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "gse126464_star",
+      "kind": "raw",
+      "local_path": "slices/GSE126464_STAR_Gene_Counts.csv.gz",
+      "sha256": "e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5",
+      "file_iri": "urn:eigenius:ingest:file:e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5",
+      "origin_url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE126nnn/GSE126464/suppl/GSE126464_STAR_Gene_Counts.csv.gz",
+      "role": "gse126464_star (raw) \u2014 https://ftp.ncbi.nlm.nih.gov/geo/series/GSE126nnn/GSE126464/suppl/GSE126464_STAR_Gene_Counts.csv.gz"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "gse126464_cuff",
+      "kind": "raw",
+      "local_path": "slices/GSE126464_Cuff_Gene_Counts.csv.gz",
+      "sha256": "c136488faa9b81c20711f2b97d370ef5edd511e36ea3d663f1486aa13b904eaa",
+      "file_iri": "urn:eigenius:ingest:file:c136488faa9b81c20711f2b97d370ef5edd511e36ea3d663f1486aa13b904eaa",
+      "origin_url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE126nnn/GSE126464/suppl/GSE126464_Cuff_Gene_Counts.csv.gz",
+      "role": "gse126464_cuff (raw) \u2014 https://ftp.ncbi.nlm.nih.gov/geo/series/GSE126nnn/GSE126464/suppl/GSE126464_Cuff_Gene_Counts.csv.gz"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "hallmark_v62",
+      "kind": "raw",
+      "local_path": "slices/h.all.v6.2.symbols.gmt",
+      "sha256": "0ee07a4abda7bba49e6cf4ce773f1c5a57b24726cd6c6662f01cabe31e22146b",
+      "file_iri": "urn:eigenius:ingest:file:0ee07a4abda7bba49e6cf4ce773f1c5a57b24726cd6c6662f01cabe31e22146b",
+      "origin_url": "https://data.broadinstitute.org/gsea-msigdb/msigdb/release/6.2/h.all.v6.2.symbols.gmt",
+      "role": "hallmark_v62 (raw) \u2014 https://data.broadinstitute.org/gsea-msigdb/msigdb/release/6.2/h.all.v6.2.symbols.gmt"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_fig2",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_Fig2_MOESM3.xlsx",
+      "sha256": "e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e",
+      "file_iri": "urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM3_ESM.xlsx",
+      "role": "sourcedata_fig2 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM3_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_fig3",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_Fig3_MOESM4.xlsx",
+      "sha256": "a0a6629bba9356cfacfd7e36d8e0b5aeb3622665f097da05e63aeffc153612d8",
+      "file_iri": "urn:eigenius:ingest:file:a0a6629bba9356cfacfd7e36d8e0b5aeb3622665f097da05e63aeffc153612d8",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM4_ESM.xlsx",
+      "role": "sourcedata_fig3 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM4_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_fig4",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_Fig4_MOESM5.xlsx",
+      "sha256": "90a7bc2dd50f6a934ab1f051c8cdf670a1507dd8c19736937fb371bf7a63b6de",
+      "file_iri": "urn:eigenius:ingest:file:90a7bc2dd50f6a934ab1f051c8cdf670a1507dd8c19736937fb371bf7a63b6de",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM5_ESM.xlsx",
+      "role": "sourcedata_fig4 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM5_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_edfig3",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_EDFig3_MOESM6.xlsx",
+      "sha256": "506d7ac0f2517cb6b1e7277dfb175675044ab4b6fbc4a628f8c9ad843ba41fd6",
+      "file_iri": "urn:eigenius:ingest:file:506d7ac0f2517cb6b1e7277dfb175675044ab4b6fbc4a628f8c9ad843ba41fd6",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM6_ESM.xlsx",
+      "role": "sourcedata_edfig3 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM6_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_edfig4",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_EDFig4_MOESM7.xlsx",
+      "sha256": "bba867f2778ee2ad0c7be4bdd4613e8711614da1c9592d32e90a471855178549",
+      "file_iri": "urn:eigenius:ingest:file:bba867f2778ee2ad0c7be4bdd4613e8711614da1c9592d32e90a471855178549",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM7_ESM.xlsx",
+      "role": "sourcedata_edfig4 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM7_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_edfig5",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_EDFig5_MOESM8.xlsx",
+      "sha256": "2b9272d8f04c615521cbeea2c0d252169d330b77f799f2017a73b5cf4328cc1f",
+      "file_iri": "urn:eigenius:ingest:file:2b9272d8f04c615521cbeea2c0d252169d330b77f799f2017a73b5cf4328cc1f",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM8_ESM.xlsx",
+      "role": "sourcedata_edfig5 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM8_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_edfig6",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_EDFig6_MOESM9.xlsx",
+      "sha256": "6093a49413854f93d9b21bc69a70a698f62dd53697e6746629384e677488cb96",
+      "file_iri": "urn:eigenius:ingest:file:6093a49413854f93d9b21bc69a70a698f62dd53697e6746629384e677488cb96",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM9_ESM.xlsx",
+      "role": "sourcedata_edfig6 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM9_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_edfig7",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_EDFig7_MOESM10.xlsx",
+      "sha256": "0a374326b1db4a38388450caa3b28732b5bb1a16461b0a3b79d91aabd25e37f6",
+      "file_iri": "urn:eigenius:ingest:file:0a374326b1db4a38388450caa3b28732b5bb1a16461b0a3b79d91aabd25e37f6",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM10_ESM.xlsx",
+      "role": "sourcedata_edfig7 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM10_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_edfig8",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_EDFig8_MOESM11.xlsx",
+      "sha256": "a8b533a5b506457878a51941455a717b552b69e63900fbc21f277652b3c1c47a",
+      "file_iri": "urn:eigenius:ingest:file:a8b533a5b506457878a51941455a717b552b69e63900fbc21f277652b3c1c47a",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM11_ESM.xlsx",
+      "role": "sourcedata_edfig8 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM11_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "sourcedata_edfig10",
+      "kind": "raw",
+      "local_path": "slices/wrn_sourcedata_EDFig10_MOESM12.xlsx",
+      "sha256": "3fc08ebadbc282ac7bdb4f87d73e704e79e216b611e5357302d17e4e32cdb33c",
+      "file_iri": "urn:eigenius:ingest:file:3fc08ebadbc282ac7bdb4f87d73e704e79e216b611e5357302d17e4e32cdb33c",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM12_ESM.xlsx",
+      "role": "sourcedata_edfig10 (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1102-x/MediaObjects/41586_2019_1102_MOESM12_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "ccle_phase2_msi",
+      "kind": "raw",
+      "local_path": "slices/ccle_phase2_suppl_table_7_msi.xlsx",
+      "sha256": "ad26cb4460308d0522fed0121c27bce05c033e423f627629606738ffdec03eb8",
+      "file_iri": "urn:eigenius:ingest:file:ad26cb4460308d0522fed0121c27bce05c033e423f627629606738ffdec03eb8",
+      "origin_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1186-3/MediaObjects/41586_2019_1186_MOESM10_ESM.xlsx",
+      "role": "ccle_phase2_msi (raw) \u2014 https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-019-1186-3/MediaObjects/41586_2019_1186_MOESM10_ESM.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "supp_table_1_xlsx",
+      "kind": "manual",
+      "local_path": "slices/wrn_supplementary_table_1.xlsx",
+      "sha256": "1a05d612e18c21b0e49cbd866df53dae654cc3d180c1fc568bc53388fac4c7b2",
+      "file_iri": "urn:eigenius:ingest:file:1a05d612e18c21b0e49cbd866df53dae654cc3d180c1fc568bc53388fac4c7b2",
       "origin_url": "",
-      "role": ""
+      "role": "supp_table_1_xlsx (manual) \u2014 references/publications/WRN-Helicase-Supplements/NIHMS1522798-supplement-Supp_Table_1.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "supp_table_1_csv",
+      "kind": "derived",
+      "local_path": "slices/wrn_supplementary_table_1.csv",
+      "sha256": "eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+      "file_iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
       "origin_url": "",
-      "role": ""
+      "role": "supp_table_1_csv (derived) \u2014 python3|extract/supp_table_1_to_csv.py|wrn_supplementary_table_1.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "if_ed5_long",
+      "kind": "derived",
+      "local_path": "slices/if_ed5_long.csv",
+      "sha256": "8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
+      "file_iri": "urn:eigenius:ingest:file:8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
       "origin_url": "",
-      "role": ""
+      "role": "if_ed5_long (derived) \u2014 Rscript|extract/if-ed5-extract.R|wrn_sourcedata_EDFig5_MOESM8.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "foci_53bp1_long",
+      "kind": "derived",
+      "local_path": "slices/foci_53bp1_long.csv",
+      "sha256": "1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83",
+      "file_iri": "urn:eigenius:ingest:file:1ba6dc6f78b10cee9ebc25287cc35170fffc11c357e6f371469395bfc14e9b83",
       "origin_url": "",
-      "role": ""
+      "role": "foci_53bp1_long (derived) \u2014 Rscript|extract/foci-ed6-extract.R|wrn_sourcedata_EDFig6_MOESM9.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "gh2ax_intensity",
+      "kind": "derived",
+      "local_path": "slices/gh2ax_intensity_long.csv",
+      "sha256": "d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95",
+      "file_iri": "urn:eigenius:ingest:file:d8da9e9535f0f863e8ca541c63982804fa1e0fb9e9a9d3d721650c08ef625f95",
       "origin_url": "",
-      "role": ""
+      "role": "gh2ax_intensity (derived) \u2014 Rscript|extract/gh2ax-ed6c-extract.R|wrn_sourcedata_EDFig6_MOESM9.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "patm_foci",
+      "kind": "derived",
+      "local_path": "slices/patm_foci_long.csv",
+      "sha256": "9a718df80087dece5ca9c36af2cb647f06913e1a4a54b7dd038a60ba2cc325de",
+      "file_iri": "urn:eigenius:ingest:file:9a718df80087dece5ca9c36af2cb647f06913e1a4a54b7dd038a60ba2cc325de",
       "origin_url": "",
-      "role": ""
+      "role": "patm_foci (derived) \u2014 Rscript|extract/patm-ed7-extract.R|wrn_sourcedata_EDFig7_MOESM10.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "gh2ax_foci",
+      "kind": "derived",
+      "local_path": "slices/gh2ax_foci_long.csv",
+      "sha256": "70abbad2f5319ae18ed840cd36bb3b75805ecd5c75f2adf940858e719e4b198c",
+      "file_iri": "urn:eigenius:ingest:file:70abbad2f5319ae18ed840cd36bb3b75805ecd5c75f2adf940858e719e4b198c",
       "origin_url": "",
-      "role": ""
+      "role": "gh2ax_foci (derived) \u2014 Rscript|extract/gh2ax-ed6ad-extract.R|wrn_sourcedata_EDFig6_MOESM9.xlsx"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "id": "pmc_jats",
+      "kind": "raw",
+      "local_path": "slices/PMC6580861.xml",
+      "sha256": "92a908a21b1b51a81e97a99a222d81af754dbf9f969cd9503b837c971c9b857a",
+      "file_iri": "urn:eigenius:ingest:file:92a908a21b1b51a81e97a99a222d81af754dbf9f969cd9503b837c971c9b857a",
+      "origin_url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=6580861&rettype=xml",
+      "role": "pmc_jats (raw) \u2014 https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=6580861&rettype=xml"
     },
     {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
+      "id": "pmc_text",
+      "kind": "derived",
+      "local_path": "slices/PMC6580861.txt",
+      "sha256": "b023c39cd76a53097cba111747d6eab208435b8d5fea24f2703c71ea75abed33",
+      "file_iri": "urn:eigenius:ingest:file:b023c39cd76a53097cba111747d6eab208435b8d5fea24f2703c71ea75abed33",
       "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
-    },
-    {
-      "local_path": "",
-      "sha256": "",
-      "file_iri": "urn:eigenius:ingest:file:",
-      "origin_url": "",
-      "role": ""
+      "role": "pmc_text (derived) \u2014 python3|extract/jats_to_text.py|PMC6580861.xml"
     }
   ],
   "cell_lines": [
@@ -6669,11 +6583,13 @@
                 "results": [
                   {
                     "curie": "wrn:concl_wrn_selective",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_vivo",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -6774,7 +6690,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dsb",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -6831,11 +6748,13 @@
                 "results": [
                   {
                     "curie": "wrn:concl_cellcycle_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_apoptosis_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -6910,7 +6829,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_helicase_required",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -6967,7 +6887,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_exo_dispensable",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -7019,7 +6940,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_main",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -8059,9 +7981,21 @@
           "rank_info": "unit 47 | ranked (1 of 192): STRUCTURE 4 [claude-sonnet-5-5]: The sentence means 51 unique MSI cell lines and 541 unique MSS cell lines, so \u00abMSI cell lines\u00bb and \u00abMSS cell lines\u00bb are the noun phrases, each with a number and \u00abunique\u00bb. Option 4 gives that structure, with the first conjunct as [51 unique] [MSI cell lines] and the second as [541 unique] [MSS cell lines] (ellipsis of \u00abcell lines\u00bb in the first conjunct is not needed). The noun-modifier function applies to \u00abMSI cell lines\u00bb and \u00abMSS cell lines\u00bb. | SENSES [claude-sonnet-5-5]: \u00abrepresented\u00bb The datasets are composed of or comprise 51 MSI and 541 MSS unique cell lines, so \u00abrepresented\u00bb means 'made up/constituted', not 'be typical of'.; \u00abunique\u00bb 'Unique' here means distinct, with duplicates across the two datasets counted only once, so each cell line is the single one of its kind in the tally; this fits sense 1 better than 'unusual or rare'.; \u00abunique\u00bb Here 'unique' marks non-duplicated, distinct cell lines counted once across datasets, matching the 'single one of its kind' sense rather than 'highly unusual'. | READINGS [claude-sonnet-5-5]: Both MSI and MSS name kinds (classes) of cell line, so each modifier relates to 'cell line' as a kind-entity compound; in the document, earlier readings such as 'Microsatellite Instability line' and 'Microsatellite Stable line' treat them as categories of line. Option 3 applies the kind-entity relation to both MSS and MSI consistently, and to MSS in the second conjunct.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_47",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_47",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+                "results": [
+                  {
+                    "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,
@@ -8081,9 +8015,21 @@
           "rank_info": "unit 48 | ranked (1 of 20): STRUCTURE 1 [claude-sonnet-5-5]: \"Cell lines marked indeterminate\" is a reduced passive relative clause: Cell lines are the object (patient) of \"marked\" and an unstated entity is the agent. The main verb \"were excluded\" takes \"from the totals\" as a verb complement, not a postmodifier of \"Cell lines\", and \"excluded from\" fits the sentence's meaning that the cell lines were left out of the totals. | SENSES [claude-sonnet-5-5]: \u00abexcluded\u00bb Indeterminate cell lines were deliberately left out of the counts, as bad results are left out of a report. This is active prevention of inclusion, not a cost that happens not to cover something.; \u00abtotals\u00bb The totals are the counts of MSI lines (51) and MSS lines (541), which are sums obtained by adding up cell lines. They are not a single whole amount.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_48",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_48",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+                "results": [
+                  {
+                    "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,
@@ -8172,7 +8118,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dd_achilles",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -8221,7 +8168,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dd_drive",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -8287,7 +8235,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dd_gdsc_two_screen",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -8518,19 +8467,23 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dd_achilles",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_dd_drive",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_rpl22l1_achilles",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_rpl22l1_drive",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -8863,7 +8816,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_wrn_selective",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -9550,7 +9504,8 @@
                 "results": [
                   {
                     "curie": "wrn:wrn_dep_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -9596,9 +9551,21 @@
           "rank_info": "unit 85 | ranked (1 of 128): STRUCTURE 5 [claude-sonnet-5-5]: \"from rare lineages\" modifies \"cell lines\" inside the object NP (14 MSI cell lines from rare lineages, as the following sentence about the 14 rare-lineage MSI lines confirms), and \"14\" is a numeral giving the count. Option 5 has this structure, with \"MSI\" modifying \"cell lines from rare lineages\" and the PP attached to \"cell lines\". | SENSES [claude-sonnet-5-5]: \u00abidentified\u00bb The authors recognize and establish which cell lines are MSI (determining their identity as MSI), rather than just naming or referring to them.; \u00abrare\u00bb 'Rare lineages' means lineages in which MSI is not commonly found, i.e., not widely distributed across cancer types, rather than events recurring at long intervals.; \u00ablineages\u00bb Here 'lineages' refers to cancer cell lineage types (groups of cell lines descended from a tissue/cell type), which fits 'descendants of one individual' better than the abstract kinship relation. | READINGS [claude-sonnet-5-5]: Both readings use the same senses (Cultured Cell Line, Microsatellite Instability, line as lineage, rare, identify). They differ only in the compound relation; 'MSI cell lines' is a plain compound with the relation unspecified, as in earlier sentences, and the 'kind-entity' variant adds an unsupported specification.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_85",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_85",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+                "results": [
+                  {
+                    "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,
@@ -9621,9 +9588,21 @@
           "rank_info": "unit 86 | ranked (1 of 438): STRUCTURE 3 [claude-sonnet-5-5]: \"prostate\" is a noun modifier of \"models\" (like \"leukemia\"), and \"other\" is an adjective on \"lineages\". \"Of other lineages\" postmodifies \"models\", and \"rare-lineage\" modifies \"MSI\". Option 3 has all of these and avoids the spurious extra functions in the other options.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_86",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_86",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+                "results": [
+                  {
+                    "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,
@@ -9756,7 +9735,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_lineage_dep_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -9786,9 +9766,21 @@
           "rank_info": "unit 90 | ranked (1 of 22): STRUCTURE 4 [claude-sonnet-5-5]: In the document, \"rare-lineage MSI cell lines\" means MSI cell lines from rare lineages (14 MSI cell lines from rare lineages), so \u00abrare-lineage\u00bb modifies the whole unit \u00abMSI cell lines\u00bb, not just \u00abMSI\u00bb. Bracketing [rare-lineage [MSI cell lines]] captures this, and the second function listed is odd but the structure is the only one matching the meaning. | SENSES [claude-sonnet-5-5]: \u00abpossessed\u00bb The cell lines 'possessed events predictive of MMR deficiency' means they have these events as a characteristic or attribute, not that they own them as property. This matches the 'have as an attribute' sense. | READINGS [claude-sonnet-5-5]: Both readings share the same concepts, differing only in the relation between 'cell line' and 'MSI'. The plain compound-with relation fits 'MSI cell lines' (cell lines that have MSI). The 'compound-with-kind-entity' relation would treat MSI as a kind of entity, which is a less natural fit and not what the document implies.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_90",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_90",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+                "results": [
+                  {
+                    "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,
@@ -9853,7 +9845,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_biomarker_lineage_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -9991,7 +9984,8 @@
                 "results": [
                   {
                     "curie": "wrn:wrn_corr_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -10027,7 +10021,8 @@
                 "results": [
                   {
                     "curie": "wrn:wrn_corr_common_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -10079,15 +10074,18 @@
                 "results": [
                   {
                     "curie": "wrn:mutator_load_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:wrn_dep_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:lineage_wrn_dep_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -10792,11 +10790,13 @@
                 "results": [
                   {
                     "curie": "wrn:viab_KM12_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:viab_OVK18_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               },
@@ -10806,11 +10806,13 @@
                 "results": [
                   {
                     "curie": "wrn:concl_viab_KM12_biological",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_viab_OVK18_biological",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -11110,7 +11112,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_rescue_wt_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -11202,7 +11205,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_ontarget",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -11258,7 +11262,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_val_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -12121,7 +12126,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_exo_dispensable",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -12387,7 +12393,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_vivo",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -12773,11 +12780,13 @@
                 "results": [
                   {
                     "curie": "wrn:concl_val_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_vivo",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -13748,15 +13757,18 @@
                 "results": [
                   {
                     "curie": "wrn:cc_KM12_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:cc_SW48_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:cc_OVK18_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -13900,15 +13912,18 @@
                 "results": [
                   {
                     "curie": "wrn:apop_KM12_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:apop_SW48_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:apop_OVK18_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -14060,11 +14075,13 @@
                 "results": [
                   {
                     "curie": "wrn:concl_cellcycle_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_apoptosis_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -14997,7 +15014,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_gsea_proliferation",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -15035,7 +15053,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_gsea_apoptosis",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -15093,7 +15112,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_gsea_p53",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -15160,7 +15180,8 @@
                 "results": [
                   {
                     "curie": "wrn:if_ed5_yields_result",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -15313,7 +15334,8 @@
                 "results": [
                   {
                     "curie": "wrn:if_ed5_yields_result",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -15568,7 +15590,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_p53_activation",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -15601,7 +15624,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_p53_modulates",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -15682,15 +15706,18 @@
                 "results": [
                   {
                     "curie": "wrn:concl_cellcycle_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_apoptosis_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_p53_activation",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -16273,7 +16300,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_p53_activation",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -16587,9 +16615,21 @@
           "rank_info": "unit 259 | ranked (1 of 312): STRUCTURE 7 [claude-sonnet-5-5]: \"Cell line\" is one term (the Cultured Cell Line concept) that names KM12, and \"p53-impaired\" describes the whole \"MSI cell line\", as in the document's \"p53-impaired MSI cell lines\". The sentence is about the specific line KM12, not about a kind as a whole, so the \"kind as a whole\" option does not fit. | SENSES [claude-sonnet-5-5]: \u00abp53-impaired\u00bb \"p53-impaired\" means p53 function is diminished in strength (a01274261, 'impaired eyesight' sense), not 'mentally or physically unfit'. The document earlier uses 'Protein p53' for the p53 response/activation, so the general Protein p53 concept fits better than the TP53 gene/allele-specific concepts; KM12 is described as having weakened p53 activity (TP53-mutant). | READINGS [claude-sonnet-5-5]: Both options use the same concepts, differing only in how Microsatellite Instability attaches. In the document, \"MSI\" modifies the cell line as an ordinary compound (e.g., \"MSI cells\", \"p53-impaired MSI cell lines\"), not as a kind-entity compound, so the plain compound-with relation in option 0 fits best.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_259",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_259",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+                "results": [
+                  {
+                    "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,
@@ -17989,7 +18029,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dsb",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -19047,7 +19088,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dsb",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -19707,7 +19749,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_ddr_signaling",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -20642,7 +20685,8 @@
                 "results": [
                   {
                     "curie": "wrn:coloc_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -21345,7 +21389,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_rpl22l1_two_screen",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -22023,7 +22068,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_hcr_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -22230,7 +22276,8 @@
                 "results": [
                   {
                     "curie": "wrn:mmr_rescue_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -22300,11 +22347,13 @@
                 "results": [
                   {
                     "curie": "wrn:mmr_resens1_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   },
                   {
                     "curie": "wrn:mmr_resens2_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -22362,7 +22411,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_mmr_restoration_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -22431,7 +22481,8 @@
                 "results": [
                   {
                     "curie": "wrn:mmr_clono_rescue_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -22523,7 +22574,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_mmr",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -22616,7 +22668,8 @@
                 "results": [
                   {
                     "curie": "wrn:wrn_corr_plan_yields_main_effect",
-                    "whole": false
+                    "whole": false,
+                    "kind": "applied"
                   }
                 ]
               }
@@ -22965,7 +23018,8 @@
                 "results": [
                   {
                     "curie": "wrn:concl_mmr",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -23668,11 +23722,13 @@
                 "results": [
                   {
                     "curie": "wrn:concl_dsb",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_ddr_signaling",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -23728,11 +23784,13 @@
                 "results": [
                   {
                     "curie": "wrn:concl_cellcycle_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   },
                   {
                     "curie": "wrn:concl_apoptosis_recomputed",
-                    "whole": true
+                    "whole": true,
+                    "kind": "conclusion"
                   }
                 ]
               }
@@ -25476,9 +25534,21 @@
           "rank_info": "unit 478 | ranked (1 of 492): STRUCTURE 5 [claude-sonnet-5-5]: The table provides normalized microsatellite deletion counts and microsatellite deletion fractions, so 'microsatellite' modifies both coordinated nouns. 'Table' is the subject of 'provides' and 'Supplementary' describes it. Options 1 and 2 instead make 'panel', a word not in the sentence, the subject. | SENSES [claude-sonnet-5-5]: \u00abSupplementary\u00bb Supplementary Table 1 is an added table that supplements the main paper with extra data (normalized deletion counts), i.e. added to complete the paper, not a table serving in an auxiliary support role.; \u00abprovides\u00bb The table 'provides' data, meaning it supplies something useful or necessary (the normalized values) to readers; this is the general 'give something useful' sense, not providing food or sustenance.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_478",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_478",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+                "results": [
+                  {
+                    "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,
@@ -34044,9 +34114,21 @@
           "rank_info": "unit 694 | ranked (1 of 60): STRUCTURE 2 [claude-sonnet-5-5]: \"Four or five\" is a coordinated numeral phrase that together quantifies \"tumors\", meaning each arm had either four or five tumors; \"tumors\" is the object of \"included\". Option 2 captures this without wrongly treating \"four\" as a separate object or calling the numerals adjectives. | SENSES [claude-sonnet-5-5]: \u00abxenograft\u00bb In the document, 'xenograft' refers to the xenograft study: human KM12 cells transplanted into mice, i.e. transplantation between different species. The earlier sentence 691 already maps 'xenograft study' to 'Transplantation, Heterologous', so option 1 is consistent.; \u00abincluded\u00bb 'Each treatment arm included four or five tumors' says the arm is made up of those tumors, which is the 'have as a part' sense. It does not describe adding something to a set from outside. | READINGS [claude-sonnet-5-5]: The sentence says every treatment arm included four or five tumors, so 'each' is a universal over arms and the tumors are the included parts. Option 1 captures this with every arm including 4 or 5 tumors, while option 0 garbles the quantification by treating '4 tumor' as the subject.",
           "resolved_entities": [],
           "grounding": {
-            "ground_kind": "authors",
-            "reading_curie": "wrn_bridge:reading_claim_694",
-            "readouts": null,
+            "ground_kind": "chain",
+            "reading_curie": null,
+            "readouts": [
+              {
+                "curie": "wrn_bridge:readout_claim_694",
+                "premise": "core:Asserts(\"urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e\")",
+                "results": [
+                  {
+                    "curie": "file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e",
+                    "whole": false,
+                    "kind": "observed"
+                  }
+                ]
+              }
+            ],
             "citing_curie": null,
             "reference_label": null,
             "chain_anchor": null,

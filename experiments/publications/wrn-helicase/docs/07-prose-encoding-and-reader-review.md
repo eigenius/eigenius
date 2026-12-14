@@ -49,8 +49,8 @@ of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) or
 
   | Kind | n | Grounds |
   |---|---:|---|
-  | `authors` | 614 | `app(declared(reading_claim_k, Asserts(unit) -> P), declared(unit, Asserts(unit)))`; unit trace attributed to `wdoc:authors` in `wrn-document-model.esl` |
-  | `chain` | 51 | `app(declared(readout_claim_k, R -> P), <thread grounds of R>)`, listed in `CHAIN_READOUTS`; no sum with the authors ground, so the sentence is unsupported without the thread |
+  | `authors` | 606 | `app(declared(reading_claim_k, Asserts(unit) -> P), declared(unit, Asserts(unit)))`; unit trace attributed to `wdoc:authors` in `wrn-document-model.esl` |
+  | `chain` | 59 | `app(declared(readout_claim_k, R -> P), <thread grounds of R>)`, listed in `CHAIN_READOUTS` (`51` statistical/wrapped-R results + `8` byte-checked direct dataset observations); no sum with the authors ground, so the sentence is unsupported without the thread |
   | `citation` | 7 | `app(declared(citing_claim_k, L -> P), declared(warrant, L))`, listed in `CITATION_READOUTS` |
 
   24 layers validate, 8,301 resources, 0 errors; a copy whose ground cites an undeclared resource fails
@@ -142,11 +142,10 @@ of ours. Nothing below is fixed yet; [§4](#4-dependencies-between-the-fixes) or
     conclusion's grounds term with its alternatives, `applied("name")` one plan or program declaration
     applied to its recorded inputs, `one_of(a, b)` joins two readouts with `sum_l`. #114 has two readouts
     (the ANOVA plans, or the two biological-unit conclusions).
-  - Status is read from the support export per alternative (no observed leaf → Declared; a bare declared
-    premise or an observed leaf that is not a sample set → Derived; otherwise Recomputed); a conclusion
-    takes its strongest alternative, a unit the weakest of its `chain` sentences. `shape_status`,
-    `term_shape` and `depends_on` are gone. Source files reached through lineage are switches and do not
-    change a status.
+  - Status is read from the support export per alternative (no observed leaf → Declared; observed data alone after discounting the prose claim's `wrn_bridge:readout_claim_*` linguistic bridge → Observed; a bare declared premise or an observed leaf that is not a sample set → Derived; otherwise Recomputed); a conclusion takes its strongest alternative, a unit the weakest of its `chain` sentences. `shape_status`, `term_shape` and `depends_on` are gone. Source files reached through lineage are switches and do not change a status.
+- Direct pinned-dataset observation pass, 2026-12-13 (`24` layers, `8,315` resources, `0` errors):
+  - Audited all `435` `Declared · Authors` units against the bytes of the pinned data slices. Promoted `8` CNL claims (`#47`, `#48` in `wdoc:u0018`; `#85`, `#86` in `wdoc:u0044`; `#90` in `wdoc:u0046`; `#259` in `wdoc:u0160`; `#478` in `wdoc:u0310`; `#694` in `wdoc:u0489`) to `observed_dataset(...)` readouts over `OBS-MSI` (`wrn_supplementary_table_1.csv`) and `MOESM3` (`wrn_sourcedata_Fig2_MOESM3.xlsx` sheet `Fig 2d`), backed by completeness-and-provenance byte checks in `extract/extract_samplesets.py --check`.
+  - Current tally: grounds `606` `authors`, `59` `chain`, `7` `citation`; units Recomputed `21`, Derived `22`, Observed `5`, Declared `435` (`430` Authors, `5` Citation), Open cut `26`, Exempt `22`.
 
 ### 2.2 The compression gate cannot fail
 
@@ -226,7 +225,7 @@ Each regeneration commits a new 13 MB `selections.json.gz` plus diffs of 10⁵ l
   via `08a-program-provenance.esl`). Unit tally on 2026-12-12: Recomputed 21, Derived 21, Observed 0,
   Declared 441 (435 Authors, 5 Citation, 1 Deduction), Open cut 26, Exempt 22.
 - Updated 2026-12-13: statuses come from the kernel's support export (§2.1, last entry). Unit tally:
-  Recomputed 21, Derived 22, Declared 440 (435 Authors, 5 Citation), Open cut 26, Exempt 22.
+  Recomputed 21, Derived 22, Observed 5, Declared 435 (430 Authors, 5 Citation), Open cut 26, Exempt 22.
   `helicase_required` and `invivo_seed_control` read Derived; `not_telomere_fish` stays Declared.
 
 ### 3.2 Counterfactuals run on a hand-written graph

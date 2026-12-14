@@ -37,6 +37,7 @@ institution so the SampleSet becomes a DerivedResource witnessed by the
 slice content-hash, rather than an Observed node with a recipe sidecar.
 """
 
+from collections import Counter
 import csv
 import hashlib
 import json
@@ -622,6 +623,149 @@ INPUT_TABLES = {
 }
 
 
+# ── Byte-level checks for `observed_dataset(...)` prose readouts ──────────
+# Every prose claim grounded directly on an `observed(file, core:Asserts(file))`
+# leaf in `../prose/build_claim_bridges.py` (`CHAIN_READOUTS`) must be listed
+# here. `cmd_check()` enforces:
+#   1. Completeness: the set of `observed` claim ordinals in `build_claim_bridges.py`
+#      equals `set(OBSERVED_PROSE_READOUTS)`.
+#   2. Provenance: each check opens exclusively the SHA-256-pinned slice(s) cited by
+#      that claim's `observed(...)` leaf.
+#   3. Truth: the descriptive count, genotype status, or schema presence asserted by
+#      `wrn_prose:claim_<k>` holds in the pinned bytes.
+
+def _check_obs_47():
+    rows = [r for r in _supp() if _realnum(r["avg_WRN_dep"]) is not None]
+    counts = Counter(r["CCLE_MSI"] for r in rows)
+    ok = counts["MSI"] == 51 and counts["MSS"] == 541
+    return ok, f"screened MSI={counts['MSI']} (exp 51), MSS={counts['MSS']} (exp 541)"
+
+
+def _check_obs_48():
+    rows = [r for r in _supp() if _realnum(r["avg_WRN_dep"]) is not None]
+    counts = Counter(r["CCLE_MSI"] for r in rows)
+    ok = counts["indeterminate"] == 3 and (counts["MSI"] + counts["MSS"] == 592)
+    return ok, f"screened indeterminate={counts['indeterminate']} excluded from 51+541=592"
+
+
+def _check_obs_85():
+    rare = [
+        r for r in _supp()
+        if _realnum(r["avg_WRN_dep"]) is not None
+        and r["CCLE_MSI"] == "MSI"
+        and not _truthy(r["common_MSI_lineage"])
+    ]
+    return len(rare) == 14, f"rare-lineage screened MSI={len(rare)} (exp 14)"
+
+
+def _check_obs_86():
+    rare = [
+        r for r in _supp()
+        if _realnum(r["avg_WRN_dep"]) is not None
+        and r["CCLE_MSI"] == "MSI"
+        and not _truthy(r["common_MSI_lineage"])
+    ]
+    lin = Counter(r["Lineage"] for r in rare)
+    others = {k: v for k, v in lin.items() if k not in ("leukemia", "prostate")}
+    ok = (
+        len(rare) == 14
+        and lin["leukemia"] == 6
+        and lin["prostate"] == 2
+        and len(others) == 6
+        and set(others.values()) == {1}
+    )
+    return ok, f"leukemia={lin['leukemia']}, prostate={lin['prostate']}, singletons={len(others)}"
+
+
+def _check_obs_90():
+    rare = [
+        r for r in _supp()
+        if _realnum(r["avg_WRN_dep"]) is not None
+        and r["CCLE_MSI"] == "MSI"
+        and not _truthy(r["common_MSI_lineage"])
+    ]
+    n_mmr = sum(1 for r in rare if _truthy(r["MMR_loss"]))
+    return len(rare) == 14 and n_mmr == 14, f"rare MSI with MMR_loss={n_mmr}/{len(rare)}"
+
+
+def _check_obs_259():
+    by_id = {r["CCLE_ID"]: r for r in _supp()}
+    km12 = by_id.get("KM12_LARGE_INTESTINE", {})
+    ok = km12.get("CCLE_MSI") == "MSI" and km12.get("TP53_status") == "TP53_null"
+    return ok, f"KM12 CCLE_MSI={km12.get('CCLE_MSI')}, TP53_status={km12.get('TP53_status')}"
+
+
+def _check_obs_478():
+    rows = _supp()
+    has_cols = bool(rows) and "ms_deletions_normed" in rows[0] and "frac_deletions_in_ms_regions" in rows[0]
+    n_del = sum(1 for r in rows if _realnum(r.get("ms_deletions_normed", "")) is not None)
+    n_frac = sum(1 for r in rows if _realnum(r.get("frac_deletions_in_ms_regions", "")) is not None)
+    ok = has_cols and n_del == 1330 and n_frac == 1330
+    return ok, f"ms_deletions_normed={n_del}, frac_deletions_in_ms_regions={n_frac} rows"
+
+
+def _check_obs_694():
+    rows = _read_xlsx_cells("wrn_sourcedata_Fig2_MOESM3.xlsx", sheet=3)
+    arms = {c: rows[1][c] for c in (0, 12, 23, 32)}
+    counts = {
+        arms[c]: sum(1 for r in rows if str(r.get(c + 1, "")).startswith("Mouse "))
+        for c in (0, 12, 23, 32)
+    }
+    # In shWRN1/Dox(-) (col 12, volume rows 14..18, days in row 2 starting at col 15),
+    # 5 mice start and 4 remain at days 15..18 after Mouse 2 drops out after day 12.
+    d15_cols, c = [], 15
+    while rows[2].get(c) not in (None, ""):
+        if float(rows[2][c]) in (15.0, 18.0):
+            d15_cols.append(c)
+        c += 1
+    d15_mice = sum(
+        1 for r in range(14, 19) if all(rows[r].get(col) not in (None, "") for col in d15_cols)
+    )
+    expected = {
+        "KM12 shWRN1/Dox(+)": 5,
+        "KM12 shWRN1/Dox(-)": 5,
+        "KM12 shWRN1-C911/Dox(+)": 4,
+        "KM12 shWRN1-C911/Dox(-)": 4,
+    }
+    ok = counts == expected and len(d15_cols) == 2 and d15_mice == 4
+    return ok, f"arm tumors={list(counts.values())} (shWRN1/Dox(-) d15-18={d15_mice})"
+
+
+OBSERVED_PROSE_READOUTS = {
+    47: _check_obs_47,
+    48: _check_obs_48,
+    85: _check_obs_85,
+    86: _check_obs_86,
+    90: _check_obs_90,
+    259: _check_obs_259,
+    478: _check_obs_478,
+    694: _check_obs_694,
+}
+
+
+def _observed_bridge_targets():
+    """Return `{ordinal: {sha256, ...}}` for every `observed` readout in `build_claim_bridges.py`."""
+    prose_dir = os.path.join(HERE, "..", "prose")
+    if prose_dir not in sys.path:
+        sys.path.insert(0, prose_dir)
+    import build_claim_bridges as bcb
+
+    out = {}
+    for k, val in bcb.CHAIN_READOUTS.items():
+        if val is None:
+            continue
+        alts = val if isinstance(val, tuple) else (val,)
+        obs_shas = {
+            res.curie.split(":", 1)[1]
+            for alt in alts
+            for res in alt
+            if getattr(res, "kind", None) == "observed" and res.curie.startswith("file:")
+        }
+        if obs_shas:
+            out[k] = obs_shas
+    return out
+
+
 def _inlined_json_columns(path, columns):
     """Read the named `urn:eigenius:pub:wrn:<col>` arrays from a program-input
     JSON document (single resource), rounding floats to match the recipe."""
@@ -725,13 +869,29 @@ def cmd_check():
                 f"  {resource + '.' + col:<44} derived={len(d):>3} inlined={len(inlined[col]):>3}  "
                 f"{'IDENTICAL' if same else 'DRIFT ✗'}  {'LINEAGE ✗ ' + lineage if lineage else 'lineage ok'}"
             )
+    bridge_obs = _observed_bridge_targets()
+    if set(bridge_obs) != set(OBSERVED_PROSE_READOUTS):
+        missing = sorted(set(bridge_obs) - set(OBSERVED_PROSE_READOUTS))
+        stale = sorted(set(OBSERVED_PROSE_READOUTS) - set(bridge_obs))
+        print(f"  OBSERVED_PROSE_READOUTS COVERAGE ✗ missing={missing} stale={stale}")
+        ok = False
+    for k, fn in sorted(OBSERVED_PROSE_READOUTS.items()):
+        (holds, detail), opened = _opened_by(fn)
+        expected_shas = bridge_obs.get(k, set())
+        prov_ok = opened == expected_shas
+        ok = ok and holds and prov_ok
+        print(
+            f"  {'wrn_prose:claim_' + str(k):<28} {detail:<52} "
+            f"{'VERIFIED' if holds else 'MISMATCH ✗'}  "
+            f"{'slice ok' if prov_ok else f'SLICE ✗ opened={opened} cited={expected_shas}'}"
+        )
     if not ok:
         raise SystemExit(
-            "FAIL: an inlined SampleSet/input array drifted from the pinned slices, "
+            "FAIL: an inlined SampleSet/input array or observed prose readout drifted from the pinned slices, "
             "or an extraction run's prov:used does not name the slices its recipe opens"
         )
     print(
-        "OK: all inlined SampleSets + program inputs reproduce exactly from the pinned slices, "
+        "OK: all inlined SampleSets, program inputs, and observed prose readouts reproduce from the pinned slices, "
         "and each extraction run's prov:used names the slices its recipe opens"
     )
 

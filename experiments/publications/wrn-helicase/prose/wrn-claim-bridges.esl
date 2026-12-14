@@ -5448,13 +5448,13 @@ resource wrn_bridge:concl_claim_46 : justification:Conclusion {
             )
         ))));
 }
-resource wrn_bridge:reading_claim_47 : justification:Declaration {
-    core:short_name         = "reading_claim_47";
+resource wrn_bridge:readout_claim_47 : justification:Declaration {
+    core:short_name         = "readout_claim_47";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#body.p1.s4 | CNL #47] «The screening datasets represented 51 unique MSI cell lines and 541 unique MSS cell lines.» is the encoder reading of what wdoc:u0018 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#body.p1.s4 | CNL #47] «The screening datasets represented 51 unique MSI cell lines and 541 unique MSS cell lines.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0018") -> (logic:And(
+        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (logic:And(
             ontology:has_count(
                 (exists x0 : umlscui:C0007600 =>
                     logic:And(
@@ -5515,19 +5515,17 @@ resource wrn_bridge:reading_claim_47 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:reading_claim_47_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_47;
+resource wrn_bridge:readout_claim_47_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_47;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_47 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0018",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_47",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_47",
                      P_CLAIM = logic:And(
             ontology:has_count(
                 (exists x0 : umlscui:C0007600 =>
@@ -5588,7 +5586,7 @@ resource wrn_bridge:concl_claim_47 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
               type_expr(justification:Grounds(logic:And(
             ontology:has_count(
                 (exists x0 : umlscui:C0007600 =>
@@ -5649,13 +5647,13 @@ resource wrn_bridge:concl_claim_47 : justification:Conclusion {
             )
         ))));
 }
-resource wrn_bridge:reading_claim_48 : justification:Declaration {
-    core:short_name         = "reading_claim_48";
+resource wrn_bridge:readout_claim_48 : justification:Declaration {
+    core:short_name         = "readout_claim_48";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#body.p1.s4 | CNL #48] «Cell lines marked indeterminate were excluded from the totals.» is the encoder reading of what wdoc:u0018 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#body.p1.s4 | CNL #48] «Cell lines marked indeterminate were excluded from the totals.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0018") -> (logic:And(
+        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (logic:And(
             (forall (x0 : Prop) =>
                 (forall (x1 : lexicon:Entity) =>
                     wn:v00615774_t(
@@ -5691,19 +5689,17 @@ resource wrn_bridge:reading_claim_48 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:reading_claim_48_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_48;
+resource wrn_bridge:readout_claim_48_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_48;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_48 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0018",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_48",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_48",
                      P_CLAIM = logic:And(
             (forall (x0 : Prop) =>
                 (forall (x1 : lexicon:Entity) =>
@@ -5739,7 +5735,7 @@ resource wrn_bridge:concl_claim_48 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
               type_expr(justification:Grounds(logic:And(
             (forall (x0 : Prop) =>
                 (forall (x1 : lexicon:Entity) =>
@@ -10687,13 +10683,13 @@ resource wrn_bridge:concl_claim_84 : justification:Conclusion {
             )
         ))));
 }
-resource wrn_bridge:reading_claim_85 : justification:Declaration {
-    core:short_name         = "reading_claim_85";
+resource wrn_bridge:readout_claim_85 : justification:Declaration {
+    core:short_name         = "readout_claim_85";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#body.p3.s2 | CNL #85] «We also identified 14 MSI cell lines from rare lineages.» is the encoder reading of what wdoc:u0044 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#body.p3.s2 | CNL #85] «We also identified 14 MSI cell lines from rare lineages.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0044") -> (ontology:has_count(
+        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (ontology:has_count(
             (exists x0 : umlscui:C0007600 =>
                 logic:And(
                     ontology:compound_kind(x0, umlscui:C0920269),
@@ -10721,19 +10717,17 @@ resource wrn_bridge:reading_claim_85 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:reading_claim_85_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_85;
+resource wrn_bridge:readout_claim_85_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_85;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_85 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0044",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_85",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_85",
                      P_CLAIM = ontology:has_count(
             (exists x0 : umlscui:C0007600 =>
                 logic:And(
@@ -10761,7 +10755,7 @@ resource wrn_bridge:concl_claim_85 : justification:Conclusion {
             units:mk_quantity(r"14", 0)
         )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
               type_expr(justification:Grounds(ontology:has_count(
             (exists x0 : umlscui:C0007600 =>
                 logic:And(
@@ -10789,13 +10783,13 @@ resource wrn_bridge:concl_claim_85 : justification:Conclusion {
             units:mk_quantity(r"14", 0)
         ))));
 }
-resource wrn_bridge:reading_claim_86 : justification:Declaration {
-    core:short_name         = "reading_claim_86";
+resource wrn_bridge:readout_claim_86 : justification:Declaration {
+    core:short_name         = "readout_claim_86";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#body.p3.s2 | CNL #86] «The 14 rare-lineage MSI cell lines included 6 leukemia models, 2 prostate models and single models of other lineages.» is the encoder reading of what wdoc:u0044 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#body.p3.s2 | CNL #86] «The 14 rare-lineage MSI cell lines included 6 leukemia models, 2 prostate models and single models of other lineages.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0044") -> (logic:And(
+        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (logic:And(
             ontology:has_count(
                 (exists x0 : wn:n05890249 =>
                     logic:And(
@@ -10879,19 +10873,17 @@ resource wrn_bridge:reading_claim_86 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:reading_claim_86_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_86;
+resource wrn_bridge:readout_claim_86_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_86;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_86 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0044",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_86",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_86",
                      P_CLAIM = logic:And(
             ontology:has_count(
                 (exists x0 : wn:n05890249 =>
@@ -10975,7 +10967,7 @@ resource wrn_bridge:concl_claim_86 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
               type_expr(justification:Grounds(logic:And(
             ontology:has_count(
                 (exists x0 : wn:n05890249 =>
@@ -11507,13 +11499,13 @@ resource wrn_bridge:concl_claim_89 : justification:Conclusion {
             )
         ))));
 }
-resource wrn_bridge:reading_claim_90 : justification:Declaration {
-    core:short_name         = "reading_claim_90";
+resource wrn_bridge:readout_claim_90 : justification:Declaration {
+    core:short_name         = "readout_claim_90";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#body.p3.s4 | CNL #90] «The rare-lineage MSI cell lines possessed events that are predictive of MMR deficiency.» is the encoder reading of what wdoc:u0046 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#body.p3.s4 | CNL #90] «The rare-lineage MSI cell lines possessed events that are predictive of MMR deficiency.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0046") -> (wn:v02632167_t(
+        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (wn:v02632167_t(
             ontology:kind_of(
                 (exists x0 : wn:n00029378 =>
                     measurements:gt(
@@ -11538,19 +11530,17 @@ resource wrn_bridge:reading_claim_90 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:reading_claim_90_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_90;
+resource wrn_bridge:readout_claim_90_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_90;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_90 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0046",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_90",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_90",
                      P_CLAIM = wn:v02632167_t(
             ontology:kind_of(
                 (exists x0 : wn:n00029378 =>
@@ -11575,7 +11565,7 @@ resource wrn_bridge:concl_claim_90 : justification:Conclusion {
                         ))
         )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
               type_expr(justification:Grounds(wn:v02632167_t(
             ontology:kind_of(
                 (exists x0 : wn:n00029378 =>
@@ -34853,13 +34843,13 @@ resource wrn_bridge:concl_claim_258 : justification:Conclusion {
                 -> x0)
             -> x0)));
 }
-resource wrn_bridge:reading_claim_259 : justification:Declaration {
-    core:short_name         = "reading_claim_259";
+resource wrn_bridge:readout_claim_259 : justification:Declaration {
+    core:short_name         = "readout_claim_259";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#ed-fig5.p1.s5 | CNL #259] «Cell line KM12 is a p53-impaired MSI cell line.» is the encoder reading of what wdoc:u0160 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#ed-fig5.p1.s5 | CNL #259] «Cell line KM12 is a p53-impaired MSI cell line.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0160") -> (forall (x0 : Prop) =>
+        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (forall (x0 : Prop) =>
             (forall (x1 : exists x1 : umlscui:C0007600 =>
                     logic:And(
                         logic:And(
@@ -34876,19 +34866,17 @@ resource wrn_bridge:reading_claim_259 : justification:Declaration {
             -> x0)
     );
 }
-resource wrn_bridge:reading_claim_259_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_259;
+resource wrn_bridge:readout_claim_259_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_259;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_259 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0160",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_259",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_259",
                      P_CLAIM = forall (x0 : Prop) =>
             (forall (x1 : exists x1 : umlscui:C0007600 =>
                     logic:And(
@@ -34905,7 +34893,7 @@ resource wrn_bridge:concl_claim_259 : justification:Conclusion {
                 -> x0)
             -> x0
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
               type_expr(justification:Grounds(forall (x0 : Prop) =>
             (forall (x1 : exists x1 : umlscui:C0007600 =>
                     logic:And(
@@ -66045,13 +66033,13 @@ resource wrn_bridge:concl_claim_477 : justification:Conclusion {
             )
         ))));
 }
-resource wrn_bridge:reading_claim_478 : justification:Declaration {
-    core:short_name         = "reading_claim_478";
+resource wrn_bridge:readout_claim_478 : justification:Declaration {
+    core:short_name         = "readout_claim_478";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#methods/microsatellite-classification.p0.s6 | CNL #478] «Supplementary Table 1 provides the normalized microsatellite deletion counts and deletion fractions.» is the encoder reading of what wdoc:u0310 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#methods/microsatellite-classification.p0.s6 | CNL #478] «Supplementary Table 1 provides the normalized microsatellite deletion counts and deletion fractions.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0310") -> (logic:And(
+        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (logic:And(
             wn:v02327200_t(
                 ontology:kind_of(umlscui:C4224854),
                 eigentt:fst(ontology:the_count(
@@ -66071,19 +66059,17 @@ resource wrn_bridge:reading_claim_478 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:reading_claim_478_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_478;
+resource wrn_bridge:readout_claim_478_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_478;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_478 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0310",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_478",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_478",
                      P_CLAIM = logic:And(
             wn:v02327200_t(
                 ontology:kind_of(umlscui:C4224854),
@@ -66103,7 +66089,7 @@ resource wrn_bridge:concl_claim_478 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
               type_expr(justification:Grounds(logic:And(
             wn:v02327200_t(
                 ontology:kind_of(umlscui:C4224854),
@@ -94407,13 +94393,13 @@ resource wrn_bridge:concl_claim_693 : justification:Conclusion {
             )
         ))));
 }
-resource wrn_bridge:reading_claim_694 : justification:Declaration {
-    core:short_name         = "reading_claim_694";
+resource wrn_bridge:readout_claim_694 : justification:Declaration {
+    core:short_name         = "readout_claim_694";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#methods/in-vivo-xenograft-studies.p0.s7 | CNL #694] «Each xenograft treatment arm included four or five tumors.» is the encoder reading of what wdoc:u0489 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#methods/in-vivo-xenograft-studies.p0.s7 | CNL #694] «Each xenograft treatment arm included four or five tumors.» states the result core:Asserts(\"urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e\"), established by file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0489") -> (forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
+        core:Asserts("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e") -> (forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
             logic:Or(
                 ontology:has_count(
                     wn:n14235200,
@@ -94428,19 +94414,17 @@ resource wrn_bridge:reading_claim_694 : justification:Declaration {
             ))
     );
 }
-resource wrn_bridge:reading_claim_694_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_694;
+resource wrn_bridge:readout_claim_694_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_694;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_694 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0489",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_694",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_694",
                      P_CLAIM = forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
             logic:Or(
                 ontology:has_count(
@@ -94455,7 +94439,7 @@ resource wrn_bridge:concl_claim_694 : justification:Conclusion {
                 )
             )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e") -> P_CLAIM), observed("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e", core:Asserts("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e")))),
               type_expr(justification:Grounds(forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
             logic:Or(
                 ontology:has_count(

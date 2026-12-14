@@ -1938,22 +1938,27 @@ def main() -> None:
         e["all"] = len(e["lanes"]) == len(next(n for n in arg_nodes if n["id"] == e["target"])["lanes"])
 
     # Interactive ESL Bridge target catalog: every chain conclusion (`grounds(...)`), plan or
-    # program declaration (`applied(...)`), and cited literature warrant (`wrnlit:*`) referenced
-    # in the ESL formalization view, resolved to its argument node, SampleSets, and switches.
+    # program declaration (`applied(...)`), direct pinned-dataset observation (`observed(...)`),
+    # and cited literature warrant (`wrnlit:*`) referenced in the ESL formalization view,
+    # resolved to its argument node, SampleSets, pinned file, and switches.
     esl_targets: dict[str, dict] = {}
-    seen_results: dict[str, bool] = {}
+    seen_results: dict[str, str] = {}
+    citing_threads: dict[str, set[str]] = {}
     seen_lit: dict[str, tuple[str, str]] = {}
+    pfile_by_iri = {pf["file_iri"]: pf for pf in gi.get("pinned_files", []) if pf.get("file_iri")}
     for cu in compact_units:
         for cc in cu["claims"]:
             for r in cc.get("readouts") or []:
                 for res in r["results"]:
-                    seen_results[res["curie"]] = res["whole"]
+                    seen_results[res["curie"]] = res.get("kind") or ("conclusion" if res["whole"] else "applied")
+                    if cc.get("thread"):
+                        citing_threads.setdefault(res["curie"], set()).add(cc["thread"])
             if cc.get("ground") == "citation" and cc.get("lit_warrant"):
                 seen_lit[cc["lit_warrant"]] = (cc.get("ref", ""), cc.get("premise", ""))
 
-    for res_curie, whole in sorted(seen_results.items()):
+    for res_curie, res_kind in sorted(seen_results.items()):
         iri = grounds_support.expand(res_curie)
-        if whole:
+        if res_kind == "conclusion":
             blk = chain_terms.block(res_curie)
             exact_tid = next((t for t, a in anchors.items() if a == iri), None)
             if exact_tid:
@@ -1997,6 +2002,42 @@ def main() -> None:
                 "exact_node": exact_node,
                 "samplesets": ss_list,
                 "alts": alts,
+            }
+        elif res_kind == "observed":
+            closed = support.closure(frozenset([iri]))
+            alt_sw = sorted(switch_id(l) for l in closed if l in switchable)
+            exact_tid = next((t for t, a in anchors.items() if a == iri), None)
+            if exact_tid:
+                node_id, exact_node, other_nodes = exact_tid, True, []
+            else:
+                sharing = [t for t, a_iri in anchors.items() if iri in support.leaves(a_iri)]
+                preferred = citing_threads.get(res_curie, set())
+                minimal = sorted(
+                    [t for t in sharing if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)],
+                    key=lambda t: t not in preferred,
+                )
+                node_id = minimal[0] if minimal else None
+                other_nodes = minimal[1:]
+                exact_node = False
+            sid = switch_id(iri)
+            desc = descriptions.get(iri, "")
+            pf = pfile_by_iri.get(iri)
+            esl_targets[res_curie] = {
+                "kind": "observed",
+                "curie": res_curie,
+                "short_label": grounds_support.curie(iri),
+                "iri": iri,
+                "switch_id": sid if sid in all_warrants else None,
+                "warrant": "observed",
+                "prop": f'core:Asserts("{iri}")',
+                "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
+                "file_sha256": pf["sha256"] if pf else None,
+                "file_path": pf["local_path"] if pf else None,
+                "node_id": node_id,
+                "other_nodes": other_nodes,
+                "exact_node": exact_node,
+                "samplesets": [res_curie] if res_curie in samplesets else [],
+                "alts": [alt_sw] if alt_sw else [],
             }
         else:
             blk = chain_terms.applied(res_curie)

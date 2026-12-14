@@ -46,8 +46,8 @@
     "wrn_selective_recomputed": 10
   },
   "ground_counts": {
-    "authors": 614,
-    "chain": 51,
+    "authors": 606,
+    "chain": 59,
     "citation": 7
   },
   "threads": {
@@ -1272,11 +1272,13 @@
           "results": [
             {
               "curie": "wrn:concl_wrn_selective",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_vivo",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1311,7 +1313,8 @@
           "results": [
             {
               "curie": "wrn:concl_dsb",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1333,11 +1336,13 @@
           "results": [
             {
               "curie": "wrn:concl_cellcycle_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_apoptosis_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1359,7 +1364,8 @@
           "results": [
             {
               "curie": "wrn:concl_helicase_required",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1381,7 +1387,8 @@
           "results": [
             {
               "curie": "wrn:concl_exo_dispensable",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1403,7 +1410,8 @@
           "results": [
             {
               "curie": "wrn:concl_main",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1729,10 +1737,20 @@
       "unit_curie": "wdoc:u0018",
       "locator": "#body.p1.s4",
       "thread_id": "msi_classification_and_omics",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_47",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_47",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "results": [
+            {
+              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -1742,10 +1760,20 @@
       "unit_curie": "wdoc:u0018",
       "locator": "#body.p1.s4",
       "thread_id": "msi_classification_and_omics",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_48",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_48",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "results": [
+            {
+              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -1776,7 +1804,8 @@
           "results": [
             {
               "curie": "wrn:concl_dd_achilles",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1798,7 +1827,8 @@
           "results": [
             {
               "curie": "wrn:concl_dd_drive",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1820,7 +1850,8 @@
           "results": [
             {
               "curie": "wrn:concl_dd_gdsc_two_screen",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1907,19 +1938,23 @@
           "results": [
             {
               "curie": "wrn:concl_dd_achilles",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_dd_drive",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_rpl22l1_achilles",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_rpl22l1_drive",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2019,7 +2054,8 @@
           "results": [
             {
               "curie": "wrn:concl_wrn_selective",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2262,7 +2298,8 @@
           "results": [
             {
               "curie": "wrn:wrn_dep_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -2276,10 +2313,20 @@
       "unit_curie": "wdoc:u0044",
       "locator": "#body.p3.s2",
       "thread_id": "lineage_mutator_recomputed",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_85",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_85",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "results": [
+            {
+              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -2289,10 +2336,20 @@
       "unit_curie": "wdoc:u0044",
       "locator": "#body.p3.s2",
       "thread_id": "lineage_mutator_recomputed",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_86",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_86",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "results": [
+            {
+              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -2336,7 +2393,8 @@
           "results": [
             {
               "curie": "wrn:concl_lineage_dep_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2350,10 +2408,20 @@
       "unit_curie": "wdoc:u0046",
       "locator": "#body.p3.s4",
       "thread_id": "lineage_dep_recomputed",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_90",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_90",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "results": [
+            {
+              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -2371,7 +2439,8 @@
           "results": [
             {
               "curie": "wrn:concl_biomarker_lineage_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2419,7 +2488,8 @@
           "results": [
             {
               "curie": "wrn:wrn_corr_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -2441,7 +2511,8 @@
           "results": [
             {
               "curie": "wrn:wrn_corr_common_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -2463,15 +2534,18 @@
           "results": [
             {
               "curie": "wrn:mutator_load_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:wrn_dep_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:lineage_wrn_dep_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -2701,11 +2775,13 @@
           "results": [
             {
               "curie": "wrn:viab_KM12_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:viab_OVK18_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         },
@@ -2715,11 +2791,13 @@
           "results": [
             {
               "curie": "wrn:concl_viab_KM12_biological",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_viab_OVK18_biological",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2832,7 +2910,8 @@
           "results": [
             {
               "curie": "wrn:concl_rescue_wt_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2867,7 +2946,8 @@
           "results": [
             {
               "curie": "wrn:concl_ontarget",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2889,7 +2969,8 @@
           "results": [
             {
               "curie": "wrn:concl_val_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -3187,7 +3268,8 @@
           "results": [
             {
               "curie": "wrn:concl_exo_dispensable",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -3261,7 +3343,8 @@
           "results": [
             {
               "curie": "wrn:concl_vivo",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -3400,11 +3483,13 @@
           "results": [
             {
               "curie": "wrn:concl_val_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_vivo",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -3712,15 +3797,18 @@
           "results": [
             {
               "curie": "wrn:cc_KM12_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:cc_SW48_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:cc_OVK18_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -3768,15 +3856,18 @@
           "results": [
             {
               "curie": "wrn:apop_KM12_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:apop_SW48_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:apop_OVK18_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -3837,11 +3928,13 @@
           "results": [
             {
               "curie": "wrn:concl_cellcycle_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_apoptosis_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4149,7 +4242,8 @@
           "results": [
             {
               "curie": "wrn:concl_gsea_proliferation",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4171,7 +4265,8 @@
           "results": [
             {
               "curie": "wrn:concl_gsea_apoptosis",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4193,7 +4288,8 @@
           "results": [
             {
               "curie": "wrn:concl_gsea_p53",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4215,7 +4311,8 @@
           "results": [
             {
               "curie": "wrn:if_ed5_yields_result",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -4264,7 +4361,8 @@
           "results": [
             {
               "curie": "wrn:if_ed5_yields_result",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -4351,7 +4449,8 @@
           "results": [
             {
               "curie": "wrn:concl_p53_activation",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4373,7 +4472,8 @@
           "results": [
             {
               "curie": "wrn:concl_p53_modulates",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4408,15 +4508,18 @@
           "results": [
             {
               "curie": "wrn:concl_cellcycle_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_apoptosis_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_p53_activation",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4607,7 +4710,8 @@
           "results": [
             {
               "curie": "wrn:concl_p53_activation",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -4699,10 +4803,20 @@
       "unit_curie": "wdoc:u0160",
       "locator": "#ed-fig5.p1.s5",
       "thread_id": "p53_activation_and_gsea",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_259",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_259",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "results": [
+            {
+              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -5175,7 +5289,8 @@
           "results": [
             {
               "curie": "wrn:concl_dsb",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -5522,7 +5637,8 @@
           "results": [
             {
               "curie": "wrn:concl_dsb",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -5726,7 +5842,8 @@
           "results": [
             {
               "curie": "wrn:concl_ddr_signaling",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -6047,7 +6164,8 @@
           "results": [
             {
               "curie": "wrn:coloc_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -6252,7 +6370,8 @@
           "results": [
             {
               "curie": "wrn:concl_rpl22l1_two_screen",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -6469,7 +6588,8 @@
           "results": [
             {
               "curie": "wrn:concl_hcr_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -6556,7 +6676,8 @@
           "results": [
             {
               "curie": "wrn:mmr_rescue_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -6578,11 +6699,13 @@
           "results": [
             {
               "curie": "wrn:mmr_resens1_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             },
             {
               "curie": "wrn:mmr_resens2_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -6617,7 +6740,8 @@
           "results": [
             {
               "curie": "wrn:concl_mmr_restoration_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -6639,7 +6763,8 @@
           "results": [
             {
               "curie": "wrn:mmr_clono_rescue_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -6674,7 +6799,8 @@
           "results": [
             {
               "curie": "wrn:concl_mmr",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -6709,7 +6835,8 @@
           "results": [
             {
               "curie": "wrn:wrn_corr_plan_yields_main_effect",
-              "whole": false
+              "whole": false,
+              "kind": "applied"
             }
           ]
         }
@@ -6822,7 +6949,8 @@
           "results": [
             {
               "curie": "wrn:concl_mmr",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -7052,11 +7180,13 @@
           "results": [
             {
               "curie": "wrn:concl_dsb",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_ddr_signaling",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -7078,11 +7208,13 @@
           "results": [
             {
               "curie": "wrn:concl_cellcycle_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             },
             {
               "curie": "wrn:concl_apoptosis_recomputed",
-              "whole": true
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -7512,10 +7644,20 @@
       "unit_curie": "wdoc:u0310",
       "locator": "#methods/microsatellite-classification.p0.s6",
       "thread_id": "msi_classification_and_omics",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_478",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_478",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "results": [
+            {
+              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -9970,10 +10112,20 @@
       "unit_curie": "wdoc:u0489",
       "locator": "#methods/in-vivo-xenograft-studies.p0.s7",
       "thread_id": "invivo_xenograft_lme4",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_694",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_694",
+          "premise": "core:Asserts(\"urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e\")",
+          "results": [
+            {
+              "curie": "file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e",
+              "whole": false,
+              "kind": "observed"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {

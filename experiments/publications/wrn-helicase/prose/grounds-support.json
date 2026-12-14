@@ -254,7 +254,6 @@
     "urn:eigenius:pub:wrn-bridge:reading_claim_256": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_257": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_258": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_259": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_26": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_260": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_261": "rule",
@@ -455,7 +454,6 @@
     "urn:eigenius:pub:wrn-bridge:reading_claim_467": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_468": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_469": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_47": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_470": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_471": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_472": "rule",
@@ -464,9 +462,7 @@
     "urn:eigenius:pub:wrn-bridge:reading_claim_475": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_476": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_477": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_478": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_479": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_48": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_480": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_481": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_482": "rule",
@@ -670,7 +666,6 @@
     "urn:eigenius:pub:wrn-bridge:reading_claim_691": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_692": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_693": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_694": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_695": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_699": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_7": "rule",
@@ -718,12 +713,9 @@
     "urn:eigenius:pub:wrn-bridge:reading_claim_81": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_82": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_83": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_85": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_86": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_87": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_88": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_9": "rule",
-    "urn:eigenius:pub:wrn-bridge:reading_claim_90": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_92": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_93": "rule",
     "urn:eigenius:pub:wrn-bridge:reading_claim_97": "rule",
@@ -755,6 +747,7 @@
     "urn:eigenius:pub:wrn-bridge:readout_claim_234": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_236": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_252": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_259": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_296": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_324": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_340": "rule",
@@ -770,13 +763,20 @@
     "urn:eigenius:pub:wrn-bridge:readout_claim_423": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_442": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_443": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_47": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_478": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_48": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_50": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_51": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_52": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_58": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_66": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_694": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_84": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_85": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_86": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_89": "rule",
+    "urn:eigenius:pub:wrn-bridge:readout_claim_90": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_91": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_94": "rule",
     "urn:eigenius:pub:wrn-bridge:readout_claim_95": "rule",
@@ -797,7 +797,6 @@
     "urn:eigenius:pub:wrn-doc:u0015": "premise",
     "urn:eigenius:pub:wrn-doc:u0016": "premise",
     "urn:eigenius:pub:wrn-doc:u0017": "premise",
-    "urn:eigenius:pub:wrn-doc:u0018": "premise",
     "urn:eigenius:pub:wrn-doc:u0019": "premise",
     "urn:eigenius:pub:wrn-doc:u0021": "premise",
     "urn:eigenius:pub:wrn-doc:u0022": "premise",
@@ -818,9 +817,7 @@
     "urn:eigenius:pub:wrn-doc:u0040": "premise",
     "urn:eigenius:pub:wrn-doc:u0041": "premise",
     "urn:eigenius:pub:wrn-doc:u0042": "premise",
-    "urn:eigenius:pub:wrn-doc:u0044": "premise",
     "urn:eigenius:pub:wrn-doc:u0045": "premise",
-    "urn:eigenius:pub:wrn-doc:u0046": "premise",
     "urn:eigenius:pub:wrn-doc:u0048": "premise",
     "urn:eigenius:pub:wrn-doc:u0051": "premise",
     "urn:eigenius:pub:wrn-doc:u0052": "premise",
@@ -917,7 +914,6 @@
     "urn:eigenius:pub:wrn-doc:u0157": "premise",
     "urn:eigenius:pub:wrn-doc:u0158": "premise",
     "urn:eigenius:pub:wrn-doc:u0159": "premise",
-    "urn:eigenius:pub:wrn-doc:u0160": "premise",
     "urn:eigenius:pub:wrn-doc:u0161": "premise",
     "urn:eigenius:pub:wrn-doc:u0162": "premise",
     "urn:eigenius:pub:wrn-doc:u0163": "premise",
@@ -1057,7 +1053,6 @@
     "urn:eigenius:pub:wrn-doc:u0307": "premise",
     "urn:eigenius:pub:wrn-doc:u0308": "premise",
     "urn:eigenius:pub:wrn-doc:u0309": "premise",
-    "urn:eigenius:pub:wrn-doc:u0310": "premise",
     "urn:eigenius:pub:wrn-doc:u0311": "premise",
     "urn:eigenius:pub:wrn-doc:u0312": "premise",
     "urn:eigenius:pub:wrn-doc:u0313": "premise",
@@ -1212,7 +1207,6 @@
     "urn:eigenius:pub:wrn-doc:u0486": "premise",
     "urn:eigenius:pub:wrn-doc:u0487": "premise",
     "urn:eigenius:pub:wrn-doc:u0488": "premise",
-    "urn:eigenius:pub:wrn-doc:u0489": "premise",
     "urn:eigenius:pub:wrn-doc:u0490": "premise",
     "urn:eigenius:pub:wrn-doc:u0494": "premise",
     "urn:eigenius:pub:wrn-doc:u0496": "premise",
@@ -19354,11 +19348,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_259"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_259"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0160"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
         }
       ]
     ],
@@ -22334,11 +22328,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_47"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_47"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0018"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
         }
       ]
     ],
@@ -22442,11 +22436,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_478"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_478"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0310"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
         }
       ]
     ],
@@ -22466,11 +22460,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_48"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_48"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0018"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
         }
       ]
     ],
@@ -25168,11 +25162,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_694"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_694"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0489"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e"
         }
       ]
     ],
@@ -25760,11 +25754,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_85"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_85"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0044"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
         }
       ]
     ],
@@ -25772,11 +25766,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_86"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_86"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0044"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
         }
       ]
     ],
@@ -25840,11 +25834,11 @@
       [
         {
           "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-bridge:reading_claim_90"
+          "iri": "urn:eigenius:pub:wrn-bridge:readout_claim_90"
         },
         {
-          "ground": "declared",
-          "iri": "urn:eigenius:pub:wrn-doc:u0046"
+          "ground": "observed",
+          "iri": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"
         }
       ]
     ],

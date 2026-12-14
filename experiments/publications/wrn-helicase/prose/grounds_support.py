@@ -27,6 +27,7 @@ SUPPORT_JSON = Path(__file__).resolve().parent / "grounds-support.json"
 # declared external program or a bare premise beside observed data, then kernel-recomputed
 # plans over recorded sample sets, then data alone.
 STATUS_ORDER = ["declared", "derived", "verified", "observed"]
+READOUT_BRIDGE_PREFIX = "urn:eigenius:pub:wrn-bridge:readout_claim_"
 
 PREFIXES = {
     "urn:eigenius:pub:wrn:lit:": "wrnlit:",
@@ -112,8 +113,17 @@ class Support:
         return list(seen)
 
     def alternative_status(self, alt: frozenset[str]) -> str:
-        """Status of one alternative, on the leaves the term itself cites."""
-        declared = [l for l in alt if self.ground[l] == "declared"]
+        """Status of one alternative, on the leaves the term itself cites.
+
+        A prose claim's linguistic readout bridge (`wrn_bridge:readout_claim_*`) translates
+        the chain proposition into the sentence's EigenTT proposition; the sentence's
+        evidential status comes from the chain leaves it reads, so a sentence resting on
+        `observed` data alone grades `"observed"`.
+        """
+        declared = [
+            l for l in alt
+            if self.ground[l] == "declared" and not l.startswith(READOUT_BRIDGE_PREFIX)
+        ]
         observed = [l for l in alt if self.ground[l] == "observed"]
         if not observed:
             return "declared"

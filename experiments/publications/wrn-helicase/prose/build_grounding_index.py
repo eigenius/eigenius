@@ -220,18 +220,25 @@ def parse_chain_literature(esl_text: str) -> dict[str, dict]:
 
 def parse_sources_tsv(path: Path) -> list[dict]:
     sources: list[dict] = []
-    with path.open() as f:
-        reader = csv.DictReader(f, delimiter="\t")
-        for row in reader:
-            sources.append(
-                {
-                    "local_path": row.get("local_path", ""),
-                    "sha256": row.get("sha256", ""),
-                    "file_iri": f"urn:eigenius:ingest:file:{row.get('sha256', '')}",
-                    "origin_url": row.get("origin_url", ""),
-                    "role": row.get("role", ""),
-                }
-            )
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) < 6:
+            continue
+        art_id, kind, source, _md5, sha256, dest = parts[:6]
+        sources.append(
+            {
+                "id": art_id,
+                "kind": kind,
+                "local_path": dest,
+                "sha256": sha256,
+                "file_iri": f"urn:eigenius:ingest:file:{sha256}",
+                "origin_url": source if source.startswith("http") else "",
+                "role": f"{art_id} ({kind}) — {source}",
+            }
+        )
     return sources
 
 

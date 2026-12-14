@@ -51,7 +51,11 @@ interface ClaimItem {
   ground?: "authors" | "chain" | "citation";
   reading?: string;
   /** Chain sentences: one readout per alternative, each over the chain results it names. */
-  readouts?: { curie: string; premise: string; results: { curie: string; whole: boolean }[] }[];
+  readouts?: {
+    curie: string;
+    premise: string;
+    results: { curie: string; whole: boolean; kind?: "conclusion" | "applied" | "observed" }[];
+  }[];
   citing?: string;
   ref?: string;
   concl?: string;
@@ -212,13 +216,16 @@ interface LexiconEntry {
 }
 
 interface EslTargetMeta {
-  kind: "conclusion" | "applied" | "literature";
+  kind: "conclusion" | "applied" | "observed" | "literature";
   curie: string;
+  short_label?: string;
   iri: string;
   switch_id?: string | null;
   warrant: string;
   prop: string;
   desc?: string;
+  file_sha256?: string | null;
+  file_path?: string | null;
   ref_label?: string;
   node_id: string | null;
   other_nodes: string[];
@@ -303,7 +310,7 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   formal: {
     title: "Formalization (CNL, EigenTT & ESL Bridge)",
-    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that records the grounds of this sentence, with interactive references to claims, chain conclusions, statistical plans, SampleSets, and literature warrants—hover any highlighted symbol to preview or click to jump). Each sentence is grounded in one of three ways: stated by the authors plus the encoder's declared reading; grounded on a chain result (becoming unsupported when its thread is switched off); or grounded on a cited literature warrant.",
+    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that records the grounds of this sentence, with interactive references to claims, chain conclusions, statistical plans, SampleSets, pinned datasets, and literature warrants—hover any highlighted symbol to preview or click to jump). Each sentence is grounded in one of three ways: stated by the authors plus the encoder's declared reading; grounded on the chain via a statistical result or a direct SHA-256-pinned dataset observation (becoming unsupported when its switches are turned off); or grounded on a cited literature warrant.",
   },
   arg: {
     title: "Argument Position & Counterfactual Sandbox",
@@ -328,6 +335,10 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   declared_summary: {
     title: "Declared Evidence Summary",
     body: "Summarizes non-plot Declared nodes—such as the study's motivating hypothesis or qualitative microscopy readouts (e.g., metaphase Telomere PNA-FISH) where raw per-cell numeric tables were not deposited in the supplements—recording the author-declared parameters without attaching an unrelated statistical plot.",
+  },
+  observed_summary: {
+    title: "Observed Dataset Summary",
+    body: "Summarizes a SHA-256-pinned dataset observation witnessed by prov:ObservationTrace on chain (such as Supplementary Table 1's 1,415-cell-line MSI, MMR-loss, and dependency table). Descriptive cohort counts and cell-line annotations read directly from this dataset carry an Observed status and are byte-checked against the pinned slice by extract_samplesets.py --check.",
   },
 };
 
@@ -1560,6 +1571,37 @@ export async function initWrnReader(): Promise<void> {
         return;
       }
 
+      if (tgt.kind === "observed") {
+        const swOff = tgt.switch_id ? state.disabledWarrants.has(tgt.switch_id) : false;
+        const disp = tgt.short_label || tgt.curie;
+        const nodeLabel = tNode
+          ? `${tNode.code} · ${tNode.title}${tgt.exact_node === false ? " (uses pinned file)" : ""}`
+          : "";
+        const btns = [
+          tNode
+            ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>`
+            : "",
+          tgt.file_sha256
+            ? `<button class="er-lex-link" data-open-file="${esc(tgt.file_sha256)}" type="button">Pinned Files →</button>`
+            : "",
+          tgt.switch_id
+            ? `<button class="er-lex-link" data-toggle-warrant="${esc(tgt.switch_id)}" type="button">${swOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("");
+        pop.innerHTML = `
+          <div class="er-help-pop-title">Pinned Dataset Observation · ${esc(disp)} <span style="color:${WARRANT_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Source OFF") : esc(WARRANT_LABEL[effWar])})</span></div>
+          ${nodeLabel ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(nodeLabel)}</div>` : ""}
+          ${tgt.file_path ? `<div style="font-family:var(--er-mono);font-size:0.7rem;color:#7DD3FC;margin-bottom:0.2rem;">Slice: <code>${esc(tgt.file_path)}</code>${tgt.file_sha256 ? ` · sha256:${esc(tgt.file_sha256.slice(0, 14))}…` : ""}</div>` : ""}
+          ${tgt.desc ? `<div style="color:var(--eigenius-grey-3);margin-bottom:0.2rem;">${esc(tgt.desc)}</div>` : ""}
+          <div style="font-size:0.68rem;color:#6EE7B7;font-family:var(--er-mono);">Byte-verified against pinned slice (extract_samplesets.py --check)</div>
+          ${linksWrap(btns)}
+        `;
+        positionPopoverNear(pop, el);
+        return;
+      }
+
       // `applied` plan or wrapped-R program declaration
       const swOff = tgt.switch_id ? state.disabledWarrants.has(tgt.switch_id) : false;
       const kindTitle = tgt.samplesets.length ? "Statistical Plan Warrant" : "Wrapped-R Program Warrant";
@@ -1682,7 +1724,9 @@ export async function initWrnReader(): Promise<void> {
             ? "Encoder reading bridge (wdoc:encoding_agent) translating the authors' statement into its parsed EigenTT proposition."
             : c?.ground === "citation"
               ? `Encoder citation bridge aligning imported literature warrant [${c.ref}] with this sentence's proposition.`
-              : "Encoder readout bridge aligning the upstream recomputed chain premise(s) with this sentence's proposition.";
+              : c?.readouts?.length && c.readouts.every((r) => r.results.every((x) => x.kind === "observed"))
+                ? "Encoder readout bridge aligning the SHA-256-pinned dataset observation with this sentence's proposition (verified against pinned slice bytes by extract_samplesets.py --check)."
+                : "Encoder readout bridge aligning the upstream recomputed chain premise(s) with this sentence's proposition.";
       const btns = [
         c?.sem
           ? `<button class="er-lex-link" data-jump-claim-mode="eigentt" data-claim-ord="${ord}" type="button">EigenTT (#${ord}) →</button>`
@@ -2036,18 +2080,27 @@ export async function initWrnReader(): Promise<void> {
           const broken = isEslTargetBroken(tgt).broken;
           return `<button class="er-esl-tok is-declared ${broken ? "is-broken" : ""}" data-esl-kind="lit" data-esl-target="${esc(litCurie)}" data-ref-label="${esc(refLbl)}" type="button">${esc(label)}</button>`;
         };
-        const eslResultTok = (resCurie: string, label = resCurie): string => {
+        const eslResultTok = (resCurie: string, label?: string): string => {
           const tgt = bundle.esl_targets?.[resCurie];
           const war = tgt?.warrant || "derived";
           const broken = isEslTargetBroken(tgt).broken;
-          return `<button class="er-esl-tok is-${esc(war)} ${broken ? "is-broken" : ""}" data-esl-kind="result" data-esl-target="${esc(resCurie)}" type="button">${esc(label)}</button>`;
+          const disp = label ?? tgt?.short_label ?? resCurie;
+          return `<button class="er-esl-tok is-${esc(war)} ${broken ? "is-broken" : ""}" data-esl-kind="result" data-esl-target="${esc(resCurie)}" type="button">${esc(disp)}</button>`;
         };
-        const formatReadoutPremiseHtml = (r: { premise: string; results: { curie: string; whole: boolean }[] }): string => {
+        const formatReadoutPremiseHtml = (r: {
+          premise: string;
+          results: { curie: string; whole: boolean; kind?: "conclusion" | "applied" | "observed" }[];
+        }): string => {
           const parts = splitTopArrow(r.premise);
           const ssRe = /"urn:eigenius:pub:wrn:([A-Za-z0-9_]+_sampleset)"/g;
+          const fileAssertRe = /^core:Asserts\("urn:eigenius:ingest:file:([0-9a-f]{64})"\)$/;
           return parts
             .map((part, idx) => {
               const res = r.results[idx];
+              const fm = fileAssertRe.exec(part);
+              if (fm && res) {
+                return `core:Asserts("${eslResultTok(res.curie)}")`;
+              }
               if (ssRe.test(part)) {
                 ssRe.lastIndex = 0;
                 let out = "";
@@ -2105,12 +2158,19 @@ export async function initWrnReader(): Promise<void> {
               .join("\n");
             const terms = readouts.map((r) =>
               r.results.reduce(
-                (acc, x) => `app(${acc}, ${x.whole ? "grounds" : "applied"}(${eslResultTok(x.curie)}))`,
+                (acc, x) => {
+                  const fn = x.kind === "observed" ? "observed" : x.whole ? "grounds" : "applied";
+                  return `app(${acc}, ${fn}(${eslResultTok(x.curie)}))`;
+                },
                 `declared("${eslBridgeTok(r.curie, c.ord, true)}", ...)`,
               ),
             );
             const term = terms.slice(1).reduce((acc, t) => `sum_l(${acc},\n          ${t})`, terms[0] ?? "");
-            return `<span class="er-code-comment">// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.</span>\n${decls}\nresource ${eslConclSelfTok(c.concl, c.ord, claimBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${term}),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
+            const onlyObs = readouts.every((r) => r.results.every((x) => x.kind === "observed"));
+            const headerComment = onlyObs
+              ? `// States a direct observation recorded in a SHA-256-pinned dataset on chain.\n// observed(F): recorded dataset F witnessed by prov:ObservationTrace (byte-checked by extract_samplesets.py --check).`
+              : `// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.`;
+            return `<span class="er-code-comment">${headerComment}</span>\n${decls}\nresource ${eslConclSelfTok(c.concl, c.ord, claimBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${term}),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
           })
           .join("\n\n");
         formalContent = `<pre class="er-code-box">${eslBlocksHtml}</pre>`;
@@ -2364,6 +2424,39 @@ export async function initWrnReader(): Promise<void> {
             </div>
           </div>
         `;
+      } else if (node.warrant === "observed") {
+        const anchorSha = node.chain_anchor.startsWith("urn:eigenius:ingest:file:")
+          ? node.chain_anchor.slice("urn:eigenius:ingest:file:".length)
+          : "";
+        bodyHtml += `
+          <div class="${cardCls("observed_summary")}">
+            <div class="er-card-head">
+              ${renderCardToggle("observed_summary", "Observed Dataset Summary")}
+              <div style="display:flex;align-items:center;gap:0.4rem;">
+                <span class="er-badge er-badge-observed" style="font-size:0.62rem;padding:0.1rem 0.42rem;">Pinned Dataset</span>
+                ${anchorSha ? `<button class="er-link-btn" data-open-file="${esc(anchorSha)}" type="button">Pinned Files →</button>` : ""}
+              </div>
+            </div>
+            ${renderCardHelpBanner("observed_summary")}
+            <div class="er-card-body">
+              <div class="er-metrics-grid">
+                ${node.metrics
+                  .map(
+                    (m) => `
+                    <div class="er-metric-cell">
+                      <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
+                      <div class="er-metric-val">${esc(m.value)}</div>
+                    </div>
+                  `,
+                  )
+                  .join("")}
+              </div>
+              <div style="font-size:0.75rem;line-height:1.48;color:var(--eigenius-grey-3);">
+                Grounded directly on a SHA-256-pinned dataset observation (<code>${esc(anchorSha ? `file:${anchorSha.slice(0, 12)}…` : node.chain_anchor)}</code>) witnessed by <code>prov:ObservationTrace</code> on chain and byte-verified by <code>extract_samplesets.py --check</code>.
+              </div>
+            </div>
+          </div>
+        `;
       } else if (citedBibs.length === 0) {
         bodyHtml += `
           <div class="${cardCls("declared_summary")}">
@@ -2401,7 +2494,7 @@ export async function initWrnReader(): Promise<void> {
           </div>
           <div class="er-card-body" style="font-size:0.76rem;line-height:1.5;color:var(--eigenius-grey-4);">
             Filed under <strong style="color:#FFFFFF;">${esc(topicNode.code)} · ${esc(topicNode.title)}</strong>.
-            This sentence is ${esc(u.basis === "Authors" ? "stated by the authors" : u.basis ? "grounded by " + u.basis.toLowerCase() : "grounded on chain evidence that has no node in the argument map (see the ESL Bridge view)")};
+            This sentence is ${esc(u.warrant === "observed" ? "grounded directly on a SHA-256-pinned dataset observation (see the ESL Bridge view)" : u.basis === "Authors" ? "stated by the authors" : u.basis ? "grounded by " + u.basis.toLowerCase() : "grounded on chain evidence that has no node in the argument map (see the ESL Bridge view)")};
             it does not rest on that thread's computation, so the thread's plot and counterfactual switches are not shown here.
           </div>
         </div>
@@ -2754,11 +2847,11 @@ export async function initWrnReader(): Promise<void> {
       return;
     }
 
-    // `files` (47 SHA-256 pinned source files)
+    // `files` (SHA-256 pinned source files)
     listEl.innerHTML = bundle.pinned_files
       .map(
         (f: any, idx: number) => `
-        <button class="er-cat-item" data-copy-hash="${esc(f.sha256)}" type="button">
+        <button class="er-cat-item ${state.selectedDataItemId === f.sha256 ? "is-active" : ""}" data-copy-hash="${esc(f.sha256)}" type="button">
           <div style="font-family:var(--er-mono);font-size:0.71rem;font-weight:700;color:#7DD3FC;">#${idx + 1} · ${esc(f.local_path.split("/").pop() || f.local_path)}</div>
           <div style="font-family:var(--er-mono);font-size:0.65rem;color:var(--eigenius-grey-5);margin-top:0.12rem;">sha256:${esc((f.sha256 || "").slice(0, 20))}…</div>
         </button>
@@ -2779,7 +2872,7 @@ export async function initWrnReader(): Promise<void> {
               ${bundle.pinned_files
                 .map(
                   (f: any) => `
-                  <tr>
+                  <tr id="er-pfile-${esc(f.sha256)}" style="${state.selectedDataItemId === f.sha256 ? "background:rgba(56,189,248,0.14);" : ""}">
                     <td style="font-family:var(--er-mono);font-size:0.72rem;color:#FFFFFF;">${esc(f.local_path)}</td>
                     <td style="font-size:0.73rem;color:var(--eigenius-grey-3);">${esc(f.role)}</td>
                     <td><button class="er-node-pill" data-copy-hash="${esc(f.sha256)}" type="button">${esc((f.sha256 || "").slice(0, 24))}…</button></td>
@@ -2957,6 +3050,22 @@ export async function initWrnReader(): Promise<void> {
       });
     };
 
+    const openFile = el.closest("[data-open-file]") as HTMLElement | null;
+    if (openFile?.dataset.openFile) {
+      hideHelpPopNow();
+      const sha = openFile.dataset.openFile;
+      state.dataFilter = "files";
+      state.selectedDataItemId = sha;
+      switchTab("data");
+      window.requestAnimationFrame(() => {
+        document.querySelector("#er-cat-list .er-cat-item.is-active")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const rowEl = document.getElementById(`er-pfile-${sha}`);
+        rowEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+        flashElement(rowEl);
+      });
+      return;
+    }
+
     const openSS = el.closest("[data-open-sampleset]") as HTMLElement | null;
     if (openSS?.dataset.openSampleset) {
       hideHelpPopNow();
@@ -2998,6 +3107,17 @@ export async function initWrnReader(): Promise<void> {
             const dn = document.getElementById(`dagnode-${tgt.node_id}`);
             dn?.scrollIntoView({ behavior: "smooth", block: "center" });
             flashElement(dn);
+          });
+          return;
+        }
+        if (tgt.kind === "observed" && tgt.file_sha256) {
+          state.dataFilter = "files";
+          state.selectedDataItemId = tgt.file_sha256;
+          switchTab("data");
+          window.requestAnimationFrame(() => {
+            const rowEl = document.getElementById(`er-pfile-${tgt.file_sha256}`);
+            rowEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+            flashElement(rowEl);
           });
         }
         return;
