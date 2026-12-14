@@ -32,11 +32,11 @@ namespace onco       = "urn:eigenius:benchmark:onco";
 // taken from it, not the event, and belongs on the observed resource. Fifty
 // distinct strings collapse to twenty-five activities on that reading, which is
 // the measure of how much of each string was slice rather than source.
-
-resource wrnact:dd_recompute : prov:Activity {
-    core:description = "Differential-dependency recompute: limma moderated-t over the pinned Achilles matrix, via programs/differential-dependency/dd-achilles-limma-program.json under R 4.3.3 (D56 wrapped-R, substrate-spawned worker), against the snapshot data/MANIFEST.md pins.";
-    core:short_name = "dd_recompute";
-}
+//
+// A run that reads a pinned file (sample-set extraction, slice derivation) is an
+// Activity too and names the file in `prov:used`. The validator refuses a
+// `prov:used` that does not resolve, so those runs are defined in the layers that
+// load after the files: wrn-program-inputs.esl, 08a and 03.
 
 resource wrnact:depmap_18q4 : prov:Activity {
     core:description = "DepMap 18Q4 release — the Achilles CRISPR-CERES gene-effect matrix, the DEMETER2 RNAi scores, the curated omics bundle and Supplementary Table 1, as a pinned snapshot.";
@@ -56,6 +56,11 @@ resource wrnact:ed_fig_10a : prov:Activity {
 resource wrnact:ed_fig_10c : prov:Activity {
     core:description = "ED Fig 10c relative-viability assay: HCT116 MLH1 restoration under shWRN1+shWRN2.";
     core:short_name = "ed_fig_10c";
+}
+
+resource wrnact:ed_fig_10f : prov:Activity {
+    core:description = "ED Fig 10f longer-term clonogenic assay: HCT116 MLH1 restoration and MLH1-KO re-sensitization under shWRN1+shWRN2.";
+    core:short_name = "ed_fig_10f";
 }
 
 resource wrnact:ed_fig_3b : prov:Activity {
@@ -163,11 +168,6 @@ resource wrnact:phase1_encoding : prov:Activity {
     core:short_name = "phase1_encoding";
 }
 
-resource wrnact:program_input_extraction : prov:Activity {
-    core:description = "Extraction of a content-addressed input slice for a wrapped-R program; the slice each run consumed is pinned under programs/*/**-input.json.";
-    core:short_name = "program_input_extraction";
-}
-
 // ── Entities (Observed anchors) ──────────────────────────────────────
 
 class onco:Gene {
@@ -256,11 +256,10 @@ data onco:RequiresActivity : core:string -> core:string -> Prop {
 //
 // Phase 2 validates the computational call in the lab. Its statistics are
 // the authors' own assays (competitive-growth / viability, two-way ANOVA,
-// contrast-test-of-least-squares-means) whose raw data is not in any public
-// slice we hold — so those readouts are LINKED-EXTERNAL bench:ToolArtifacts
-// citing the reported values, NOT kernel-recomputed. The encodable
-// contribution is the Declared experimental-design reasoning (the rescue /
-// control logic) that lifts those readouts into the conclusions.
+// two-sample rescue comparisons), recomputed in layers 03 and 04 from the
+// pinned Nature Source Data workbooks. Layer 07 adds the declared
+// experimental-design reasoning (the rescue / control logic) that lifts
+// those readouts into the conclusions.
 
 // (rescue_construct, depletion_reagent): re-expressing the construct restores
 // viability lost to the depletion reagent. A positive, measured readout.
@@ -388,4 +387,51 @@ data onco:RestorationPartiallyRescues : core:string -> core:string -> Prop {
 // (factor, gene): the factor contributes to (but does not solely determine)
 // dependence on the gene — partial, not complete, rescue.
 data onco:ContributesToDependence : core:string -> core:string -> Prop {
+}
+
+// ── Additional discovery, transcriptional & clonogenic predicates ─────
+
+// (gene, screen_context): the gene is the SECOND most significant preferential
+// dependency in the context (ranked #2 across the genome-scale screen after WRN;
+// Fig 1c RPL22L1, driven by MSI-associated RPL22 frameshift inactivation).
+data onco:SecondDifferentialDependency : core:string -> core:string -> Prop {
+}
+
+// (common_context, uncommon_context): MSI models from MSI-predominant lineages
+// exhibit significantly stronger WRN dependency (more negative avg_WRN_dep) than
+// rare-lineage MSI models (ED Fig 2c, Wilcoxon rank-sum, kernel-recomputed).
+data onco:ElevatedDependenceInCommonLineages : core:string -> core:string -> Prop {
+}
+
+// (biomarker_context, target_phenotype): restricting the MSI biomarker to
+// MSI-predominant lineages improves biomarker precision/PPV over rare-lineage MSI
+// while achieving high PPV and sensitivity (ED Fig 1d-e, kernel-recomputed).
+data onco:LineageDelineationImprovesBiomarker : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing depletes Hallmark G2/M-checkpoint and E2F-target
+// proliferation signatures in mRNA-seq GSEA (Fig 3a, GSE126464 limma-voom + fgsea).
+data onco:DepletesProliferationSignatures : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing enriches the Hallmark p53-pathway transcriptional
+// signature in mRNA-seq GSEA (Fig 3a, GSE126464 limma-voom + fgsea).
+data onco:EnrichesP53PathwaySignature : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing enriches the Hallmark apoptosis transcriptional
+// signature in mRNA-seq GSEA (Fig 3a, GSE126464 limma-voom + fgsea).
+data onco:UpregulatesApoptosisSignatures : core:string -> core:string -> Prop {
+}
+
+// (gene, context): gene silencing induces the combined mRNA-seq Hallmark GSEA
+// transcriptional response — depleting G2/M & E2F proliferation signatures while
+// enriching apoptosis and p53-pathway signatures (Fig 3a, GSE126464).
+data onco:TranscriptionalDDRResponse : core:string -> core:string -> Prop {
+}
+
+// (factor, gene): restoring the factor partially rescues WRN dependence in
+// longer-term clonogenic survival assays, and MLH1 knockout abolishes the rescue
+// (ED Fig 10e-f, HCT116 Ch3+5 crossed two-way ANOVAs, kernel-recomputed).
+data onco:ClonogenicRestorationPartiallyRescues : core:string -> core:string -> Prop {
 }

@@ -1,4 +1,4 @@
-# C-MECH transcriptional corroboration (ED Fig 3a): WRN-KO RNA-seq GSEA vs
+# C-MECH transcriptional corroboration (Fig 3a): WRN-KO RNA-seq GSEA vs
 # Hallmark (D56 wrapped-R, fgsea). Inputs (D53 multi-file): [1] GSE126464 STAR
 # counts (genes x 12 samples, gz), [2] Hallmark .gmt (Collection profile).
 cp <- .Call("r_eigon_materialized_path", eigenius_inputs[[1]])
@@ -24,12 +24,15 @@ b <- .Call("r_eigon_begin", "urn:eigenius:pub:wrn:gsea_mech:result")
 .Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:nes_g2m_checkpoint", g2m$NES)
 .Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:padj_g2m_checkpoint", g2m$padj)
 .Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:nes_e2f_targets", e2f$NES)
+.Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:padj_e2f_targets", e2f$padj)
 .Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:nes_p53_pathway", p53$NES)
 .Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:padj_p53_pathway", p53$padj)
 .Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:nes_apoptosis", apo$NES)
-# WRN-KO depletes proliferation signatures (G2M/E2F down) AND activates the p53
-# response (up) -- the transcriptional signature of cell-cycle arrest.
-if (g2m$NES < 0 && g2m$padj < 0.05 && p53$NES > 0 && p53$padj < 0.05) {
+.Call("r_eigon_set_f64", b, "urn:eigenius:pub:wrn:padj_apoptosis", apo$padj)
+# WRN-KO depletes BOTH proliferation signatures (G2M & E2F down, padj < 0.05) AND
+# enriches BOTH p53 pathway and apoptosis signatures (up, padj < 0.05).
+if (g2m$NES < 0 && g2m$padj < 0.05 && e2f$NES < 0 && e2f$padj < 0.05 &&
+    p53$NES > 0 && p53$padj < 0.05 && apo$NES > 0 && apo$padj < 0.05) {
   .Call("r_eigon_set_proposition", b,
         "urn:eigenius:benchmark:onco:CausesCellCycleArrest", c("WRN", "MSI"))
 }

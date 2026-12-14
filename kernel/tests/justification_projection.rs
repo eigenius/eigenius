@@ -12,11 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! D73 §1.2's projections, asked of the flagship chain's own conclusion.
+//! D73 §1.2's projections, asked of a single-route term and of the same term with a fallback.
 //!
-//! `wrn:concl_wrn_selective` — *WRN is selectively essential in MSI* — is the WRN encoding's
-//! headline claim. Its certificate
-//! (`experiments/publications/wrn-helicase/chain/05-phase1-discovery.esl:144`):
+//! The single-route term is the shape `wrn:concl_wrn_selective` — *WRN is selectively essential
+//! in MSI*, the WRN encoding's headline claim — had when it was first encoded:
 //!
 //! ```text
 //! App(App(Declared(discovery_rule),
@@ -26,6 +25,11 @@
 //!
 //! All `App`, no `Sum`: one alternative, three grounds, no fallback anywhere. That shape is what
 //! makes the counterfactual answers below sharp — every ground is load-bearing.
+//!
+//! The chain's conclusion is no longer this term. It is a `sum_l` of four analyses, and the two
+//! recomputes are wrapped-R programs applied to observed files. `kernel/tests/wrn_phase2.rs`
+//! (`wrn_conclusions_project_their_alternatives`) decodes that term from the chain and asserts
+//! its projections; the terms here are built by hand and stay as they are.
 //!
 //! Two constructors left this term in the three-grounds change and neither altered its support.
 //! The rule's application at WRN was `SpecStr(Declared(rule), "WRN")`; `instantiate` now leaves the
@@ -66,8 +70,8 @@ fn leaf(name: &str, iri: &str) -> Exp {
     ctor(name, vec![Exp::LitString(iri.to_string()), Exp::sort(0)])
 }
 
-/// The WRN conclusion's term, transcribed from the chain.
-fn wrn_conclusion() -> Exp {
+/// The single-route term: a rule applied to two declared recomputes.
+fn single_route_term() -> Exp {
     ctor(
         "app",
         vec![
@@ -81,21 +85,20 @@ fn wrn_conclusion() -> Exp {
 }
 
 #[test]
-fn the_wrn_conclusion_rests_on_one_declaration_and_two_recomputes() {
-    let t = wrn_conclusion();
+fn a_single_route_term_rests_on_one_rule_and_two_recomputes() {
+    let t = single_route_term();
 
     // No Sum anywhere: a single chain of dependencies, no fallback.
     assert_eq!(support(&t).expect("projects").len(), 1);
 
-    // "What does this rest on that nobody proved?" — the discovery rule, and only it.
     let declared: Vec<String> = leaves_of(&t, Ground::Declared)
         .expect("projects")
         .into_iter()
         .map(|l| l.iri)
         .collect();
 
-    // "What does this rest on that nobody proved?" is now the WHOLE question for this
-    // conclusion: the rule and both differential-dependency recomputes are declarations.
+    // "What does this rest on that nobody proved?" is the WHOLE question for this term: the
+    // rule and both differential-dependency recomputes are declarations.
     // `leaves_of` reads out of a `BTreeSet<Leaf>`, so the order is (ground, iri) — within one
     // family, lexicographic by IRI rather than term order.
     assert_eq!(
@@ -106,21 +109,21 @@ fn the_wrn_conclusion_rests_on_one_declaration_and_two_recomputes() {
         leaves_of(&t, Ground::Observed)
             .expect("projects")
             .is_empty(),
-        "the discovery conclusion cites no measurement of its own"
+        "the term cites no measurement of its own"
     );
 
-    // Nothing on this conclusion is proved, so it is not fully verified — and saying so is the
-    // point: the flagship claim's strongest ground is a declaration, not a proof.
+    // Nothing in this term is proved, so it is not fully verified: its strongest ground is a
+    // declaration, not a proof.
     assert!(!is_fully_verified(&t).expect("projects"));
 
     assert_eq!(cited_iris(&t).expect("projects").len(), 3);
 }
 
 #[test]
-fn every_ground_of_the_wrn_conclusion_is_load_bearing() {
-    // The counterfactual, on real data. With no `Sum` in the term there is exactly one alternative,
-    // so withdrawing ANY cited ground collapses it — including the declared rule.
-    let t = wrn_conclusion();
+fn every_ground_of_a_single_route_term_is_load_bearing() {
+    // The counterfactual. With no `Sum` in the term there is exactly one alternative, so
+    // withdrawing ANY cited ground collapses it — including the declared rule.
+    let t = single_route_term();
     for iri in [RULE, ACHILLES, DRIVE] {
         assert!(
             !survives_without(&t, iri).expect("projects"),

@@ -1,28 +1,29 @@
 // WRN Helicase paper — Phase-2 wet-lab validation chain.
 //
-// Stacks on top of the Phase-1 chain (onco → wrn-phase1-recompute →
-// wrn-phase1 → wrn-phase2). Encodes C-VAL, D-ONTARGET, D-HELICASE.
+// Loads after the statistics layers (03 plans, 04 conclusions) and the
+// discovery layers (05, 06). Encodes D-ONTARGET, D-HELICASE and D-EXO.
 //
-// Phase-2 statistics are the authors' OWN wet-lab assays (luciferase
-// competitive-growth / viability, two-way ANOVA; IF quantification,
-// contrast-test-of-least-squares-means). Their raw data is in no public
-// slice we hold (only Supp Table 1, the Phase-1 annotation, is vendored), so
-// each readout is a LINKED-EXTERNAL bench:ToolArtifact citing the reported
-// value — exactly the boundary dd_achilles/dd_drive occupy for limma. They
-// are NOT kernel-recomputed.
+// The Phase-2 readouts are recomputed in the statistics layers from the
+// pinned Nature Source Data workbooks: C-VAL (concl_val_recomputed, the ED
+// Fig. 3b competition assay, two alternatives) and the Fig. 2c rescue
+// comparisons (concl_rescue_wt_recomputed, concl_rescue_e84a_recomputed).
+// One readout stays declared in this layer: the helicase-dead K577M
+// non-rescue (va_fail_k577m), a null result that no test derives.
 //
-// The encodable contribution of Phase 2 is the DECLARED experimental-design
-// reasoning — the rescue / control logic that lifts the readouts into the
-// conclusions, made kernel-checkable:
+// This layer adds the DECLARED experimental-design reasoning — the rescue /
+// control logic that lifts the readouts into the conclusions:
 //   - D-ONTARGET: sgWRN-EIJ silences endogenous WRN but not exogenous cDNA;
 //     WRN cDNA rescues sgWRN-EIJ but NOT sgWRN2 (which hits both) ⇒ the
 //     viability loss is on-target (attributable to WRN inactivation).
 //   - D-HELICASE: WT + exonuclease-dead (E84A) cDNA rescue; helicase-dead
 //     (K577M) fails to rescue ⇒ helicase activity required, exonuclease
 //     dispensable.
-//   - C-VAL: WRN depletion impairs MSI but not MSS viability (multi-assay).
 //
-// Validated by crates/eigenius-reasoning/tests/wrn_phase2.rs.
+// A grounds term cannot cite a conclusion by IRI, so each conclusion here
+// inlines the grounds terms of the recomputed conclusions it builds on,
+// alternatives included.
+//
+// Validated by kernel/tests/wrn_phase2.rs.
 
 namespace core          = "urn:eigenius:core";
 namespace eigentt       = "urn:eigenius:eigentt";
@@ -36,32 +37,27 @@ namespace prov       = "urn:eigenius:prov";
 namespace wrnact     = "urn:eigenius:pub:wrn:activity";
 
 // ════════════════════════════════════════════════════════════════════
-// Observed (linked-external): the wet-lab readouts
+// The wet-lab readouts
 // ════════════════════════════════════════════════════════════════════
-// Each is a typed tool boundary: the chain attests "this assay produced
-// this proposition", with a ProgramTrace admitting IsDerivedAs. The raw
-// data lives with the authors (not vendored), so these are linked, not
-// recomputed — the Phase-2.x frontier (parallel to limma for D-DIFF).
+// C-VAL is recomputed in the statistics layer
+// (04-phase1-recompute-conclusions.esl :: concl_val_recomputed) by two
+// analyses joined with sum_l: the ED Fig 3b competition-assay two-way ANOVA
+// (value ~ is_WRN + guide) via the nested-ANOVA dispatch (stats:Nested
+// SampleSet) for the MSI lines KM12 (P=2.7e-19) and OVK18 (P=1.2e-7), and
+// the lme4 likelihood-ratio test with guide as a random effect on the KM12
+// and OVK18 competition tables. Both read the pinned ED Fig. 3 Source Data
+// workbook and compose into SelectiveViabilityDependence(WRN, MSI).
 
-// C-VAL is now KERNEL-RECOMPUTED in the statistics layer
-// (wrn-phase1-recompute-conclusions.esl :: concl_val_recomputed) — the ED Fig 3b
-// competition-assay two-way ANOVA (value ~ is_WRN + guide) recomputed via the
-// nested-ANOVA dispatch (stats:Nested SampleSet) on the pinned Nature Source Data, for the
-// MSI lines KM12 (P=2.7e-19) and OVK18 (P=1.2e-7), composed into
-// SelectiveViabilityDependence(WRN, MSI). The linked-external va_competition
-// ToolArtifact it replaced has been retired.
-
-// D-ONTARGET / D-HELICASE(exo) evidence is now KERNEL-RECOMPUTED in the
-// statistics layer (wrn-phase1-recompute-conclusions.esl): the Fig 2c KM12 cDNA-rescue
-// competition assay (relative viability, n = 6), recomputed via the IID
-// two-sample dispatch on the pinned Nature Source Data:
+// D-ONTARGET / D-EXO evidence is recomputed in the statistics layer
+// (04-phase1-recompute-conclusions.esl): the Fig 2c KM12 cDNA-rescue
+// competition assay (relative viability, n = 6), via the IID two-sample
+// dispatch on the pinned Fig. 2 Source Data workbook:
 //   - concl_rescue_wt_recomputed   → RescuesDepletion(WRN_cDNA_WT, sgWRN_EIJ)
 //     (GFP-EIJ 0.41 → WT-EIJ 0.68, two-sample t-test P=2.4e-7)
 //   - concl_rescue_e84a_recomputed → RescuesDepletion(WRN_cDNA_E84A, sgWRN_EIJ)
 //     (exonuclease-dead still rescues; → 0.80, P=3.4e-6)
-// The linked-external va_rescue_{wt,e84a} ToolArtifacts they replaced are
-// RETIRED; concl_ontarget / concl_exo_dispensable below cite the recomputed
-// conclusions by D54 lemma citation. (The helicase-dead K577M FAILS to rescue
+// concl_ontarget / concl_exo_dispensable below inline the grounds terms of
+// those conclusions. (The helicase-dead K577M FAILS to rescue
 // — GFP-EIJ 0.41 vs K577M-EIJ 0.37, recomputed P=0.13 n.s. — which is a NULL,
 // not derivable, so va_fail_k577m stays the Declared measured-non-rescue below.)
 
@@ -104,8 +100,10 @@ resource wrn:va_fail_k577m_trace : prov:DeclarationTrace {
 resource wrn:ontarget_rule : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_on_target_rescue_logic;
-    prov:rationale   = "sgWRN-EIJ silences endogenous WRN but not exogenous WRN cDNA. If re-expressing WRN cDNA rescues the viability loss from sgWRN-EIJ — while a reagent targeting both endogenous and exogenous WRN (sgWRN2) is not rescued — the phenotype is attributable to loss of WRN, not to an off-target effect of the silencing reagent. Hence the depletion phenotype is on-target.";
+    prov:rationale   = "sgWRN-EIJ silences endogenous WRN but not exogenous WRN cDNA. If re-expressing WRN cDNA rescues the viability loss from sgWRN-EIJ — while a reagent targeting both endogenous and exogenous WRN (sgWRN2) is not rescued — the phenotype is attributable to loss of WRN, not to an off-target effect of the silencing reagent. Hence the depletion phenotype is on-target. The rescue experiment is in KM12 under sgWRN-EIJ only; attributing the MSI viability loss to WRN needs that loss itself, so SelectiveViabilityDependence(WRN, MSI) is a premise.";
     eigentt:proposition = type_expr(
+        onco:SelectiveViabilityDependence("WRN", "MSI")
+        ->
         onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ")
         ->
         onco:OnTarget("WRN", "MSI_viability")
@@ -124,9 +122,11 @@ resource wrn:ontarget_rule_trace : prov:DeclarationTrace {
 resource wrn:helicase_rule : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_structure_function_dissection;
-    prov:rationale   = "WRN is both a 3'-5' exonuclease and a 3'-5' helicase, and these activities are SEPARABLE — the E84A and K577M point mutants each ablate one without the other (Swanson 2004 [14], a litclaim premise). Given that separability, rescuing sgWRN-EIJ with catalytic-dead constructs localises the essential activity: a helicase-dead (K577M) cDNA that FAILS to rescue (while WT does) shows the helicase activity is required for the MSI viability phenotype.";
+    prov:rationale   = "WRN is both a 3'-5' exonuclease and a 3'-5' helicase, and these activities are SEPARABLE — the E84A and K577M point mutants each ablate one without the other (Swanson 2004 [14], a litclaim premise). Given that separability, rescuing sgWRN-EIJ with catalytic-dead constructs localises the essential activity: a helicase-dead (K577M) cDNA that FAILS to rescue (while WT does) shows the helicase activity is required for the MSI viability phenotype. A construct that fails to rescue is informative only where wild-type cDNA rescues, so OnTarget(WRN, MSI_viability) is a premise.";
     eigentt:proposition = type_expr(
         litclaim:WRNActivitiesSeparable("WRN")
+        ->
+        onco:OnTarget("WRN", "MSI_viability")
         ->
         onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ")
         ->
@@ -146,9 +146,11 @@ resource wrn:helicase_rule_trace : prov:DeclarationTrace {
 resource wrn:exo_rule : justification:Declaration {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_structure_function_dissection;
-    prov:rationale   = "Given that WRN's exonuclease and helicase activities are SEPARABLE (E84A ablates only the exonuclease; Swanson 2004 [14], a litclaim premise), an exonuclease-dead (E84A) WRN cDNA that still rescues sgWRN-EIJ (rescue not attenuated) shows the exonuclease activity is dispensable for the MSI viability phenotype.";
+    prov:rationale   = "Given that WRN's exonuclease and helicase activities are SEPARABLE (E84A ablates only the exonuclease; Swanson 2004 [14], a litclaim premise), an exonuclease-dead (E84A) WRN cDNA that still rescues sgWRN-EIJ (rescue not attenuated) shows the exonuclease activity is dispensable for the MSI viability phenotype. Reading the E84A rescue as dispensability needs the on-target control (wild-type rescue, sgWRN2 non-rescue), so OnTarget(WRN, MSI_viability) is a premise.";
     eigentt:proposition = type_expr(
         litclaim:WRNActivitiesSeparable("WRN")
+        ->
+        onco:OnTarget("WRN", "MSI_viability")
         ->
         onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ")
         ->
@@ -166,9 +168,8 @@ resource wrn:exo_rule_trace : prov:DeclarationTrace {
 // Conclusions
 // ════════════════════════════════════════════════════════════════════
 
-// C-VAL (SelectiveViabilityDependence) is kernel-recomputed as
-// concl_val_recomputed in the statistics layer (see the header note above) —
-// the recorded concl_val/va_competition pair has been retired.
+// C-VAL (SelectiveViabilityDependence) is concl_val_recomputed in the
+// statistics layer (see the note above).
 
 // D-ONTARGET: the viability loss is attributable to WRN inactivation.
 resource wrn:concl_ontarget : justification:Conclusion {
@@ -193,35 +194,26 @@ resource wrn:concl_ontarget : justification:Conclusion {
             c_rescue_wt_re_1_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
             c_rescue_wt_re_1_STAT = stats:lt(stats:mean_diff_of(c_rescue_wt_re_1_SS), 0.0),
             c_rescue_wt_re_1_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
-            RULE  = "urn:eigenius:pub:wrn:ontarget_rule",
+            RULE = "urn:eigenius:pub:wrn:ontarget_rule",
             CONCL = "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
-            RES   = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
-            OT    = onco:OnTarget("WRN", "MSI_viability")
+            RES = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            OT = onco:OnTarget("WRN", "MSI_viability"),
+            v_CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
+            v_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
+            v_cs_0 = app(declared(v_CLAIM_0, v_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", v_OBSP_0)),
+            v_CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
+            v_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
+            v_cs_1 = app(declared(v_CLAIM_1, v_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", v_OBSP_1)),
+            v_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
+            v_R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
+            v_R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
+            v_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
+            v_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
+            v_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
+            v_cert1 = app(declared(v_BRIDGE, v_K -> v_O -> v_SVD), v_cs_0)
         in
-        app(declared(RULE, RES -> OT), app(declared(c_rescue_wt_re_0_BRIDGE, c_rescue_wt_re_0_STAT -> c_rescue_wt_re_0_RD), c_rescue_wt_re_0_cs))),
-               type_expr(alias
-            c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
-            c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
-            c_rescue_wt_re_0_cs = app(declared(c_rescue_wt_re_0_CLAIM, c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", c_rescue_wt_re_0_OBSP)),
-            c_rescue_wt_re_0_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
-            c_rescue_wt_re_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
-            c_rescue_wt_re_0_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
-            c_rescue_wt_re_0_STAT = stats:lt(stats:mean_diff_of(c_rescue_wt_re_0_SS), 0.0),
-            c_rescue_wt_re_0_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
-            c_rescue_wt_re_1_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
-            c_rescue_wt_re_1_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
-            c_rescue_wt_re_1_cs = app(declared(c_rescue_wt_re_1_CLAIM, c_rescue_wt_re_1_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", c_rescue_wt_re_1_OBSP)),
-            c_rescue_wt_re_1_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
-            c_rescue_wt_re_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
-            c_rescue_wt_re_1_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
-            c_rescue_wt_re_1_STAT = stats:lt(stats:mean_diff_of(c_rescue_wt_re_1_SS), 0.0),
-            c_rescue_wt_re_1_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
-            RULE  = "urn:eigenius:pub:wrn:ontarget_rule",
-            CONCL = "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
-            RES   = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
-            OT    = onco:OnTarget("WRN", "MSI_viability")
-        in
-        justification:Grounds(
+        app(app(declared(RULE, onco:SelectiveViabilityDependence("WRN", "MSI") -> RES -> OT), sum_l(app(v_cert1, v_cs_1), app(app(declared("urn:eigenius:pub:wrn:bridge_viability_biological", onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18") -> onco:SelectiveViabilityDependence("WRN", "MSI")), app(declared("urn:eigenius:pub:wrn:viab_KM12_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12")), observed("urn:eigenius:pub:wrn:viab_KM12_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table")))), app(declared("urn:eigenius:pub:wrn:viab_OVK18_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")), observed("urn:eigenius:pub:wrn:viab_OVK18_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table")))))), app(declared(c_rescue_wt_re_0_BRIDGE, c_rescue_wt_re_0_STAT -> c_rescue_wt_re_0_RD), c_rescue_wt_re_0_cs))),
+               type_expr(justification:Grounds(
                    onco:OnTarget("WRN", "MSI_viability") )) );
 }
 
@@ -233,26 +225,49 @@ resource wrn:concl_helicase_required : justification:Conclusion {
         holds( eigentt:logic_kernel,
                type_expr(alias
             RULE = "urn:eigenius:pub:wrn:helicase_rule",
-            LIT  = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-            ART  = "urn:eigenius:pub:wrn:va_fail_k577m",
-            SEP  = litclaim:WRNActivitiesSeparable("WRN"),
-            FR   = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
-            RA   = onco:RequiresActivity("WRN", "helicase"),
-            RULE_P = SEP -> FR -> RA,
-            cert1 = app(declared(RULE, RULE_P), declared(LIT, SEP))
+            LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
+            ART = "urn:eigenius:pub:wrn:va_fail_k577m",
+            SEP = litclaim:WRNActivitiesSeparable("WRN"),
+            FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
+            RA = onco:RequiresActivity("WRN", "helicase"),
+            RULE_P = SEP -> onco:OnTarget("WRN", "MSI_viability") -> FR -> RA,
+            cert1 = app(declared(RULE, RULE_P), declared(LIT, SEP)),
+            ot_c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
+            ot_c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
+            ot_c_rescue_wt_re_0_cs = app(declared(ot_c_rescue_wt_re_0_CLAIM, ot_c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", ot_c_rescue_wt_re_0_OBSP)),
+            ot_c_rescue_wt_re_0_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
+            ot_c_rescue_wt_re_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
+            ot_c_rescue_wt_re_0_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
+            ot_c_rescue_wt_re_0_STAT = stats:lt(stats:mean_diff_of(ot_c_rescue_wt_re_0_SS), 0.0),
+            ot_c_rescue_wt_re_0_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            ot_c_rescue_wt_re_1_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
+            ot_c_rescue_wt_re_1_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
+            ot_c_rescue_wt_re_1_cs = app(declared(ot_c_rescue_wt_re_1_CLAIM, ot_c_rescue_wt_re_1_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", ot_c_rescue_wt_re_1_OBSP)),
+            ot_c_rescue_wt_re_1_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
+            ot_c_rescue_wt_re_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
+            ot_c_rescue_wt_re_1_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
+            ot_c_rescue_wt_re_1_STAT = stats:lt(stats:mean_diff_of(ot_c_rescue_wt_re_1_SS), 0.0),
+            ot_c_rescue_wt_re_1_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            ot_RULE = "urn:eigenius:pub:wrn:ontarget_rule",
+            ot_CONCL = "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
+            ot_RES = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            ot_OT = onco:OnTarget("WRN", "MSI_viability"),
+            ot_v_CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
+            ot_v_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
+            ot_v_cs_0 = app(declared(ot_v_CLAIM_0, ot_v_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", ot_v_OBSP_0)),
+            ot_v_CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
+            ot_v_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
+            ot_v_cs_1 = app(declared(ot_v_CLAIM_1, ot_v_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", ot_v_OBSP_1)),
+            ot_v_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
+            ot_v_R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
+            ot_v_R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
+            ot_v_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
+            ot_v_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
+            ot_v_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
+            ot_v_cert1 = app(declared(ot_v_BRIDGE, ot_v_K -> ot_v_O -> ot_v_SVD), ot_v_cs_0)
         in
-        app(cert1, declared(ART, FR))),
-               type_expr(alias
-            RULE = "urn:eigenius:pub:wrn:helicase_rule",
-            LIT  = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-            ART  = "urn:eigenius:pub:wrn:va_fail_k577m",
-            SEP  = litclaim:WRNActivitiesSeparable("WRN"),
-            FR   = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
-            RA   = onco:RequiresActivity("WRN", "helicase"),
-            RULE_P = SEP -> FR -> RA,
-            cert1 = app(declared(RULE, RULE_P), declared(LIT, SEP))
-        in
-        justification:Grounds(
+        app(app(cert1, app(app(declared(ot_RULE, onco:SelectiveViabilityDependence("WRN", "MSI") -> ot_RES -> ot_OT), sum_l(app(ot_v_cert1, ot_v_cs_1), app(app(declared("urn:eigenius:pub:wrn:bridge_viability_biological", onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18") -> onco:SelectiveViabilityDependence("WRN", "MSI")), app(declared("urn:eigenius:pub:wrn:viab_KM12_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12")), observed("urn:eigenius:pub:wrn:viab_KM12_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table")))), app(declared("urn:eigenius:pub:wrn:viab_OVK18_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")), observed("urn:eigenius:pub:wrn:viab_OVK18_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table")))))), app(declared(ot_c_rescue_wt_re_0_BRIDGE, ot_c_rescue_wt_re_0_STAT -> ot_c_rescue_wt_re_0_RD), ot_c_rescue_wt_re_0_cs))), declared(ART, FR))),
+               type_expr(justification:Grounds(
                    onco:RequiresActivity("WRN", "helicase") )) );
 }
 
@@ -279,43 +294,50 @@ resource wrn:concl_exo_dispensable : justification:Conclusion {
             c_rescue_e84a__1_RESULT = "urn:eigenius:pub:wrn:rescue_e84a_plan:result:main_effect",
             c_rescue_e84a__1_STAT = stats:lt(stats:mean_diff_of(c_rescue_e84a__1_SS), 0.0),
             c_rescue_e84a__1_RD = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
-            RULE  = "urn:eigenius:pub:wrn:exo_rule",
-            LIT   = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
+            RULE = "urn:eigenius:pub:wrn:exo_rule",
+            LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
             CONCL = "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
-            SEP   = litclaim:WRNActivitiesSeparable("WRN"),
-            RES   = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
-            DA    = onco:DispensableActivity("WRN", "exonuclease"),
-            RULE_P = SEP -> RES -> DA,
-            cert1 = app(declared(RULE, RULE_P), declared(LIT, SEP))
+            SEP = litclaim:WRNActivitiesSeparable("WRN"),
+            RES = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
+            DA = onco:DispensableActivity("WRN", "exonuclease"),
+            RULE_P = SEP -> onco:OnTarget("WRN", "MSI_viability") -> RES -> DA,
+            cert1 = app(declared(RULE, RULE_P), declared(LIT, SEP)),
+            ot_c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
+            ot_c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
+            ot_c_rescue_wt_re_0_cs = app(declared(ot_c_rescue_wt_re_0_CLAIM, ot_c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", ot_c_rescue_wt_re_0_OBSP)),
+            ot_c_rescue_wt_re_0_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
+            ot_c_rescue_wt_re_0_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
+            ot_c_rescue_wt_re_0_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
+            ot_c_rescue_wt_re_0_STAT = stats:lt(stats:mean_diff_of(ot_c_rescue_wt_re_0_SS), 0.0),
+            ot_c_rescue_wt_re_0_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            ot_c_rescue_wt_re_1_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
+            ot_c_rescue_wt_re_1_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
+            ot_c_rescue_wt_re_1_cs = app(declared(ot_c_rescue_wt_re_1_CLAIM, ot_c_rescue_wt_re_1_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", ot_c_rescue_wt_re_1_OBSP)),
+            ot_c_rescue_wt_re_1_SS = "urn:eigenius:pub:wrn:rescue_wt_sampleset",
+            ot_c_rescue_wt_re_1_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_wt",
+            ot_c_rescue_wt_re_1_RESULT = "urn:eigenius:pub:wrn:rescue_wt_plan:result:main_effect",
+            ot_c_rescue_wt_re_1_STAT = stats:lt(stats:mean_diff_of(ot_c_rescue_wt_re_1_SS), 0.0),
+            ot_c_rescue_wt_re_1_RD = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            ot_RULE = "urn:eigenius:pub:wrn:ontarget_rule",
+            ot_CONCL = "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
+            ot_RES = onco:RescuesDepletion("WRN_cDNA_WT", "sgWRN_EIJ"),
+            ot_OT = onco:OnTarget("WRN", "MSI_viability"),
+            ot_v_CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
+            ot_v_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
+            ot_v_cs_0 = app(declared(ot_v_CLAIM_0, ot_v_OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", ot_v_OBSP_0)),
+            ot_v_CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
+            ot_v_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
+            ot_v_cs_1 = app(declared(ot_v_CLAIM_1, ot_v_OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", ot_v_OBSP_1)),
+            ot_v_BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
+            ot_v_R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
+            ot_v_R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
+            ot_v_K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
+            ot_v_O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
+            ot_v_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
+            ot_v_cert1 = app(declared(ot_v_BRIDGE, ot_v_K -> ot_v_O -> ot_v_SVD), ot_v_cs_0)
         in
-        app(cert1, app(declared(c_rescue_e84a__0_BRIDGE, c_rescue_e84a__0_STAT -> c_rescue_e84a__0_RD), c_rescue_e84a__0_cs))),
-               type_expr(alias
-            c_rescue_e84a__0_CLAIM = "urn:eigenius:pub:wrn:rescue_e84a_plan_yields_main_effect",
-            c_rescue_e84a__0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_e84a_sampleset"),
-            c_rescue_e84a__0_cs = app(declared(c_rescue_e84a__0_CLAIM, c_rescue_e84a__0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_e84a_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_e84a_sampleset", c_rescue_e84a__0_OBSP)),
-            c_rescue_e84a__0_SS = "urn:eigenius:pub:wrn:rescue_e84a_sampleset",
-            c_rescue_e84a__0_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_e84a",
-            c_rescue_e84a__0_RESULT = "urn:eigenius:pub:wrn:rescue_e84a_plan:result:main_effect",
-            c_rescue_e84a__0_STAT = stats:lt(stats:mean_diff_of(c_rescue_e84a__0_SS), 0.0),
-            c_rescue_e84a__0_RD = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
-            c_rescue_e84a__1_CLAIM = "urn:eigenius:pub:wrn:rescue_e84a_plan_yields_main_effect",
-            c_rescue_e84a__1_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_e84a_sampleset"),
-            c_rescue_e84a__1_cs = app(declared(c_rescue_e84a__1_CLAIM, c_rescue_e84a__1_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_e84a_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_e84a_sampleset", c_rescue_e84a__1_OBSP)),
-            c_rescue_e84a__1_SS = "urn:eigenius:pub:wrn:rescue_e84a_sampleset",
-            c_rescue_e84a__1_BRIDGE = "urn:eigenius:pub:wrn:bridge_rescue_e84a",
-            c_rescue_e84a__1_RESULT = "urn:eigenius:pub:wrn:rescue_e84a_plan:result:main_effect",
-            c_rescue_e84a__1_STAT = stats:lt(stats:mean_diff_of(c_rescue_e84a__1_SS), 0.0),
-            c_rescue_e84a__1_RD = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
-            RULE  = "urn:eigenius:pub:wrn:exo_rule",
-            LIT   = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-            CONCL = "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
-            SEP   = litclaim:WRNActivitiesSeparable("WRN"),
-            RES   = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
-            DA    = onco:DispensableActivity("WRN", "exonuclease"),
-            RULE_P = SEP -> RES -> DA,
-            cert1 = app(declared(RULE, RULE_P), declared(LIT, SEP))
-        in
-        justification:Grounds(
+        app(app(cert1, app(app(declared(ot_RULE, onco:SelectiveViabilityDependence("WRN", "MSI") -> ot_RES -> ot_OT), sum_l(app(ot_v_cert1, ot_v_cs_1), app(app(declared("urn:eigenius:pub:wrn:bridge_viability_biological", onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18") -> onco:SelectiveViabilityDependence("WRN", "MSI")), app(declared("urn:eigenius:pub:wrn:viab_KM12_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12")), observed("urn:eigenius:pub:wrn:viab_KM12_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table")))), app(declared("urn:eigenius:pub:wrn:viab_OVK18_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")), observed("urn:eigenius:pub:wrn:viab_OVK18_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table")))))), app(declared(ot_c_rescue_wt_re_0_BRIDGE, ot_c_rescue_wt_re_0_STAT -> ot_c_rescue_wt_re_0_RD), ot_c_rescue_wt_re_0_cs))), app(declared(c_rescue_e84a__0_BRIDGE, c_rescue_e84a__0_STAT -> c_rescue_e84a__0_RD), c_rescue_e84a__0_cs))),
+               type_expr(justification:Grounds(
                    onco:DispensableActivity("WRN", "exonuclease") )) );
 }
 

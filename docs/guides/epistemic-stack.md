@@ -201,7 +201,7 @@ resource wrn:bridge_msi_selective : justification:Declaration {
     );
 }
 ```
-<sub>`experiments/publications/wrn-helicase/chain/03-phase1-recompute-plans.esl:135`</sub>
+<sub>`experiments/publications/wrn-helicase/chain/03-phase1-recompute-plans.esl:176`</sub>
 
 An implication from a **statistical** proposition to a **domain** proposition. Nothing in statistics
 licenses that step; a named party does, on a stated basis, in a resource anyone can cite or refuse.
@@ -486,26 +486,42 @@ check and reach the same verdict. A receipt says *I checked*; this says *check i
 
 ## 7. The whole thing, on a real claim
 
-The WRN chain encodes a published result. Its flagship discovery conclusion projects like this, and
-these are assertions from `kernel/tests/justification_projection.rs`:
+The WRN chain encodes a published result. Its flagship discovery conclusion,
+`wrn:concl_wrn_selective` (*WRN is selectively essential in MSI*), projects like this, and these are
+assertions from `kernel/tests/wrn_phase2.rs`, which decodes the term from the chain:
 
 | question | API | answer |
 |---|---|---|
-| how many independent routes? | `support(t).len()` | **1** — no `Sum` |
-| what does it rest on unproved? | `leaves_of(t, Declared)` | `discovery_rule`, `dd_achilles`, `dd_drive` |
-| what measurements of its own? | `leaves_of(t, Observed)` | **none** |
+| how many independent routes? | `support(t).len()` | **4** — four analyses joined by `sum_l` |
+| what does it rest on unproved? | `leaves_of(t, Declared)` | **13** — seven plan and program declarations, five bridges, `discovery_rule` |
+| what measurements of its own? | `leaves_of(t, Observed)` | **7** — three sample sets and four pinned files |
+| what did the kernel prove? | `leaves_of(t, Verified)` | **none** |
 | fully verified? | `is_fully_verified(t)` | **false** |
-| survives losing any one? | `survives_without(t, …)` | **no**, for all three |
+| survives losing any one? | `survives_without(t, …)` | **yes**, for each of the 20 grounds it cites |
 
-Read that as the design working. **The flagship claim of a published paper rests on three
-declarations, no observations of its own, and no proof — and the chain says so out loud.** A stored
-grade would say "Derived" and stop.
+The four analyses are a Wilcoxon rank-sum test on the NGS MSI class, the two-screen discovery rule
+over the limma results, the same two-screen limma under the GDSC PCR calls, and the rank-sum test
+under the PCR calls.
 
-The counterfactual is the argument for keeping the term rather than a scalar. Authored with a
-fallback — `Sum(dd_achilles, dd_drive)` instead of needing both — the same conclusion answers
-`survives_without` differently while grading identically. Only the term separates them. And
-committing a `Sum` now requires certificates for **both** branches, so an alternative that `support`
-reports is one that was actually grounded rather than one an author asserted.
+**The flagship claim of a published paper rests on thirteen declarations and seven observations,
+with no proof, and none of the twenty is on all four routes — and the chain says so out loud.** A
+stored grade would say one word and stop.
+
+The counterfactual is the argument for keeping the term rather than a scalar. The conclusion was
+first encoded as one route, `app(app(declared(discovery_rule), declared(dd_achilles)),
+declared(dd_drive))`, and `survives_without` answered **no** for each of its three grounds.
+`kernel/tests/justification_projection.rs` keeps that shape as a hand-built term beside the same
+term with a fallback, `sum_l(dd_achilles, dd_drive)` in place of needing both, which survives losing
+either screen and still falls without the rule. Only the term separates the shapes. And committing a
+`sum_l` requires certificates for **both** branches, so an alternative that `support` reports is one
+that was actually grounded rather than one an author asserted.
+
+The term does not say where an input came from. All four analyses take their MSI labels from
+Supplementary Table 1: two cite the pinned CSV as an observed leaf, two cite sample sets extracted
+from it. That dependency is provenance (the `prov:used` of the extraction run each input's trace
+names), and `validate-esl-chain --emit-support` exports it as a lineage table beside the support.
+Close each alternative over its lineage, as the WRN reader does, and withdrawing the table fails all
+four.
 
 ---
 
@@ -640,8 +656,10 @@ Every quoted figure, with its method, so it can be cited or re-run.
 - **62 units, grammar-gap 0, missing-lexeme 0, 30/41 reading-correct** — `scripts/measure-parse-rate.sh`
   over the WRN paper's first page, release build with the reranker, scored by `eval-parse-rate.sh`
   against committed baselines. Run `2026-09-08`, 42.90s. Identical to the run of `2026-09-07`.
-- **The WRN projection table (§7)** — assertions in `kernel/tests/justification_projection.rs`, run
-  by CI on every commit. Not a measurement; a test that fails if the answers change.
+- **The WRN projection table (§7)** — assertions in `kernel/tests/wrn_phase2.rs`
+  (`wrn_conclusions_project_their_alternatives`), run by CI on every commit. Not a measurement; a
+  test that fails if the answers change. The single-route and fallback terms are hand-built in
+  `kernel/tests/justification_projection.rs`.
 - **~8.6M resources** — WordNet plus a UMLS domain import, loaded as a chained layer stack.
 
 Two cautions for anyone quoting these. The parse measurement **must** run release with the reranker:

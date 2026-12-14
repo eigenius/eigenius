@@ -3,8 +3,10 @@
 
 Extracts 100% real empirical measurements, volcano statistics, SampleSet arrays,
 per-cell microscopy summaries, xenograft trajectories, EigenTT/ESL claims,
-D103 Compression/Exemption records, F1-F15 recompute audit findings, and the
-6-stage / 28-node multi-lane counterfactual argument graph.
+D103 Compression/Exemption records, recompute audit findings, and the
+6-stage argument graph. A node's alternatives, its switches and its edges to
+other nodes are read from the kernel's support export (`grounds_support`);
+`NODE_SPECS` supplies presentation only.
 """
 
 from __future__ import annotations
@@ -15,6 +17,9 @@ import math
 import re
 import urllib.parse
 from pathlib import Path
+
+import chain_terms
+import grounds_support
 
 PROSE_DIR = Path(__file__).resolve().parent
 PUB_DIR = PROSE_DIR.parent
@@ -77,7 +82,7 @@ def quantile(xs: list[float], q: float) -> float:
 
 
 def welch_neg_log10_p(a: list[float], b: list[float]) -> float:
-    """Fast normal/Welch t approximation for volcano display ranking alongside exact limma Q."""
+    """-log10 P of a per-gene Welch test, normal approximation. The volcano plots use it for every gene."""
     na, nb = len(a), len(b)
     if na < 3 or nb < 3:
         return 0.0
@@ -93,6 +98,16 @@ def welch_neg_log10_p(a: list[float], b: list[float]) -> float:
     if p <= 1e-300:
         return 30.0
     return round(-math.log10(p), 2)
+
+
+def volcano_subtitle(points: list[dict], every: int, limma_q: str) -> str:
+    """Say what the plot shows: the display statistic, the group sizes, the sampling, and the paper's test."""
+    wrn = next(p for p in points if p["is_wrn"])
+    return (
+        f"Per-gene Welch test, MSI (n = {wrn['n_msi']}) vs MSS (n = {wrn['n_mss']}); {len(points)} genes shown "
+        f"(every {every}th plus named genes). The paper's limma moderated-t test over all genes ranks WRN first, "
+        f"Q = {limma_q} (reproduced)."
+    )
 
 
 def load_supp_table_1() -> tuple[dict[str, dict], list[dict]]:
@@ -155,7 +170,7 @@ def load_achilles_volcano_and_recq(supp_by_ccle: dict[str, dict]) -> tuple[list[
         header = next(reader)
         col_symbols = [c.split(" (")[0].strip() for c in header[1:]]
 
-        # Keep every 350th background gene + all highlight genes so we scan in ~1.2s
+        # Keep every 220th background gene + all highlight genes so we scan in ~1.2s (stated in the plot subtitle)
         keep_indices: list[tuple[int, str]] = []
         for idx, sym in enumerate(col_symbols):
             if sym in highlight_genes or idx % 220 == 0:
@@ -181,19 +196,19 @@ def load_achilles_volcano_and_recq(supp_by_ccle: dict[str, dict]) -> tuple[list[
                         bucket[sym].append(v)
 
     volcano: list[dict] = []
-    # Exact limma moderated-t Q for WRN from F5 (`4.81e-24`, -log10(Q)=23.32)
+    # One statistic for every gene. The paper's limma Q for WRN (F5: 4.81e-24) goes in WRN's tooltip only.
     for _, sym in keep_indices:
         a, b = msi_vals[sym], mss_vals[sym]
         if len(a) < 5 or len(b) < 20:
             continue
         delta = round(mean(a) - mean(b), 4)
-        neg_log = 23.32 if sym == "WRN" else min(21.5, welch_neg_log10_p(a, b))
+        neg_log = welch_neg_log10_p(a, b)
         volcano.append(
             {
                 "gene": sym,
                 "delta": delta,
                 "negLogP": neg_log,
-                "qLabel": "Q = 4.81e-24 (rank #1)" if sym == "WRN" else f"-log10(P) = {neg_log:.1f}",
+                "qLabel": f"-log10(P) = {neg_log:.1f}" + ("; limma moderated-t Q = 4.81e-24, rank 1 genome-wide" if sym == "WRN" else ""),
                 "n_msi": len(a),
                 "n_mss": len(b),
                 "highlight": sym in {"WRN", "RPL22L1", "BLM", "RECQL", "RECQL4", "RECQL5", "TP53"},
@@ -281,13 +296,13 @@ def load_drive_volcano(supp_by_ccle: dict[str, dict]) -> list[dict]:
             if len(a) < 5 or len(b) < 20:
                 continue
             delta = round(mean(a) - mean(b), 4)
-            neg_log = 44.84 if sym == "WRN" else min(28.0, welch_neg_log10_p(a, b))
+            neg_log = welch_neg_log10_p(a, b)
             volcano.append(
                 {
                     "gene": sym,
                     "delta": delta,
                     "negLogP": neg_log,
-                    "qLabel": "Q = 1.46e-45 (rank #1)" if sym == "WRN" else f"-log10(P) = {neg_log:.1f}",
+                    "qLabel": f"-log10(P) = {neg_log:.1f}" + ("; limma moderated-t Q = 1.46e-45, rank 1 genome-wide" if sym == "WRN" else ""),
                     "n_msi": len(a),
                     "n_mss": len(b),
                     "highlight": sym in {"WRN", "RPL22L1", "BLM", "RECQL", "RECQL4", "RECQL5", "TP53"},
@@ -414,78 +429,88 @@ def summarize_per_cell_csv(filename: str) -> dict:
     return {"total_cells": total_cells, "groups": groups}
 
 
-# ── Real Recompute Audit Discrepancies & Refinements (`03-recompute-findings.md`) ──
+# ── Recomputation findings (re-derived 2026-12-09; ../docs/07-prose-encoding-and-reader-review.md §5) ──
+# `status` is one of: paper_error (the published text is wrong), question (the numbers reproduce, the
+# analysis or wording is open to question), reproduces (no discrepancy). Every number below is printed
+# by ../recompute/run.sh.
 
 DISCREPANCIES: list[dict] = [
     {
         "id": "F1",
-        "code": "F1 · Sample Size Drift",
-        "title": "Spearman mutator-load cohort: n = 54 reported vs. n = 51 in pinned data",
-        "severity": "Sample Size Mismatch (Benign)",
+        "code": "F1 · ED Fig. 2c Sample Size & P",
+        "title": "All-MSI correlation: paper reports n = 54, P < 2.2e-16; the data give n = 51, exact P = 1.7e-9",
+        "severity": "Paper error · conclusion unchanged",
+        "status": "paper_error",
         "primary_unit": "wdoc:u0049",
         "related_units": ["wdoc:u0049", "wdoc:u0058", "wdoc:u0018"],
         "thread_id": "refine_recomputed",
-        "published_prose": "Extended Data Fig. 2c reports Spearman rho = -0.74 across n = 54 MSI cancer cell lines when correlating WRN dependency with normalized microsatellite deletions.",
-        "recomputed_grounding": "Exact recomputation on pinned Supplementary Table 1 (and cross-checking raw Achilles 32 MSI union DRIVE 34 MSI) yields n = 51 MSI lines with non-NA WRN dependency; Spearman rho = -0.74 reproduces identically.",
+        "published_prose": "Main text (Extended Data Fig. 2c): WRN dependency correlated with microsatellite deletions within all MSI cell lines, Spearman's rho = -0.74, n = 54, P < 2.2e-16.",
+        "recomputed_grounding": "Supplementary Table 1 has 51 MSI lines with a WRN dependency score; the main text itself counts 51 (37 from MSI-predominant lineages + 14 others). rho = -0.741 reproduces. R's cor.test returns P = 0 because its AS 89 Edgeworth series turns negative beyond rho = -0.735; the exact permutation P is 1.7e-9 (importance sampling). The 54 equals the ED Fig. 2b count of MSI lines from MSI-predominant lineages, which includes 17 unscreened lines. ED Fig. 2b also gives MSS n = 541 (screened lines) while the deposited plot code applies no screening filter (1,218 MSS lines), and names a signed-rank test where the code runs the rank-sum test.",
         "sampleset_curie": "wrn:wrn_corr_sampleset",
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f1",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F4",
-        "code": "F4 · Pseudoreplication",
-        "title": "Competition-assay two-way ANOVA pools technical wells (P = 2.74e-19 vs. biological lme4 P = 2.15e-6)",
-        "severity": "Statistical Design / Dual-SAP",
+        "code": "F4 · ED Fig. 3b Error Term",
+        "title": "Competition assay: the ANOVA tests WRN against well-to-well, not guide-to-guide, variation",
+        "severity": "Statistics question · all P values reproduce",
+        "status": "question",
         "primary_unit": "wdoc:u0065",
         "related_units": ["wdoc:u0065", "wdoc:u0073", "wdoc:u0075", "wdoc:u0455"],
         "thread_id": "val_recomputed",
-        "published_prose": "ED Fig. 3b runs fixed-effects lm(value ~ is_WRN + guide) anova(), testing WRN against 25 within-guide technical-replicate residual df (KM12 P = 2.7e-19).",
-        "recomputed_grounding": "Both SAPs are encoded on-chain: nested ANOVA reproduces P = 2.74e-19, while biological-unit mixed model lmer(value ~ is_WRN + (1|guide)) (06-phase1-biological-sap.esl) yields P = 2.15e-6 — 13 orders more conservative, conclusion still robust.",
+        "published_prose": "ED Fig. 3b: two-way ANOVA between sgWRNs and negative controls at day 10, P = 0.37 (ES2), 1.2e-7 (OVK18), 0.23 (SW620), 2.7e-19 (KM12); n = 6 biological replicates. Methods: transduction in sextuplicate; experiment performed thrice.",
+        "recomputed_grounding": "All four P values reproduce from MOESM6 with the authors' model lm(value ~ is_WRN + guide). With the five guides as fixed effects, the error term is the variation among the six wells within a guide (25 df). Testing WRN against the variation between guides (guide as a random effect, F(1, 3)) gives P = 5.0e-4 for KM12 and 0.011 for OVK18 (ES2 0.54, SW620 0.45). The chain's likelihood-ratio test with guide as a random effect (KM12 P = 2.15e-6) uses a chi-squared reference that overstates the evidence with five guides. The KM12 effect holds under every model.",
         "sampleset_curie": "wrn:viab_KM12_sampleset",
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f4",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F7",
-        "code": "F7 · TP53 Stratification",
-        "title": "Per-cell p21 induction (+0.310 logFC) fails in TP53-null MSI line KM12 (-0.074 logFC)",
-        "severity": "Mechanistic Stratification",
+        "code": "F7 · ED Fig. 5 Reproduces",
+        "title": "p21 and phospho-p53 immunofluorescence: every legend value reproduces",
+        "severity": "Reproduces · no discrepancy",
+        "status": "reproduces",
         "primary_unit": "wdoc:u0140",
         "related_units": ["wdoc:u0140", "wdoc:u0160", "wdoc:u0163"],
         "thread_id": "p53_activation_and_gsea",
-        "published_prose": "ED Fig. 5b/d/f characterizes WRN-knockout nuclear phospho-p53(S15) and p21 immunofluorescence across MSI and MSS models.",
-        "recomputed_grounding": "Wrapped-R emmeans over 175,974 cells confirms p-p53 (+0.155, P = 7.1e-69) and p21 (+0.310, P ~ 0) in TP53-proficient MSI lines (SW48, OVK18), while p53-null MSI KM12 shows logFC = -0.074 for p21 despite undergoing DSBs and death.",
+        "published_prose": "ED Fig. 5b/d/f: mean log fold-change of nuclear phospho-p53(S15) 0.059 (OVK18), -0.037 (ES2); p21 0.13 (SW48), -0.016 (SW620), -0.032 (KM12), 0.157 (OVK18), -0.010 (ES2). The legend states 'KM12 is a p53-impaired MSI cell line'.",
+        "recomputed_grounding": "Per-cell log10 intensity from MOESM8 reproduces all seven fold-changes and every per-guide cell count in panels b, d and f. An earlier version of this lens reported KM12's p21 value of -0.074 as a finding the paper missed; -0.074 is the legend's -0.032 in natural log, and the legend already identifies KM12 as p53-impaired.",
         "sampleset_curie": None,
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f7",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F14b",
-        "code": "F14b · Saturation Ceiling",
-        "title": "Pan-nuclear gamma-H2AX saturation inverts discrete focus-count sign if dropped (-0.43 vs. +7.3)",
-        "severity": "Measurement Censoring",
+        "code": "F14b · ED Fig. 6 Pan-Nuclear gamma-H2AX",
+        "title": "gamma-H2AX in KM12 and SW48 rises as pan-nuclear staining, not as more discrete foci",
+        "severity": "Wording question · data match the Methods",
+        "status": "question",
         "primary_unit": "wdoc:u0203",
         "related_units": ["wdoc:u0203", "wdoc:u0209", "wdoc:u0409"],
         "thread_id": "dsb_gh2ax_recomputed",
-        "published_prose": "ED Fig. 6a/6d classifies hyper-damaged cells exceeding nuclear gamma-H2AX thresholds as pan-nuclear rather than discrete focus counts.",
-        "recomputed_grounding": "Across 94,791 cells, pan-nuclear fraction jumps 13% -> 50% in KM12 and 1% -> 21% in SW48 upon WRN KO. Dropping pan-nuclear cells yields a spurious -0.43 interaction; counting them at saturation ceiling recovers +7.3 foci (3.4x MSI vs. 1.0x MSS).",
+        "published_prose": "Main text: WRN silencing in MSI but not MSS cells 'substantially increased \u0263H2AX and 53BP1 foci' (Extended Data Figs. 6a-h). Methods: cells with mean signal intensity of 12000 or higher (for \u0263H2AX) are scored as pan-nuclear.",
+        "recomputed_grounding": "MOESM9 marks pan-nuclear cells exactly at the 12,000 threshold. Pan-nuclear cells rise from 12.6% to 52.0% / 48.1% in KM12 and from 0.7% to 33.5% / 13.5% in SW48, while discrete foci per non-pan-nuclear cell do not rise (KM12 3.93 -> 3.07 / 3.43; SW48 2.89 -> 2.85 / 2.72). Discrete gamma-H2AX foci rise in OVK18 (1.63 -> 2.53 / 2.30), and Apple-53BP1 foci rise in KM12 (2.68 -> 5.09 / 4.95) and OVK18 (1.67 -> 3.46 / 3.14). The ED Fig. 6c legend gives 6,429 ES2 sgCh2-2 cells; MOESM9 counts 6,426. An earlier version of this lens reported a sign inversion; that came from our own reanalysis dropping pan-nuclear cells.",
         "sampleset_curie": None,
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f14b",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
     {
         "id": "F3",
-        "code": "F3 · Panel/Sheet Drift",
-        "title": "ED Fig. 10c MMR-restoration ANOVA requires shWRN-only crossed model on sheet 10c (not decoy 10f)",
-        "severity": "Provenance / Sheet Mapping",
+        "code": "F3 · ED Fig. 10 Legend",
+        "title": "ED Fig. 10 legend: panel letters repeat 'c', and the shWRN-only test subset is unstated",
+        "severity": "Paper error · all P values reproduce",
+        "status": "paper_error",
         "primary_unit": "wdoc:u0259",
         "related_units": ["wdoc:u0259", "wdoc:u0274", "wdoc:u0275"],
         "thread_id": "mmr_restoration_recomputed",
-        "published_prose": "ED Fig. 10c reports two-way ANOVA P = 5.7e-20 (Ch3+5 rescue) and P = 3.3e-12 / 1.6e-16 (MLH1-KO re-sensitization) across HCT116 derivatives.",
-        "recomputed_grounding": "Authors' Rmd labels the viability sheet 'ED10b' while MOESM12 names a corrupted n=3 sheet 'ED Fig 10f'. Binding normalized shWRN1+shWRN2 rows in sheet 'ED Fig 10c' (n=6) under stats:CrossedAnovaAnalysisPlan reproduces 5.74e-20, 3.26e-12, and 1.56e-16.",
+        "published_prose": "ED Fig. 10 legend: a, b, c (viability; two-way ANOVA P = 5.7e-20, 3.3e-12, 1.6e-16), c (immunoblot), d (clonogenic assay), e (staining intensity; P = 3.6e-6, 8.5e-8, 2.8e-8); 'For b-f, representative data from one experiment are shown.'",
+        "recomputed_grounding": "All six P values reproduce from MOESM12 with lm(value ~ CL + guide) on shWRN1 and shWRN2 values normalized to shRFP; with all five shRNAs the viability contrasts give 7.2e-5, 3.5e-4 and 2.6e-8. The figure, main text and Methods letter the panels a-f (viability c, staining f), so the legend's second c, d and e should read d, e and f. The figure's brackets show the shWRN subset; the legend does not state it. MOESM12 labels the third shRNA 'shRPL6' where the paper says shRPS6, and the Nature legend of ED Fig. 10a says Student's t-test where the code runs Welch's, which gives the published values. An earlier version of this lens called sheet 'ED Fig 10f' corrupted; our parser had dropped the exponents.",
         "sampleset_curie": "wrn:mmr_rescue_sampleset",
-        "finding_anchor": "experiments/publications/wrn-helicase/docs/03-recompute-findings.md#f3",
+        "finding_anchor": "experiments/publications/wrn-helicase/docs/07-prose-encoding-and-reader-review.md#5-corrections-to-the-recompute-findings-docs03-recompute-findingsmd-and-the-readers-discrepancy-lens",
     },
 ]
 
 
-# ── 28-Node Hierarchical Argument Graph with Multi-Lane Counterfactuals ──────
+# ── Argument nodes: presentation only (code, title, stage, plot, headline metrics). ──
+# What a node rests on, its alternatives and its links to other nodes are read from the
+# kernel's support export in main(), not written here.
 
 STAGE_DEFS: list[dict] = [
     {"id": "stage1", "order": 1, "title": "Stage 1 · Computational Discovery", "subtitle": "CRISPR & RNAi screens, MSI biomarker & mutator load"},
@@ -493,556 +518,326 @@ STAGE_DEFS: list[dict] = [
     {"id": "stage3", "order": 3, "title": "Stage 3 · In Vivo & Patient Organoid", "subtitle": "KM12 shWRN1 xenografts, C911 seed control & CRC organoid"},
     {"id": "stage4", "order": 4, "title": "Stage 4 · Lethal Mechanism", "subtitle": "Cell-cycle arrest, apoptosis, p53 DDR, diffuse DSBs & non-telomeric FISH"},
     {"id": "stage5", "order": 5, "title": "Stage 5 · Causal Specificity", "subtitle": "Paralog/POLE exclusion & HCT116 Ch3+5 MMR restoration"},
-    {"id": "stage6", "order": 6, "title": "Stage 6 · Therapeutic Synthesis", "subtitle": "6-premise modus ponens & D103 compression gate"},
+    {"id": "stage6", "order": 6, "title": "Stage 6 · Therapeutic Synthesis", "subtitle": "7-premise modus ponens & D103 compression gate"},
 ]
 
 NODE_SPECS: dict[str, dict] = {
     "lit_synthetic_lethality": {
         "code": "L-SL",
-        "title": "Synthetic Lethality & Clinical Rationale",
+        "title": "Synthetic Lethality Literature Warrant [1]",
         "stage": "stage1",
-        "warrant_category": "declared",
         "plot_id": None,
         "metrics": [
-            {"label": "SL Precedent", "value": "Refs [1-3] (PARP1/HRD)"},
-            {"label": "ICB Non-Resp.", "value": "45-60% (Refs [8-9])"},
-            {"label": "CiTO Role", "value": "Background Warrant"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_lit_sl",
-                "label": "Lane 1 · CiTO Background Literature Warrants ([1-3, 8-9])",
-                "warrants": [
-                    {
-                        "id": "w_lit_sl",
-                        "label": "wrnlit:lit_synthetic_lethality + cite_R2..R9",
-                        "desc": "Synthetic-lethal DNA-repair precedent [1-3] and unmet clinical need in ICB-refractory MSI cancers [8-9]",
-                    }
-                ],
-                "requires": [],
-            }
+            {"label": "SL Precedent", "value": "Ref [1] (Hartwell 1997)"},
+            {"label": "Imported Claim", "value": "SyntheticLethalityExploitable"},
+            {"label": "CiTO Role", "value": "Literature Warrant"},
         ],
     },
     "h1_msi_vulnerability": {
         "code": "H1-MSI",
-        "title": "dMMR / MSI Biology & Study Hypothesis",
+        "title": "Declared MSI Vulnerability Hypothesis (H1)",
         "stage": "stage1",
-        "warrant_category": "declared",
         "plot_id": None,
         "metrics": [
-            {"label": "MSI Etiology", "value": "dMMR / Lynch [4]"},
-            {"label": "Tumor Rates", "value": "CRC/Endo/Gast/Ov [4-7]"},
+            {"label": "Target Context", "value": "dMMR / MSI Cancers"},
             {"label": "Hypothesis", "value": "wrn:h1 (Declared)"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_h1",
-                "label": "Lane 1 · dMMR/MSI Literature [4-7] + Declared Hypothesis (wrn:h1)",
-                "warrants": [
-                    {
-                        "id": "w_lit_msi_bg",
-                        "label": "wrnlit:cite_kim + wrn_align:cite_R5..R7",
-                        "desc": "Kim et al. 2013 [4] & epidemiology [5-7]: dMMR drives MSI hypermutation in CRC, endometrial, gastric, and ovarian cancers",
-                    },
-                    {
-                        "id": "w_h1",
-                        "label": "wrn:h1",
-                        "desc": "Declared study hypothesis: dMMR/MSI creates a selective synthetic-lethal genetic dependency",
-                    },
-                ],
-                "requires": ["lit_synthetic_lethality"],
-            }
+            {"label": "Proposition", "value": "SelectivelyEssential"},
         ],
     },
     "msi_classification_and_omics": {
         "code": "OBS-MSI",
-        "title": "NGS & PCR MSI Cohort Classification",
+        "title": "Pinned Supplementary Table 1 Cohort",
         "stage": "stage1",
-        "warrant_category": "observed",
         "plot_id": "ngs_msi_scatter",
         "metrics": [
             {"label": "Screened MSI", "value": "51 unique"},
             {"label": "Screened MSS", "value": "541 unique"},
             {"label": "Supp Table 1", "value": "1,415 lines"},
         ],
-        "lanes": [
-            {
-                "id": "lane_obs_msi",
-                "label": "Lane 1 · Pinned CCLE Phase II NGS + GDSC PCR Calls",
-                "warrants": [{"id": "w_ds_supp1", "label": "wrn:ds_supp1", "desc": "Pinned Supplementary Table 1 + CCLE Phase II MSI calls (sha256:eebd4602...)"}],
-                "requires": [],
-            }
-        ],
     },
     "dd_achilles": {
         "code": "D-ACH",
         "title": "Achilles CRISPR Screen (#1 WRN)",
         "stage": "stage1",
-        "warrant_category": "derived",
         "plot_id": "volcano_achilles",
         "metrics": [
             {"label": "limma Q-val", "value": "4.81e-24"},
-            {"label": "Rank", "value": "#1 / 17,634"},
+            {"label": "Rank", "value": "#1 WRN"},
             {"label": "Cell Lines", "value": "517 (CRISPR)"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_dd_ach",
-                "label": "Lane 1 · Wrapped-R limma Moderated-t (Project Achilles 18Q4)",
-                "warrants": [
-                    {"id": "w_dd_achilles", "label": "wrn:dd_achilles", "desc": "limma::eBayes over 179 MB CERES matrix (Q = 4.81e-24)"},
-                    {"id": "w_lit_ceres", "label": "wrnlit:lit_ceres_method", "desc": "Meyers et al. 2017 [10] CERES copy-number correction"},
-                ],
-                "requires": ["msi_classification_and_omics"],
-            }
         ],
     },
     "dd_drive": {
         "code": "D-DRV",
         "title": "Project DRIVE RNAi Screen (#1 WRN)",
         "stage": "stage1",
-        "warrant_category": "derived",
         "plot_id": "volcano_drive",
         "metrics": [
             {"label": "limma Q-val", "value": "1.46e-45"},
-            {"label": "Rank", "value": "#1 (DEMETER2)"},
+            {"label": "Rank", "value": "#1 WRN"},
             {"label": "Cell Lines", "value": "398 (RNAi)"},
         ],
-        "lanes": [
-            {
-                "id": "lane_dd_drv",
-                "label": "Lane 1 · Wrapped-R limma Moderated-t (Project DRIVE DEMETER2)",
-                "warrants": [
-                    {"id": "w_dd_drive", "label": "wrn:dd_drive", "desc": "limma::eBayes over 56 MB DEMETER2 matrix (Q = 1.46e-45)"},
-                    {"id": "w_lit_drive", "label": "wrnlit:lit_drive_data", "desc": "McDonald et al. 2017 [11] Project DRIVE compendium"},
-                ],
-                "requires": ["msi_classification_and_omics"],
-            }
+    },
+    "dd_gdsc_pcr": {
+        "code": "D-GDSC",
+        "title": "Two-Screen GDSC PCR-MSI limma (#1 WRN)",
+        "stage": "stage1",
+        "plot_id": "volcano_achilles",
+        "metrics": [
+            {"label": "Achilles PCR Q", "value": "4.66e-20 (#1, 19 vs 292)"},
+            {"label": "DRIVE PCR Q", "value": "3.66e-28 (#1, 23 vs 253)"},
+            {"label": "Caption Note", "value": "292/253 vs 291/252"},
+        ],
+    },
+    "pcr_msi_recomputed": {
+        "code": "D-PCR",
+        "title": "GDSC PCR-MSI Two-Screen Wilcoxons",
+        "stage": "stage1",
+        "plot_id": "wrn_dep_msi_mss",
+        "metrics": [
+            {"label": "Achilles PCR P", "value": "4.7e-8 (19 vs 292)"},
+            {"label": "DRIVE PCR P", "value": "7.0e-6 (23 vs 253)"},
+            {"label": "Engine", "value": "In-Kernel RankBased"},
         ],
     },
     "wrn_selective_recomputed": {
         "code": "C-WRN",
         "title": "WRN Selectively Essential in MSI",
         "stage": "stage1",
-        "warrant_category": "verified",
         "plot_id": "wrn_dep_msi_mss",
         "metrics": [
             {"label": "MSI Cohort", "value": "n = 37 (mean -0.92)"},
             {"label": "MSS Cohort", "value": "n = 91 (mean -0.07)"},
-            {"label": "Replication", "value": "CRISPR + RNAi"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_cwrn_screens",
-                "label": "Lane 1 · Orthogonal Two-Screen Replication (05-phase1-discovery)",
-                "warrants": [{"id": "w_discovery_rule", "label": "wrn:discovery_rule", "desc": "Top differential hit in independent CRISPR + RNAi screens -> SelectivelyEssential"}],
-                "requires": ["dd_achilles", "dd_drive"],
-            },
-            {
-                "id": "lane_cwrn_wilcoxon",
-                "label": "Lane 2 · In-Kernel Wilcoxon Rank-Sum SAP (04-recompute)",
-                "warrants": [
-                    {"id": "w_wrn_dep_plan", "label": "wrn:wrn_dep_plan", "desc": "Kernel RankBased SAP over wrn_dep_sampleset (37 MSI vs 91 MSS)"},
-                    {"id": "w_bridge_msi_sel", "label": "wrn:bridge_msi_selective", "desc": "Domain bridge: mean(MSI) < mean(MSS) -> SelectivelyEssential(WRN, MSI)"},
-                ],
-                "requires": ["msi_classification_and_omics"],
-            },
+            {"label": "Wilcoxon P", "value": "8.9e-15 (ED Fig 2a)"},
         ],
     },
     "recq_recomputed": {
         "code": "D-RECQ",
         "title": "Only MSI-Selective RecQ Helicase",
         "stage": "stage1",
-        "warrant_category": "verified",
         "plot_id": "recq_paralog_box",
         "metrics": [
             {"label": "WRN (MSI/MSS)", "value": "32 vs 413"},
             {"label": "Other RecQs", "value": "BLM, RECQL, 4, 5"},
             {"label": "Selectivity", "value": "WRN unique"},
         ],
-        "lanes": [
-            {
-                "id": "lane_recq",
-                "label": "Lane 1 · Kernel RecQ Wilcoxon + Uniqueness Rule",
-                "warrants": [
-                    {"id": "w_recq_plan", "label": "wrn:wrn_recq_plan", "desc": "Kernel Wilcoxon SAP on Achilles RecQ family (32 MSI vs 413 MSS)"},
-                    {"id": "w_recq_rule", "label": "wrn:recq_uniqueness_rule", "desc": "Non-selectivity of BLM, RECQL, RECQL4, RECQL5"},
-                ],
-                "requires": ["msi_classification_and_omics"],
-            }
-        ],
     },
     "biomarker_recomputed": {
         "code": "D-BIOM",
         "title": "MSI Strong Biomarker (PPV & Sens.)",
         "stage": "stage1",
-        "warrant_category": "verified",
         "plot_id": "wrn_dep_msi_mss",
         "metrics": [
             {"label": "PPV (Lineage)", "value": "0.73 (27/37)"},
             {"label": "Sensitivity", "value": "1.00 (27/27)"},
-            {"label": "Threshold", "value": "dep < -0.5"},
+            {"label": "Threshold", "value": "dep <= -0.5"},
         ],
-        "lanes": [
-            {
-                "id": "lane_biomarker",
-                "label": "Lane 1 · Kernel ClassificationAnalysisPlan (PPV >= 0.7, Sens >= 0.9)",
-                "warrants": [
-                    {"id": "w_biom_plan", "label": "wrn:biomarker_plan", "desc": "In-kernel classifier over wrn_dep_sampleset"},
-                    {"id": "w_bridge_biom", "label": "wrn:bridge_biomarker", "desc": "PPV & sensitivity criteria -> StrongBiomarker(MSI, WRN)"},
-                ],
-                "requires": ["wrn_selective_recomputed"],
-            }
+    },
+    "biomarker_lineage_recomputed": {
+        "code": "D-BLIN",
+        "title": "Lineage Scope Improves MSI Biomarker PPV",
+        "stage": "stage1",
+        "plot_id": "wrn_dep_msi_mss",
+        "metrics": [
+            {"label": "Predominant PPV", "value": "0.73 (27/37)"},
+            {"label": "Rare MSI PPV", "value": "0.14 (2/14)"},
+            {"label": "Wilcoxon P", "value": "1.8e-4"},
         ],
     },
     "lineage_mutator_recomputed": {
         "code": "D-LIN",
-        "title": "Predominant Lineages Carry Higher Indel Load",
+        "title": "Predominant Lineages: Higher MS Indel Load",
         "stage": "stage1",
-        "warrant_category": "verified",
         "plot_id": "spearman_mutator_scatter",
         "metrics": [
-            {"label": "Wilcoxon P", "value": "1.7e-9"},
-            {"label": "Common MSI", "value": "n = 54 (CRC/Endo/Gast/Ov)"},
-            {"label": "Rare MSI", "value": "n = 45 (0.56x fewer)"},
+            {"label": "Indel Wilcoxon P", "value": "1.7e-9 (54 vs 45)"},
+            {"label": "Common MSI", "value": "n = 54 lines"},
+            {"label": "Rare MSI", "value": "n = 45 (0.56x indels)"},
         ],
-        "lanes": [
-            {
-                "id": "lane_lineage",
-                "label": "Lane 1 · Kernel Wilcoxon on MS Deletions (ED Fig 2b)",
-                "warrants": [{"id": "w_mutload_plan", "label": "wrn:mutator_load_plan", "desc": "Wilcoxon SAP comparing common vs rare MSI lineage deletion counts"}],
-                "requires": ["msi_classification_and_omics"],
-            }
+    },
+    "lineage_dep_recomputed": {
+        "code": "D-LDEP",
+        "title": "Predominant Lineages: Stronger WRN Dep.",
+        "stage": "stage1",
+        "plot_id": "spearman_mutator_scatter",
+        "metrics": [
+            {"label": "Predominant MSI", "value": "n = 37 (mean -0.92)"},
+            {"label": "Rare-Lineage MSI", "value": "n = 14 (mean -0.21)"},
+            {"label": "Wilcoxon P", "value": "1.13e-5"},
         ],
     },
     "refine_recomputed": {
         "code": "D-REFINE",
-        "title": "WRN Dependency Tracks MS Deletion Load",
+        "title": "All-MSI WRN Dep. Tracks MS Deletions",
         "stage": "stage1",
-        "warrant_category": "verified",
         "plot_id": "spearman_mutator_scatter",
         "discrepancy_id": "F1",
         "metrics": [
-            {"label": "Spearman rho", "value": "-0.74"},
-            {"label": "Recomputed n", "value": "51 (prose: 54)"},
-            {"label": "Audit Flag", "value": "F1 Count Drift"},
+            {"label": "Spearman rho", "value": "-0.741 (n = 51)"},
+            {"label": "Exact Perm. P", "value": "1.7e-9"},
+            {"label": "Audit Flag", "value": "F1 (n=54 in paper)"},
         ],
-        "lanes": [
-            {
-                "id": "lane_refine",
-                "label": "Lane 1 · Kernel Spearman Rank Correlation (ED Fig 2c)",
-                "warrants": [
-                    {"id": "w_corr_plan", "label": "wrn:wrn_corr_plan", "desc": "Kernel Spearman SAP over 51 paired (ms_deletions, avg_WRN_dep) MSI lines"},
-                    {"id": "w_bridge_mut", "label": "wrn:bridge_mutator_load", "desc": "rho < 0 -> DependencyCorrelatesWithMutatorLoad(WRN, MSI)"},
-                ],
-                "requires": ["lineage_mutator_recomputed"],
-            }
+    },
+    "refine_common_recomputed": {
+        "code": "D-REFC",
+        "title": "Predominant-MSI Spearman Correlation",
+        "stage": "stage1",
+        "plot_id": "spearman_mutator_scatter",
+        "metrics": [
+            {"label": "Spearman rho", "value": "-0.566 (n = 37)"},
+            {"label": "Two-sided P", "value": "3.3e-4"},
+            {"label": "Cohort", "value": "CRC/Endo/Gast/Ov"},
         ],
     },
     "val_recomputed": {
         "code": "C-VAL",
         "title": "Wet-Lab Selective Viability Impairment",
         "stage": "stage2",
-        "warrant_category": "verified",
         "plot_id": "viab_km12_dual_sap",
         "discrepancy_id": "F4",
         "metrics": [
-            {"label": "Nested ANOVA P", "value": "2.74e-19 (KM12)"},
-            {"label": "Bio lme4 LRT P", "value": "2.15e-6 (KM12)"},
-            {"label": "OVK18 ANOVA P", "value": "1.2e-7"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_val_nested",
-                "label": "Lane 1 · Published Nested Two-Way ANOVA (ED Fig 3b)",
-                "warrants": [
-                    {"id": "w_viab_nested", "label": "wrn:viab_KM12_plan + OVK18_plan", "desc": "Kernel nested ANOVA over 3 sgWRN + 2 sgCh2 x 6 wells"},
-                    {"id": "w_bridge_viab", "label": "wrn:bridge_viability", "desc": "KM12 & OVK18 viability loss -> SelectiveViabilityDependence"},
-                ],
-                "requires": ["wrn_selective_recomputed"],
-            },
-            {
-                "id": "lane_val_bio_lme4",
-                "label": "Lane 2 · Pseudoreplication-Corrected Biological lme4 LRT (Finding F4)",
-                "warrants": [
-                    {"id": "w_viab_bio_lme4", "label": "wrn:viab_KM12_bio_lme4_yields_result", "desc": "Mixed-effects lmer(value ~ is_WRN + (1|guide)) LRT (P = 2.15e-6)"},
-                ],
-                "requires": ["wrn_selective_recomputed"],
-            },
+            {"label": "Two-way ANOVA P", "value": "2.74e-19 (KM12)"},
+            {"label": "Guide-level F P", "value": "5.0e-4 (KM12)"},
+            {"label": "OVK18 P", "value": "1.2e-7 / guide-level 0.011"},
         ],
     },
     "ontarget_rescue_wt": {
         "code": "D-ONTARGET",
         "title": "On-Target Rescue by Wild-Type WRN cDNA",
         "stage": "stage2",
-        "warrant_category": "verified",
         "plot_id": "cdna_rescue_fig2c",
         "metrics": [
             {"label": "GFP + EIJ", "value": "0.407 rel. viab."},
             {"label": "WT cDNA + EIJ", "value": "0.685 rel. viab."},
             {"label": "t-test P", "value": "2.4e-7 (n = 6)"},
         ],
-        "lanes": [
-            {
-                "id": "lane_ontarget",
-                "label": "Lane 1 · Kernel Rescue t-test + sgWRN-EIJ/sgWRN2 Specificity Rule",
-                "warrants": [
-                    {"id": "w_rescue_wt_plan", "label": "wrn:rescue_wt_plan", "desc": "Two-sample t-test on Fig 2c KM12 sgWRN-EIJ rescue (n = 6)"},
-                    {"id": "w_ontarget_rule", "label": "wrn:ontarget_rule", "desc": "EIJ-spared WT cDNA rescues sgWRN-EIJ but not sgWRN2 -> OnTarget"},
-                ],
-                "requires": ["val_recomputed"],
-            }
-        ],
     },
     "exo_dispensable_recomputed": {
         "code": "D-EXO",
         "title": "Exonuclease Activity Dispensable (E84A)",
         "stage": "stage2",
-        "warrant_category": "verified",
         "plot_id": "cdna_rescue_fig2c",
         "metrics": [
             {"label": "GFP + EIJ", "value": "0.407 rel. viab."},
             {"label": "E84A + EIJ", "value": "0.802 rel. viab."},
             {"label": "t-test P", "value": "3.4e-6 (rescues)"},
         ],
-        "lanes": [
-            {
-                "id": "lane_exo",
-                "label": "Lane 1 · Kernel E84A Rescue t-test + Swanson 2004 [14]",
-                "warrants": [
-                    {"id": "w_rescue_e84a_plan", "label": "wrn:rescue_e84a_plan", "desc": "Kernel t-test confirming exonuclease-dead E84A rescues viability"},
-                    {"id": "w_lit_sep", "label": "wrnlit:lit_wrn_separable", "desc": "Swanson et al. 2004 [14]: E84A & K577M catalytically separable"},
-                    {"id": "w_exo_rule", "label": "wrn:exo_rule", "desc": "Exonuclease-dead rescue -> DispensableActivity(WRN, exonuclease)"},
-                ],
-                "requires": ["ontarget_rescue_wt"],
-            }
-        ],
     },
     "helicase_required": {
         "code": "D-HELICASE",
         "title": "Helicase Activity Required (K577M Fails)",
         "stage": "stage2",
-        "warrant_category": "verified",
         "plot_id": "cdna_rescue_fig2c",
         "metrics": [
             {"label": "GFP + EIJ", "value": "0.407 rel. viab."},
             {"label": "K577M + EIJ", "value": "0.370 (fails)"},
             {"label": "t-test P", "value": "0.13 (n.s. null)"},
         ],
-        "lanes": [
-            {
-                "id": "lane_helicase",
-                "label": "Lane 1 · Measured K577M Non-Rescue + Swanson 2004 [14]",
-                "warrants": [
-                    {"id": "w_fail_k577m", "label": "wrn:va_fail_k577m", "desc": "Helicase-dead K577M fails to rescue KM12 from sgWRN-EIJ (P = 0.13)"},
-                    {"id": "w_lit_sep", "label": "wrnlit:lit_wrn_separable", "desc": "Swanson et al. 2004 [14]: E84A & K577M catalytically separable"},
-                    {"id": "w_helicase_rule", "label": "wrn:helicase_rule", "desc": "Helicase-dead non-rescue -> RequiresActivity(WRN, helicase)"},
-                ],
-                "requires": ["ontarget_rescue_wt"],
-            }
-        ],
     },
     "invivo_xenograft_lme4": {
         "code": "C-VIVO",
-        "title": "In Vivo KM12 Xenograft & MSI Organoid",
+        "title": "In Vivo KM12 shWRN1 Xenograft",
         "stage": "stage3",
-        "warrant_category": "derived",
         "plot_id": "xenograft_fig2d",
         "metrics": [
-            {"label": "lme4 Day:Dox P", "value": "0.048 (73 obs)"},
+            {"label": "lme4 Day:Dox P", "value": "0.0485 (73 obs)"},
+            {"label": "Day:Dox Slope", "value": "-29.4 mm^3/day"},
             {"label": "Mice", "value": "5 +Dox vs 5 -Dox"},
-            {"label": "Organoid", "value": "CCLF-CORE-0001-T"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_vivo",
-                "label": "Lane 1 · Wrapped-R lme4 Random-Slope LRT (Fig 2d)",
-                "warrants": [
-                    {"id": "w_vivo_lme4", "label": "wrn:vivo_lme4_yields_result", "desc": "lmer(Volume ~ Day*Dox + (0+Day|Mouse)) over 73 xenograft measurements"},
-                ],
-                "requires": ["val_recomputed"],
-            }
         ],
     },
     "invivo_seed_control": {
         "code": "D-C911",
         "title": "In Vivo C911 Seed-Matched Control",
         "stage": "stage3",
-        "warrant_category": "declared",
         "plot_id": None,
         "metrics": [
             {"label": "Control", "value": "shWRN1-C911"},
             {"label": "Mutated nt", "value": "Positions 9-11"},
             {"label": "Tumor Growth", "value": "Inert (no arrest)"},
         ],
-        "lanes": [
-            {
-                "id": "lane_c911",
-                "label": "Lane 1 · Buehler 2012 [16] C911 Seed-Control Deduction",
-                "warrants": [
-                    {"id": "w_lit_c911", "label": "wrnlit:lit_c911_design", "desc": "Buehler et al. 2012 [16]: C911 isolates seed off-targets"},
-                    {"id": "w_vivo_seed", "label": "wrn:vivo_seed_control", "desc": "shWRN1-C911 inert in KM12 xenografts -> OnTarget in vivo"},
-                ],
-                "requires": ["invivo_xenograft_lme4"],
-            }
-        ],
     },
     "cellcycle_recomputed": {
         "code": "C-ARREST",
         "title": "MSI-Selective Cell-Cycle Arrest (EdU)",
         "stage": "stage4",
-        "warrant_category": "verified",
         "plot_id": "ed4_cellcycle_apop",
         "metrics": [
             {"label": "KM12 S-Phase", "value": "55.5% -> 32.9%"},
             {"label": "SW48 S-Phase", "value": "45.6% -> 28.4%"},
             {"label": "OVK18 S-Phase", "value": "50.3% -> 25.0%"},
         ],
-        "lanes": [
-            {
-                "id": "lane_cc",
-                "label": "Lane 1 · Kernel Nested ANOVAs Across 3 MSI Lines (ED Fig 4b)",
-                "warrants": [
-                    {"id": "w_cc_plans", "label": "wrn:cc_KM12/SW48/OVK18_plan", "desc": "3 in-kernel nested ANOVAs on EdU+ S-phase proportions"},
-                    {"id": "w_bridge_cc", "label": "wrn:bridge_cellcycle", "desc": "3-line S-phase depletion -> CausesCellCycleArrest(WRN, MSI)"},
-                ],
-                "requires": ["dsb_gh2ax_recomputed"],
-            }
-        ],
     },
     "apoptosis_recomputed": {
         "code": "C-APOP",
         "title": "MSI-Selective Apoptosis (Annexin V / PI)",
         "stage": "stage4",
-        "warrant_category": "verified",
         "plot_id": "ed4_cellcycle_apop",
         "metrics": [
             {"label": "KM12 Death", "value": "12.9% -> 40.3%"},
             {"label": "OVK18 Death", "value": "11.1% -> 38.4%"},
             {"label": "shRNA KM12", "value": "12.3% -> 35.1%"},
         ],
-        "lanes": [
-            {
-                "id": "lane_apop_crispr",
-                "label": "Lane 1 · Kernel CRISPR Annexin V Nested ANOVAs (ED Fig 4c)",
-                "warrants": [
-                    {"id": "w_apop_plans", "label": "wrn:apop_KM12/SW48/OVK18_plan", "desc": "3 in-kernel nested ANOVAs on Annexin V / PI apoptotic cells"},
-                    {"id": "w_bridge_apop", "label": "wrn:bridge_apoptosis", "desc": "3-line apoptosis rise -> CausesApoptosis(WRN, MSI)"},
-                ],
-                "requires": ["dsb_gh2ax_recomputed"],
-            },
-            {
-                "id": "lane_apop_shrna",
-                "label": "Lane 2 · Orthogonal shRNA Apoptosis SAP (ED Fig 4d, Finding F13)",
-                "warrants": [
-                    {"id": "w_apop_shrna", "label": "wrn:apop_shrna_KM12_plan", "desc": "Cas9-independent shWRN apoptosis confirmation in KM12"},
-                ],
-                "requires": ["dsb_gh2ax_recomputed"],
-            },
+    },
+    "gsea_rnaseq": {
+        "code": "C-GSEA",
+        "title": "mRNA-seq Hallmark GSEA (G2M/E2F, Apop, p53)",
+        "stage": "stage4",
+        "plot_id": "gsea_fig3a",
+        "metrics": [
+            {"label": "G2M / E2F NES", "value": "-3.53 / -3.44 (2e-49)"},
+            {"label": "APOPTOSIS NES", "value": "+1.78 (padj 6.0e-4)"},
+            {"label": "P53_PATHWAY NES", "value": "+2.89 (padj 9.9e-21)"},
         ],
     },
     "p53_activation_and_gsea": {
         "code": "C-P53",
-        "title": "GSEA & p-p53(S15) / p21 DDR Activation",
+        "title": "p-p53(S15) & p21 Nuclear IF Activation",
         "stage": "stage4",
-        "warrant_category": "derived",
         "plot_id": "ed5_p53_if",
         "discrepancy_id": "F7",
         "metrics": [
-            {"label": "p-p53 logFC", "value": "+0.155 (P = 7e-69)"},
-            {"label": "p21 (TP53+)", "value": "+0.310 (P ~ 0)"},
-            {"label": "p21 (KM12 null)", "value": "-0.074 (F7)"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_p53_if",
-                "label": "Lane 1 · Wrapped-R emmeans Over 175,974 Cells + Loughery 2014 [17]",
-                "warrants": [
-                    {"id": "w_if_ed5", "label": "wrn:if_ed5_yields_result", "desc": "Per-cell p-p53(S15) & p21 lsmeans contrasts (ED Fig 5)"},
-                    {"id": "w_lit_ps15", "label": "wrnlit:lit_ps15_readout", "desc": "Loughery et al. 2014 [17]: p-p53(Ser15) marks p53 activation"},
-                ],
-                "requires": ["ddr_signaling_recomputed"],
-            }
+            {"label": "p-p53 ln FC", "value": "+0.155 (P = 7e-69)"},
+            {"label": "p21 ln FC", "value": "+0.310 (SW48/OVK18)"},
+            {"label": "Scored Cells", "value": "175,974 cells"},
         ],
     },
     "p53_modulates_recomputed": {
         "code": "D-TP53",
         "title": "TP53 Modulates But Does Not Abolish Dependence",
         "stage": "stage4",
-        "warrant_category": "verified",
         "plot_id": "ed5_p53_if",
         "metrics": [
             {"label": "TP53-WT MSI", "value": "n = 23 (more sens.)"},
             {"label": "TP53-Mut MSI", "value": "n = 13 (still dep.)"},
             {"label": "Wilcoxon P", "value": "0.020"},
         ],
-        "lanes": [
-            {
-                "id": "lane_tp53_mod",
-                "label": "Lane 1 · Kernel Wilcoxon Stratified by Functional TP53 (ED Fig 5g)",
-                "warrants": [{"id": "w_p53_dep_plan", "label": "wrn:p53_dep_plan", "desc": "Wilcoxon SAP comparing TP53-WT vs TP53-mutant MSI WRN dependency"}],
-                "requires": ["wrn_selective_recomputed"],
-            }
-        ],
     },
     "dsb_gh2ax_recomputed": {
         "code": "C-DSB",
         "title": "MSI-Selective Double-Strand DNA Breaks",
         "stage": "stage4",
-        "warrant_category": "derived",
         "plot_id": "ed6_dsb_foci",
         "discrepancy_id": "F14b",
         "metrics": [
             {"label": "gH2AX Int. P", "value": "2.7e-39 (32.9k cells)"},
-            {"label": "gH2AX Foci", "value": "3.4x MSI (94.8k cells)"},
+            {"label": "gH2AX Pan-Nuclear", "value": "KM12 13% -> 52% / 48%"},
             {"label": "53BP1 Foci P", "value": "2.6e-142 (39.2k cells)"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_dsb_gh2ax_int",
-                "label": "Lane 1 · Wrapped-R gamma-H2AX Intensity emmeans (ED Fig 6c)",
-                "warrants": [{"id": "w_gh2ax_int", "label": "wrn:gh2ax_yields_result", "desc": "OVK18 +0.144 vs ES2 +0.055 log10 FC (32,882 cells)"}],
-                "requires": [],
-            },
-            {
-                "id": "lane_dsb_gh2ax_foci",
-                "label": "Lane 2 · Wrapped-R gamma-H2AX Foci Ceiling lm (ED Fig 6a/d, F14b)",
-                "warrants": [{"id": "w_gh2ax_foci", "label": "wrn:gh2ax_foci_yields_result", "desc": "Condition x MSI +7.3 foci with pan-nuclear ceiling (94,791 cells)"}],
-                "requires": [],
-            },
-            {
-                "id": "lane_dsb_53bp1",
-                "label": "Lane 3 · Wrapped-R Apple-53BP1 Foci lm (ED Fig 6f/h)",
-                "warrants": [{"id": "w_53bp1_foci", "label": "wrn:foci_dsb_yields_result", "desc": "2.08x MSI vs 1.04x MSS Apple-53BP1 foci (39,249 cells)"}],
-                "requires": [],
-            },
         ],
     },
     "ddr_signaling_recomputed": {
         "code": "C-DDR",
-        "title": "Apical pATM(S1981) & Chk2(T68) Signaling",
+        "title": "Apical phospho-ATM(S1981) Signaling",
         "stage": "stage4",
-        "warrant_category": "derived",
         "plot_id": "ed6_dsb_foci",
         "metrics": [
             {"label": "pATM MSI Fold", "value": "1.74x foci"},
             {"label": "pATM MSS Fold", "value": "1.11x foci"},
             {"label": "Scored Cells", "value": "191,241 cells"},
         ],
-        "lanes": [
-            {
-                "id": "lane_patm",
-                "label": "Lane 1 · Wrapped-R phospho-ATM(S1981) Interaction lm (ED Fig 7b/d)",
-                "warrants": [{"id": "w_patm", "label": "wrn:patm_yields_result", "desc": "Per-cell nuclear pATM foci across colon & ovarian panels"}],
-                "requires": ["dsb_gh2ax_recomputed"],
-            }
-        ],
     },
     "not_telomere_fish": {
         "code": "R-TELO",
         "title": "Rejected: Not a Telomeric Fusion/Loss Defect",
         "stage": "stage4",
-        "warrant_category": "declared",
         "is_rejected_hypothesis": True,
         "plot_id": None,
         "metrics": [
@@ -1050,43 +845,33 @@ NODE_SPECS: dict[str, dict] = {
             {"label": "Metaphases", "value": "30-60 / cond."},
             {"label": "Telomere Loss", "value": "None observed"},
         ],
-        "lanes": [
-            {
-                "id": "lane_fish",
-                "label": "Lane 1 · Metaphase Telomere PNA-FISH Readout (Fig 4d-e, ED Fig 8a)",
-                "warrants": [{"id": "w_fish", "label": "wrn:fish_readout", "desc": "Diffuse chromosomal fragmentation without telomeric fusions"}],
-                "requires": ["dsb_gh2ax_recomputed"],
-            }
-        ],
     },
     "coloc_recomputed": {
         "code": "D-COLOC",
         "title": "WRN Dispersed to Nucleoplasm in MSI",
         "stage": "stage4",
-        "warrant_category": "verified",
         "plot_id": "ed8_nucleolar_coloc",
         "metrics": [
             {"label": "MSI Coloc r", "value": "0.36 (n = 15)"},
             {"label": "MSS Coloc r", "value": "0.69 (n = 10)"},
             {"label": "t-test P", "value": "3.2e-8"},
         ],
-        "lanes": [
-            {
-                "id": "lane_coloc",
-                "label": "Lane 1 · Kernel WRN-Fibrillarin Colocalization t-test (ED Fig 8d)",
-                "warrants": [
-                    {"id": "w_coloc_plan", "label": "wrn:coloc_plan", "desc": "Two-sample t-test on weighted Pearson colocalization coefficients"},
-                    {"id": "w_lit_nucleolar", "label": "wrnlit:lit_wrn_nucleolar", "desc": "Bendtsen et al. 2014 [20]: WRN nucleolar->nucleoplasm repair dynamics"},
-                ],
-                "requires": [],
-            }
+    },
+    "rpl22l1_paralog_hit": {
+        "code": "D-RPL22L1",
+        "title": "RPL22L1 Ranked #2 Dependency in MSI",
+        "stage": "stage5",
+        "plot_id": "volcano_achilles",
+        "metrics": [
+            {"label": "Achilles Rank/Q", "value": "#2 (Q = 4.50e-12)"},
+            {"label": "DRIVE Rank/Q", "value": "#2 (Q = 1.48e-26)"},
+            {"label": "Mechanism", "value": "RPL22 Paralog [11]"},
         ],
     },
     "paralog_recomputed": {
         "code": "R-PARALOG",
-        "title": "Rejected: Paralog Loss & POLE Hypermutation",
+        "title": "Rejected: Gene / Paralog Co-Loss Confound",
         "stage": "stage5",
-        "warrant_category": "derived",
         "is_rejected_hypothesis": True,
         "plot_id": "recq_paralog_box",
         "metrics": [
@@ -1094,88 +879,50 @@ NODE_SPECS: dict[str, dict] = {
             {"label": "Controlled P", "value": "<= 1.0e-58"},
             {"label": "Omics Bundle", "value": "1.6 GB .rds"},
         ],
-        "lanes": [
-            {
-                "id": "lane_paralog",
-                "label": "Lane 1 · Wrapped-R Single-Gene-Loss Regression + POLE Control (ED Fig 9)",
-                "warrants": [{"id": "w_paralog_ctrl", "label": "wrn:paralog_ctrl_yields_result", "desc": "lm(avg_WRN_dep ~ MSI + gene_loss) across DepMap 18Q4 omics"}],
-                "requires": ["msi_classification_and_omics"],
-            }
-        ],
     },
     "hcr_recomputed": {
         "code": "D-HCR",
         "title": "Ch3+5 Restores Functional MMR Activity",
         "stage": "stage5",
-        "warrant_category": "verified",
         "plot_id": "ed10_mmr_rescue",
         "metrics": [
             {"label": "Parental HCT116", "value": "1.9% reporter"},
             {"label": "HCT116 Ch3+5", "value": "35.8% reporter"},
             {"label": "t-test P", "value": "2.3e-3"},
         ],
-        "lanes": [
-            {
-                "id": "lane_hcr",
-                "label": "Lane 1 · Kernel FM-HCR Mismatch Reporter t-test (ED Fig 10a)",
-                "warrants": [
-                    {"id": "w_hcr_plan", "label": "wrn:hcr_plan", "desc": "Kernel t-test on plasmid mismatch-repair reactivation"},
-                    {"id": "w_lit_msh3", "label": "wrnlit:lit_msh3_instability", "desc": "Haugen et al. 2008 [22]: HCT116 MLH1+MSH3 deficiency"},
-                ],
-                "requires": [],
-            }
-        ],
     },
     "mmr_restoration_recomputed": {
         "code": "C-MMR",
-        "title": "dMMR Contributes Partially to WRN Dependence",
+        "title": "dMMR Contributes Partially (7d Viability)",
         "stage": "stage5",
-        "warrant_category": "verified",
         "plot_id": "ed10_mmr_rescue",
         "discrepancy_id": "F3",
         "metrics": [
-            {"label": "Ch3+5 Rescue P", "value": "5.74e-20 (viab 0.71)"},
-            {"label": "sgMLH1-1 P", "value": "3.26e-12 (re-sens.)"},
-            {"label": "sgMLH1-2 P", "value": "1.56e-16 (re-sens.)"},
+            {"label": "7d Rescue P", "value": "5.74e-20 (viab 0.71)"},
+            {"label": "sgMLH1-1 P", "value": "3.26e-12"},
+            {"label": "sgMLH1-2 P", "value": "1.59e-16"},
         ],
-        "lanes": [
-            {
-                "id": "lane_mmr",
-                "label": "Lane 1 · Kernel 3-Contrast Crossed ANOVAs + Partial-Rescue Rule (ED Fig 10c)",
-                "warrants": [
-                    {"id": "w_mmr_plans", "label": "wrn:mmr_rescue/resens1/resens2_plan", "desc": "3 crossed two-way ANOVAs on HCT116 Ch3+5 & MLH1-KO derivatives"},
-                    {"id": "w_mmr_rule", "label": "wrn:mmr_rule", "desc": "Modest rescue (~0.71) + MLH1-KO reversal -> dMMR contributes partially"},
-                ],
-                "requires": ["hcr_recomputed"],
-            }
+    },
+    "mmr_clonogenic_recomputed": {
+        "code": "C-CLONO",
+        "title": "15-Day Clonogenic MMR Partial Rescue",
+        "stage": "stage5",
+        "plot_id": "ed10f_clonogenic_rescue",
+        "metrics": [
+            {"label": "Ch3+5 Rescue P", "value": "3.59e-6 (modest)"},
+            {"label": "sgMLH1-1 P", "value": "8.47e-8"},
+            {"label": "sgMLH1-2 P", "value": "2.83e-8"},
         ],
     },
     "main_synthesis": {
         "code": "C-MAIN",
         "title": "WRN Helicase Is Synthetic-Lethal in MSI Cancers",
         "stage": "stage6",
-        "warrant_category": "verified",
         "plot_id": "volcano_achilles",
         "metrics": [
-            {"label": "Premises", "value": "6 Phase Proofs"},
+            {"label": "Premises", "value": "7 Conclusions"},
             {"label": "Compressions", "value": "24 D103 Gates"},
             {"label": "Target Domain", "value": "WRN Helicase"},
-        ],
-        "lanes": [
-            {
-                "id": "lane_synthesis",
-                "label": "Lane 1 · 6-Premise Modus Ponens Synthesis (09-phase5-synthesis.esl)",
-                "warrants": [{"id": "w_synthesis_rule", "label": "wrn:synthesis_rule", "desc": "C-VAL ^ C-VIVO ^ D-HELICASE ^ C-MECH ^ C-MMR ^ R-PARALOG -> SyntheticLethal(WRN, MSI)"}],
-                "requires": [
-                    "val_recomputed",
-                    "invivo_xenograft_lme4",
-                    "helicase_required",
-                    "cellcycle_recomputed",
-                    "apoptosis_recomputed",
-                    "mmr_restoration_recomputed",
-                    "paralog_recomputed",
-                ],
-            }
         ],
     },
 }
@@ -1269,18 +1016,21 @@ def build_plots(
         vals = samplesets[curie][kind_tag]
         ed4_groups.append({"label": label, "mean": round(mean(vals), 2), "values": vals})
 
-    # 6. ED Fig 10c MMR restoration & MLH1-KO re-sensitization
+    # 6. ED Fig 10c 7-day viability & ED Fig 10f 15-day clonogenic MMR restoration + MLH1-KO re-sensitization
     mmr_resc = samplesets["wrn:mmr_rescue_sampleset"]
     mmr_r1 = samplesets["wrn:mmr_resens1_sampleset"]
     mmr_r2 = samplesets["wrn:mmr_resens2_sampleset"]
+    clono_resc = samplesets["wrn:mmr_clono_rescue_sampleset"]
+    clono_r1 = samplesets["wrn:mmr_clono_resens1_sampleset"]
+    clono_r2 = samplesets["wrn:mmr_clono_resens2_sampleset"]
 
     return {
         "volcano_achilles": {
             "kind": "volcano",
             "title": "Fig. 1c · Project Achilles CRISPR-CERES (MSI vs. MSS)",
-            "subtitle": "Real mean CERES delta across 517 screened cell lines; WRN rank #1 (limma Q = 4.81e-24)",
+            "subtitle": volcano_subtitle(volcano_ach, 220, "4.81e-24"),
             "x_label": "Mean CERES Dependency Difference (MSI - MSS)",
-            "y_label": "-log10(P / Q)",
+            "y_label": "-log10 P (Welch test, normal approx.)",
             "sha256": "2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
             "source_file": "data/slices/achilles_18Q4_gene_effect.csv",
             "points": volcano_ach,
@@ -1288,9 +1038,9 @@ def build_plots(
         "volcano_drive": {
             "kind": "volcano",
             "title": "Fig. 1c · Project DRIVE RNAi DEMETER2 (MSI vs. MSS)",
-            "subtitle": "Real mean DEMETER2 delta across 398 screened cell lines; WRN rank #1 (limma Q = 1.46e-45)",
+            "subtitle": volcano_subtitle(volcano_drv, 110, "1.46e-45"),
             "x_label": "Mean DEMETER2 Dependency Difference (MSI - MSS)",
-            "y_label": "-log10(P / Q)",
+            "y_label": "-log10 P (Welch test, normal approx.)",
             "sha256": "3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
             "source_file": "data/slices/drive_D2_DRIVE_gene_dep_scores.csv",
             "points": volcano_drv,
@@ -1338,7 +1088,7 @@ def build_plots(
         "spearman_mutator_scatter": {
             "kind": "scatter",
             "title": "ED Fig. 2c · WRN Dependency vs. MS Deletion Load (Audit Finding F1)",
-            "subtitle": "Spearman rho = -0.74 across n = 51 MSI lines (paper text states n = 54)",
+            "subtitle": "Spearman rho = -0.74 across n = 51 MSI lines, exact P = 1.7e-9 (paper: n = 54, P < 2.2e-16)",
             "x_label": "Normalized MS Deletions",
             "y_label": "Aggregate WRN Dependency",
             "sha256": "eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
@@ -1348,8 +1098,8 @@ def build_plots(
         "viab_km12_dual_sap": {
             "kind": "grouped_strip",
             "title": "ED Fig. 3b · KM12 Competitive Growth by sgRNA (Audit Finding F4)",
-            "subtitle": "5 biological guides x 6 technical wells: nested ANOVA P = 2.74e-19 vs. guide-level lme4 P = 2.15e-6",
-            "y_label": "Day-10 Firefly / Renilla Ratio",
+            "subtitle": "5 guides x 6 wells: authors' two-way ANOVA P = 2.74e-19; WRN tested against guide-to-guide variation P = 5.0e-4",
+            "y_label": "Relative Viability, Day 10 (Control Mean = 1)",
             "threshold": 1.0,
             "sha256": "506d7ac0f2517cb6b1e7277dfb175675044ab4b6fbc4a628f8c9ad843ba41fd6",
             "source_file": "data/slices/wrn_sourcedata_EDFig3_MOESM6.xlsx",
@@ -1421,7 +1171,7 @@ def build_plots(
         "ed5_p53_if": {
             "kind": "cell_summary_bars",
             "title": "ED Fig. 5b/d/f · Per-Cell phospho-p53(S15) & p21 IF (175,974 Cells, Finding F7)",
-            "subtitle": "p21 rises in TP53-WT MSI (SW48, OVK18) but NOT in TP53-null MSI KM12 (logFC -0.074)",
+            "subtitle": "p21 rises in SW48 and OVK18 (log10 FC +0.134, +0.157) but not in p53-impaired KM12 (-0.032), as the legend reports",
             "y_label": "Mean Nuclear Intensity",
             "sha256": "8d26fbb8aafb610a4952c6281b4088b41bb1ffc6d3318b16c7f7ca164c86c519",
             "source_file": "data/slices/if_ed5_long.csv",
@@ -1461,8 +1211,8 @@ def build_plots(
         },
         "ed10_mmr_rescue": {
             "kind": "grouped_strip",
-            "title": "ED Fig. 10c · HCT116 Ch3+5 MMR Restoration & MLH1-KO Re-Sensitization (Finding F3)",
-            "subtitle": "Crossed two-way ANOVAs: Ch3+5 partial rescue (P = 5.74e-20) abolished by sgMLH1-1/2 (P <= 3.26e-12)",
+            "title": "ED Fig. 10c · HCT116 Ch3+5 7-Day Viability MMR Restoration & MLH1-KO Reversal (Finding F3)",
+            "subtitle": "Crossed two-way ANOVAs: Ch3+5 partial rescue (P = 5.74e-20) reversed by sgMLH1-1/2 (P <= 3.26e-12)",
             "y_label": "Normalized Relative Viability (shWRN1/2)",
             "sha256": "3fc08ebadbc282ac7bdb4f87d73e704e79e216b611e5357302d17e4e32cdb33c",
             "source_file": "data/slices/wrn_sourcedata_EDFig10_MOESM12.xlsx",
@@ -1486,6 +1236,69 @@ def build_plots(
                     "label": "+sgMLH1-2",
                     "color": "derived",
                     "points": [{"name": f"sgMLH1-2 #{i+1}", "sub": "Re-sensitized", "val": v} for i, v in enumerate(mmr_r2["group_a"])],
+                },
+            ],
+        },
+        "ed10f_clonogenic_rescue": {
+            "kind": "grouped_strip",
+            "title": "ED Fig. 10e-f · HCT116 Ch3+5 15-Day Clonogenic MMR Rescue & MLH1-KO Reversal",
+            "subtitle": "Crossed two-way ANOVAs over shWRN1/2 replicates: Ch3+5 partial rescue (P = 3.59e-6) reversed by sgMLH1-1 (P = 8.47e-8) and sgMLH1-2 (P = 2.83e-8)",
+            "y_label": "Relative Clonogenic Staining (shRFP = 1)",
+            "sha256": "3fc08ebadbc282ac7bdb4f87d73e704e79e216b611e5357302d17e4e32cdb33c",
+            "source_file": "data/slices/wrn_sourcedata_EDFig10_MOESM12.xlsx",
+            "groups": [
+                {
+                    "label": "Ch2 Ctrl (*)",
+                    "color": "observed",
+                    "points": [{"name": f"Ch2 shWRN #{i+1}", "sub": "MMR-def.", "val": v} for i, v in enumerate(clono_resc["group_a"])],
+                },
+                {
+                    "label": "Ch3+5 (+MMR)",
+                    "color": "verified",
+                    "points": [{"name": f"Ch3+5 shWRN #{i+1}", "sub": "Modest rescue (P=3.59e-6)", "val": v} for i, v in enumerate(clono_resc["group_b"])],
+                },
+                {
+                    "label": "+sgMLH1-1",
+                    "color": "derived",
+                    "points": [{"name": f"sgMLH1-1 #{i+1}", "sub": "Re-sens. (P=8.47e-8)", "val": v} for i, v in enumerate(clono_r1["group_a"])],
+                },
+                {
+                    "label": "+sgMLH1-2",
+                    "color": "derived",
+                    "points": [{"name": f"sgMLH1-2 #{i+1}", "sub": "Re-sens. (P=2.83e-8)", "val": v} for i, v in enumerate(clono_r2["group_a"])],
+                },
+            ],
+        },
+        "gsea_fig3a": {
+            "kind": "grouped_strip",
+            "title": "Fig. 3a · Hallmark mRNA-seq GSEA in WRN-Depleted MSI Cells (GEO GSE126464)",
+            "subtitle": "limma-voom + fgsea over SW48 & OVK18 STAR counts (50 Hallmark sets): proliferation depleted (padj = 2.5e-49), apoptosis (padj = 6.0e-4) & p53 pathway (padj = 9.9e-21) enriched",
+            "y_label": "Normalized Enrichment Score (NES)",
+            "threshold": 0.0,
+            "sha256": "e66c70f32079bc137b6e3849fc71d5cf0d3e42caed3e8b8e7be4a3bc4876daa5",
+            "source_file": "data/slices/GSE126464_STAR_Gene_Counts.csv.gz",
+            "groups": [
+                {
+                    "label": "Depleted (Prolif.)",
+                    "color": "derived",
+                    "points": [
+                        {"name": "HALLMARK_G2M_CHECKPOINT", "sub": "padj = 2.50e-49 (198 genes)", "val": -3.5305},
+                        {"name": "HALLMARK_E2F_TARGETS", "sub": "padj = 2.50e-49 (198 genes)", "val": -3.4447},
+                        {"name": "HALLMARK_MYC_TARGETS_V1", "sub": "padj = 1.11e-10 (198 genes)", "val": -2.2382},
+                        {"name": "HALLMARK_MITOTIC_SPINDLE", "sub": "padj = 8.17e-8 (198 genes)", "val": -2.0548},
+                        {"name": "HALLMARK_MTORC1_SIGNALING", "sub": "padj = 1.41e-7 (196 genes)", "val": -2.0332},
+                    ],
+                },
+                {
+                    "label": "Enriched (p53 & Apop.)",
+                    "color": "verified",
+                    "points": [
+                        {"name": "HALLMARK_P53_PATHWAY", "sub": "padj = 9.87e-21 (180 genes)", "val": 2.8911},
+                        {"name": "HALLMARK_TNFA_SIGNALING_VIA_NFKB", "sub": "padj = 2.55e-12 (155 genes)", "val": 2.4871},
+                        {"name": "HALLMARK_EMT", "sub": "padj = 6.44e-6 (136 genes)", "val": 1.9642},
+                        {"name": "HALLMARK_COAGULATION", "sub": "padj = 3.28e-4 (69 genes)", "val": 1.9165},
+                        {"name": "HALLMARK_APOPTOSIS", "sub": "padj = 6.00e-4 (126 genes)", "val": 1.7776},
+                    ],
                 },
             ],
         },
@@ -1819,6 +1632,64 @@ def build_lexicon_catalog(compact_units: list[dict], gi: dict) -> dict[str, dict
     return catalog
 
 
+LAYER_GLOBS = ["chain/*.esl", "prose/wrn-program-inputs.esl", "prose/wrn-claim-bridges.esl"]
+_DESC_PROPS = ("prov:rationale", "core:description", "bench:dataset_description", "description")
+
+
+def resource_descriptions() -> dict[str, str]:
+    """IRI -> the resource's own rationale or description, for switch labels. Display text only."""
+    out: dict[str, str] = {}
+    for pattern in LAYER_GLOBS:
+        for path in sorted(PUB_DIR.glob(pattern)):
+            text = path.read_text(encoding="utf-8")
+            ns = dict(re.findall(r'^namespace\s+(\w+)\s*=\s*"([^"]+)";', text, re.M))
+            for m in re.finditer(r"^resource\s+(\w+):'?([\w.\-]+)'?\s*:\s*[\w:]+\s*\{(.*?)^\}", text, re.M | re.S):
+                prefix, local, body = m.groups()
+                if prefix not in ns:
+                    continue
+                for prop in _DESC_PROPS:
+                    d = re.search(r'(?<![\w:])%s\s*=\s*"((?:[^"\\]|\\.)*)"' % re.escape(prop), body)
+                    if d:
+                        out.setdefault(f"{ns[prefix]}:{local}", d.group(1).replace('\\"', '"'))
+                        break
+    return out
+
+
+def switch_id(iri: str) -> str:
+    """Stable short id of a leaf: the same leaf is the same switch on every node that cites it."""
+    for full, short in grounds_support.PREFIXES.items():
+        if iri.startswith(full):
+            local = iri[len(full):]
+            return short + (local[:16] if short == "file:" else local)
+    return iri
+
+
+def nodes_used(support: grounds_support.Support, anchors: dict[str, str], alt: frozenset[str], skip: str | None = None) -> list[str]:
+    """Nodes one of whose alternatives lies inside `alt`, without those another such node
+    already brings with it (C-MAIN uses C-WRN; D-ACH inside C-WRN's alternative is not listed)."""
+    inside = {
+        t: [a for a in support.alternatives(iri) if a <= alt]
+        for t, iri in anchors.items()
+        if t != skip
+    }
+    inside = {t: alts for t, alts in inside.items() if alts}
+    if skip is not None:  # a node whose every alternative needs `skip` is downstream of it
+        inside = {t: a for t, a in inside.items() if not support.requires(anchors[t], anchors[skip])}
+    direct = []
+    for t, alts in inside.items():
+        implied = any(o != t and any(b < x for x in xs for b in alts) for o, xs in inside.items())
+        if not implied:
+            direct.append(t)
+    return direct
+
+
+def _leaf_rank(support: grounds_support.Support, iri: str) -> tuple[int, str]:
+    if support.ground[iri] == "declared":
+        return (0 if support.declared_kind.get(iri) == "rule" else 1, iri)
+    return (2, iri)
+
+
+
 def main() -> None:
     gi = json.loads(GROUNDING_INDEX_JSON.read_text())
     supp_by_ccle, supp_rows = load_supp_table_1()
@@ -1852,6 +1723,18 @@ def main() -> None:
         for uc in d["related_units"]:
             disc_by_unit.setdefault(uc, d["id"])
 
+    # What every node and sentence rests on: the kernel's support of its conclusion.
+    threads_meta = gi["evidence_threads"]
+    anchors = {tid: threads_meta[tid]["chain_anchor"] for tid in NODE_SPECS}
+    single_leaf = {
+        iri: ("observed" if iri.startswith("urn:eigenius:ingest:file:") else "declared")
+        for iri in anchors.values()
+        if not iri.rsplit(":", 1)[-1].startswith("concl_")
+    }
+    support = grounds_support.Support(single_leaf)
+    switchable = {leaf for iri in anchors.values() for leaf in support.leaves(iri)}
+    descriptions = resource_descriptions()
+
     # Collect grounded units per thread and enrich compact unit records
     units_by_thread: dict[str, list[dict]] = {tid: [] for tid in NODE_SPECS}
     compact_units: list[dict] = []
@@ -1865,14 +1748,32 @@ def main() -> None:
                 tids.append(g["thread_id"])
 
         primary_tid = tids[0] if tids else None
-        if u["certification_status"] == "exempt":
-            wcat = "exempt"
-        elif u["certification_status"] == "open_cut":
-            wcat = "cut"
-        elif primary_tid and primary_tid in NODE_SPECS:
-            wcat = NODE_SPECS[primary_tid]["warrant_category"]
-        else:
-            wcat = "declared"
+        # Ground kinds of the unit's sentences (build_claim_bridges.py, GROUND KINDS):
+        #   chain     grounded on an evidence thread (statistical/wrapped-R result or pinned dataset
+        #             observation); Unsupported if every alternative loses a required switch.
+        #   citation  grounded on a cited literature warrant (`{declared}`).
+        #   authors   stated by the authors + encoder reading (`{declared}`).
+        # Rather than collapsing grounds to a linear scalar grade, each alternative projects its
+        # subset of `{verified, observed, declared}` (`grounds_support.py`), and a conjunctive
+        # multi-claim unit projects the union of its warranted claims' active ground sets.
+        grounds = [c["grounding"] for c in u["claims"] if c.get("grounding")]
+        depends: list[str] = []
+        for g in grounds:
+            if g["ground_kind"] == "authors":
+                continue
+            concl = grounds_support.expand(g["conclusion_curie"])
+            # Nodes this sentence rests on: those every one of its alternatives uses. A sentence
+            # that states less than a node's conclusion (one plan's statistic, say) contains no
+            # node whole; it is shown with the nodes whose declarations it cites.
+            per_alt = [nodes_used(support, anchors, alt) for alt in support.alternatives(concl)]
+            needed = [t for t in per_alt[0] if all(t in used for used in per_alt)]
+            if not needed and g["ground_kind"] == "chain":
+                mine = {l for alt in support.alternatives(concl) for l in alt if support.ground[l] == "declared"}
+                sharing = [t for t, iri in anchors.items() if mine & set(support.leaves(iri))]
+                needed = [t for t in sharing if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)]
+            for t in sorted(needed, key=lambda t: t != g["thread_id"]):
+                if t not in depends:
+                    depends.append(t)
 
         for tid in tids:
             if tid in units_by_thread:
@@ -1897,11 +1798,37 @@ def main() -> None:
                 "rank": c.get("rank_info"),
                 "entities": c.get("resolved_entities", []),
             }
-            if g:
+            if u["certification_status"] == "exempt":
+                cc["combo"] = "exempt"
+            elif not g:
+                cc["combo"] = "cut"
+            else:
+                concl = grounds_support.expand(g["conclusion_curie"])
+                seen_c_alts: dict[tuple[tuple[str, ...], tuple[str, ...]], None] = {}
+                for raw_alt in support.raw_alternatives(concl):
+                    alt_g = tuple(grounds_support.sorted_grounds(support.alternative_grounds(raw_alt)))
+                    closed_alt = support.closure(raw_alt)
+                    sw = tuple(sorted(switch_id(l) for l in closed_alt if l in switchable))
+                    seen_c_alts.setdefault((sw, alt_g))
+                c_alts = [{"s": list(sw), "g": list(alt_g)} for sw, alt_g in seen_c_alts]
+                cc["alts"] = c_alts
+                cc["combo"] = grounds_support.ground_combo(
+                    g_atom for a in c_alts for g_atom in a["g"]
+                )
+                if g["ground_kind"] == "citation":
+                    cc["basis"] = f"Citation [{g['reference_label']}]"
+                elif g["ground_kind"] == "authors":
+                    cc["basis"] = "Authors"
                 cc["thread"] = g["thread_id"]
-                cc["bridge"] = g["bridge_curie"]
+                cc["ground"] = g["ground_kind"]
+                for key, field in (("reading", "reading_curie"), ("readouts", "readouts"), ("citing", "citing_curie"), ("ref", "reference_label")):
+                    if g.get(field):
+                        cc[key] = g[field]
                 cc["concl"] = g["conclusion_curie"]
-                cc["premise"] = g["premise"]
+                if g["premise"]:
+                    cc["premise"] = g["premise"]
+                if g["ground_kind"] == "citation" and g.get("chain_anchor"):
+                    cc["lit_warrant"] = grounds_support.curie(g["chain_anchor"])
             if "compression" in c:
                 cc["compression"] = c["compression"]
             if "compressed_into" in c:
@@ -1909,6 +1836,25 @@ def main() -> None:
             if "non_droppable_qualifier_for" in c:
                 cc["qualifier_for"] = c["non_droppable_qualifier_for"]
             compact_claims.append(cc)
+
+        citations = sorted({g["reference_label"] for g in grounds if g["ground_kind"] == "citation"}, key=int)
+        if u["certification_status"] == "exempt":
+            wcat, basis = "exempt", None
+        elif u["certification_status"] == "open_cut":
+            wcat, basis = "cut", None
+        else:
+            wcat = grounds_support.ground_combo(
+                g_atom for cc in compact_claims for a in cc.get("alts", ()) for g_atom in a["g"]
+            )
+            if wcat == "declared":
+                if citations:
+                    basis = "Citation " + ", ".join(f"[{c}]" for c in citations)
+                elif any(g["ground_kind"] == "authors" for g in grounds):
+                    basis = "Authors"
+                else:
+                    basis = None
+            else:
+                basis = None
 
         cu: dict = {
             "id": uid,
@@ -1920,6 +1866,8 @@ def main() -> None:
             "cert": u["certification_status"],
             "warrant": wcat,
             "threads": tids,
+            "depends": depends,
+            "basis": basis,
             "xrefs": u["xrefs"],
             "claims": compact_claims,
         }
@@ -1929,25 +1877,57 @@ def main() -> None:
             cu["exemption"] = u["exemption"]
         compact_units.append(cu)
 
-    # Assemble 28 argument nodes & directed edges
+    # Argument nodes, their alternatives ("lanes") and the edges between them, all read off
+    # support. A lane is one minimal alternative; its switches are its leaves. An edge B -> A
+    # says a lane of A contains a whole alternative of B, and is dropped where another node the
+    # lane uses already requires B.
     arg_nodes: list[dict] = []
     arg_edges: list[dict] = []
     all_warrants: dict[str, dict] = {}
 
+    def switch(iri: str, tid: str) -> dict:
+        sid = switch_id(iri)
+        desc = descriptions.get(iri, "")
+        w = {
+            "id": sid,
+            "label": grounds_support.curie(iri),
+            "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
+            "ground": support.ground[iri],
+            "kind": support.declared_kind.get(iri, "data"),
+        }
+        all_warrants.setdefault(sid, {**w, "node_id": tid})
+        return w
+
     for tid, spec in NODE_SPECS.items():
-        tmeta = gi["evidence_threads"][tid]
-        for lane in spec["lanes"]:
-            for w in lane["warrants"]:
-                all_warrants[w["id"]] = {
-                    "id": w["id"],
-                    "label": w["label"],
-                    "desc": w["desc"],
-                    "node_id": tid,
-                }
-            for req in lane["requires"]:
-                edge = {"source": req, "target": tid, "lane_id": lane["id"]}
-                if edge not in arg_edges:
+        tmeta = threads_meta[tid]
+        anchor = anchors[tid]
+        alts = support.alternatives(anchor)
+        common = frozenset.intersection(*alts)
+        lanes = []
+        for i, alt in enumerate(alts):
+            lane_id = f"{tid}.alt{i + 1}"
+            own_rules = [l for l in sorted(alt - common, key=lambda l: _leaf_rank(support, l)) if support.ground[l] == "declared"]
+            if len(alts) == 1:
+                label = "Grounds"
+            else:
+                names = ", ".join(l.rsplit(":", 1)[-1] for l in own_rules[:2]) + (" …" if len(own_rules) > 2 else "")
+                label = f"Alternative {i + 1} of {len(alts)} · {names}"
+            direct = nodes_used(support, anchors, alt, skip=tid)
+            for o in direct:
+                edge = next((e for e in arg_edges if e["source"] == o and e["target"] == tid), None)
+                if edge is None:
+                    edge = {"source": o, "target": tid, "lanes": []}
                     arg_edges.append(edge)
+                edge["lanes"].append(lane_id)
+            lanes.append(
+                {
+                    "id": lane_id,
+                    "label": label,
+                    "grounds": grounds_support.sorted_grounds(support.alternative_grounds(alt)),
+                    "warrants": [switch(l, tid) for l in sorted(alt, key=lambda l: _leaf_rank(support, l))],
+                    "uses": direct,
+                }
+            )
 
         plot_obj = plots.get(spec["plot_id"], {}) if spec.get("plot_id") else {}
         arg_nodes.append(
@@ -1956,22 +1936,192 @@ def main() -> None:
                 "code": spec["code"],
                 "title": spec["title"],
                 "stage": spec["stage"],
-                "warrant": spec["warrant_category"],
+                "warrant": support.combo(anchor),
                 "rejected": spec.get("is_rejected_hypothesis", False),
                 "discrepancy_id": spec.get("discrepancy_id"),
                 "label": tmeta["label"],
                 "tier": tmeta["tier"],
-                "chain_anchor": tmeta["chain_anchor"],
+                "chain_anchor": anchor,
                 "premise": tmeta["premise"],
-                "leaves": tmeta["leaves"],
+                "leaves": support.leaves(anchor),
                 "plot_id": spec["plot_id"],
                 "sha256": plot_obj.get("sha256", ""),
                 "metrics": spec["metrics"],
-                "lanes": spec["lanes"],
+                "lanes": lanes,
                 "unit_count": len(units_by_thread[tid]),
                 "units": units_by_thread[tid],
             }
         )
+    for e in arg_edges:
+        e["all"] = len(e["lanes"]) == len(next(n for n in arg_nodes if n["id"] == e["target"])["lanes"])
+
+    # Interactive ESL Bridge target catalog: every chain conclusion (`grounds(...)`), plan or
+    # program declaration (`applied(...)`), direct pinned-dataset observation (`observed(...)`),
+    # and cited literature warrant (`wrnlit:*`) referenced in the ESL formalization view,
+    # resolved to its argument node, SampleSets, pinned file, and switches.
+    esl_targets: dict[str, dict] = {}
+    seen_results: dict[str, str] = {}
+    citing_threads: dict[str, set[str]] = {}
+    seen_lit: dict[str, tuple[str, str]] = {}
+    pfile_by_iri = {pf["file_iri"]: pf for pf in gi.get("pinned_files", []) if pf.get("file_iri")}
+    for cu in compact_units:
+        for cc in cu["claims"]:
+            for r in cc.get("readouts") or []:
+                for res in r["results"]:
+                    seen_results[res["curie"]] = res.get("kind") or ("conclusion" if res["whole"] else "applied")
+                    if cc.get("thread"):
+                        citing_threads.setdefault(res["curie"], set()).add(cc["thread"])
+            if cc.get("ground") == "citation" and cc.get("lit_warrant"):
+                seen_lit[cc["lit_warrant"]] = (cc.get("ref", ""), cc.get("premise", ""))
+
+    for res_curie, res_kind in sorted(seen_results.items()):
+        iri = grounds_support.expand(res_curie)
+        if res_kind == "conclusion":
+            blk = chain_terms.block(res_curie)
+            exact_tid = next((t for t, a in anchors.items() if a == iri), None)
+            if exact_tid:
+                node_id, exact_node, other_nodes = exact_tid, True, []
+            else:
+                containing = [
+                    t
+                    for t, a_iri in anchors.items()
+                    if any(alt_c <= alt_n for alt_c in support.alternatives(iri) for alt_n in support.alternatives(a_iri))
+                ]
+                minimal = [
+                    t
+                    for t in containing
+                    if not any(o != t and support.requires(anchors[t], anchors[o]) for o in containing)
+                ]
+                node_id = minimal[0] if minimal else None
+                other_nodes = minimal[1:]
+                exact_node = False
+            raw_obs = {
+                l
+                for a in support.raw_alternatives(iri)
+                for l in a
+                if support.ground.get(l) == "observed"
+            }
+            ss_list = sorted(
+                c for c in ("wrn:" + o.rsplit(":", 1)[-1] for o in raw_obs) if c in samplesets
+            )
+            seen_t_alts: dict[tuple[tuple[str, ...], tuple[str, ...]], None] = {}
+            for raw_alt in support.raw_alternatives(iri):
+                alt_g = tuple(grounds_support.sorted_grounds(support.alternative_grounds(raw_alt)))
+                closed_alt = support.closure(raw_alt)
+                sw = tuple(sorted(switch_id(l) for l in closed_alt if l in switchable))
+                seen_t_alts.setdefault((sw, alt_g))
+            alts = [list(sw) for sw, _ in seen_t_alts]
+            alt_grounds = [list(alt_g) for _, alt_g in seen_t_alts]
+            esl_targets[res_curie] = {
+                "kind": "conclusion",
+                "curie": res_curie,
+                "iri": iri,
+                "warrant": support.combo(iri),
+                "prop": blk.prop,
+                "node_id": node_id,
+                "other_nodes": other_nodes,
+                "exact_node": exact_node,
+                "samplesets": ss_list,
+                "alts": alts,
+                "alt_grounds": alt_grounds,
+            }
+        elif res_kind == "observed":
+            closed = support.closure(frozenset([iri]))
+            alt_sw = sorted(switch_id(l) for l in closed if l in switchable)
+            exact_tid = next((t for t, a in anchors.items() if a == iri), None)
+            if exact_tid:
+                node_id, exact_node, other_nodes = exact_tid, True, []
+            else:
+                sharing = [t for t, a_iri in anchors.items() if iri in support.leaves(a_iri)]
+                preferred = citing_threads.get(res_curie, set())
+                minimal = sorted(
+                    [t for t in sharing if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)],
+                    key=lambda t: t not in preferred,
+                )
+                node_id = minimal[0] if minimal else None
+                other_nodes = minimal[1:]
+                exact_node = False
+            sid = switch_id(iri)
+            desc = descriptions.get(iri, "")
+            pf = pfile_by_iri.get(iri)
+            esl_targets[res_curie] = {
+                "kind": "observed",
+                "curie": res_curie,
+                "short_label": grounds_support.curie(iri),
+                "iri": iri,
+                "switch_id": sid if sid in all_warrants else None,
+                "warrant": "observed",
+                "prop": f'core:Asserts("{iri}")',
+                "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
+                "file_sha256": pf["sha256"] if pf else None,
+                "file_path": pf["local_path"] if pf else None,
+                "node_id": node_id,
+                "other_nodes": other_nodes,
+                "exact_node": exact_node,
+                "samplesets": [res_curie] if res_curie in samplesets else [],
+                "alts": [alt_sw],
+                "alt_grounds": [["observed"]],
+            }
+        else:
+            blk = chain_terms.applied(res_curie)
+            obs_iris = re.findall(r'observed\(\s*"([^"]+)"', blk.term)
+            raw_leaves = frozenset([iri] + obs_iris)
+            app_grounds = grounds_support.sorted_grounds(support.alternative_grounds(raw_leaves))
+            closed = support.closure(raw_leaves)
+            alt_sw = sorted(switch_id(l) for l in closed if l in switchable)
+            warrant = grounds_support.ground_combo(app_grounds)
+            ss_list = [
+                c for c in ("wrn:" + o.rsplit(":", 1)[-1] for o in obs_iris) if c in samplesets
+            ]
+            sharing = [t for t, a_iri in anchors.items() if iri in support.leaves(a_iri)]
+            minimal = [
+                t
+                for t in sharing
+                if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)
+            ]
+            sid = switch_id(iri)
+            desc = descriptions.get(iri, "")
+            esl_targets[res_curie] = {
+                "kind": "applied",
+                "curie": res_curie,
+                "iri": iri,
+                "switch_id": sid if sid in all_warrants else None,
+                "warrant": warrant,
+                "prop": blk.prop,
+                "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
+                "node_id": minimal[0] if minimal else None,
+                "other_nodes": minimal[1:],
+                "samplesets": ss_list,
+                "alts": [alt_sw],
+                "alt_grounds": [app_grounds],
+            }
+
+    for lit_curie, (ref_lbl, lit_prop) in sorted(seen_lit.items()):
+        iri = grounds_support.expand(lit_curie)
+        sid = switch_id(iri)
+        sharing = [t for t, a_iri in anchors.items() if iri in support.leaves(a_iri)]
+        minimal = [
+            t
+            for t in sharing
+            if not any(o != t and support.requires(anchors[t], anchors[o]) for o in sharing)
+        ]
+        desc = descriptions.get(iri, "")
+        lit_sw = [sid] if sid in all_warrants else []
+        esl_targets[lit_curie] = {
+            "kind": "literature",
+            "curie": lit_curie,
+            "iri": iri,
+            "switch_id": sid if sid in all_warrants else None,
+            "warrant": "declared",
+            "prop": lit_prop,
+            "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
+            "ref_label": ref_lbl,
+            "node_id": minimal[0] if minimal else None,
+            "other_nodes": minimal[1:],
+            "samplesets": [],
+            "alts": [lit_sw],
+            "alt_grounds": [["declared"]],
+        }
 
     # Enrich cell-line profiles with Supp Table 1 MSI/MMR/TP53/MS-deletions
     enriched_cells: list[dict] = []
@@ -2005,6 +2155,7 @@ def main() -> None:
         "cell_lines": enriched_cells,
         "entities": gi["entities"],
         "lexicon": lexicon_catalog,
+        "esl_targets": esl_targets,
         "bibliography": gi["bibliography"],
         "pinned_files": gi["pinned_files"],
     }

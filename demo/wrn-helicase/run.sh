@@ -25,20 +25,23 @@
 #
 # Three structural points this demo exercises:
 #
-#   1. Two-phase recompute load (D54 lemma citation). The recompute layer
-#      is split into PLANS (SampleSets + StatisticalAnalysisPlans + bridges
-#      — AutoOnLoad emits the StatisticalAnalysisResult IsDerivedAs
-#      witnesses) and CONCLUSIONS (the ReasoningSentences that cite those
-#      witnesses). Plans load first so the witnesses are in an ancestor
-#      layer before the conclusions gate.
+#   1. Two-phase recompute load. The recompute layer is split into PLANS
+#      (SampleSets + StatisticalAnalysisPlans + bridges — AutoOnLoad emits
+#      the StatisticalAnalysisResults) and CONCLUSIONS (the conclusions that
+#      compose them). Plans load first so the witnesses are in an ancestor
+#      layer before the conclusions gate. The programs' pinned inputs and
+#      08a's program declarations load before both: 03 names the files each
+#      sample set was extracted from, and 04/05 conclusions cite program
+#      results as alternative grounds.
 #
-#   2. Wrapped-R component (D56). `concl_vivo` is NOT linked-external: the
-#      KM12 xenograft tumour-volume table is dispatched through a
-#      `RunRuntimeScript` program that runs the authors' lme4 random-slope
-#      LRT (in_vivo_KM12_analysis.R) inside a substrate-spawned R container,
-#      commits the LRT-p DerivedResource carrying
-#      onco:InVivoDependence("WRN","MSI") under a ProgramTrace, and the
-#      witness lifts concl_vivo.
+#   2. Wrapped-R component (D56). The KM12 xenograft tumour-volume table is
+#      dispatched through a `RunRuntimeScript` program that runs the authors'
+#      lme4 random-slope LRT (in_vivo_KM12_analysis.R) inside a
+#      substrate-spawned R container and commits the result carrying
+#      onco:InVivoDependence("WRN","MSI") under a ProgramTrace. `concl_vivo`
+#      applies 08a's declaration that the program yields that proposition to
+#      the observed table, so the chain validates without the run; the run
+#      reproduces what the declaration states.
 #
 #   3. Large-data wrapped-R over off-chain inputs (D53 + multi-input D56,
 #      Steps 3c/3d). The headline D-DIFF call — WRN is the top MSI-vs-MSS
@@ -112,17 +115,28 @@ eig load "$REPO_DIR/experiments/benchmark/harness-ontology.esl"
 eig load "$WRN/chain/00-wrn-vocabulary.esl"
 eig load "$WRN/chain/01-onco.esl"
 eig load "$WRN/chain/02-literature.esl"
+# The programs' pinned inputs (file nodes, schemas, input tables, and the observation trace
+# of each) and 08a's reproducibility declarations load BEFORE the recompute layers. 03 records
+# which pinned files each sample set was extracted from (`prov:used`), and 04/05 conclusions
+# cite wrapped-R results as alternative grounds, so both layers reference them. A program
+# that reads three files is declared over three `core:Asserts(file)` antecedents, so each
+# file needs its observation trace on chain; those traces live in wrn-program-inputs.esl,
+# not in the per-program `*-files.json` / `*-input.json` nodes Step 3 loads.
+eig load "$WRN/prose/wrn-program-inputs.esl"
+eig load "$WRN/chain/08a-program-provenance.esl"
 echo
 
 # Step 2: recompute layers, then the narrative on top. Order matters and
 # matches the validated stack (wrn_phase1_recompute.rs:
-# onco -> recompute-plans -> recompute-conclusions -> wrn-phase1):
+# onco -> literature -> program inputs -> 08a -> recompute-plans ->
+# recompute-conclusions -> wrn-phase1):
 #   - PLANS (emitters) first — AutoOnLoad commits the StatisticalAnalysisResult
 #     IsDerivedAs witnesses into this layer;
 #   - CONCLUSIONS (consumers) next — the concl_*_recomputed sentences gate
 #     against those now-ancestor witnesses;
-#   - wrn-phase1 (narrative) LAST — it stacks ON TOP and its TaskOutput cites
-#     the recomputed conclusions, so they must already be ancestors.
+#   - 05-phase1-discovery LAST — it stacks ON TOP and its conclusions inline
+#     the recomputed conclusions' terms, so their witnesses must already be
+#     ancestors.
 echo "--- Step 2: Load WRN recompute (plans -> conclusions) + narrative on top ---"
 eig load "$WRN/chain/03-phase1-recompute-plans.esl"
 eig load "$WRN/chain/04-phase1-recompute-conclusions.esl"
@@ -174,6 +188,14 @@ echo "  3b. KM12 competition biological-unit lme4 -> ViabilityDependenceAtBiolog
 eig load "$PROGRAMS/invivo/km12-competition-input.json"
 run_r_program "$PROGRAMS/invivo/km12-competition-lme4-program.json" \
     "$PROGRAMS/invivo/km12-competition-input.json" "lrt_p_value|ViabilityDependenceAtBiologicalUnit"
+#     The same model on the OVK18 competition data (Fig. 2a, second MSI line). Commits
+#     wrn:viab_OVK18_bio_lme4:result -> ViabilityDependenceAtBiologicalUnit(WRN,OVK18).
+#     With the KM12 result it is the second ground of concl_val_recomputed
+#     (wrn:bridge_viability_biological), alongside the published nested ANOVA.
+echo "      OVK18 competition biological-unit lme4 -> ViabilityDependenceAtBiologicalUnit"
+eig load "$PROGRAMS/invivo/ovk18-competition-input.json"
+run_r_program "$PROGRAMS/invivo/ovk18-competition-lme4-program.json" \
+    "$PROGRAMS/invivo/ovk18-competition-input.json" "lrt_p_value|ViabilityDependenceAtBiologicalUnit"
 
 # 3c. D-DIFF (Achilles): the headline genome-wide differential dependency,
 #     reproduced via limma moderated-t (D56 wrapped-R) over the 187 MB CERES
@@ -204,8 +226,11 @@ if [ -f "$SLICES/achilles_18Q4_gene_effect.csv" ]; then
         docker cp "$SLICES/$name" "$ORCH:$CACHE/$hex/$name"
     done
     eig load "$PROGRAMS/differential-dependency/dd-achilles-files.json"   # sample_info + supp1 (the additional_inputs)
+    eig load "$PROGRAMS/differential-dependency/dd-achilles-input.json"   # Achilles CERES PinnedExternalFile node
     run_r_program "$PROGRAMS/differential-dependency/dd-achilles-limma-program.json" \
         "$PROGRAMS/differential-dependency/dd-achilles-input.json" "adj_p_value|differential_rank|TopDifferentialDependency"
+    run_r_program "$PROGRAMS/differential-dependency/dd-rpl22l1-achilles-program.json" \
+        "$PROGRAMS/differential-dependency/dd-achilles-input.json" "adj_p_value|differential_rank|SecondDifferentialDependency"
 else
     echo "  3c. D-DIFF limma -> SKIPPED (data/slices/ not vended; see data/MANIFEST.md)"
 fi
@@ -230,8 +255,15 @@ if [ -f "$SLICES/GSE126464_STAR_Gene_Counts.csv.gz" ] && [ -f "$SLICES/h.all.v6.
         docker cp "$SLICES/$name" "$ORCH:$CACHE/$hex/$name"
     done
     eig load "$PROGRAMS/mechanism/gsea-mech-files.json"   # Hallmark .gmt + Collection schema (the additional_input)
+    eig load "$PROGRAMS/mechanism/gsea-mech-input.json"   # GSE126464 STAR counts PinnedExternalFile node
     run_r_program "$PROGRAMS/mechanism/gsea-mech-program.json" \
         "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|CausesCellCycleArrest"
+    run_r_program "$PROGRAMS/mechanism/gsea-proliferation-program.json" \
+        "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|DepletesProliferationSignatures"
+    run_r_program "$PROGRAMS/mechanism/gsea-p53-program.json" \
+        "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|EnrichesP53PathwaySignature"
+    run_r_program "$PROGRAMS/mechanism/gsea-apoptosis-program.json" \
+        "$PROGRAMS/mechanism/gsea-mech-input.json" "nes_|padj_|UpregulatesApoptosisSignatures"
 else
     echo "  3d. C-MECH GSEA -> SKIPPED (data/slices/ not vended; see data/MANIFEST.md)"
 fi
@@ -257,6 +289,10 @@ if [ -f "$SLICES/drive_D2_DRIVE_gene_dep_scores.csv" ]; then
     eig load "$PROGRAMS/differential-dependency/dd-achilles-files.json"   # supp1 (the additional_input; sample_info unused here)
     eig load "$PROGRAMS/differential-dependency/dd-drive-input.json"
     run_r_program "$PROGRAMS/differential-dependency/dd-drive-limma-program.json" \
+        "$PROGRAMS/differential-dependency/dd-drive-input.json" "adj_p_value|differential_rank|TopDifferentialDependency"
+    run_r_program "$PROGRAMS/differential-dependency/dd-rpl22l1-drive-program.json" \
+        "$PROGRAMS/differential-dependency/dd-drive-input.json" "adj_p_value|differential_rank|SecondDifferentialDependency"
+    run_r_program "$PROGRAMS/differential-dependency/dd-gdsc-drive-limma-program.json" \
         "$PROGRAMS/differential-dependency/dd-drive-input.json" "adj_p_value|differential_rank|TopDifferentialDependency"
 else
     echo "  3e. D-DIFF DRIVE -> SKIPPED (data/slices/ not vended; see data/MANIFEST.md)"
@@ -312,8 +348,9 @@ fi
 #     foci ~ cell_line + condition*MSI. The condition×MSI INTERACTION is the
 #     MSI-selective extra DSB induction: WRN-KO ~2.08x foci in MSI vs ~1.04x in
 #     MSS (interaction +1.82, p ~ 2.6e-142). Commits wrn:foci_dsb:result ->
-#     CausesDSBs(WRN,MSI); reproduced-external corroboration of concl_dsb
-#     (concl_dsb_foci). The broader γH2AX/pATM/Chk2 panel stays linked (mech_dsb).
+#     CausesDSBs(WRN,MSI), one of concl_dsb's two alternatives (the other is
+#     the γH2AX intensity program, 3j). The Chk2 western and the shRNA γH2AX
+#     confirmation stay declared (mech_dsb), cited by no conclusion.
 #     Slice derived from wrn_sourcedata_EDFig6_MOESM9.xlsx by foci-ed6-extract.R.
 if [ -f "$SLICES/foci_53bp1_long.csv" ]; then
     echo "  3h. C-MECH 53BP1 DSB foci lm (39k cells, MSI-selective) -> CausesDSBs"
@@ -431,20 +468,10 @@ fi
 echo
 
 # Step 4: the reasoning layers that cite the recomputed + wrapped-R warrants.
-# wrn-phase1-biological-sap.esl cites the 3b warrant (concl_viab_KM12_biological)
-# and records the F4 dual-SAP fact — loaded here, after 3b committed its witness.
+# 08a (the `justification:Declaration` + `prov:DeclarationTrace` of each
+# program-yields-result warrant, where the `IsDeclaredAs` witnesses come from) is already an
+# ancestor: it loaded in Step 1, ahead of 03/04/05, which cite it too.
 echo "--- Step 4: Load WRN reasoning chain (biological-SAP, phase2, phase3, phase5) ---"
-# 08a FIRST, and before 06. It declares the `justification:Declaration` + `prov:DeclarationTrace`
-# for each program-yields-result warrant, which is where the `IsDeclaredAs` witness comes
-# from; 06's certificate has a `Declared(…)` leaf over
-# `wrn:viab_KM12_bio_lme4_yields_result`, so without this the load fails with
-# "no admitted IsDeclaredAs witness". It also references the program OUTPUT tables, which is
-# why it cannot move above Step 3.
-#
-# This script predates the layer: 08a landed `2026-08-30` (P5 4/n) and this file was last
-# touched `2026-08-22`. `wrn_phase3.rs` and `wrn_phase5.rs` both include it — they were
-# updated, the demo was not, and neither loads 06, so nothing caught the gap.
-eig load "$WRN/chain/08a-program-provenance.esl"
 eig load "$WRN/chain/06-phase1-biological-sap.esl"
 eig load "$WRN/chain/07-phase2-validation.esl"
 eig load "$WRN/chain/08-phase3-invivo-mechanism.esl"

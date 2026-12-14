@@ -37,19 +37,57 @@ interface CompressionMeta {
   description: string;
 }
 
+const GROUND_ATOMS = ["verified", "observed", "declared"] as const;
+type GroundAtom = (typeof GROUND_ATOMS)[number];
+type GroundComboKey =
+  | "verified"
+  | "observed"
+  | "declared"
+  | "verified_observed"
+  | "verified_declared"
+  | "observed_declared"
+  | "verified_observed_declared";
+type StatusKey = GroundComboKey | "exempt" | "cut" | "unsupported";
+
+function groundComboKey(grounds: Iterable<GroundAtom>): GroundComboKey {
+  const s = new Set(grounds);
+  return GROUND_ATOMS.filter((g) => s.has(g)).join("_") as GroundComboKey;
+}
+
+interface ClaimAlt {
+  s: string[];
+  g: GroundAtom[];
+}
+
 interface ClaimItem {
   ord: number;
   cnl: string;
   status: string;
+  combo: StatusKey;
+  basis?: string;
+  alts?: ClaimAlt[];
   curie: string | null;
   sem?: string;
   gloss?: string;
   rank?: string;
   entities: ResolvedEntity[];
   thread?: string;
-  bridge?: string;
+  // How the sentence is grounded (build_claim_bridges.py, GROUND KINDS).
+  ground?: "authors" | "chain" | "citation";
+  reading?: string;
+  /** Chain sentences: one readout per alternative, each over the chain results it names. */
+  readouts?: {
+    curie: string;
+    premise: string;
+    results: { curie: string; whole: boolean; kind?: "conclusion" | "applied" | "observed" }[];
+  }[];
+  citing?: string;
+  ref?: string;
   concl?: string;
+  /** Citation sentences: the imported claim the sentence restates. */
   premise?: string;
+  /** Citation sentences: the chain CURIE of the literature warrant (`wrnlit:*`). */
+  lit_warrant?: string;
   compression?: CompressionMeta;
   compressed_into?: string[];
   qualifier_for?: string[];
@@ -63,8 +101,12 @@ interface UnitRecord {
   loc: string;
   prose: string;
   cert: string;
-  warrant: string;
+  warrant: StatusKey;
   threads: string[];
+  // Threads the unit's grounds fail without. Sentences the authors state depend on none.
+  depends: string[];
+  // What a pure Declared unit rests on: "Authors" or "Citation [n]".
+  basis: string | null;
   xrefs: XrefItem[];
   claims: ClaimItem[];
   disc?: string;
@@ -75,13 +117,20 @@ interface WarrantAtom {
   id: string;
   label: string;
   desc: string;
+  /** How the grounds term cites this leaf. */
+  ground: GroundAtom;
+  /** A declared leaf is a rule (a function the term applies) or a bare premise. */
+  kind: "rule" | "premise" | "data";
 }
 
+/** One alternative of a node's support: the node stands while every switch of some lane is on. */
 interface SupportLane {
   id: string;
   label: string;
+  grounds: GroundAtom[];
   warrants: WarrantAtom[];
-  requires: string[];
+  /** Nodes one of whose alternatives lies inside this lane. Display only. */
+  uses: string[];
 }
 
 interface ArgNode {
@@ -89,7 +138,7 @@ interface ArgNode {
   code: string;
   title: string;
   stage: string;
-  warrant: string;
+  warrant: GroundComboKey;
   rejected: boolean;
   discrepancy_id?: string;
   label: string;
@@ -108,14 +157,27 @@ interface ArgNode {
 interface ArgEdge {
   source: string;
   target: string;
-  lane_id: string;
+  /** Lanes of the target that use the source. */
+  lanes: string[];
+  /** True when every lane of the target uses the source. */
+  all: boolean;
 }
+
+type DiscrepancyStatus = "paper_error" | "question" | "reproduces";
+
+/** Icon and colour for a recomputation finding: only a paper error carries the warning sign. */
+const DISC_STATUS_STYLE: Record<DiscrepancyStatus, { icon: string; color: string; bg: string; border: string }> = {
+  paper_error: { icon: "⚠", color: "#FCD34D", bg: "rgba(245,158,11,0.2)", border: "rgba(245,158,11,0.5)" },
+  question: { icon: "?", color: "#7DD3FC", bg: "rgba(56,189,248,0.18)", border: "rgba(56,189,248,0.5)" },
+  reproduces: { icon: "✓", color: "#6EE7B7", bg: "rgba(16,185,129,0.18)", border: "rgba(16,185,129,0.5)" },
+};
 
 interface DiscrepancyRecord {
   id: string;
   code: string;
   title: string;
   severity: string;
+  status: DiscrepancyStatus;
   primary_unit: string;
   related_units: string[];
   thread_id: string;
@@ -177,6 +239,26 @@ interface LexiconEntry {
   alt_label?: string;
 }
 
+interface EslTargetMeta {
+  kind: "conclusion" | "applied" | "observed" | "literature";
+  curie: string;
+  short_label?: string;
+  iri: string;
+  switch_id?: string | null;
+  warrant: GroundComboKey;
+  prop: string;
+  desc?: string;
+  file_sha256?: string | null;
+  file_path?: string | null;
+  ref_label?: string;
+  node_id: string | null;
+  other_nodes: string[];
+  exact_node?: boolean;
+  samplesets: string[];
+  alts: string[][];
+  alt_grounds?: GroundAtom[][];
+}
+
 interface ReaderBundle {
   schema_version: string;
   publication: {
@@ -206,6 +288,7 @@ interface ReaderBundle {
   cell_lines: any[];
   entities: Record<string, any>;
   lexicon: Record<string, LexiconEntry>;
+  esl_targets?: Record<string, EslTargetMeta>;
   bibliography: any[];
   pinned_files: any[];
 }
@@ -217,30 +300,45 @@ type TabKey = "pub" | "dag" | "data";
 type FormalMode = "cnl" | "eigentt" | "esl";
 type DataCatFilter = "warrants" | "discrepancies" | "samplesets" | "cells" | "files";
 
-const WARRANT_HEX: Record<string, string> = {
+/** Discrete 7-swatch palette over non-empty subsets of {Verified, Observed, Declared} + boundary states. */
+const STATUS_HEX: Record<StatusKey, string> = {
   verified: "#2E9D5D",
-  derived: "#D98C5F",
   observed: "#3A7CA5",
   declared: "#8B5CB0",
+  observed_declared: "#D98C5F",
+  verified_observed: "#17A598",
+  verified_declared: "#8EA83B",
+  verified_observed_declared: "#5B6AD0",
   exempt: "#64748B",
   cut: "#94A3B8",
   unsupported: "#F43F5E",
 };
 
-const WARRANT_LABEL: Record<string, string> = {
+const STATUS_LABEL: Record<StatusKey, string> = {
   verified: "Verified",
-  derived: "Derived",
   observed: "Observed",
   declared: "Declared",
+  observed_declared: "Observed + Declared",
+  verified_observed: "Verified + Observed",
+  verified_declared: "Verified + Declared",
+  verified_observed_declared: "Verified + Observed + Declared",
   exempt: "Exempt (D103)",
   cut: "Open Cut",
   unsupported: "Unsupported",
 };
 
+/** Chart series colors used inside `grouped_strip` SVG plots (independent of epistemic ground sets). */
+const PLOT_SERIES_HEX: Record<string, string> = {
+  verified: "#2E9D5D",
+  derived: "#D98C5F",
+  observed: "#3A7CA5",
+  declared: "#8B5CB0",
+};
+
 const CARD_HELP: Record<string, { title: string; body: string }> = {
   disc: {
-    title: "Machine-Checked Audit Finding",
-    body: "Eigenius re-executes the paper's statistical analyses directly on the SHA-256-pinned data slices (SampleSet + StatisticalAnalysisPlan). When a recomputed p-value, sample size, or threshold differs from—or exposes an ambiguity in—the published manuscript text, this box shows the side-by-side comparison.",
+    title: "Recomputation Finding",
+    body: "We recomputed the paper's statistics from the SHA-256-pinned public files (scripts in experiments/publications/wrn-helicase/recompute/). This box sets the published text beside the recomputed result. The status line says whether the published text is wrong (⚠), the numbers reproduce but the analysis or wording is open to question (?), or the published values reproduce (✓). The text is written by hand from the recompute output.",
   },
   exempt: {
     title: "Certification Boundary · Exempt Unit",
@@ -248,19 +346,19 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   },
   comp: {
     title: "Non-Droppable Qualifier Compression Gate",
-    body: "In standard logic, dropping a caveat is valid (A ∧ Q → A), which would let an Abstract sentence or Figure title over-generalize by omitting scope limits. An align:CompressionRecord binds this summary claim to the detailed body claims it compresses and verifies (--check-compression-gate) that every required scope caveat (such as tested cancer lineages or MSS dispensability) is preserved or accounted for.",
+    body: "In standard logic, dropping a caveat is valid (A ∧ Q → A), which would let an Abstract sentence or Figure title over-generalize by omitting scope limits. An align:CompressionRecord binds this summary claim to the detailed body claims it compresses and lists the scope caveats (such as tested cancer lineages or MSS dispensability) the summary must keep. The gate (--check-compression-gate) checks that every caveat the record lists as required is also listed as discharged; it does not yet compare the wording of the summary against them.",
   },
   formal: {
     title: "Formalization (CNL, EigenTT & ESL Bridge)",
-    body: "Shows how the published English sentence is translated into a machine-checked proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion proving this prose claim from the evidence chain).",
+    body: "Shows how the published English sentence is translated into a typed proposition across three views: CNL & Gloss (Controlled-English decomposition and natural-language reading), EigenTT (the dependent-type proposition with interactive UMLS, WordNet 3.0, HPO, and domain-entity lexicon references and external links), and ESL Bridge (the justification:Conclusion that records the grounds of this sentence, with interactive references to claims, chain conclusions, statistical plans, SampleSets, pinned datasets, and literature warrants—hover any highlighted symbol to preview or click to jump). Each sentence is grounded in one of three ways: stated by the authors plus the encoder's declared reading; grounded on the chain via a statistical result or a direct SHA-256-pinned dataset observation (becoming unsupported when its switches are turned off); or grounded on a cited literature warrant.",
   },
   arg: {
     title: "Argument Position & Counterfactual Sandbox",
-    body: "Shows where this claim sits in the 6-stage scientific argument DAG (upstream premises ▲ and downstream conclusions ▼) and lets you run live survives_without counterfactuals. Toggle individual warrants off to see whether a conclusion breaks or survives via an independent parallel evidence lane (for example, CRISPR vs. RNAi screening).",
+    body: "Shows where this claim sits in the 6-stage argument graph (the results it builds on ▲ and the conclusions that build on it ▼) and lets you run survives_without counterfactuals. Each switch is a leaf of the node's grounds term (a declared rule or premise, an observed input) or a pinned file an input was extracted from. A node with several alternatives stands while every switch of at least one alternative is on. For example, C-VAL survives without the published ANOVA through the lme4 likelihood-ratio test, and falls when the Source Data workbook both analyses read is switched off.",
   },
   grounded: {
-    title: "Grounded Publication Sentences",
-    body: "Lists every sentence across the Abstract, main text, Figure legends, and Methods whose EigenTT claims depend on the selected argument node. Click any sentence to jump directly to its location in the Publication reader.",
+    title: "Related Publication Sentences",
+    body: "Lists every sentence across the Abstract, main text, Figure legends, and Methods filed under the selected argument node: the results it supports and the methods and legend sentences that describe its experiment. Each sentence carries its own ground-combination color code (from {Verified, Observed, Declared}). Click any sentence to jump directly to its location in the Publication reader.",
   },
   plot: {
     title: "Empirical Grounding & Plot",
@@ -277,6 +375,10 @@ const CARD_HELP: Record<string, { title: string; body: string }> = {
   declared_summary: {
     title: "Declared Evidence Summary",
     body: "Summarizes non-plot Declared nodes—such as the study's motivating hypothesis or qualitative microscopy readouts (e.g., metaphase Telomere PNA-FISH) where raw per-cell numeric tables were not deposited in the supplements—recording the author-declared parameters without attaching an unrelated statistical plot.",
+  },
+  observed_summary: {
+    title: "Observed Dataset Summary",
+    body: "Summarizes a SHA-256-pinned dataset observation witnessed by prov:ObservationTrace on chain (such as Supplementary Table 1's 1,415-cell-line MSI, MMR-loss, and dependency table). Descriptive cohort counts and cell-line annotations read directly from this dataset carry an Observed status and are byte-checked against the pinned slice by extract_samplesets.py --check.",
   },
 };
 
@@ -306,11 +408,15 @@ export async function initWrnReader(): Promise<void> {
   // Lookup maps
   const unitsById = new Map<string, UnitRecord>();
   const unitByOrd = new Map<number, UnitRecord>();
+  const claimByOrd = new Map<number, ClaimItem>();
   const unitOrder: string[] = [];
   bundle.units.forEach((u) => {
     unitsById.set(u.id, u);
     unitOrder.push(u.id);
-    u.claims.forEach((c) => unitByOrd.set(c.ord, u));
+    u.claims.forEach((c) => {
+      unitByOrd.set(c.ord, u);
+      claimByOrd.set(c.ord, c);
+    });
   });
 
   const parasById = new Map<string, ParagraphRecord>();
@@ -326,9 +432,13 @@ export async function initWrnReader(): Promise<void> {
   bundle.discrepancies.forEach((d) => discById.set(d.id, d));
 
   const bibByRid = new Map<string, any>();
-  bundle.bibliography.forEach((b) => bibByRid.set(b.rid, b));
+  const bibByLabel = new Map<string, any>();
+  bundle.bibliography.forEach((b) => {
+    bibByRid.set(b.rid, b);
+    if (b.label !== undefined && b.label !== null) bibByLabel.set(String(b.label), b);
+  });
 
-  // Precompute upstream / downstream adjacency on the 28-node argument graph
+  // Precompute upstream / downstream adjacency on the argument graph
   const nodeUpstream = new Map<string, Set<string>>();
   const nodeDownstream = new Map<string, Set<string>>();
   bundle.argument_nodes.forEach((n) => {
@@ -391,54 +501,181 @@ export async function initWrnReader(): Promise<void> {
     welcomeOpen: true,
   };
 
-  // Fixed-point counterfactual evaluation (`survives_without`)
+  // A node's alternatives. Switches every alternative shares are listed once; each alternative
+  // then lists only what sets it apart. Past six alternatives the differing switches are
+  // listed once as well, since the alternatives are their combinations.
+  function renderLanes(node: ArgNode, laneValid: Record<string, boolean>): string {
+    const row = (w: WarrantAtom): string => {
+      const isOn = !state.disabledWarrants.has(w.id);
+      const tag = w.ground === "declared" ? `declared (${w.kind})` : w.ground;
+      const dotCls = isOn ? w.ground : "unsupported";
+      return `
+        <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
+          <div style="min-width:0;">
+            <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};"><i class="er-dot er-dot-${esc(dotCls)}" style="margin-right:5px;"></i>${esc(w.label)} <span style="font-weight:400;color:var(--eigenius-grey-4);">· ${esc(tag)}</span></div>
+            <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
+          </div>
+          <div class="er-switch ${isOn ? "is-on" : ""}"></div>
+        </div>`;
+    };
+    const group = (title: string, ok: boolean | null, warrants: WarrantAtom[], grounds?: GroundAtom[]): string => {
+      const combo = grounds && grounds.length ? groundComboKey(grounds) : null;
+      return `
+      <div class="er-lane ${ok === false ? "is-broken" : ""}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+          <span style="font-size:0.74rem;font-weight:700;color:${ok === false ? "#FDA4AF" : "#E2E8F0"};">${esc(title)}</span>
+          <span style="display:inline-flex;align-items:center;gap:0.4rem;">
+            ${combo && ok !== false ? `<span class="er-badge er-badge-${esc(combo)}" style="font-size:0.58rem;padding:0.04rem 0.36rem;"><span class="er-dot er-dot-${esc(combo)}"></span>${esc(STATUS_LABEL[combo])}</span>` : ""}
+            ${ok === null ? "" : `<span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>`}
+          </span>
+        </div>
+        ${warrants.map(row).join("")}
+      </div>`;
+    };
+
+    if (node.lanes.length === 1) {
+      return group(node.lanes[0].label, laneValid[node.lanes[0].id], node.lanes[0].warrants, node.lanes[0].grounds);
+    }
+
+    const inAll = (id: string) => node.lanes.every((l) => l.warrants.some((w) => w.id === id));
+    const shared = node.lanes[0].warrants.filter((w) => inAll(w.id));
+    let html = shared.length ? group("In every alternative", null, shared) : "";
+    if (node.lanes.length <= 6) {
+      html += node.lanes
+        .map((l) => group(l.label, laneValid[l.id], l.warrants.filter((w) => !inAll(w.id)), l.grounds))
+        .join("");
+    } else {
+      const seen = new Set<string>();
+      const differing: WarrantAtom[] = [];
+      for (const l of node.lanes) {
+        for (const w of l.warrants) {
+          if (inAll(w.id) || seen.has(w.id)) continue;
+          seen.add(w.id);
+          differing.push(w);
+        }
+      }
+      const standingLanes = node.lanes.filter((l) => laneValid[l.id]);
+      const standingGrounds = standingLanes.flatMap((l) => l.grounds);
+      html += group(
+        `${node.lanes.length} alternatives combine these (${standingLanes.length} stand)`,
+        standingLanes.length > 0,
+        differing,
+        standingGrounds,
+      );
+    }
+    return html;
+  }
+
+  // Counterfactual evaluation (`survives_without`) + live ground-combination projection:
+  // a node's lanes are the minimal alternatives of its grounds term, and while at least one lane
+  // stands, the node's live color code is the ground combination across its currently standing
+  // alternatives. Likewise, each claim and multi-claim unit recomputes its ground combination live.
   function evaluateCounterfactuals(): {
     nodeValid: Record<string, boolean>;
+    nodeStatus: Record<string, StatusKey>;
     laneValid: Record<string, boolean>;
+    claimStatus: Record<number, StatusKey>;
     unitValid: Record<string, boolean>;
+    unitStatus: Record<string, StatusKey>;
+    unitBasis: Record<string, string | null>;
     unsupportedUnitCount: number;
     unsupportedNodeCount: number;
   } {
+    const off = state.disabledWarrants;
     const nodeValid: Record<string, boolean> = {};
+    const nodeStatus: Record<string, StatusKey> = {};
     const laneValid: Record<string, boolean> = {};
-    bundle.argument_nodes.forEach((n) => {
-      nodeValid[n.id] = false;
-    });
-
-    let changed = true;
-    let guard = 0;
-    while (changed && guard < 24) {
-      changed = false;
-      guard++;
-      for (const n of bundle.argument_nodes) {
-        let anyActive = false;
-        for (const lane of n.lanes) {
-          const wOk = lane.warrants.every((w) => !state.disabledWarrants.has(w.id));
-          const rOk = lane.requires.every((req) => nodeValid[req]);
-          const active = wOk && rOk;
-          laneValid[lane.id] = active;
-          if (active) anyActive = true;
-        }
-        if (nodeValid[n.id] !== anyActive) {
-          nodeValid[n.id] = anyActive;
-          changed = true;
+    for (const n of bundle.argument_nodes) {
+      const activeGrounds: GroundAtom[] = [];
+      let anyActive = false;
+      for (const lane of n.lanes) {
+        const active = lane.warrants.every((w) => !off.has(w.id));
+        laneValid[lane.id] = active;
+        if (active) {
+          anyActive = true;
+          activeGrounds.push(...lane.grounds);
         }
       }
+      nodeValid[n.id] = anyActive;
+      nodeStatus[n.id] = anyActive ? groundComboKey(activeGrounds) : "unsupported";
     }
 
+    const claimStatus: Record<number, StatusKey> = {};
     const unitValid: Record<string, boolean> = {};
+    const unitStatus: Record<string, StatusKey> = {};
+    const unitBasis: Record<string, string | null> = {};
     let unsupportedUnitCount = 0;
+
     for (const u of bundle.units) {
-      if (u.warrant === "exempt" || u.warrant === "cut" || u.threads.length === 0) {
+      if (u.warrant === "exempt" || u.warrant === "cut") {
+        for (const c of u.claims) claimStatus[c.ord] = c.combo;
         unitValid[u.id] = true;
+        unitStatus[u.id] = u.warrant;
+        unitBasis[u.id] = null;
+        continue;
+      }
+
+      const unitGrounds: GroundAtom[] = [];
+      const activeRefs = new Set<string>();
+      let hasAuthors = false;
+      let warrantedCount = 0;
+      let allClaimsOk = true;
+
+      for (const c of u.claims) {
+        if (!c.alts) {
+          claimStatus[c.ord] = c.combo;
+          continue;
+        }
+        warrantedCount++;
+        const standing = c.alts.filter((a) => a.s.every((w) => !off.has(w)));
+        if (standing.length === 0) {
+          claimStatus[c.ord] = "unsupported";
+          allClaimsOk = false;
+        } else {
+          const cg = standing.flatMap((a) => a.g);
+          claimStatus[c.ord] = groundComboKey(cg);
+          unitGrounds.push(...cg);
+          if (c.ground === "citation" && c.ref) activeRefs.add(c.ref);
+          if (c.ground === "authors") hasAuthors = true;
+        }
+      }
+
+      if (!allClaimsOk || warrantedCount === 0) {
+        unitValid[u.id] = false;
+        unitStatus[u.id] = "unsupported";
+        unitBasis[u.id] = null;
+        if (!allClaimsOk) unsupportedUnitCount++;
       } else {
-        const ok = u.threads.every((tid) => nodeValid[tid] !== false);
-        unitValid[u.id] = ok;
-        if (!ok) unsupportedUnitCount++;
+        const st = groundComboKey(unitGrounds);
+        unitValid[u.id] = true;
+        unitStatus[u.id] = st;
+        if (st === "declared") {
+          if (activeRefs.size > 0) {
+            const sortedRefs = Array.from(activeRefs).sort((a, b) => Number(a) - Number(b));
+            unitBasis[u.id] = "Citation " + sortedRefs.map((r) => `[${r}]`).join(", ");
+          } else if (hasAuthors) {
+            unitBasis[u.id] = "Authors";
+          } else {
+            unitBasis[u.id] = null;
+          }
+        } else {
+          unitBasis[u.id] = null;
+        }
       }
     }
+
     const unsupportedNodeCount = bundle.argument_nodes.filter((n) => !nodeValid[n.id]).length;
-    return { nodeValid, laneValid, unitValid, unsupportedUnitCount, unsupportedNodeCount };
+    return {
+      nodeValid,
+      nodeStatus,
+      laneValid,
+      claimStatus,
+      unitValid,
+      unitStatus,
+      unitBasis,
+      unsupportedUnitCount,
+      unsupportedNodeCount,
+    };
   }
 
   // Build static shell inside `#er-app`
@@ -484,12 +721,15 @@ export async function initWrnReader(): Promise<void> {
         </button>
       </div>
 
-      <div class="er-legend" aria-label="Warrant categories">
-        <span><i class="er-dot er-dot-verified"></i> Verified</span>
-        <span><i class="er-dot er-dot-derived"></i> Derived</span>
-        <span><i class="er-dot er-dot-observed"></i> Observed</span>
-        <span><i class="er-dot er-dot-declared"></i> Declared</span>
-        <span><i class="er-dot er-dot-exempt"></i> Exempt</span>
+      <div class="er-legend" aria-label="Ground combinations ({Verified, Observed, Declared})">
+        <span title="{Verified} — machine-checked formal proof (t : P)"><i class="er-dot er-dot-verified"></i> Verified</span>
+        <span title="{Observed} — direct recorded measurement or SHA-256-pinned dataset"><i class="er-dot er-dot-observed"></i> Observed</span>
+        <span title="{Declared} — asserted by authors, cited literature, or domain premise"><i class="er-dot er-dot-declared"></i> Declared</span>
+        <span title="{Observed, Declared} — statistical / computational inference applying declared plan or rule to observed data"><i class="er-dot er-dot-observed_declared"></i> O+D</span>
+        <span title="{Verified, Observed} — verified proof combined with observed input"><i class="er-dot er-dot-verified_observed"></i> V+O</span>
+        <span title="{Verified, Declared} — verified proof combined with declared premise"><i class="er-dot er-dot-verified_declared"></i> V+D</span>
+        <span title="{Verified, Observed, Declared} — verified proof, observed data, and declared premise"><i class="er-dot er-dot-verified_observed_declared"></i> V+O+D</span>
+        <span title="Exempt (D103) — non-empirical governance, sourcing, or availability statement"><i class="er-dot er-dot-exempt"></i> Exempt</span>
       </div>
 
       <div class="er-controls">
@@ -497,8 +737,8 @@ export async function initWrnReader(): Promise<void> {
           ${navSections.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("")}
         </select>
         <input id="er-search-input" class="er-search" type="search" placeholder="Search prose, gene, line…" aria-label="Search publication" />
-        <button id="er-btn-disc" class="er-pill-btn is-disc" type="button" title="Highlight machine-checked discrepancies between published prose and recomputed data">
-          <span>⚠ Discrepancies (${bundle.discrepancies.length})</span>
+        <button id="er-btn-disc" class="er-pill-btn is-disc" type="button" title="Highlight the passages where recomputation corrects, questions or confirms the published text">
+          <span>⚠ Findings (${bundle.discrepancies.length})</span>
         </button>
         <button id="er-btn-focus" class="er-pill-btn is-focus" type="button" title="Dim unrelated paragraphs to highlight upstream & downstream argument flow">
           <span>Focus Mode</span>
@@ -519,11 +759,11 @@ export async function initWrnReader(): Promise<void> {
     </div>
 
     <div class="er-subbar" id="er-disc-subbar">
-      <span style="font-size:0.72rem;font-weight:700;color:#FCD34D;white-space:nowrap;">Audit Findings (03-recompute-findings.md):</span>
+      <span style="font-size:0.72rem;font-weight:700;color:#FCD34D;white-space:nowrap;">Recomputation findings:</span>
       ${bundle.discrepancies
         .map(
           (d) =>
-            `<button class="er-disc-chip" data-disc-unit="${esc(d.primary_unit)}" data-disc-id="${esc(d.id)}" type="button">${esc(d.code)}</button>`,
+            `<button class="er-disc-chip" data-disc-unit="${esc(d.primary_unit)}" data-disc-id="${esc(d.id)}" type="button" title="${esc(d.severity)}">${DISC_STATUS_STYLE[d.status].icon} ${esc(d.code)}</button>`,
         )
         .join("")}
     </div>
@@ -576,11 +816,11 @@ export async function initWrnReader(): Promise<void> {
       <!-- TAB 3: Data & Recomputations Split Workbench -->
       <div class="er-data-catalog er-hidden" id="er-data-catalog">
         <div class="er-cat-tabs" id="er-cat-tabs">
-          <button class="er-seg-btn is-active" data-cat="warrants" type="button">Warrants (28)</button>
-          <button class="er-seg-btn" data-cat="discrepancies" type="button">⚠ Findings (5)</button>
-          <button class="er-seg-btn" data-cat="samplesets" type="button">SampleSets (21)</button>
-          <button class="er-seg-btn" data-cat="cells" type="button">Cell Lines (12)</button>
-          <button class="er-seg-btn" data-cat="files" type="button">Pinned Files (47)</button>
+          <button class="er-seg-btn is-active" data-cat="warrants" type="button">Warrants (${bundle.argument_nodes.length})</button>
+          <button class="er-seg-btn" data-cat="discrepancies" type="button">⚠ Findings (${bundle.discrepancies.length})</button>
+          <button class="er-seg-btn" data-cat="samplesets" type="button">SampleSets (${Object.keys(bundle.samplesets).length})</button>
+          <button class="er-seg-btn" data-cat="cells" type="button">Cell Lines (${bundle.cell_lines.length})</button>
+          <button class="er-seg-btn" data-cat="files" type="button">Pinned Files (${bundle.pinned_files.length})</button>
         </div>
         <div class="er-cat-list" id="er-cat-list"></div>
       </div>
@@ -603,7 +843,7 @@ export async function initWrnReader(): Promise<void> {
         </div>
         <div class="er-welcome-body">
           <p class="er-welcome-lead">
-            This interactive viewer presents a complete, machine-checked epistemic encoding of
+            This interactive viewer presents an epistemic encoding of
             <strong>Chan et al., <em>Nature</em> 568, 551–556 (2019)</strong>
             (<em>“WRN helicase is a synthetic lethal target in microsatellite unstable cancers”</em>).
             All <strong>${bundle.metrics.discourse_units}</strong> sentences across the Abstract, main text,
@@ -620,7 +860,7 @@ export async function initWrnReader(): Promise<void> {
               <span class="er-welcome-card-desc">
                 Read the full paper with color-coded warrant bars alongside the <strong>Context Inspector</strong>.
                 Click any sentence (or press <code>j</code>/<code>k</code>) to inspect its Controlled-English,
-                EigenTT, and ESL formalization, summary caveat gates, and <strong>${bundle.discrepancies.length} recomputation audit discrepancies</strong>.
+                EigenTT, and ESL formalization, summary caveat gates, and <strong>${bundle.discrepancies.length} recomputation findings</strong>.
               </span>
             </button>
 
@@ -629,7 +869,7 @@ export async function initWrnReader(): Promise<void> {
               <span class="er-welcome-card-title">Argument Map</span>
               <span class="er-welcome-card-desc">
                 Explore the <strong>6-stage, ${bundle.argument_nodes.length}-node scientific argument DAG</strong> from genome-scale screens to therapeutic synthesis.
-                Toggle upstream warrants off in the Inspector to run live <code>survives_without</code> counterfactuals across parallel evidence lanes.
+                Switch a rule, an input or a source file off in the Inspector to run <code>survives_without</code> counterfactuals: a result stands while one of its alternatives is intact.
               </span>
             </button>
 
@@ -638,7 +878,7 @@ export async function initWrnReader(): Promise<void> {
               <span class="er-welcome-card-title">Data and Recomputations</span>
               <span class="er-welcome-card-desc">
                 Inspect the underlying <strong>${bundle.argument_nodes.length} Warrants</strong>,
-                <strong>${bundle.discrepancies.length} Audit Findings</strong>,
+                <strong>${bundle.discrepancies.length} Recomputation Findings</strong>,
                 <strong>${Object.keys(bundle.samplesets).length} in-kernel SampleSets</strong>,
                 <strong>${bundle.cell_lines.length} cell-line profiles</strong>, and
                 <strong>${bundle.pinned_files.length} SHA-256-pinned source files</strong> with interactive plots.
@@ -648,12 +888,16 @@ export async function initWrnReader(): Promise<void> {
 
           <div class="er-welcome-foot">
             <div class="er-welcome-warrants">
-              <strong style="color:var(--eigenius-grey-2);">Warrant colors:</strong>
-              <span><i class="er-dot er-dot-verified"></i> Verified</span>
-              <span><i class="er-dot er-dot-derived"></i> Derived</span>
-              <span><i class="er-dot er-dot-observed"></i> Observed</span>
-              <span><i class="er-dot er-dot-declared"></i> Declared</span>
-              <span><i class="er-dot er-dot-exempt"></i> Exempt</span>
+              <strong style="color:var(--eigenius-grey-2);">Ground combinations:</strong>
+              <span title="{Verified} — machine-checked formal proof (t : P)"><i class="er-dot er-dot-verified"></i> Verified (V)</span>
+              <span title="{Observed} — direct recorded measurement or SHA-256-pinned dataset"><i class="er-dot er-dot-observed"></i> Observed (O)</span>
+              <span title="{Declared} — asserted by authors, cited literature, or domain premise"><i class="er-dot er-dot-declared"></i> Declared (D)</span>
+              <span title="{Observed, Declared} — statistical / computational inference applying declared plan or rule to observed data"><i class="er-dot er-dot-observed_declared"></i> Observed + Declared</span>
+              <span title="{Verified, Observed} — verified proof combined with observed input"><i class="er-dot er-dot-verified_observed"></i> Verified + Observed</span>
+              <span title="{Verified, Declared} — verified proof combined with declared premise"><i class="er-dot er-dot-verified_declared"></i> Verified + Declared</span>
+              <span title="{Verified, Observed, Declared} — verified proof, observed data, and declared premise"><i class="er-dot er-dot-verified_observed_declared"></i> Verified + Observed + Declared</span>
+              <span title="Exempt (D103) — non-empirical governance, sourcing, or availability statement"><i class="er-dot er-dot-exempt"></i> Exempt</span>
+              <span title="Open Cut — unlanded proof obligation"><i class="er-dot er-dot-cut"></i> Open Cut</span>
             </div>
             <button class="er-welcome-cta" id="er-welcome-start" type="button">Close &amp; Explore →</button>
           </div>
@@ -716,8 +960,8 @@ export async function initWrnReader(): Promise<void> {
           ${esc(authorPreview)}
         </p>
         <div class="er-cert-strip">
-          <span class="er-cert-pill">✓ 23 ESL Layers Valid · 0 Errors</span>
-          <span><strong>${m.landed_claims}/${m.cnl_sentences}</strong> CNL claims encoded (99.2%)</span>
+          <span class="er-cert-pill">✓ ${m.validation_layers || 24} ESL Layers Valid · 0 Errors</span>
+          <span><strong>${m.landed_claims}/${m.cnl_sentences}</strong> CNL claims encoded (${((100 * m.landed_claims) / m.cnl_sentences).toFixed(1)}%)</span>
           <span>·</span>
           <span><strong>${m.warranted_claims}</strong> kernel-warranted + <strong>${m.exempt_claims}</strong> D103 exempt</span>
           <span>·</span>
@@ -737,7 +981,7 @@ export async function initWrnReader(): Promise<void> {
       const gutterSegs = pUnits
         .map(
           (u) =>
-            `<span class="er-gutter-seg" id="gutter-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="background:${WARRANT_HEX[u.warrant] || WARRANT_HEX.declared};" title="${esc(u.loc)} (${esc(WARRANT_LABEL[u.warrant])})"></span>`,
+            `<span class="er-gutter-seg" id="gutter-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="background:${STATUS_HEX[u.warrant] || STATUS_HEX.declared};" title="${esc(u.loc)} (${esc(STATUS_LABEL[u.warrant] + (u.warrant === "declared" && u.basis ? ` · ${u.basis}` : ""))})"></span>`,
         )
         .join("");
 
@@ -745,7 +989,7 @@ export async function initWrnReader(): Promise<void> {
         .map((u) => {
           const hasComp = u.claims.some((c) => Boolean(c.compression));
           const discBadge = u.disc ? `<span class="er-inline-tag is-disc">⚠ ${esc(u.disc)}</span>` : "";
-          const compBadge = hasComp ? `<span class="er-inline-tag is-comp" title="D103 CompressionRecord: non-droppable qualifiers verified">D103</span>` : "";
+          const compBadge = hasComp ? `<span class="er-inline-tag is-comp" title="D103 CompressionRecord: non-droppable qualifiers recorded">D103</span>` : "";
           return `<span class="er-unit ${u.disc ? "has-disc" : ""}" id="unit-${esc(u.id)}" data-unit-id="${esc(u.id)}">${esc(u.prose)}${discBadge}${compBadge}</span>`;
         })
         .join(" ");
@@ -878,7 +1122,7 @@ export async function initWrnReader(): Promise<void> {
     minimap.innerHTML = bundle.units
       .map((u, idx) => {
         const pct = ((idx / Math.max(1, total - 1)) * 98 + 1).toFixed(2);
-        const baseColor = u.disc ? "#F59E0B" : WARRANT_HEX[u.warrant] || "#5C7A9E";
+        const baseColor = u.disc ? "#F59E0B" : STATUS_HEX[u.warrant] || "#5C7A9E";
         return `<div class="er-minimap-tick" id="mm-${esc(u.id)}" data-unit-id="${esc(u.id)}" style="top:${pct}%;background:${baseColor};" title="${esc(u.loc)}"></div>`;
       })
       .join("");
@@ -895,9 +1139,10 @@ export async function initWrnReader(): Promise<void> {
     const u = unitsById.get(uid);
     if (!u) return;
     const cf = evaluateCounterfactuals();
-    const isSup = cf.unitValid[uid];
-    const effWarrant = isSup ? u.warrant : "unsupported";
+    const effWarrant = cf.unitStatus[u.id];
+    const effBasis = cf.unitBasis[u.id];
     const nodeCode = u.threads[0] ? nodesById.get(u.threads[0])?.code || u.threads[0] : "—";
+    const pillBasis = effWarrant === "declared" && effBasis ? ` · ${effBasis}` : "";
     const pill = document.getElementById("er-hover-pill")!;
     pill.innerHTML = `
       <span class="er-dot er-dot-${esc(effWarrant)}"></span>
@@ -905,7 +1150,7 @@ export async function initWrnReader(): Promise<void> {
       <span style="opacity:0.55;">·</span>
       <span style="font-family:var(--er-mono);color:#93C5FD;">${esc(nodeCode)}</span>
       <span style="opacity:0.55;">·</span>
-      <span>${esc(WARRANT_LABEL[effWarrant])}</span>
+      <span>${esc(STATUS_LABEL[effWarrant] + pillBasis)}</span>
       <span style="opacity:0.55;">·</span>
       <span>${u.claims.length} CNL</span>
       ${u.disc ? `<span style="color:#FCD34D;font-weight:700;">⚠ ${esc(u.disc)}</span>` : ""}
@@ -928,7 +1173,8 @@ export async function initWrnReader(): Promise<void> {
       const gutter = document.getElementById(`gutter-${u.id}`);
       const mm = document.getElementById(`mm-${u.id}`);
       const isSup = cf.unitValid[u.id];
-      const effWarrant = isSup ? u.warrant : "unsupported";
+      const effWarrant = cf.unitStatus[u.id];
+      const effBasis = cf.unitBasis[u.id];
 
       const isSelected = u.id === state.selectedUnitId;
       const isUp = !isSelected && u.threads.some((t) => upTids.has(t));
@@ -948,13 +1194,14 @@ export async function initWrnReader(): Promise<void> {
         span.classList.toggle("is-search-hit", isSearchHit);
       }
       if (gutter) {
-        gutter.style.background = WARRANT_HEX[effWarrant] || WARRANT_HEX.declared;
+        gutter.style.background = STATUS_HEX[effWarrant] || STATUS_HEX.declared;
+        gutter.title = `${u.loc} (${STATUS_LABEL[effWarrant]}${effWarrant === "declared" && effBasis ? ` · ${effBasis}` : ""})`;
         gutter.classList.toggle("is-selected", isSelected);
       }
       if (mm) {
         mm.classList.toggle("is-selected", isSelected);
         if (!isSup) {
-          mm.style.background = WARRANT_HEX.unsupported;
+          mm.style.background = STATUS_HEX.unsupported;
           mm.style.opacity = "0.95";
         } else if (u.disc) {
           mm.style.background = "#F59E0B";
@@ -963,7 +1210,7 @@ export async function initWrnReader(): Promise<void> {
           mm.style.background = "#FACC15";
           mm.style.opacity = "1";
         } else {
-          mm.style.background = WARRANT_HEX[u.warrant] || "#5C7A9E";
+          mm.style.background = STATUS_HEX[effWarrant] || "#5C7A9E";
           mm.style.opacity = state.discrepancyLens ? "0.18" : "0.62";
         }
       }
@@ -1015,7 +1262,7 @@ export async function initWrnReader(): Promise<void> {
       const pts: any[] = p.points || [];
       const xMin = -1.05;
       const xMax = 0.55;
-      const yMax = Math.max(25, ...pts.map((d) => d.negLogP)) * 1.05;
+      const yMax = Math.max(10, ...pts.map((d) => d.negLogP)) * 1.05;
       const sx = (v: number) => padL + ((Math.max(xMin, Math.min(xMax, v)) - xMin) / (xMax - xMin)) * pw;
       const sy = (v: number) => padT + ph - (Math.max(0, Math.min(yMax, v)) / yMax) * ph;
       const zeroX = sx(0);
@@ -1029,7 +1276,7 @@ export async function initWrnReader(): Promise<void> {
             return `
               <circle cx="${cx}" cy="${cy}" r="8.5" fill="#2E9D5D" opacity="0.25" />
               <circle cx="${cx}" cy="${cy}" r="4.8" fill="#2E9D5D" stroke="#A7F3D0" stroke-width="1.5" class="er-svg-pt" data-tip="${esc(tip)}" style="cursor:pointer;" />
-              <text x="${Number(cx) + 8}" y="${Number(cy) + 4}" fill="#6EE7B7" font-size="10" font-family="monospace" font-weight="bold">WRN (#1)</text>
+              <text x="${Number(cx) + 8}" y="${Number(cy) + 4}" fill="#6EE7B7" font-size="10" font-family="monospace" font-weight="bold">WRN</text>
             `;
           }
           const fill = g.highlight ? "#7DD3FC" : "#64748B";
@@ -1231,7 +1478,7 @@ export async function initWrnReader(): Promise<void> {
     const colsSvg = groups
       .map((g, giIdx) => {
         const cx = padL + gw * (giIdx + 0.5);
-        const col = WARRANT_HEX[g.color] || "#2E9D5D";
+        const col = PLOT_SERIES_HEX[g.color] || "#2E9D5D";
         const vals = g.points.map((pt: any) => pt.val);
         const avg = vals.length ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : 0;
         const lo = vals.length ? Math.min(...vals) : 0;
@@ -1339,10 +1586,334 @@ export async function initWrnReader(): Promise<void> {
     positionPopoverNear(pop, el);
   }
 
+  function flashElement(el: HTMLElement | null | undefined): void {
+    if (!el) return;
+    el.classList.remove("er-flash-target");
+    void el.offsetWidth;
+    el.classList.add("er-flash-target");
+  }
+
+  function splitTopArrow(src: string): string[] {
+    const out: string[] = [];
+    let depth = 0;
+    let inStr = false;
+    let start = 0;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inStr) {
+        if (ch === "\\" && i + 1 < src.length) i++;
+        else if (ch === '"') inStr = false;
+      } else if (ch === '"') {
+        inStr = true;
+      } else if (ch === "(") {
+        depth++;
+      } else if (ch === ")") {
+        depth--;
+      } else if (depth === 0 && src.startsWith("->", i)) {
+        out.push(src.slice(start, i).trim());
+        i += 1;
+        start = i + 1;
+      }
+    }
+    out.push(src.slice(start).trim());
+    return out;
+  }
+
+  function evaluateEslTarget(tgt: EslTargetMeta | undefined): {
+    broken: boolean;
+    standing: number;
+    total: number;
+    status: StatusKey;
+  } {
+    if (!tgt) return { broken: false, standing: 1, total: 1, status: "observed_declared" };
+    if (tgt.alts.length === 0) return { broken: false, standing: 1, total: 1, status: tgt.warrant };
+    const standingIndices: number[] = [];
+    tgt.alts.forEach((alt, idx) => {
+      if (alt.every((sw) => !state.disabledWarrants.has(sw))) standingIndices.push(idx);
+    });
+    if (standingIndices.length === 0) {
+      return { broken: true, standing: 0, total: tgt.alts.length, status: "unsupported" };
+    }
+    const activeGrounds = standingIndices.flatMap((idx) => tgt.alt_grounds?.[idx] ?? []);
+    const status = activeGrounds.length ? groundComboKey(activeGrounds) : tgt.warrant;
+    return { broken: false, standing: standingIndices.length, total: tgt.alts.length, status };
+  }
+
+  function isSampleSetBroken(ssCurie: string): boolean {
+    if (state.disabledWarrants.has(ssCurie)) return true;
+    const targets = bundle.esl_targets;
+    if (!targets) return false;
+    for (const t of Object.values(targets)) {
+      if (t.kind === "applied" && t.samplesets.includes(ssCurie) && t.alts[0]) {
+        const lineageLeaves = t.alts[0].filter((sw) => sw !== t.switch_id);
+        if (lineageLeaves.some((sw) => state.disabledWarrants.has(sw))) return true;
+      }
+    }
+    return false;
+  }
+
+  function showEslPopForToken(el: HTMLElement): void {
+    const kind = el.dataset.eslKind || "";
+    const target = el.dataset.eslTarget || "";
+    if (!kind || !target) return;
+    cancelHideHelpPop();
+    const pop = document.getElementById("er-help-pop")!;
+    const linksWrap = (inner: string) =>
+      inner
+        ? `<div class="er-lex-links" style="margin-top:0.45rem;padding-top:0.38rem;border-top:1px solid var(--eigenius-navy-5);">${inner}</div>`
+        : "";
+
+    if (kind === "claim") {
+      const ord = Number(target);
+      const c = claimByOrd.get(ord);
+      const cu = unitByOrd.get(ord);
+      if (!c) return;
+      const cf = evaluateCounterfactuals();
+      const cSt = cf.claimStatus[c.ord] || c.combo;
+      const cBasis = cSt === "declared" && c.basis ? ` · ${c.basis}` : "";
+      const semPreview = c.sem
+        ? `<div style="font-family:var(--er-mono);font-size:0.68rem;color:#CBD5E1;background:var(--eigenius-navy-1);padding:0.32rem 0.45rem;border-radius:0.3rem;margin-top:0.3rem;overflow-wrap:anywhere;">${esc(c.sem.length > 160 ? c.sem.slice(0, 157) + "…" : c.sem)}</div>`
+        : "";
+      const btns = [
+        c.sem
+          ? `<button class="er-lex-link" data-jump-claim-mode="eigentt" data-claim-ord="${c.ord}" type="button">Open in EigenTT →</button>`
+          : "",
+        `<button class="er-lex-link" data-jump-claim-mode="cnl" data-claim-ord="${c.ord}" type="button">CNL &amp; Gloss →</button>`,
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">Prose Claim · ${esc(c.curie || `wrn_prose:cut_${c.ord}`)} <span style="color:${STATUS_HEX[cSt]};text-transform:none;letter-spacing:0;">(${esc(STATUS_LABEL[cSt] + cBasis)})</span></div>
+        <div style="font-size:0.68rem;color:var(--eigenius-grey-4);margin-bottom:0.2rem;">CNL #${c.ord}${cu ? ` · ${esc(cu.loc)}` : ""}</div>
+        <div style="font-weight:600;color:#FFFFFF;margin-bottom:0.2rem;">“${esc(c.cnl)}”</div>
+        ${c.gloss ? `<div style="color:var(--eigenius-grey-3);"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
+        ${semPreview}
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "result") {
+      const tgt = bundle.esl_targets?.[target];
+      if (!tgt) return;
+      const st = evaluateEslTarget(tgt);
+      const effWar = st.status;
+      const tNode = tgt.node_id ? nodesById.get(tgt.node_id) : undefined;
+      const shortProp = tgt.prop.replace(/urn:eigenius:pub:wrn:/g, "wrn:");
+
+      if (tgt.kind === "conclusion") {
+        const subNote = tNode
+          ? `${tNode.code} · ${tNode.title}${tgt.exact_node === false ? " (sub-arm)" : ""}`
+          : tgt.curie;
+        const btns = [
+          tNode
+            ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>`
+            : "",
+          tNode
+            ? `<button class="er-lex-link" data-open-data="${esc(tNode.id)}" type="button">Data &amp; SAPs →</button>`
+            : "",
+          tgt.samplesets.length === 1
+            ? `<button class="er-lex-link" data-open-sampleset="${esc(tgt.samplesets[0])}" type="button">SampleSet →</button>`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("");
+        pop.innerHTML = `
+          <div class="er-help-pop-title">Chain Conclusion · ${esc(tgt.curie)} <span style="color:${STATUS_HEX[effWar]};">(${esc(STATUS_LABEL[effWar])})</span></div>
+          <div style="font-weight:700;color:#FFFFFF;margin-bottom:0.22rem;">${esc(subNote)}</div>
+          <div style="font-family:var(--er-mono);font-size:0.68rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.32rem 0.45rem;border-radius:0.3rem;margin-bottom:0.26rem;overflow-wrap:anywhere;">${esc(shortProp)}</div>
+          <div style="font-size:0.7rem;color:${st.broken ? "#FDA4AF" : "#6EE7B7"};font-family:var(--er-mono);">${st.standing}/${st.total} alternative${st.total === 1 ? "" : "s"} stand</div>
+          ${linksWrap(btns)}
+        `;
+        positionPopoverNear(pop, el);
+        return;
+      }
+
+      if (tgt.kind === "observed") {
+        const swOff = tgt.switch_id ? state.disabledWarrants.has(tgt.switch_id) : false;
+        const disp = tgt.short_label || tgt.curie;
+        const nodeLabel = tNode
+          ? `${tNode.code} · ${tNode.title}${tgt.exact_node === false ? " (uses pinned file)" : ""}`
+          : "";
+        const btns = [
+          tNode
+            ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>`
+            : "",
+          tgt.file_sha256
+            ? `<button class="er-lex-link" data-open-file="${esc(tgt.file_sha256)}" type="button">Pinned Files →</button>`
+            : "",
+          tgt.switch_id
+            ? `<button class="er-lex-link" data-toggle-warrant="${esc(tgt.switch_id)}" type="button">${swOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("");
+        pop.innerHTML = `
+          <div class="er-help-pop-title">Pinned Dataset Observation · ${esc(disp)} <span style="color:${STATUS_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Source OFF") : esc(STATUS_LABEL[effWar])})</span></div>
+          ${nodeLabel ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(nodeLabel)}</div>` : ""}
+          ${tgt.file_path ? `<div style="font-family:var(--er-mono);font-size:0.7rem;color:#7DD3FC;margin-bottom:0.2rem;">Slice: <code>${esc(tgt.file_path)}</code>${tgt.file_sha256 ? ` · sha256:${esc(tgt.file_sha256.slice(0, 14))}…` : ""}</div>` : ""}
+          ${tgt.desc ? `<div style="color:var(--eigenius-grey-3);margin-bottom:0.2rem;">${esc(tgt.desc)}</div>` : ""}
+          <div style="font-size:0.68rem;color:#6EE7B7;font-family:var(--er-mono);">Byte-verified against pinned slice (extract_samplesets.py --check)</div>
+          ${linksWrap(btns)}
+        `;
+        positionPopoverNear(pop, el);
+        return;
+      }
+
+      // `applied` plan or wrapped-R program declaration
+      const swOff = tgt.switch_id ? state.disabledWarrants.has(tgt.switch_id) : false;
+      const kindTitle = tgt.samplesets.length ? "Statistical Plan Warrant" : "Wrapped-R Program Warrant";
+      const btns = [
+        tgt.samplesets[0]
+          ? `<button class="er-lex-link" data-open-sampleset="${esc(tgt.samplesets[0])}" type="button">SampleSet (${esc(tgt.samplesets[0])}) →</button>`
+          : "",
+        tNode
+          ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>`
+          : "",
+        !tgt.samplesets.length && tNode
+          ? `<button class="er-lex-link" data-open-data="${esc(tNode.id)}" type="button">Data &amp; Plot →</button>`
+          : "",
+        tgt.switch_id
+          ? `<button class="er-lex-link" data-toggle-warrant="${esc(tgt.switch_id)}" type="button">${swOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">${kindTitle} · ${esc(tgt.curie)} <span style="color:${STATUS_HEX[effWar]};">(${st.broken ? (swOff ? "Switch OFF" : "Input OFF") : esc(STATUS_LABEL[effWar])})</span></div>
+        ${tNode ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(tNode.code)} · ${esc(tNode.title)}</div>` : ""}
+        <div style="font-family:var(--er-mono);font-size:0.68rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.3rem 0.45rem;border-radius:0.3rem;margin-bottom:0.25rem;overflow-wrap:anywhere;">${esc(shortProp)}</div>
+        ${tgt.desc ? `<div style="color:var(--eigenius-grey-3);">${esc(tgt.desc)}</div>` : ""}
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "sampleset") {
+      const ss = bundle.samplesets[target];
+      if (!ss) return;
+      const isOff = state.disabledWarrants.has(ss.curie);
+      const broken = isSampleSetBroken(ss.curie);
+      const statsLine =
+        ss.n_a !== undefined
+          ? `Group A (n=${ss.n_a}, mean=${ss.mean_a}) vs. Group B (n=${ss.n_b}, mean=${ss.mean_b})`
+          : `Paired observations: n = ${ss.n_total}`;
+      const btns = [
+        `<button class="er-lex-link" data-open-sampleset="${esc(ss.curie)}" type="button">Open SampleSet →</button>`,
+        ss.curie in bundle.warrants
+          ? `<button class="er-lex-link" data-toggle-warrant="${esc(ss.curie)}" type="button">${isOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">In-Kernel SampleSet · ${esc(ss.curie)} <span style="opacity:0.8;text-transform:none;letter-spacing:0;">(stats:${esc(ss.kind)}${broken ? " · OFF" : ""})</span></div>
+        <div style="font-family:var(--er-mono);font-size:0.71rem;font-weight:700;color:#6EE7B7;margin-bottom:0.2rem;">${esc(statsLine)}</div>
+        <div style="color:var(--eigenius-grey-3);font-size:0.71rem;">Slice: <code>${esc(ss.slice)}</code> · sha256:${esc(ss.sha256.slice(0, 14))}…</div>
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "lit") {
+      const refLbl = el.dataset.refLabel || "";
+      const tgt = bundle.esl_targets?.[target];
+      const bib = bibByLabel.get(refLbl || tgt?.ref_label || "");
+      const swOff = tgt?.switch_id ? state.disabledWarrants.has(tgt.switch_id) : false;
+      const tNode = tgt?.node_id ? nodesById.get(tgt.node_id) : undefined;
+      const citoRole = ((bib?.citation_type as string) || "reference:cites").replace("reference:", "").replace(/_/g, " ");
+      const btns = [
+        bib ? `<button class="er-lex-link" data-jump-bib="${esc(bib.rid)}" type="button">Ref [${esc(String(bib.label))}] in Paper ↓</button>` : "",
+        tNode ? `<button class="er-lex-link" data-open-dag="${esc(tNode.id)}" type="button">Argument Map (${esc(tNode.code)}) →</button>` : "",
+        bib?.pmid ? `<a class="er-lex-link" href="https://pubmed.ncbi.nlm.nih.gov/${esc(bib.pmid)}/" target="_blank" rel="noopener noreferrer">PMID:${esc(bib.pmid)} ↗</a>` : "",
+        bib?.doi ? `<a class="er-lex-link" href="https://doi.org/${esc(bib.doi)}" target="_blank" rel="noopener noreferrer">DOI ↗</a>` : "",
+        tgt?.switch_id
+          ? `<button class="er-lex-link" data-toggle-warrant="${esc(tgt.switch_id)}" type="button">${swOff ? "Turn Switch ON" : "Turn Switch OFF"}</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">CiTO Literature Warrant [${esc(refLbl || tgt?.ref_label || "?")}] · ${esc(target)}</div>
+        ${bib ? `<div style="font-weight:700;color:#FFFFFF;margin-bottom:0.18rem;">${esc(bib.creator)} (${esc(String(bib.issued_year || ""))}) <span style="font-weight:400;color:var(--eigenius-grey-4);">· ${esc(citoRole)}</span></div><div style="color:var(--eigenius-grey-3);margin-bottom:0.25rem;"><em>${esc(bib.title)}</em></div>` : ""}
+        ${tgt?.prop ? `<div style="font-family:var(--er-mono);font-size:0.68rem;color:#D8B4FE;background:var(--eigenius-navy-1);padding:0.28rem 0.45rem;border-radius:0.3rem;overflow-wrap:anywhere;">${esc(tgt.prop)}</div>` : ""}
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "unit") {
+      const tu = unitsById.get(target);
+      if (!tu) return;
+      pop.innerHTML = `
+        <div class="er-help-pop-title">Manuscript Discourse Unit · ${esc(tu.id)} <span style="opacity:0.75;text-transform:none;letter-spacing:0;">(${esc(tu.loc)})</span></div>
+        <div style="font-size:0.7rem;color:#D8B4FE;margin-bottom:0.2rem;">Declared by <code>wdoc:authors</code> (Chan et al., Nature 2019)</div>
+        <div style="color:var(--eigenius-grey-2);font-family:var(--er-serif);">“${esc(tu.prose.length > 200 ? tu.prose.slice(0, 197) + "…" : tu.prose)}”</div>
+        ${linksWrap(`<button class="er-lex-link" data-jump-unit="${esc(tu.id)}" type="button">Highlight in Manuscript ←</button>`)}
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "exempt") {
+      const u = unitsById.get(state.selectedUnitId);
+      const reason = u?.exemption?.reason || "D103 §7.2 non-empirical governance / availability exemption.";
+      pop.innerHTML = `
+        <div class="er-help-pop-title">D103 §7.2 Exemption Record · ${esc(target)}</div>
+        <div style="color:var(--eigenius-grey-3);">${esc(reason)}</div>
+      `;
+      positionPopoverNear(pop, el);
+      return;
+    }
+
+    if (kind === "bridge" || kind === "concl_self") {
+      const ord = Number(el.dataset.claimOrd || "0");
+      const c = claimByOrd.get(ord);
+      const cu = unitByOrd.get(ord);
+      const depNodeId = cu?.depends?.[0];
+      const dNode = depNodeId ? nodesById.get(depNodeId) : undefined;
+      const roleDesc =
+        kind === "concl_self"
+          ? "Kernel-checked justification:Conclusion proving Grounds(P_claim) in eigentt:logic_kernel."
+          : c?.ground === "authors"
+            ? "Encoder reading bridge (wdoc:encoding_agent) translating the authors' statement into its parsed EigenTT proposition."
+            : c?.ground === "citation"
+              ? `Encoder citation bridge aligning imported literature warrant [${c.ref}] with this sentence's proposition.`
+              : c?.readouts?.length && c.readouts.every((r) => r.results.every((x) => x.kind === "observed"))
+                ? "Encoder readout bridge aligning the SHA-256-pinned dataset observation with this sentence's proposition (verified against pinned slice bytes by extract_samplesets.py --check)."
+                : "Encoder readout bridge aligning the upstream recomputed chain premise(s) with this sentence's proposition.";
+      const btns = [
+        c?.sem
+          ? `<button class="er-lex-link" data-jump-claim-mode="eigentt" data-claim-ord="${ord}" type="button">EigenTT (#${ord}) →</button>`
+          : "",
+        dNode
+          ? `<button class="er-lex-link" data-open-dag="${esc(dNode.id)}" type="button">Argument Map (${esc(dNode.code)}) →</button>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+      pop.innerHTML = `
+        <div class="er-help-pop-title">${kind === "concl_self" ? "Prose Claim Conclusion" : "Encoder Bridge Declaration"} · ${esc(target)}</div>
+        <div style="color:var(--eigenius-grey-3);">${esc(roleDesc)}</div>
+        ${linksWrap(btns)}
+      `;
+      positionPopoverNear(pop, el);
+    }
+  }
+
   root.addEventListener("mouseover", (ev) => {
     const target = ev.target as HTMLElement;
     if (target.closest?.("#er-help-pop")) {
       cancelHideHelpPop();
+      return;
+    }
+    const eslEl = target.closest?.("[data-esl-kind]") as HTMLElement | null;
+    if (eslEl) {
+      showEslPopForToken(eslEl);
       return;
     }
     const lexEl = target.closest?.("[data-lex-tok]") as HTMLElement | null;
@@ -1370,10 +1941,10 @@ export async function initWrnReader(): Promise<void> {
   });
   root.addEventListener("mouseout", (ev) => {
     const target = ev.target as HTMLElement;
-    const popZone = target.closest?.("[data-card-help], [data-lex-tok], #er-help-pop") as HTMLElement | null;
+    const popZone = target.closest?.("[data-card-help], [data-lex-tok], [data-esl-kind], #er-help-pop") as HTMLElement | null;
     if (popZone) {
       const rel = (ev as MouseEvent).relatedTarget as HTMLElement | null;
-      if (rel && (popZone.contains(rel) || rel.closest?.("#er-help-pop") || rel.closest?.("[data-lex-tok], [data-card-help]"))) {
+      if (rel && (popZone.contains(rel) || rel.closest?.("#er-help-pop") || rel.closest?.("[data-lex-tok], [data-esl-kind], [data-card-help]"))) {
         cancelHideHelpPop();
       } else {
         scheduleHideHelpPop();
@@ -1384,6 +1955,11 @@ export async function initWrnReader(): Promise<void> {
     }
   });
   root.addEventListener("focusin", (ev) => {
+    const eslEl = (ev.target as HTMLElement).closest?.("[data-esl-kind]") as HTMLElement | null;
+    if (eslEl) {
+      showEslPopForToken(eslEl);
+      return;
+    }
     const lexEl = (ev.target as HTMLElement).closest?.("[data-lex-tok]") as HTMLElement | null;
     if (lexEl) {
       showLexPopForToken(lexEl);
@@ -1394,7 +1970,7 @@ export async function initWrnReader(): Promise<void> {
   });
   root.addEventListener("focusout", (ev) => {
     const rel = (ev as FocusEvent).relatedTarget as HTMLElement | null;
-    if ((ev.target as HTMLElement).closest?.("[data-card-help], [data-lex-tok], #er-help-pop")) {
+    if ((ev.target as HTMLElement).closest?.("[data-card-help], [data-lex-tok], [data-esl-kind], #er-help-pop")) {
       if (!rel || !rel.closest?.("#er-help-pop")) {
         scheduleHideHelpPop();
       }
@@ -1411,25 +1987,27 @@ export async function initWrnReader(): Promise<void> {
     const activeNodeId =
       state.tab === "dag"
         ? state.selectedNodeId
-        : u.threads[0] || state.selectedNodeId;
+        : u.depends[0] || "";
+    // In the Publication tab the inspector shows a thread only if the sentence rests on it.
     const node = nodesById.get(activeNodeId);
+    const topicNode = state.tab === "pub" && !node && u.threads[0] ? nodesById.get(u.threads[0]) : undefined;
 
-    const effWarrant =
+    const effWarrant: StatusKey =
       state.tab === "dag" && node
-        ? cf.nodeValid[node.id]
-          ? node.warrant
-          : "unsupported"
-        : cf.unitValid[u.id]
-          ? u.warrant
-          : "unsupported";
+        ? cf.nodeStatus[node.id]
+        : cf.unitStatus[u.id];
+    const effBasis = state.tab === "pub" ? cf.unitBasis[u.id] : null;
 
     document.getElementById("er-insp-id")!.textContent =
-      state.tab === "dag" && node ? `${node.code} · ${node.title}` : `${u.id} (${node ? node.code : u.warrant})`;
+      state.tab === "dag" && node
+        ? `${node.code} · ${node.title}`
+        : `${u.id}${node ? ` (${node.code})` : topicNode ? ` (${topicNode.code})` : ""}`;
     const badge = document.getElementById("er-insp-badge")!;
     badge.className = `er-badge er-badge-${effWarrant}`;
-    badge.innerHTML = `<span class="er-dot er-dot-${effWarrant}"></span>${esc(WARRANT_LABEL[effWarrant])}`;
+    const basisLabel = state.tab === "pub" && effWarrant === "declared" && effBasis ? ` · ${effBasis}` : "";
+    badge.innerHTML = `<span class="er-dot er-dot-${effWarrant}"></span>${esc(STATUS_LABEL[effWarrant] + basisLabel)}`;
     document.getElementById("er-insp-loc")!.textContent =
-      state.tab === "dag" && node ? `${node.unit_count} grounded units` : u.loc;
+      state.tab === "dag" && node ? `${node.unit_count} related sentences` : u.loc;
 
     // Breadcrumbs
     const bc = document.getElementById("er-breadcrumbs")!;
@@ -1474,8 +2052,8 @@ export async function initWrnReader(): Promise<void> {
       bodyHtml += `
         <div class="${cardCls("disc", "er-card-disc")}">
           <div class="er-card-head">
-            ${renderCardToggle("disc", `⚠ Machine-Checked Audit Finding · ${esc(disc.code)}`, "color:#FCD34D;")}
-            <span style="font-size:0.68rem;font-weight:700;color:#FDE68A;">${esc(disc.severity)}</span>
+            ${renderCardToggle("disc", `${DISC_STATUS_STYLE[disc.status].icon} Recomputation Finding · ${esc(disc.code)}`, `color:${DISC_STATUS_STYLE[disc.status].color};`)}
+            <span style="font-size:0.68rem;font-weight:700;color:${DISC_STATUS_STYLE[disc.status].color};">${esc(disc.severity)}</span>
           </div>
           ${renderCardHelpBanner("disc")}
           <div class="er-card-body">
@@ -1551,18 +2129,23 @@ export async function initWrnReader(): Promise<void> {
       let formalContent = "";
       if (state.formalMode === "cnl") {
         formalContent = u.claims
-          .map(
-            (c) => `
-            <div class="er-cnl-item">
-              <div style="display:flex;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.25rem;">
+          .map((c) => {
+            const cSt = cf.claimStatus[c.ord] || c.combo;
+            const cBasis = cSt === "declared" && c.basis ? ` · ${c.basis}` : "";
+            return `
+            <div class="er-cnl-item" id="er-claim-anchor-${c.ord}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.28rem;">
                 <span style="font-family:var(--er-mono);font-size:0.68rem;font-weight:700;color:var(--eigenius-brand-bright);">${esc(c.curie || `cut_${c.ord}`)}</span>
-                <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
+                <span style="display:inline-flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                  <span class="er-badge er-badge-${esc(cSt)}" style="font-size:0.59rem;padding:0.05rem 0.38rem;"><span class="er-dot er-dot-${esc(cSt)}"></span>${esc(STATUS_LABEL[cSt] + cBasis)}</span>
+                  <span style="font-family:var(--er-mono);font-size:0.64rem;color:var(--eigenius-grey-4);">${esc(c.status)}</span>
+                </span>
               </div>
               <div style="font-size:0.8rem;color:#F8FAFC;line-height:1.48;">“${esc(c.cnl)}”</div>
               ${c.gloss ? `<div style="font-size:0.72rem;color:var(--eigenius-grey-4);margin-top:0.28rem;line-height:1.45;"><strong>Gloss:</strong> ${esc(c.gloss)}</div>` : ""}
             </div>
-          `,
-          )
+          `;
+          })
           .join("");
       } else if (state.formalMode === "eigentt") {
         const seenLex = new Map<string, LexiconEntry>();
@@ -1598,7 +2181,7 @@ export async function initWrnReader(): Promise<void> {
               ? highlightSem(c.sem)
               : `<span class="er-code-comment">(OPEN D62/D47 cut item — hypothetical proof obligation)</span>`;
             const ftr = c.rank ? `\n<span class="er-code-comment">// ${esc(c.rank)}</span>` : "";
-            return `${hdr}\n${body}${ftr}`;
+            return `<span id="er-claim-anchor-${c.ord}">${hdr}\n${body}${ftr}</span>`;
           })
           .join("\n\n");
 
@@ -1643,16 +2226,119 @@ export async function initWrnReader(): Promise<void> {
 
         formalContent = `<pre class="er-code-box">${semBlocksHtml}</pre>${lexRowsHtml}`;
       } else {
-        const eslBlocks = u.claims
+        const eslClaimTok = (ord: number, label: string): string =>
+          `<button class="er-esl-tok is-claim" data-esl-kind="claim" data-esl-target="${ord}" type="button">${esc(label)}</button>`;
+        const eslUnitTok = (unitId: string, label = unitId): string =>
+          `<button class="er-esl-tok is-declared" data-esl-kind="unit" data-esl-target="${esc(unitId)}" type="button">${esc(label)}</button>`;
+        const eslExemptTok = (exCurie: string): string =>
+          `<button class="er-esl-tok is-declared" data-esl-kind="exempt" data-esl-target="${esc(exCurie)}" type="button">${esc(exCurie)}</button>`;
+        const eslBridgeTok = (bridgeCurie: string, ord: number, isRef = false): string =>
+          `<button class="er-esl-tok is-bridge" data-esl-kind="bridge" data-esl-target="${esc(bridgeCurie)}" data-claim-ord="${ord}" ${isRef ? "" : `id="er-esl-decl-${esc(bridgeCurie)}"`} type="button">${esc(bridgeCurie)}</button>`;
+        const eslConclSelfTok = (conclCurie: string, ord: number, broken: boolean): string =>
+          `<button class="er-esl-tok is-bridge ${broken ? "is-broken" : ""}" data-esl-kind="concl_self" data-esl-target="${esc(conclCurie)}" data-claim-ord="${ord}" type="button">${esc(conclCurie)}</button>`;
+        const eslSampleSetTok = (ssCurie: string): string => {
+          const broken = isSampleSetBroken(ssCurie);
+          return `<button class="er-esl-tok is-observed ${broken ? "is-broken" : ""}" data-esl-kind="sampleset" data-esl-target="${esc(ssCurie)}" type="button">${esc(ssCurie)}</button>`;
+        };
+        const eslLitTok = (litCurie: string, refLbl: string, label: string): string => {
+          const tgt = bundle.esl_targets?.[litCurie];
+          const st = evaluateEslTarget(tgt);
+          return `<button class="er-esl-tok is-${esc(st.broken ? "declared" : st.status)} ${st.broken ? "is-broken" : ""}" data-esl-kind="lit" data-esl-target="${esc(litCurie)}" data-ref-label="${esc(refLbl)}" type="button">${esc(label)}</button>`;
+        };
+        const eslResultTok = (resCurie: string, label?: string): string => {
+          const tgt = bundle.esl_targets?.[resCurie];
+          const st = evaluateEslTarget(tgt);
+          const war = st.broken ? tgt?.warrant || "observed_declared" : st.status;
+          const disp = label ?? tgt?.short_label ?? resCurie;
+          return `<button class="er-esl-tok is-${esc(war)} ${st.broken ? "is-broken" : ""}" data-esl-kind="result" data-esl-target="${esc(resCurie)}" type="button">${esc(disp)}</button>`;
+        };
+        const formatReadoutPremiseHtml = (r: {
+          premise: string;
+          results: { curie: string; whole: boolean; kind?: "conclusion" | "applied" | "observed" }[];
+        }): string => {
+          const parts = splitTopArrow(r.premise);
+          const ssRe = /"urn:eigenius:pub:wrn:([A-Za-z0-9_]+_sampleset)"/g;
+          const fileAssertRe = /^core:Asserts\("urn:eigenius:ingest:file:([0-9a-f]{64})"\)$/;
+          return parts
+            .map((part, idx) => {
+              const res = r.results[idx];
+              const fm = fileAssertRe.exec(part);
+              if (fm && res) {
+                return `core:Asserts("${eslResultTok(res.curie)}")`;
+              }
+              if (ssRe.test(part)) {
+                ssRe.lastIndex = 0;
+                let out = "";
+                let last = 0;
+                let m: RegExpExecArray | null;
+                while ((m = ssRe.exec(part)) !== null) {
+                  out += esc(part.slice(last, m.index)) + `"${eslSampleSetTok(`wrn:${m[1]}`)}"`;
+                  last = m.index + m[0].length;
+                }
+                out += esc(part.slice(last));
+                return out;
+              }
+              return res ? eslResultTok(res.curie, part) : esc(part);
+            })
+            .join(" -&gt; ");
+        };
+
+        const eslBlocksHtml = u.claims
           .map((c) => {
-            if (!c.curie) return `// wrn_prose:cut_${c.ord} — D62/D47 CutItem`;
-            if (!c.concl) {
-              return `resource ${c.curie} : encoding:EncodedClaim {\n  encoding:from_unit = "${u.id}";\n  // Exempted via ${u.exemption?.exemption_curie || "align:ExemptionRecord"}\n}`;
+            if (!c.curie) {
+              return `<span class="er-code-comment">// </span>${eslClaimTok(c.ord, `wrn_prose:cut_${c.ord}`)}<span class="er-code-comment"> — D62/D47 CutItem</span>`;
             }
-            return `resource ${c.bridge} : justification:Declaration {\n  eigentt:proposition = type_expr(\n    (${c.premise}) -> P_claim_${c.ord}\n  );\n}\nresource ${c.concl} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${c.bridge}", ...), cert_${c.thread})),\n    type_expr(justification:Grounds(P_claim_${c.ord}))\n  );\n}`;
+            if (!c.concl) {
+              const exPart = u.exemption?.exemption_curie
+                ? eslExemptTok(u.exemption.exemption_curie)
+                : `<span class="er-code-comment">align:ExemptionRecord</span>`;
+              return `resource ${eslClaimTok(c.ord, c.curie)} : encoding:EncodedClaim {\n  encoding:from_unit = "${eslUnitTok(u.id)}";\n  <span class="er-code-comment">// Exempted via </span>${exPart}\n}`;
+            }
+            const pClaim = eslClaimTok(c.ord, `P_claim_${c.ord}`);
+            if (c.ground === "authors") {
+              const rdDecl = eslBridgeTok(c.reading || `wrn_bridge:reading_claim_${c.ord}`, c.ord, false);
+              const rdRef = eslBridgeTok(c.reading || `wrn_bridge:reading_claim_${c.ord}`, c.ord, true);
+              const uTok = eslUnitTok(u.id);
+              const authorsTerm = `app(declared("${rdRef}", Asserts("${uTok}") -&gt; ${pClaim}),\n        declared("${uTok}", Asserts("${uTok}")))`;
+              return `<span class="er-code-comment">// Stated by the authors; the encoder declares the reading.</span>\nresource ${rdDecl} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    Asserts("${uTok}") -&gt; ${pClaim}\n  );\n}\nresource ${eslUnitTok(u.id, `${u.id}_trace`)} : prov:DeclarationTrace {\n  prov:was_attributed_to = wdoc:authors;\n}\nresource ${eslConclSelfTok(c.concl, c.ord, false)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${authorsTerm}),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
+            }
+            if (c.ground === "citation") {
+              const litCurie = c.lit_warrant || `wrnlit:lit_ref_${c.ref || ""}`;
+              const refLbl = c.ref || "";
+              const ctDecl = eslBridgeTok(c.citing || `wrn_bridge:citing_claim_${c.ord}`, c.ord, false);
+              const ctRef = eslBridgeTok(c.citing || `wrn_bridge:citing_claim_${c.ord}`, c.ord, true);
+              const litBroken = evaluateEslTarget(bundle.esl_targets?.[litCurie]).broken;
+              const premTok = c.premise ? eslLitTok(litCurie, refLbl, c.premise) : "";
+              return `<span class="er-code-comment">// Restates the claim imported from reference </span>${eslLitTok(litCurie, refLbl, `[${refLbl}]`)}<span class="er-code-comment">.</span>\nresource ${ctDecl} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    (${premTok}) -&gt; ${pClaim}\n  );\n}\nresource ${eslConclSelfTok(c.concl, c.ord, litBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(app(declared("${ctRef}", ...), declared("${eslLitTok(litCurie, refLbl, litCurie)}", ...))),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
+            }
+            const readouts = c.readouts ?? [];
+            const claimBroken =
+              readouts.length > 0 &&
+              readouts.every((r) => r.results.some((x) => evaluateEslTarget(bundle.esl_targets?.[x.curie]).broken));
+            const decls = readouts
+              .map(
+                (r) =>
+                  `resource ${eslBridgeTok(r.curie, c.ord, false)} : justification:Declaration {\n  prov:was_attributed_to = wdoc:encoding_agent;\n  eigentt:proposition = type_expr(\n    ${formatReadoutPremiseHtml(r)} -&gt; ${pClaim}\n  );\n}`,
+              )
+              .join("\n");
+            const terms = readouts.map((r) =>
+              r.results.reduce(
+                (acc, x) => {
+                  const fn = x.kind === "observed" ? "observed" : x.whole ? "grounds" : "applied";
+                  return `app(${acc}, ${fn}(${eslResultTok(x.curie)}))`;
+                },
+                `declared("${eslBridgeTok(r.curie, c.ord, true)}", ...)`,
+              ),
+            );
+            const term = terms.slice(1).reduce((acc, t) => `sum_l(${acc},\n          ${t})`, terms[0] ?? "");
+            const onlyObs = readouts.every((r) => r.results.every((x) => x.kind === "observed"));
+            const headerComment = onlyObs
+              ? `// States a direct observation recorded in a SHA-256-pinned dataset on chain.\n// observed(F): recorded dataset F witnessed by prov:ObservationTrace (byte-checked by extract_samplesets.py --check).`
+              : `// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.`;
+            return `<span class="er-code-comment">${headerComment}</span>\n${decls}\nresource ${eslConclSelfTok(c.concl, c.ord, claimBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${term}),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
           })
           .join("\n\n");
-        formalContent = `<pre class="er-code-box">${esc(eslBlocks)}</pre>`;
+        formalContent = `<pre class="er-code-box">${eslBlocksHtml}</pre>`;
       }
 
       bodyHtml += `
@@ -1667,7 +2353,7 @@ export async function initWrnReader(): Promise<void> {
           </div>
           ${renderCardHelpBanner("formal")}
           <div class="er-card-body">
-            <div style="font-family:var(--er-serif);font-size:0.84rem;line-height:1.55;color:var(--eigenius-grey-2);padding:0.45rem 0.6rem;background:var(--eigenius-navy-1);border-left:3px solid ${WARRANT_HEX[effWarrant]};border-radius:0.25rem;">
+            <div style="font-family:var(--er-serif);font-size:0.84rem;line-height:1.55;color:var(--eigenius-grey-2);padding:0.45rem 0.6rem;background:var(--eigenius-navy-1);border-left:3px solid ${STATUS_HEX[effWarrant]};border-radius:0.25rem;">
               ${esc(u.prose)}
             </div>
             ${formalContent}
@@ -1775,7 +2461,7 @@ export async function initWrnReader(): Promise<void> {
         ? node?.plot_id
           ? node
           : undefined
-        : u.threads.map((tid) => nodesById.get(tid)).find((n): n is ArgNode => Boolean(n?.plot_id));
+        : u.depends.map((tid) => nodesById.get(tid)).find((n): n is ArgNode => Boolean(n?.plot_id));
 
     if (node) {
       const ups = Array.from(nodeUpstream.get(node.id) ?? []);
@@ -1793,7 +2479,7 @@ export async function initWrnReader(): Promise<void> {
           <div class="er-card-head">
             ${renderCardToggle("arg", `Argument &amp; Counterfactuals (${esc(node.code)})`)}
             <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-              <span style="font-family:var(--er-mono);font-size:0.7rem;font-weight:700;color:${activeLanes > 0 ? "#6EE7B7" : "#FDA4AF"};">${activeLanes}/${node.lanes.length} lanes active</span>
+              <span style="font-family:var(--er-mono);font-size:0.7rem;font-weight:700;color:${activeLanes > 0 ? "#6EE7B7" : "#FDA4AF"};">${activeLanes}/${node.lanes.length} alternatives stand</span>
               ${state.tab === "pub" ? `<button class="er-link-btn" data-open-dag="${esc(node.id)}" type="button">Argument Map →</button>` : ""}
             </div>
           </div>
@@ -1828,33 +2514,7 @@ export async function initWrnReader(): Promise<void> {
               }
             </div>
 
-            ${node.lanes
-              .map((lane) => {
-                const ok = cf.laneValid[lane.id];
-                return `
-                  <div class="er-lane ${ok ? "" : "is-broken"}">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-                      <span style="font-size:0.74rem;font-weight:700;color:${ok ? "#E2E8F0" : "#FDA4AF"};">${esc(lane.label)}</span>
-                      <span style="font-family:var(--er-mono);font-size:0.65rem;font-weight:700;color:${ok ? "#6EE7B7" : "#FDA4AF"};">${ok ? "ACTIVE" : "BROKEN"}</span>
-                    </div>
-                    ${lane.warrants
-                      .map((w) => {
-                        const isOn = !state.disabledWarrants.has(w.id);
-                        return `
-                          <div class="er-warrant-row" data-toggle-warrant="${esc(w.id)}" role="switch" aria-checked="${isOn}">
-                            <div style="min-width:0;">
-                              <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:${isOn ? "#FFFFFF" : "#FDA4AF;text-decoration:line-through"};">${esc(w.label)}</div>
-                              <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
-                            </div>
-                            <div class="er-switch ${isOn ? "is-on" : ""}"></div>
-                          </div>
-                        `;
-                      })
-                      .join("")}
-                  </div>
-                `;
-              })
-              .join("")}
+            ${renderLanes(node, cf.laneValid)}
           </div>
         </div>
       `;
@@ -1866,20 +2526,26 @@ export async function initWrnReader(): Promise<void> {
         bodyHtml += `
           <div class="${cardCls("grounded")}">
             <div class="er-card-head">
-              ${renderCardToggle("grounded", `Grounded Publication Sentences (${node.unit_count})`)}
+              ${renderCardToggle("grounded", `Related Publication Sentences (${node.unit_count})`)}
               <span style="font-size:0.68rem;color:var(--eigenius-grey-4);">Click to open in Publication</span>
             </div>
             ${renderCardHelpBanner("grounded")}
             <div class="er-card-body">
               ${shownUnits
-                .map(
-                  (gu) => `
+                .map((gu) => {
+                  const guSt = cf.unitStatus[gu.unit_curie] || "declared";
+                  const guBasis = cf.unitBasis[gu.unit_curie];
+                  const guLabel = STATUS_LABEL[guSt] + (guSt === "declared" && guBasis ? ` · ${guBasis}` : "");
+                  return `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
-                    <div style="font-family:var(--er-mono);font-size:0.68rem;color:var(--eigenius-brand-bright);margin-bottom:0.15rem;">${esc(gu.locator)} (${esc(gu.unit_curie)})</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.15rem;">
+                      <span style="font-family:var(--er-mono);font-size:0.68rem;color:var(--eigenius-brand-bright);"><i class="er-dot er-dot-${esc(guSt)}" style="margin-right:5px;"></i>${esc(gu.locator)} (${esc(gu.unit_curie)})</span>
+                      <span style="font-family:var(--er-mono);font-size:0.62rem;color:var(--eigenius-grey-4);">${esc(guLabel)}</span>
+                    </div>
                     <div style="font-size:0.75rem;line-height:1.45;color:var(--eigenius-grey-2);">${esc(gu.prose)}</div>
                   </button>
-                `,
-                )
+                `;
+                })
                 .join("")}
               ${
                 node.units.length > 10
@@ -1929,6 +2595,39 @@ export async function initWrnReader(): Promise<void> {
             </div>
           </div>
         `;
+      } else if (node.warrant === "observed") {
+        const anchorSha = node.chain_anchor.startsWith("urn:eigenius:ingest:file:")
+          ? node.chain_anchor.slice("urn:eigenius:ingest:file:".length)
+          : "";
+        bodyHtml += `
+          <div class="${cardCls("observed_summary")}">
+            <div class="er-card-head">
+              ${renderCardToggle("observed_summary", "Observed Dataset Summary")}
+              <div style="display:flex;align-items:center;gap:0.4rem;">
+                <span class="er-badge er-badge-observed" style="font-size:0.62rem;padding:0.1rem 0.42rem;">Pinned Dataset</span>
+                ${anchorSha ? `<button class="er-link-btn" data-open-file="${esc(anchorSha)}" type="button">Pinned Files →</button>` : ""}
+              </div>
+            </div>
+            ${renderCardHelpBanner("observed_summary")}
+            <div class="er-card-body">
+              <div class="er-metrics-grid">
+                ${node.metrics
+                  .map(
+                    (m) => `
+                    <div class="er-metric-cell">
+                      <div class="er-mini-label" style="margin:0;">${esc(m.label)}</div>
+                      <div class="er-metric-val">${esc(m.value)}</div>
+                    </div>
+                  `,
+                  )
+                  .join("")}
+              </div>
+              <div style="font-size:0.75rem;line-height:1.48;color:var(--eigenius-grey-3);">
+                Grounded directly on a SHA-256-pinned dataset observation (<code>${esc(anchorSha ? `file:${anchorSha.slice(0, 12)}…` : node.chain_anchor)}</code>) witnessed by <code>prov:ObservationTrace</code> on chain and byte-verified by <code>extract_samplesets.py --check</code>.
+              </div>
+            </div>
+          </div>
+        `;
       } else if (citedBibs.length === 0) {
         bodyHtml += `
           <div class="${cardCls("declared_summary")}">
@@ -1957,6 +2656,20 @@ export async function initWrnReader(): Promise<void> {
           </div>
         `;
       }
+    } else if (topicNode) {
+      bodyHtml += `
+        <div class="er-card">
+          <div class="er-card-head">
+            <span class="er-card-title">Topic</span>
+            <button class="er-link-btn" data-open-dag="${esc(topicNode.id)}" type="button">Argument Map →</button>
+          </div>
+          <div class="er-card-body" style="font-size:0.76rem;line-height:1.5;color:var(--eigenius-grey-4);">
+            Filed under <strong style="color:#FFFFFF;">${esc(topicNode.code)} · ${esc(topicNode.title)}</strong>.
+            This sentence is ${esc(u.warrant === "observed" ? "grounded directly on a SHA-256-pinned dataset observation (see the ESL Bridge view)" : u.basis === "Authors" ? "stated by the authors" : u.basis ? "grounded by " + u.basis.toLowerCase() : "grounded on chain evidence outside this node's conclusion (see the ESL Bridge view)")};
+            it does not rest on that thread's computation, so the thread's plot and counterfactual switches are not shown here.
+          </div>
+        </div>
+      `;
     }
 
     document.getElementById("er-insp-body")!.innerHTML = bodyHtml;
@@ -1983,7 +2696,7 @@ export async function initWrnReader(): Promise<void> {
               ${stNodes
                 .map((n) => {
                   const ok = cf.nodeValid[n.id];
-                  const effW = ok ? n.warrant : "unsupported";
+                  const effW = cf.nodeStatus[n.id];
                   const isSel = n.id === state.selectedNodeId;
                   const isUp = ancs.has(n.id);
                   const isDown = descs.has(n.id);
@@ -2042,7 +2755,7 @@ export async function initWrnReader(): Promise<void> {
       const y2 = tr.top - wrapRect.top;
       const midY = (y1 + y2) / 2;
 
-      const broken = !cf.nodeValid[e.source] || !cf.laneValid[e.lane_id];
+      const broken = !cf.nodeValid[e.source] || !e.lanes.some((l) => cf.laneValid[l]);
       const isUpEdge = (e.target === focusNid || ancs.has(e.target)) && (e.source === focusNid || ancs.has(e.source));
       const isDownEdge = (e.source === focusNid || descs.has(e.source)) && (e.target === focusNid || descs.has(e.target));
 
@@ -2074,24 +2787,27 @@ export async function initWrnReader(): Promise<void> {
     });
 
     if (state.dataFilter === "warrants") {
+      const cf = evaluateCounterfactuals();
       if (!nodesById.has(state.selectedDataItemId)) {
         state.selectedDataItemId = "wrn_selective_recomputed";
       }
       listEl.innerHTML = bundle.argument_nodes
-        .map(
-          (n) => `
+        .map((n) => {
+          const effN = cf.nodeStatus[n.id];
+          return `
           <button class="er-cat-item ${state.selectedDataItemId === n.id ? "is-active" : ""}" data-data-id="${esc(n.id)}" type="button">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FFFFFF;"><i class="er-dot er-dot-${esc(n.warrant)}" style="margin-right:5px;"></i>${esc(n.code)}</span>
-              <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(n.tier.replace(/_/g, " "))}</span>
+              <span style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FFFFFF;"><i class="er-dot er-dot-${esc(effN)}" style="margin-right:5px;"></i>${esc(n.code)}</span>
+              <span style="font-family:var(--er-mono);font-size:0.66rem;color:var(--eigenius-grey-4);">${esc(STATUS_LABEL[effN])}</span>
             </div>
             <div style="font-size:0.78rem;font-weight:600;margin-top:0.18rem;">${esc(n.title)}</div>
           </button>
-        `,
-        )
+        `;
+        })
         .join("");
 
       const n = nodesById.get(state.selectedDataItemId)!;
+      const effSel = cf.nodeStatus[n.id];
       const relatedSS = n.leaves.map((iri) => "wrn:" + iri.split(":").pop()).filter((c) => c in bundle.samplesets);
 
       detailEl.innerHTML = `
@@ -2101,7 +2817,7 @@ export async function initWrnReader(): Promise<void> {
               <div style="font-family:var(--er-mono);font-size:0.75rem;color:var(--eigenius-brand-bright);">${esc(n.code)} · ${esc(n.chain_anchor)}</div>
               <h2 style="margin:0.2rem 0 0 0;font-size:1.35rem;color:#FFFFFF;">${esc(n.title)}</h2>
             </div>
-            <span class="er-badge er-badge-${esc(n.warrant)}">${esc(WARRANT_LABEL[n.warrant])}</span>
+            <span class="er-badge er-badge-${esc(effSel)}"><span class="er-dot er-dot-${esc(effSel)}"></span>${esc(STATUS_LABEL[effSel])}</span>
           </div>
           <p style="font-size:0.86rem;color:var(--eigenius-grey-3);margin:0 0 1rem 0;">${esc(n.label)}</p>
 
@@ -2114,13 +2830,21 @@ export async function initWrnReader(): Promise<void> {
               ? `<div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">
                   ${renderPlotSVG(n.plot_id, 240)}
                 </div>`
-              : `<div class="er-card" style="margin-bottom:1rem;">
-                  <div class="er-card-head"><span class="er-card-title">Declared Warrant Basis (Literature / Hypothesis / Qualitative Readout)</span></div>
-                  <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
-                    <div><strong>${esc(n.code)}</strong> carries a <strong>Declared</strong> warrant (<code>${esc(n.chain_anchor)}</code>) rather than an in-paper numeric dataset plot.</div>
-                    <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
-                  </div>
-                </div>`
+              : n.warrant === "observed"
+                ? `<div class="er-card" style="margin-bottom:1rem;">
+                    <div class="er-card-head"><span class="er-card-title">Observed Dataset Basis (SHA-256-Pinned Table)</span></div>
+                    <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
+                      <div><strong>${esc(n.code)}</strong> is an <strong>Observed</strong> dataset leaf (<code>${esc(n.chain_anchor)}</code>) witnessed by <code>prov:ObservationTrace</code> on chain and byte-verified by <code>extract_samplesets.py --check</code>.</div>
+                      <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
+                    </div>
+                  </div>`
+                : `<div class="er-card" style="margin-bottom:1rem;">
+                    <div class="er-card-head"><span class="er-card-title">Declared Ground Basis (Literature / Hypothesis / Qualitative Readout)</span></div>
+                    <div class="er-card-body" style="font-size:0.8rem;line-height:1.52;color:var(--eigenius-grey-3);">
+                      <div><strong>${esc(n.code)}</strong> rests solely on <strong>Declared</strong> grounds (<code>${esc(n.chain_anchor)}</code>) rather than an in-paper numeric dataset plot.</div>
+                      <div style="font-family:var(--er-mono);font-size:0.74rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.45rem 0.6rem;border-radius:0.35rem;border:1px solid var(--eigenius-navy-5);">${esc(n.premise)}</div>
+                    </div>
+                  </div>`
           }
 
           ${
@@ -2146,16 +2870,17 @@ export async function initWrnReader(): Promise<void> {
           }
 
           <div class="er-card">
-            <div class="er-card-head"><span class="er-card-title">Prose Sentences Grounded by ${esc(n.code)} (${n.unit_count})</span></div>
+            <div class="er-card-head"><span class="er-card-title">Prose Sentences Related to ${esc(n.code)} (${n.unit_count})</span></div>
             <div class="er-card-body">
               ${(state.showAllGroundedUnits ? n.units : n.units.slice(0, 12))
-                .map(
-                  (gu) => `
+                .map((gu) => {
+                  const guSt = cf.unitStatus[gu.unit_curie] || "declared";
+                  return `
                   <button class="er-cat-item" data-jump-pub-unit="${esc(gu.unit_curie)}" type="button">
-                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);">${esc(gu.locator)}</span> — <span style="font-size:0.77rem;line-height:1.45;">${esc(gu.prose)}</span>
+                    <span style="font-family:var(--er-mono);font-size:0.7rem;color:var(--eigenius-brand-bright);"><i class="er-dot er-dot-${esc(guSt)}" style="margin-right:5px;"></i>${esc(gu.locator)}</span> — <span style="font-size:0.77rem;line-height:1.45;">${esc(gu.prose)}</span>
                   </button>
-                `,
-                )
+                `;
+                })
                 .join("")}
               ${
                 n.units.length > 12
@@ -2177,7 +2902,7 @@ export async function initWrnReader(): Promise<void> {
         .map(
           (d) => `
           <button class="er-cat-item ${state.selectedDataItemId === d.id ? "is-active" : ""}" data-data-id="${esc(d.id)}" type="button">
-            <div style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:#FCD34D;">⚠ ${esc(d.code)}</div>
+            <div style="font-family:var(--er-mono);font-size:0.73rem;font-weight:700;color:${DISC_STATUS_STYLE[d.status].color};">${DISC_STATUS_STYLE[d.status].icon} ${esc(d.code)}</div>
             <div style="font-size:0.76rem;margin-top:0.18rem;">${esc(d.title)}</div>
           </button>
         `,
@@ -2188,11 +2913,11 @@ export async function initWrnReader(): Promise<void> {
       const node = nodesById.get(d.thread_id);
       detailEl.innerHTML = `
         <div style="max-width:54rem;">
-          <span class="er-badge" style="background:rgba(245,158,11,0.2);color:#FCD34D;border-color:rgba(245,158,11,0.5);">${esc(d.severity)}</span>
+          <span class="er-badge" style="background:${DISC_STATUS_STYLE[d.status].bg};color:${DISC_STATUS_STYLE[d.status].color};border-color:${DISC_STATUS_STYLE[d.status].border};">${DISC_STATUS_STYLE[d.status].icon} ${esc(d.severity)}</span>
           <h2 style="margin:0.5rem 0 0.8rem 0;font-size:1.3rem;color:#FFFFFF;">${esc(d.code)} — ${esc(d.title)}</h2>
           <div class="er-diff-grid" style="margin-bottom:1rem;">
             <div class="er-diff-box"><div class="er-mini-label">Published Prose</div><div>${esc(d.published_prose)}</div></div>
-            <div class="er-diff-box is-recomputed"><div class="er-mini-label" style="color:#6EE7B7;">Eigenius Recomputed Grounding</div><div>${esc(d.recomputed_grounding)}</div></div>
+            <div class="er-diff-box is-recomputed"><div class="er-mini-label" style="color:#6EE7B7;">Recomputed</div><div>${esc(d.recomputed_grounding)}</div></div>
           </div>
           ${node ? `<div class="er-plot-frame" style="padding:1rem;margin-bottom:1rem;">${renderPlotSVG(node.plot_id, 235)}</div>` : ""}
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
@@ -2305,11 +3030,11 @@ export async function initWrnReader(): Promise<void> {
       return;
     }
 
-    // `files` (47 SHA-256 pinned source files)
+    // `files` (SHA-256 pinned source files)
     listEl.innerHTML = bundle.pinned_files
       .map(
         (f: any, idx: number) => `
-        <button class="er-cat-item" data-copy-hash="${esc(f.sha256)}" type="button">
+        <button class="er-cat-item ${state.selectedDataItemId === f.sha256 ? "is-active" : ""}" data-copy-hash="${esc(f.sha256)}" type="button">
           <div style="font-family:var(--er-mono);font-size:0.71rem;font-weight:700;color:#7DD3FC;">#${idx + 1} · ${esc(f.local_path.split("/").pop() || f.local_path)}</div>
           <div style="font-family:var(--er-mono);font-size:0.65rem;color:var(--eigenius-grey-5);margin-top:0.12rem;">sha256:${esc((f.sha256 || "").slice(0, 20))}…</div>
         </button>
@@ -2330,7 +3055,7 @@ export async function initWrnReader(): Promise<void> {
               ${bundle.pinned_files
                 .map(
                   (f: any) => `
-                  <tr>
+                  <tr id="er-pfile-${esc(f.sha256)}" style="${state.selectedDataItemId === f.sha256 ? "background:rgba(56,189,248,0.14);" : ""}">
                     <td style="font-family:var(--er-mono);font-size:0.72rem;color:#FFFFFF;">${esc(f.local_path)}</td>
                     <td style="font-size:0.73rem;color:var(--eigenius-grey-3);">${esc(f.role)}</td>
                     <td><button class="er-node-pill" data-copy-hash="${esc(f.sha256)}" type="button">${esc((f.sha256 || "").slice(0, 24))}…</button></td>
@@ -2369,7 +3094,7 @@ export async function initWrnReader(): Promise<void> {
     const u = unitsById.get(uid);
     if (!u) return;
     state.selectedUnitId = uid;
-    if (u.threads[0]) state.selectedNodeId = u.threads[0];
+    if (u.depends[0] || u.threads[0]) state.selectedNodeId = u.depends[0] || u.threads[0];
     state.breadcrumbs = state.breadcrumbs.filter((x) => x !== uid);
     state.breadcrumbs.push(uid);
     if (state.breadcrumbs.length > 6) state.breadcrumbs.shift();
@@ -2484,8 +3209,187 @@ export async function initWrnReader(): Promise<void> {
       return;
     }
 
+    const jumpClaimBtn = el.closest("[data-jump-claim-mode]") as HTMLElement | null;
+    if (jumpClaimBtn?.dataset.jumpClaimMode) {
+      hideHelpPopNow();
+      const mode = jumpClaimBtn.dataset.jumpClaimMode as FormalMode;
+      const ord = Number(jumpClaimBtn.dataset.claimOrd || "0");
+      state.formalMode = mode;
+      renderInspector();
+      window.requestAnimationFrame(() => {
+        const anchor = document.getElementById(`er-claim-anchor-${ord}`);
+        anchor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        flashElement(anchor);
+      });
+      return;
+    }
+
+    const openSampleSetView = (ssCurie: string): void => {
+      state.dataFilter = "samplesets";
+      state.selectedDataItemId = ssCurie;
+      switchTab("data");
+      window.requestAnimationFrame(() => {
+        document.querySelector("#er-cat-list .er-cat-item.is-active")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    };
+
+    const openFile = el.closest("[data-open-file]") as HTMLElement | null;
+    if (openFile?.dataset.openFile) {
+      hideHelpPopNow();
+      const sha = openFile.dataset.openFile;
+      state.dataFilter = "files";
+      state.selectedDataItemId = sha;
+      switchTab("data");
+      window.requestAnimationFrame(() => {
+        document.querySelector("#er-cat-list .er-cat-item.is-active")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const rowEl = document.getElementById(`er-pfile-${sha}`);
+        rowEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+        flashElement(rowEl);
+      });
+      return;
+    }
+
+    const openSS = el.closest("[data-open-sampleset]") as HTMLElement | null;
+    if (openSS?.dataset.openSampleset) {
+      hideHelpPopNow();
+      openSampleSetView(openSS.dataset.openSampleset);
+      return;
+    }
+
+    const eslTokBtn = el.closest("[data-esl-kind]") as HTMLElement | null;
+    if (eslTokBtn?.dataset.eslKind) {
+      hideHelpPopNow();
+      const kind = eslTokBtn.dataset.eslKind;
+      const target = eslTokBtn.dataset.eslTarget || "";
+
+      if (kind === "claim") {
+        const ord = Number(target);
+        const c = claimByOrd.get(ord);
+        state.formalMode = c?.sem ? "eigentt" : "cnl";
+        renderInspector();
+        window.requestAnimationFrame(() => {
+          const anchor = document.getElementById(`er-claim-anchor-${ord}`);
+          anchor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          flashElement(anchor);
+        });
+        return;
+      }
+
+      if (kind === "result") {
+        const tgt = bundle.esl_targets?.[target];
+        if (!tgt) return;
+        if (tgt.kind === "applied" && tgt.samplesets[0]) {
+          openSampleSetView(tgt.samplesets[0]);
+          return;
+        }
+        if (tgt.node_id) {
+          state.selectedNodeId = tgt.node_id;
+          state.showAllGroundedUnits = false;
+          switchTab("dag");
+          window.requestAnimationFrame(() => {
+            const dn = document.getElementById(`dagnode-${tgt.node_id}`);
+            dn?.scrollIntoView({ behavior: "smooth", block: "center" });
+            flashElement(dn);
+          });
+          return;
+        }
+        if (tgt.kind === "observed" && tgt.file_sha256) {
+          state.dataFilter = "files";
+          state.selectedDataItemId = tgt.file_sha256;
+          switchTab("data");
+          window.requestAnimationFrame(() => {
+            const rowEl = document.getElementById(`er-pfile-${tgt.file_sha256}`);
+            rowEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+            flashElement(rowEl);
+          });
+        }
+        return;
+      }
+
+      if (kind === "sampleset") {
+        if (bundle.samplesets[target]) {
+          openSampleSetView(target);
+        }
+        return;
+      }
+
+      if (kind === "lit") {
+        const refLbl = eslTokBtn.dataset.refLabel || bundle.esl_targets?.[target]?.ref_label || "";
+        const bib = bibByLabel.get(refLbl);
+        if (bib) {
+          if (state.tab !== "pub") switchTab("pub");
+          window.requestAnimationFrame(() => {
+            const bibEl = document.getElementById(`bib-${bib.rid}`);
+            bibEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+            flashElement(bibEl);
+          });
+        }
+        return;
+      }
+
+      if (kind === "unit") {
+        selectUnit(target, true);
+        window.requestAnimationFrame(() => {
+          flashElement(document.getElementById(`unit-${target}`));
+        });
+        return;
+      }
+
+      if (kind === "exempt") {
+        state.collapsedCards.delete("exempt");
+        renderInspector();
+        window.requestAnimationFrame(() => {
+          const card = document.querySelector('#er-insp-body [data-toggle-card="exempt"]')?.closest(".er-card") as HTMLElement | null;
+          card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          flashElement(card);
+        });
+        return;
+      }
+
+      if (kind === "bridge") {
+        const declEl = document.getElementById(`er-esl-decl-${target}`);
+        if (declEl && declEl !== eslTokBtn) {
+          declEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          flashElement(declEl);
+        } else {
+          const ord = Number(eslTokBtn.dataset.claimOrd || "0");
+          const c = claimByOrd.get(ord);
+          state.formalMode = c?.sem ? "eigentt" : "cnl";
+          renderInspector();
+          window.requestAnimationFrame(() => {
+            flashElement(document.getElementById(`er-claim-anchor-${ord}`));
+          });
+        }
+        return;
+      }
+
+      if (kind === "concl_self") {
+        const ord = Number(eslTokBtn.dataset.claimOrd || "0");
+        const cu = unitByOrd.get(ord);
+        const argToggle = document.querySelector('#er-insp-body [data-toggle-card="arg"]');
+        if (argToggle && cu?.depends?.length) {
+          state.collapsedCards.delete("arg");
+          renderInspector();
+          window.requestAnimationFrame(() => {
+            const card = document.querySelector('#er-insp-body [data-toggle-card="arg"]')?.closest(".er-card") as HTMLElement | null;
+            card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            flashElement(card);
+          });
+        } else {
+          const c = claimByOrd.get(ord);
+          state.formalMode = c?.sem ? "eigentt" : "cnl";
+          renderInspector();
+          window.requestAnimationFrame(() => {
+            flashElement(document.getElementById(`er-claim-anchor-${ord}`));
+          });
+        }
+        return;
+      }
+    }
+
     const fmodeBtn = el.closest("[data-fmode]") as HTMLElement | null;
     if (fmodeBtn?.dataset.fmode) {
+      hideHelpPopNow();
       state.formalMode = fmodeBtn.dataset.fmode as FormalMode;
       renderInspector();
       return;
@@ -2493,22 +3397,30 @@ export async function initWrnReader(): Promise<void> {
 
     const jumpU = el.closest("[data-jump-unit]") as HTMLElement | null;
     if (jumpU?.dataset.jumpUnit) {
+      hideHelpPopNow();
       selectUnit(jumpU.dataset.jumpUnit, true);
+      window.requestAnimationFrame(() => {
+        flashElement(document.getElementById(`unit-${jumpU.dataset.jumpUnit}`));
+      });
       return;
     }
 
     const jumpPubU = el.closest("[data-jump-pub-unit]") as HTMLElement | null;
     if (jumpPubU?.dataset.jumpPubUnit) {
+      hideHelpPopNow();
       selectUnit(jumpPubU.dataset.jumpPubUnit, true);
       return;
     }
 
     const jumpBib = el.closest("[data-jump-bib]") as HTMLElement | null;
     if (jumpBib?.dataset.jumpBib) {
+      hideHelpPopNow();
       const rid = jumpBib.dataset.jumpBib;
       if (state.tab !== "pub") switchTab("pub");
       window.requestAnimationFrame(() => {
-        document.getElementById(`bib-${rid}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const bibEl = document.getElementById(`bib-${rid}`);
+        bibEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+        flashElement(bibEl);
       });
       return;
     }
@@ -2521,6 +3433,7 @@ export async function initWrnReader(): Promise<void> {
 
     const togW = el.closest("[data-toggle-warrant]") as HTMLElement | null;
     if (togW?.dataset.toggleWarrant) {
+      hideHelpPopNow();
       const wid = togW.dataset.toggleWarrant;
       if (state.disabledWarrants.has(wid)) state.disabledWarrants.delete(wid);
       else state.disabledWarrants.add(wid);
@@ -2552,13 +3465,21 @@ export async function initWrnReader(): Promise<void> {
 
     const openDag = el.closest("[data-open-dag]") as HTMLElement | null;
     if (openDag?.dataset.openDag) {
+      hideHelpPopNow();
       state.selectedNodeId = openDag.dataset.openDag;
+      state.showAllGroundedUnits = false;
       switchTab("dag");
+      window.requestAnimationFrame(() => {
+        const dn = document.getElementById(`dagnode-${state.selectedNodeId}`);
+        dn?.scrollIntoView({ behavior: "smooth", block: "center" });
+        flashElement(dn);
+      });
       return;
     }
 
     const openData = el.closest("[data-open-data]") as HTMLElement | null;
     if (openData?.dataset.openData) {
+      hideHelpPopNow();
       state.dataFilter = "warrants";
       state.selectedDataItemId = openData.dataset.openData;
       switchTab("data");

@@ -19,6 +19,10 @@ the slice's sha256 before reading, and supports:
     python3 extract_samplesets.py --check    # re-derive + diff vs the ESL (default)
     python3 extract_samplesets.py --emit      # print ESL-ready arrays (regenerate)
 
+`--check` also pins the lineage the chain records. Each sample set's and input
+table's ObservationTrace names an extraction run, and the run's `prov:used` names
+pinned files; the check fails unless those are exactly the slices the recipe opens.
+
 The slices live under ../data/slices/ and are gitignored (≈235 MB; see
 ../data/MANIFEST.md). This script + the structured `bench:extracted_from_*`
 provenance fields on each SampleSet are the committed, content-addressed
@@ -33,6 +37,7 @@ institution so the SampleSet becomes a DerivedResource witnessed by the
 slice content-hash, rather than an Observed node with a recipe sidecar.
 """
 
+from collections import Counter
 import csv
 import hashlib
 import json
@@ -44,6 +49,9 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SLICES = os.path.join(HERE, "..", "data", "slices")
 ESL = os.path.join(HERE, "..", "chain", "03-phase1-recompute-plans.esl")
+# The program-input tables' traces and the extraction runs they share with 03.
+PROVENANCE_ESL = os.path.join(HERE, "..", "chain", "08a-program-provenance.esl")
+FILE_IRI = "urn:eigenius:ingest:file:"
 
 # Pin anchors — full sha256 of each slice this extraction depends on.
 # (MANIFEST.md carries the truncated forms; these are the enforced values.)
@@ -67,8 +75,13 @@ SHA256 = {
 }
 
 
+# Slices opened since the last `_opened_by` call began: what a recipe actually read.
+_OPENED = set()
+
+
 def _verify_sha256(fname):
     """Enforce the pin: the slice on disk must hash to the recorded value."""
+    _OPENED.add(fname)
     path = os.path.join(SLICES, fname)
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -369,6 +382,105 @@ def _extract_mmr(group_a_key, group_b_key):
     return {"kind": "IID", "group_a": _ed10c_block(group_a_key), "group_b": _ed10c_block(group_b_key)}
 
 
+# ── Recipe 8b: mmr_clono_{rescue,resens1,resens2}_sampleset (ED Fig 10f, n=3) ─
+#   slice  : wrn_sourcedata_EDFig10_MOESM12.xlsx, sheet "ED Fig 10f" (sheet3)
+#   readout: relative clonogenic staining intensity (normalized to shRFP),
+#            shWRN1 (c4) + shWRN2 (c5), 3 biological replicates each.
+#   blocks : ∗ Ch2+sgCh2-2 rows 7..9; † Ch3+5+sgCh2-2 rows 17..19;
+#            ‡ Ch3+5+sgMLH1-1 rows 27..29; § Ch3+5+sgMLH1-2 rows 37..39.
+_ED10F_NORM_ROWS = {
+    "star": range(7, 10),
+    "dag": range(17, 20),
+    "ddag": range(27, 30),
+    "sect": range(37, 40),
+}
+
+
+def _ed10f_block(key):
+    rows = _read_xlsx_cells("wrn_sourcedata_EDFig10_MOESM12.xlsx", sheet=3)
+    rr = _ED10F_NORM_ROWS[key]
+    w1 = [round(float(rows[ri][4]), 6) for ri in rr]  # shWRN1
+    w2 = [round(float(rows[ri][5]), 6) for ri in rr]  # shWRN2
+    return w1 + w2
+
+
+def _extract_mmr_clono(group_a_key, group_b_key):
+    return {"kind": "IID", "group_a": _ed10f_block(group_a_key), "group_b": _ed10f_block(group_b_key)}
+
+
+# ── Recipe 10: pcr_msi_{achilles,drive}_sampleset (ED Fig 1b, GDSC PCR-MSI) ──
+#   slice  : wrn_supplementary_table_1.csv
+#   columns: GDSC_MSI ("MSI-H" vs "MSS/MSI-L") x CRISPR_WRN_CERES / DRIVE_WRN_D2
+def _extract_pcr_msi(score_col):
+    supp = _supp()
+
+    def grp(label):
+        vals = [
+            _realnum(r[score_col])
+            for r in supp
+            if r["GDSC_MSI"].strip() == label
+        ]
+        return sorted(v for v in vals if v is not None)
+
+    return {"kind": "IID", "group_a": grp("MSI-H"), "group_b": grp("MSS/MSI-L")}
+
+
+# ── Recipe 11: lineage_wrn_dep_sampleset (ED Fig 2c, 37 common vs 14 rare MSI) ─
+#   slice  : wrn_supplementary_table_1.csv
+#   column : avg_WRN_dep for CCLE_MSI = MSI; group A = common_MSI_lineage (37,
+#            more negative = stronger WRN dependency), group B = rare (14).
+def extract_lineage_wrn_dep():
+    supp = _supp()
+
+    def grp(common):
+        vals = [
+            _realnum(r["avg_WRN_dep"])
+            for r in supp
+            if r["CCLE_MSI"].strip() == "MSI" and _truthy(r["common_MSI_lineage"]) == common
+        ]
+        return sorted(v for v in vals if v is not None)
+
+    return {"kind": "IID", "group_a": grp(True), "group_b": grp(False)}
+
+
+# ── Recipe 12: biomarker_lineage_precision_sampleset (ED Fig 1d-e, is_WRN_dep) ─
+#   slice  : wrn_supplementary_table_1.csv
+#   column : is_WRN_dep (0/1 indicator of avg_WRN_dep < -0.5) among CCLE_MSI = MSI;
+#            group A = rare-lineage MSI (n=14, 2/14 = 0.143), group B = predominant-
+#            lineage MSI (n=37, 27/37 = 0.730). Rare below predominant => lt(mean_diff, 0).
+def extract_biomarker_lineage_precision():
+    supp = _supp()
+
+    def grp(common):
+        vals = [
+            _realnum(r["is_WRN_dep"])
+            for r in supp
+            if r["CCLE_MSI"].strip() == "MSI" and _truthy(r["common_MSI_lineage"]) == common
+        ]
+        return sorted(v for v in vals if v is not None)
+
+    return {"kind": "IID", "group_a": grp(False), "group_b": grp(True)}
+
+
+# ── Recipe 13: wrn_corr_common_sampleset (ED Fig 2d, 37 common-lineage pairs) ─
+#   slice  : wrn_supplementary_table_1.csv
+#   columns: x = ms_deletions_normed, y = avg_WRN_dep
+#   filter : CCLE_MSI = MSI ∧ common_MSI_lineage = 1 ∧ both x,y real (n = 37)
+def extract_wrn_corr_common():
+    supp = _supp()
+    pairs = []
+    for r in supp:
+        if r["CCLE_MSI"].strip() != "MSI" or not _truthy(r["common_MSI_lineage"]):
+            continue
+        x = _realnum(r["ms_deletions_normed"])
+        y = _realnum(r["avg_WRN_dep"])
+        if x is not None and y is not None:
+            pairs.append((x, y))
+    pairs.sort()
+    flat = [v for p in pairs for v in p]
+    return {"kind": "Paired", "flat": flat, "n_pairs": len(pairs)}
+
+
 # ── Recipe 9: rescue_{wt,e84a}_sampleset (Fig 2c, KM12 cDNA rescue, n=6) ──
 #   slice  : wrn_sourcedata_Fig2_MOESM3.xlsx, sheet "Fig 2c" (sheet2)
 #   readout: "Relative ratio" (firefly/renilla, normalized to sgCh2-2=1), rows
@@ -475,6 +587,14 @@ RECIPES = {
     "wrn:mmr_resens2_sampleset": lambda: _extract_mmr("sect", "dag"),
     "wrn:rescue_wt_sampleset": lambda: _extract_rescue(12),
     "wrn:rescue_e84a_sampleset": lambda: _extract_rescue(19),
+    "wrn:pcr_msi_achilles_sampleset": lambda: _extract_pcr_msi("CRISPR_WRN_CERES"),
+    "wrn:pcr_msi_drive_sampleset": lambda: _extract_pcr_msi("DRIVE_WRN_D2"),
+    "wrn:lineage_wrn_dep_sampleset": extract_lineage_wrn_dep,
+    "wrn:biomarker_lineage_precision_sampleset": extract_biomarker_lineage_precision,
+    "wrn:wrn_corr_common_sampleset": extract_wrn_corr_common,
+    "wrn:mmr_clono_rescue_sampleset": lambda: _extract_mmr_clono("star", "dag"),
+    "wrn:mmr_clono_resens1_sampleset": lambda: _extract_mmr_clono("ddag", "dag"),
+    "wrn:mmr_clono_resens2_sampleset": lambda: _extract_mmr_clono("sect", "dag"),
 }
 
 
@@ -490,7 +610,160 @@ INPUT_TABLES = {
         os.path.join(PROGRAMS, "invivo", "km12-competition-input.json"),
         {"value": "viab_value", "guide": "viab_guide"},
     ),
+    "wrn:viab_OVK18_competition_table": (
+        lambda: _extract_viab_table(11),
+        os.path.join(PROGRAMS, "invivo", "ovk18-competition-input.json"),
+        {"value": "viab_value", "guide": "viab_guide"},
+    ),
+    "wrn:vivo_xenograft_table": (
+        _extract_xenograft,
+        os.path.join(PROGRAMS, "invivo", "xenograft-input.json"),
+        {"volume": "vivo_volume", "day": "vivo_day", "mouse": "vivo_mouse", "dox": "vivo_dox"},
+    ),
 }
+
+
+# ── Byte-level checks for `observed_dataset(...)` prose readouts ──────────
+# Every prose claim grounded directly on an `observed(file, core:Asserts(file))`
+# leaf in `../prose/build_claim_bridges.py` (`CHAIN_READOUTS`) must be listed
+# here. `cmd_check()` enforces:
+#   1. Completeness: the set of `observed` claim ordinals in `build_claim_bridges.py`
+#      equals `set(OBSERVED_PROSE_READOUTS)`.
+#   2. Provenance: each check opens exclusively the SHA-256-pinned slice(s) cited by
+#      that claim's `observed(...)` leaf.
+#   3. Truth: the descriptive count, genotype status, or schema presence asserted by
+#      `wrn_prose:claim_<k>` holds in the pinned bytes.
+
+def _check_obs_47():
+    rows = [r for r in _supp() if _realnum(r["avg_WRN_dep"]) is not None]
+    counts = Counter(r["CCLE_MSI"] for r in rows)
+    ok = counts["MSI"] == 51 and counts["MSS"] == 541
+    return ok, f"screened MSI={counts['MSI']} (exp 51), MSS={counts['MSS']} (exp 541)"
+
+
+def _check_obs_48():
+    rows = [r for r in _supp() if _realnum(r["avg_WRN_dep"]) is not None]
+    counts = Counter(r["CCLE_MSI"] for r in rows)
+    ok = counts["indeterminate"] == 3 and (counts["MSI"] + counts["MSS"] == 592)
+    return ok, f"screened indeterminate={counts['indeterminate']} excluded from 51+541=592"
+
+
+def _check_obs_85():
+    rare = [
+        r for r in _supp()
+        if _realnum(r["avg_WRN_dep"]) is not None
+        and r["CCLE_MSI"] == "MSI"
+        and not _truthy(r["common_MSI_lineage"])
+    ]
+    return len(rare) == 14, f"rare-lineage screened MSI={len(rare)} (exp 14)"
+
+
+def _check_obs_86():
+    rare = [
+        r for r in _supp()
+        if _realnum(r["avg_WRN_dep"]) is not None
+        and r["CCLE_MSI"] == "MSI"
+        and not _truthy(r["common_MSI_lineage"])
+    ]
+    lin = Counter(r["Lineage"] for r in rare)
+    others = {k: v for k, v in lin.items() if k not in ("leukemia", "prostate")}
+    ok = (
+        len(rare) == 14
+        and lin["leukemia"] == 6
+        and lin["prostate"] == 2
+        and len(others) == 6
+        and set(others.values()) == {1}
+    )
+    return ok, f"leukemia={lin['leukemia']}, prostate={lin['prostate']}, singletons={len(others)}"
+
+
+def _check_obs_90():
+    rare = [
+        r for r in _supp()
+        if _realnum(r["avg_WRN_dep"]) is not None
+        and r["CCLE_MSI"] == "MSI"
+        and not _truthy(r["common_MSI_lineage"])
+    ]
+    n_mmr = sum(1 for r in rare if _truthy(r["MMR_loss"]))
+    return len(rare) == 14 and n_mmr == 14, f"rare MSI with MMR_loss={n_mmr}/{len(rare)}"
+
+
+def _check_obs_259():
+    by_id = {r["CCLE_ID"]: r for r in _supp()}
+    km12 = by_id.get("KM12_LARGE_INTESTINE", {})
+    ok = km12.get("CCLE_MSI") == "MSI" and km12.get("TP53_status") == "TP53_null"
+    return ok, f"KM12 CCLE_MSI={km12.get('CCLE_MSI')}, TP53_status={km12.get('TP53_status')}"
+
+
+def _check_obs_478():
+    rows = _supp()
+    has_cols = bool(rows) and "ms_deletions_normed" in rows[0] and "frac_deletions_in_ms_regions" in rows[0]
+    n_del = sum(1 for r in rows if _realnum(r.get("ms_deletions_normed", "")) is not None)
+    n_frac = sum(1 for r in rows if _realnum(r.get("frac_deletions_in_ms_regions", "")) is not None)
+    ok = has_cols and n_del == 1330 and n_frac == 1330
+    return ok, f"ms_deletions_normed={n_del}, frac_deletions_in_ms_regions={n_frac} rows"
+
+
+def _check_obs_694():
+    rows = _read_xlsx_cells("wrn_sourcedata_Fig2_MOESM3.xlsx", sheet=3)
+    arms = {c: rows[1][c] for c in (0, 12, 23, 32)}
+    counts = {
+        arms[c]: sum(1 for r in rows if str(r.get(c + 1, "")).startswith("Mouse "))
+        for c in (0, 12, 23, 32)
+    }
+    # In shWRN1/Dox(-) (col 12, volume rows 14..18, days in row 2 starting at col 15),
+    # 5 mice start and 4 remain at days 15..18 after Mouse 2 drops out after day 12.
+    d15_cols, c = [], 15
+    while rows[2].get(c) not in (None, ""):
+        if float(rows[2][c]) in (15.0, 18.0):
+            d15_cols.append(c)
+        c += 1
+    d15_mice = sum(
+        1 for r in range(14, 19) if all(rows[r].get(col) not in (None, "") for col in d15_cols)
+    )
+    expected = {
+        "KM12 shWRN1/Dox(+)": 5,
+        "KM12 shWRN1/Dox(-)": 5,
+        "KM12 shWRN1-C911/Dox(+)": 4,
+        "KM12 shWRN1-C911/Dox(-)": 4,
+    }
+    ok = counts == expected and len(d15_cols) == 2 and d15_mice == 4
+    return ok, f"arm tumors={list(counts.values())} (shWRN1/Dox(-) d15-18={d15_mice})"
+
+
+OBSERVED_PROSE_READOUTS = {
+    47: _check_obs_47,
+    48: _check_obs_48,
+    85: _check_obs_85,
+    86: _check_obs_86,
+    90: _check_obs_90,
+    259: _check_obs_259,
+    478: _check_obs_478,
+    694: _check_obs_694,
+}
+
+
+def _observed_bridge_targets():
+    """Return `{ordinal: {sha256, ...}}` for every `observed` readout in `build_claim_bridges.py`."""
+    prose_dir = os.path.join(HERE, "..", "prose")
+    if prose_dir not in sys.path:
+        sys.path.insert(0, prose_dir)
+    import build_claim_bridges as bcb
+
+    out = {}
+    for k, val in bcb.CHAIN_READOUTS.items():
+        if val is None:
+            continue
+        alts = val if isinstance(val, tuple) else (val,)
+        obs_shas = {
+            res.curie.split(":", 1)[1]
+            for alt in alts
+            for res in alt
+            if getattr(res, "kind", None) == "observed" and res.curie.startswith("file:")
+        }
+        if obs_shas:
+            out[k] = obs_shas
+    return out
 
 
 def _inlined_json_columns(path, columns):
@@ -533,31 +806,94 @@ def _fmt(vals, indent):
     return "\n".join(out)
 
 
+def _opened_by(recipe):
+    """Run a recipe; return its result and the sha256 of every slice it opened."""
+    _OPENED.clear()
+    result = recipe()
+    return result, {SHA256[fname] for fname in _OPENED}
+
+
+def _chain_sources():
+    """Resource → the sha256 of every file the chain says it was extracted from.
+
+    Read the way the lineage export reads it: the resource's ObservationTrace names a run
+    (`prov:was_generated_by`) and the run names the files (`prov:used`)."""
+    text = open(PROVENANCE_ESL).read() + open(ESL).read()
+    used = {}
+    for m in re.finditer(r"^resource (wrnact:\w+) : prov:Activity \{(.*?)\n\}", text, re.M | re.S):
+        files = re.search(r"prov:used\s*=\s*\[(.*?)\]", m.group(2), re.S)
+        used[m.group(1)] = set(re.findall(re.escape(FILE_IRI) + r"([0-9a-f]{64})", files.group(1))) if files else set()
+    sources = {}
+    for m in re.finditer(r"^resource \S+ : prov:ObservationTrace \{(.*?)\n\}", text, re.M | re.S):
+        resource = re.search(r"prov:resource\s*=\s*(wrn:\w+);", m.group(1))
+        run = re.search(r"prov:was_generated_by\s*=\s*(wrnact:\w+);", m.group(1))
+        if resource and run:
+            sources[resource.group(1)] = used.get(run.group(1), set())
+    return sources
+
+
+def _lineage_verdict(resource, opened, chain):
+    """"" when the chain's extraction run names exactly the slices the recipe opened."""
+    recorded = chain.get(resource, set())
+    if recorded == opened:
+        return ""
+    names = {sha: fname for fname, sha in SHA256.items()}
+    show = lambda shas: sorted(names.get(s, s[:12]) for s in shas) or ["nothing"]
+    return f"chain prov:used names {show(recorded)}, recipe opens {show(opened)}"
+
+
 def cmd_check():
     ok = True
+    chain = _chain_sources()
     for resource, recipe in RECIPES.items():
-        derived = [round(x, 6) for x in _derived_flat(recipe())]
+        result, opened = _opened_by(recipe)
+        derived = [round(x, 6) for x in _derived_flat(result)]
         inlined = [round(x, 6) for x in _inlined_flat(resource)]
         same = derived == inlined
-        ok = ok and same
+        lineage = _lineage_verdict(resource, opened, chain)
+        ok = ok and same and not lineage
         print(
             f"  {resource:<28} derived={len(derived):>3} inlined={len(inlined):>3}  "
-            f"{'IDENTICAL' if same else 'DRIFT ✗'}"
+            f"{'IDENTICAL' if same else 'DRIFT ✗'}  {'LINEAGE ✗ ' + lineage if lineage else 'lineage ok'}"
         )
     for resource, (recipe, path, colmap) in INPUT_TABLES.items():
-        derived = recipe()
+        derived, opened = _opened_by(recipe)
         inlined = _inlined_json_columns(path, colmap.values())
+        lineage = _lineage_verdict(resource, opened, chain)
+        ok = ok and not lineage
         for key, col in colmap.items():
             d = [round(x, 6) if isinstance(x, float) else x for x in derived[key]]
             same = d == inlined[col]
             ok = ok and same
             print(
                 f"  {resource + '.' + col:<44} derived={len(d):>3} inlined={len(inlined[col]):>3}  "
-                f"{'IDENTICAL' if same else 'DRIFT ✗'}"
+                f"{'IDENTICAL' if same else 'DRIFT ✗'}  {'LINEAGE ✗ ' + lineage if lineage else 'lineage ok'}"
             )
+    bridge_obs = _observed_bridge_targets()
+    if set(bridge_obs) != set(OBSERVED_PROSE_READOUTS):
+        missing = sorted(set(bridge_obs) - set(OBSERVED_PROSE_READOUTS))
+        stale = sorted(set(OBSERVED_PROSE_READOUTS) - set(bridge_obs))
+        print(f"  OBSERVED_PROSE_READOUTS COVERAGE ✗ missing={missing} stale={stale}")
+        ok = False
+    for k, fn in sorted(OBSERVED_PROSE_READOUTS.items()):
+        (holds, detail), opened = _opened_by(fn)
+        expected_shas = bridge_obs.get(k, set())
+        prov_ok = opened == expected_shas
+        ok = ok and holds and prov_ok
+        print(
+            f"  {'wrn_prose:claim_' + str(k):<28} {detail:<52} "
+            f"{'VERIFIED' if holds else 'MISMATCH ✗'}  "
+            f"{'slice ok' if prov_ok else f'SLICE ✗ opened={opened} cited={expected_shas}'}"
+        )
     if not ok:
-        raise SystemExit("FAIL: inlined SampleSet/input array(s) drifted from the pinned slices")
-    print("OK: all inlined SampleSets + program inputs reproduce exactly from the pinned slices")
+        raise SystemExit(
+            "FAIL: an inlined SampleSet/input array or observed prose readout drifted from the pinned slices, "
+            "or an extraction run's prov:used does not name the slices its recipe opens"
+        )
+    print(
+        "OK: all inlined SampleSets, program inputs, and observed prose readouts reproduce from the pinned slices, "
+        "and each extraction run's prov:used names the slices its recipe opens"
+    )
 
 
 def cmd_emit():

@@ -14,13 +14,15 @@
 
 //! Tier-1 data-extraction pin (D50 §9.1) — the mechanical link from the raw
 //! checksummed slices to the SampleSet arrays inlined in
-//! `wrn-phase1-recompute-plans.esl`.
+//! `chain/03-phase1-recompute-plans.esl` and to the program-input tables.
 //!
 //! Shells out to the committed canonical extractor
 //! (`experiments/publications/wrn-helicase/extract/extract_samplesets.py
 //! --check`), which enforces each slice's sha256, re-derives every SampleSet
-//! from the pinned slice + column + filter, and diffs against the inlined
-//! values — failing on any drift.
+//! and input table from the pinned slice + column + filter, and diffs against
+//! the inlined values — failing on any drift. It also fails when the files a
+//! recipe opens differ from the `prov:used` of the extraction run the
+//! resource's `prov:ObservationTrace` names in the chain.
 //!
 //! `#[ignore]` by default: the slices are gitignored (~235 MB; see
 //! `data/MANIFEST.md`), so this runs only where they are present —

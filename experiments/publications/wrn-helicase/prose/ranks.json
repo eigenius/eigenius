@@ -96765,6 +96765,354 @@
     "model": "claude-sonnet-5-5"
   },
   {
+    "sentence": "Immunofluorescence demonstrated increased phosphorylation of p53 at serine 15 in MSI cells after WRN silencing.",
+    "context": "",
+    "words": [
+      {
+        "surface": "Immunofluorescence",
+        "senses": [
+          "wn:immunofluorescence.n.05666324",
+          "umls:C0079603",
+          "umls:C0016318"
+        ],
+        "sems": [
+          "n05666324",
+          "n05666324",
+          "n05666324"
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ],
+        "weights": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "surface": "demonstrated",
+        "senses": [
+          "wn:demonstrate.v.00664788",
+          "wn:demonstrate.v.00820976",
+          "wn:demonstrate.v.02148788",
+          "wn:demonstrate.v.02521816",
+          "wn:demonstrated.a.00591298"
+        ],
+        "sems": [
+          "v00664788_c",
+          "v00820976_t",
+          "v02148788_d",
+          "v02521816_i",
+          "λx. gt(deg_a00591298(x), std_a00591298)"
+        ],
+        "order": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "weights": [
+          1.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "surface": "increased",
+        "senses": [
+          "wn:increase.n.00363260",
+          "wn:increase.n.05108947",
+          "wn:increase.n.07356676",
+          "wn:increase.n.13497135",
+          "wn:increase.n.13754293",
+          "umls:C0442805",
+          "wn:increase.v.00153263",
+          "wn:increase.v.00156601",
+          "wn:increased.a.00880207",
+          "umls:C0205217",
+          "umls:C5236002"
+        ],
+        "sems": [
+          "n00363260",
+          "n05108947",
+          "n07356676",
+          "n13497135",
+          "n13754293",
+          "n13497135",
+          "v00153263_t",
+          "v00156601_i",
+          "λx. gt(deg_a00880207(x), std_a00880207)",
+          "C0205217",
+          "C5236002"
+        ],
+        "order": [
+          8,
+          6,
+          7,
+          9,
+          10,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "weights": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "surface": "phosphorylation",
+        "senses": [
+          "umls:C0031715",
+          "umls:C1158886"
+        ],
+        "sems": [
+          "C0031715",
+          "C1158886"
+        ],
+        "order": [
+          1,
+          0
+        ],
+        "weights": [
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "surface": "p53",
+        "senses": [
+          "umls:C0080055",
+          "umls:C0146283",
+          "umls:C1705526",
+          "umls:C0079419"
+        ],
+        "sems": [
+          "C0080055",
+          "C0146283",
+          "C1705526",
+          "C0079419"
+        ],
+        "order": [
+          1,
+          0,
+          2,
+          3
+        ],
+        "weights": [
+          1.0,
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "surface": "serine",
+        "senses": [
+          "wn:serine.n.15022035",
+          "umls:C0036720"
+        ],
+        "sems": [
+          "n15022035",
+          "n15022035"
+        ],
+        "order": [
+          0,
+          1
+        ],
+        "weights": [
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "surface": "15",
+        "senses": [
+          "wn:15.a.02187793",
+          "wn:15.n.13747469",
+          "umls:C0227052",
+          "umls:C3715153",
+          "umls:C3812148"
+        ],
+        "sems": [
+          "λx. gt(deg_a02187793(x), std_a02187793)",
+          "n13747469",
+          "C0227052",
+          "n13747469",
+          "C3812148"
+        ],
+        "order": [
+          1,
+          3,
+          0,
+          4,
+          2
+        ],
+        "weights": [
+          1.0,
+          1.0,
+          0.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "surface": "MSI",
+        "senses": [
+          "doc:msi",
+          "umls:C0920269"
+        ],
+        "sems": [
+          "C0920269",
+          "C0920269"
+        ],
+        "order": [
+          1,
+          0
+        ],
+        "weights": [
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "surface": "cells",
+        "senses": [
+          "wn:cell.n.00006484",
+          "wn:cell.n.02991048",
+          "wn:cell.n.02991302",
+          "wn:cell.n.02991555",
+          "wn:cell.n.02991711",
+          "wn:cell.n.02992529",
+          "wn:cell.n.08358594",
+          "umls:C0007634",
+          "umls:C1136359",
+          "umls:C1704653",
+          "umls:C1948049"
+        ],
+        "sems": [
+          "n00006484",
+          "n02991048",
+          "n02991302",
+          "n02991555",
+          "n02991711",
+          "n02992529",
+          "n08358594",
+          "n00006484",
+          "n02992529",
+          "C1704653",
+          "C1948049"
+        ],
+        "order": [
+          0,
+          7,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10
+        ],
+        "weights": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "surface": "WRN",
+        "senses": [
+          "umls:C0043119",
+          "umls:C0388246",
+          "umls:C1337007"
+        ],
+        "sems": [
+          "C0043119",
+          "C0388246",
+          "C1337007"
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ],
+        "weights": [
+          0.0,
+          1.0,
+          1.0
+        ]
+      },
+      {
+        "surface": "silencing",
+        "senses": [
+          "wn:silence.n.04651974",
+          "wn:silence.n.04652177",
+          "wn:silence.n.04982207",
+          "wn:silence.n.13925550",
+          "umls:C0858952",
+          "wn:silence.v.00461493",
+          "wn:silence.v.00463007"
+        ],
+        "sems": [
+          "n04651974",
+          "n04652177",
+          "n04982207",
+          "n13925550",
+          "C0858952",
+          "v00461493_t",
+          "v00463007_t"
+        ],
+        "order": [
+          6,
+          5,
+          4,
+          0,
+          1,
+          2,
+          3
+        ],
+        "weights": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    ],
+    "model": "claude-sonnet-5-5"
+  },
+  {
     "sentence": "Immunofluorescence experiments in Extended Data Figure 5 were performed twice.",
     "context": "",
     "words": [

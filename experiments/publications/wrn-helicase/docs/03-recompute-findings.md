@@ -7,22 +7,22 @@ a divergence is a recorded finding, not a silent pass.
 
 | # | Claim (paper) | Recomputed | Class | Verdict |
 |---|---|---|---|---|
-| F1 | Spearman WRN-dep ~ #MS-deletions, all MSI: rho = −0.74, **n = 54** | rho = **−0.74** (matches), **n = 51** | B (effect) ✓ / **A (count) ✗** | **Discrepancy — benign** |
-| F2 | Biomarker (common-MSI lineages): PPV = 0.73 (27/37), sensitivity = 1.00 (27/27) | PPV = **0.73 (27/37)**, sensitivity = **1.00 (27/27)** | A ✓ | **Confirms paper — provenance gotcha noted** |
-| F3 | ED Fig 10c MMR-restoration (C-MMR): two-way ANOVA P = 5.7e-20 / 3.3e-12 / 1.6e-16 | **5.74e-20 / 3.26e-12 / 1.56e-16** (exact, from public MOESM12) | A ✓ | **Reproduces paper exactly** |
-| F4 | C-VAL / C-MMR competition assays: two-way ANOVA `value ~ is_WRN + guide` (e.g. KM12 P = 2.7e-19) | **2.74e-19 reproduced** — but tests the *technical* residual; biological-unit P ≈ **2e-3 – 2e-6** | Methodology (design) | **Reproduces paper exactly; flags pseudoreplication; conclusion robust** |
-| F5 | **D-DIFF (Achilles): WRN is the top MSI-vs-MSS differential dependency, Q = 4.8e-24** | **WRN rank 1, Q = 4.81e-24** (limma moderated-t over the 187 MB CERES matrix; 32 MSI / 413 MSS) | A ✓ | **Reproduces paper exactly — run live through the substrate (D53 + D56)** |
-| F6 | **C-MECH (Fig 3a GSEA): WRN-KO depletes proliferation signatures, activates p53** | **G2M −3.53 / E2F −3.44 (padj 2.5e-49) down; P53 +2.89 (padj 9.9e-21) / apoptosis +1.78 up** (limma-voom → fgsea vs Hallmark) | A ✓ | **Reproduces Fig 3a — run live through the substrate (D53 Collection + D56)** |
-| F7 | **C-MECH (ED Fig 5 IF): WRN-KO raises p-p53(S15)/p21 in MSI cells** | **p-p53 +0.155 (p=7e-69) / p21 +0.310 (p≈0)** in MSI+p53-proficient; **p21 NOT induced (−0.074)** in the p53-null MSI line KM12 (emmeans lsmeans over 175,974 cells) | A ✓ / **refinement** | **Reproduces + sharpens the claim: p21 induction is p53-status-gated, recovering the paper's p53-independence point from the data** |
-| F8 | **C-MECH (ED Fig 6f/6h): WRN-KO induces 53BP1 DSB foci MSI-selectively** | **MSI lines ×2.08, MSS lines ×1.04** foci on WRN-KO; condition×MSI interaction **+1.82, p≈2.6e-142** (wrapped-R lm over 39,249 cells) | A ✓ | **Reproduces MSI-selective DSB induction — lifts the 53BP1 arm of CausesDSBs to reproduced-external** |
+| F1 | Spearman WRN-dep ~ #MS-deletions, all MSI: rho = −0.74, **n = 54, P < 2.2e-16** | rho = **−0.741** (matches), **n = 51**, exact perm. **P = 1.7e-9** | B (effect) ✓ / **A (count & P) ✗** | **Paper error — conclusion unchanged (`54` is ED Fig 2b's common-MSI count; `cor.test` AS 89 clamps to 0)** |
+| F2 | Biomarker (common-MSI lineages): PPV = 0.73 (27/37), sensitivity = 1.00 (27/27) | PPV = **0.73 (27/37)**, sensitivity = **1.00 (27/27)** | A ✓ | **Confirms paper — `"NA"`/`"NaN"` sentinel explains `54` (`37` screened + `17` unscreened)** |
+| F3 | ED Fig 10c/f MMR-restoration (C-MMR): 7d viability P = 5.7e-20 / 3.3e-12 / 1.6e-16; 15d clonogenic P = 3.6e-6 / 8.5e-8 / 2.8e-8 | **5.74e-20 / 3.26e-12 / 1.56e-16** (`10c`) and **3.59e-6 / 8.47e-8 / 2.83e-8** (`10f`) | A ✓ / **legend letters** | **All 6 P values reproduce; legend repeats letter `c` (`a, b, c, c, d, e`) and omits shWRN-only subset** |
+| F4 | C-VAL competition assays (ED Fig 3b): two-way ANOVA `value ~ is_WRN + guide` (KM12 P = 2.7e-19; OVK18 P = 1.2e-7) | **2.74e-19 & 1.2e-7 reproduce** (wells residual, 25 df); guide random effect `F(1, 3)` gives **5.0e-4** (KM12) and **0.011** (OVK18) | Methodology (error term) | **All 4 lines reproduce; tests against within-guide rather than between-guide variation; effect holds** |
+| F5 | **D-DIFF (Achilles, DRIVE, GDSC PCR): WRN #1, Q = 4.8e-24 / 1.5e-45** | **WRN rank 1, Q = 4.81e-24 (Achilles), 1.46e-45 (DRIVE), 4.66e-20 & 3.66e-28 (GDSC PCR)** | A ✓ | **Reproduces paper across screens & MSI callers — run live through the substrate (D53 + D56)** |
+| F6 | **C-MECH (Fig 3a GSEA): WRN-KO depletes proliferation, enriches p53 & apoptosis** | **G2M −3.53 / E2F −3.44 (padj 2.5e-49) down; P53 +2.89 (padj 9.9e-21) / apoptosis +1.78 (padj 6.0e-4) up** | A ✓ | **Reproduces Fig 3a — 4 gated Hallmark programs run live through the substrate (D53 + D56)** |
+| F7 | **C-MECH (ED Fig 5 IF): WRN-KO raises p-p53(S15)/p21 in MSI cells** | **All 7 legend log10 fold-changes and per-guide cell counts reproduce**; KM12 p21 **−0.032 log10 (−0.074 ln)** matches legend's `"KM12 is a p53-impaired MSI cell line"` | A ✓ | **Reproduces paper — no discrepancy** |
+| F8 | **C-MECH (ED Fig 6f/6h): WRN-KO induces 53BP1 DSB foci MSI-selectively** | **MSI lines ×2.08, MSS lines ×1.04** foci on WRN-KO; condition×MSI interaction **+1.82, p≈2.6e-142** (wrapped-R lm over 39,249 cells) | A ✓ | **Reproduces MSI-selective discrete 53BP1 foci rise — run live through the substrate** |
 | F9 | **ED Fig 9a: WRN's MSI-dependence is not explained by paralogue co-loss** | MSI β **−0.667 (p=4.4e-60)** baseline; stays **−0.67..−0.70 (worst p≈1e-58)** controlling for each RECQ paralogue's loss (wrapped-R lm over the 1.6 GB DepMap rds) | A ✓ | **Reproduces the rejected-alternative test — run live over the large multi-schema D53 rds container** |
-| F10 | **ED Fig 2b: common MSI lineages carry a higher mutator load than uncommon** | Wilcoxon **P = 1.7e-9** (uncommon n=45 vs common n=54, ms_deletions) | A ✓ | **Reproduces paper exactly — D52-native (kernel-recomputed inline SampleSet)** |
+| F10 | **ED Fig 2b: common MSI lineages carry a higher mutator load than uncommon** | Wilcoxon rank-sum **P = 1.68e-9** (uncommon n=45 vs common n=54, ms_deletions) | A ✓ | **Reproduces paper — D52-native (legend says "signed-rank" where code runs rank-sum)** |
 | F11 | **ED Fig 8d: WRN is delocalized from the nucleolus in MSI** | WRN–fibrillarin coloc MSI 0.36 < MSS 0.69, t **p = 3.2e-8** (n=15 vs 10) | A ✓ | **Reproduces paper — D52-native t-test** |
-| F12 | **ED Fig 10a: restoring MMR restores mismatch repair** | host-cell reactivation parental 1.9 → Ch3+5 35.8, t **p = 2.3e-3** | A ✓ | **Reproduces paper — D52-native t-test (MMR-defect functional confirmation)** |
+| F12 | **ED Fig 10a: restoring MMR restores mismatch repair** | host-cell reactivation parental 1.9 → Ch3+5 35.8, Welch t **p = 2.3e-3** | A ✓ | **Reproduces paper — D52-native t-test (legend says Student's where code runs Welch's)** |
 | F13 | **ED Fig 4d: WRN-KD raises apoptosis in MSI (shRNA, orthogonal to CRISPR)** | KM12 (MSI) control 12.3 → shWRN 35.1; MSS SW837 spared (12 → 8.6) | A ✓ | **Reproduces paper — D52-native; on-target confirmation (not a Cas9 artifact)** |
-| F14 | **ED Fig 6c: WRN-KO raises γH2AX (canonical DSB marker) MSI-selectively** | intensity log10 FC **0.055 ES2 / 0.144 OVK18**, MSI-vs-MSS contrast **P<2×10⁻¹⁶** (wrapped-R emmeans interaction) | A ✓ | **Reproduces the paper's published γH2AX statistic — the canonical-lesion leg of CausesDSBs** |
-| F14b | **ED Fig 6a/6d: WRN-KO raises γH2AX foci MSI-selectively (discrete-foci leg)** | interaction **+7.3**, foci **×3.4 MSI vs ×1.0 MSS** (wrapped-R lm; pan-nuclear cells counted at saturation ceiling) | A ✓ | **Reproduces the foci view; counting pan-nuclear vs dropping is load-bearing — dropping inverts the sign** |
-| F15 | **ED Fig 7b/7d: WRN-KO activates pATM(S1981) DDR signaling MSI-selectively** | foci **×1.74 MSI vs ×1.11 MSS**, interaction **p≈0** (wrapped-R lm → `ActivatesDSBResponse`) | A ✓ | **Reproduces the DSB→p53 ATM-signaling bridge — a new proposition, previously absent from the chain** |
+| F14 | **ED Fig 6c: WRN-KO raises γH2AX intensity MSI-selectively** | log10 FC **0.055 ES2 / 0.147 OVK18** (per-guide mean; **0.144** pooled), MSI-vs-MSS contrast **P ≈ 2.7e-39 < 2×10⁻¹⁶** | A ✓ | **Reproduces paper — no discrepancy** |
+| F14b | **ED Fig 6a/6d: γH2AX response in KM12/SW48 is pan-nuclear staining, not more discrete foci** | MOESM9 marks pan-nuclear cells at `≥ 12,000` (KM12 **12.6%→52.0%/48.1%**, SW48 **0.7%→33.5%/13.5%**); discrete foci rise in OVK18 (**1.63→2.53/2.30**), not KM12/SW48 | Wording question | **Workbook matches Methods; `+7.3` interaction depends on our ceiling imputation** |
+| F15 | **ED Fig 7b/7d: WRN-KO activates pATM(S1981) DDR signaling MSI-selectively** | foci **×1.74 MSI vs ×1.11 MSS**, interaction **p≈0** (wrapped-R lm → `ActivatesDSBResponse`) | A ✓ | **Reproduces the DSB→p53 ATM-signaling bridge — run live through the substrate** |
 
 ## F3 — ED Fig 10c MMR-restoration: model identified from authors' code, reproduced exactly from public data
 
@@ -49,14 +49,20 @@ values, filter to the **shWRN guides** (shWRN1+shWRN2 — the bars the ∗†‡
 | † vs ‡ | Ch3+5 → +sgMLH1-1 (re-sensitize) | 3.3e-12 | **3.26e-12** |
 | † vs § | Ch3+5 → +sgMLH1-2 (re-sensitize) | 1.6e-16 | **1.56e-16** |
 
-**Correction of an earlier mis-call.** A first pass reported this as "blocked — public data ≠
-analysis data," for two wrong reasons: (1) it analyzed the wrong sheet — "ED Fig 10f" (n = 3, a
-secondary clonogenic-adjacent panel with duplicate-fill replicates like Ch2/shWRN1 = `0.10, 9.19,
-9.19`), not the n = 6 viability sheet "ED Fig 10c" that backs the reported p-values; (2) it tested
-the CL main effect over **all** guides (≈7e-5), diluting the shWRN-specific rescue with the
-shRFP/pan-essential bars. With the right sheet + shWRN-only contrast the public data reproduces
-the paper exactly. The non-public `reformattedforstats.xlsx` is merely a relabeled concatenation
-of these same published display numbers — not a different (cleaner) dataset.
+**Correction of an earlier mis-call (and sheet `"ED Fig 10f"` follow-up).** A first pass reported
+ED Fig 10c as "blocked — public data ≠ analysis data," for two wrong reasons: (1) it read sheet
+`"ED Fig 10f"` (the **15-day clonogenic colony-staining** panel, n = 3) with a cell parser that
+dropped scientific-notation exponents (`9.19E-2` read as `9.19`), rather than the n = 6 7-day
+viability sheet `"ED Fig 10c"`; (2) it tested the CL main effect over **all** guides (≈7e-5),
+diluting the shWRN-specific rescue with the shRFP/pan-essential bars. With the right sheet +
+shWRN-only contrast, `"ED Fig 10c"` reproduces the three 7-day viability P-values (`5.74e-20`,
+`3.26e-12`, `1.56e-16`), and with scientific notation parsed properly, `"ED Fig 10f"` **also
+reproduces all three published 15-day clonogenic P-values** (`3.59e-6`, `8.47e-8`, `2.83e-8` vs
+published `3.6e-6`, `8.5e-8`, `2.8e-8`; now kernel-recomputed via
+`wrn:mmr_clono_rescue/resens1/resens2_plan` → `wrn:concl_mmr_clonogenic_recomputed`). Note also
+that the published ED Fig 10 legend repeats panel letter `c` (`a, b, c, c, d, e` where the figure
+and Source Data workbook use `a–f`). The non-public `reformattedforstats.xlsx` is merely a relabeled
+concatenation of these same published display numbers — not a different (cleaner) dataset.
 
 **Status — LIFTED (increment 10).** C-MMR's `mmr_restoration` is now **kernel-recomputed**. A new
 `stats:CrossedAnovaAnalysisPlan` dispatch (`numerics::crossed_two_way_anova`, group = 2-level
@@ -87,23 +93,27 @@ The obstacle chain, in the order it bit:
    **ED10c** / ED10f. The reported viability p-values live in published **10c** (= the code's
    "10b"), while the sheet literally named "ED Fig 10f" is a *different*, n=3 panel. Matching by
    panel letter sends you to the wrong sheet.
-3. **A decoy sheet that looks right.** "ED Fig 10f" (n=3) has the same Ch2/Ch3+5 structure and
-   superficially fits, but its replicates are corrupted (duplicate-fill artifacts like
-   `0.10, 9.19, 9.19`) and it is *not* what the reported p-values come from. It produces garbage
-   p-values (0.80 / 0.082 / 0.011) under the correct model — which reads as "the model is wrong"
-   rather than "the sheet is wrong." The right sheet (10c, n=6) is three rows further down the
-   same file.
-4. **Symbol→condition decoding with unlabeled sub-blocks.** MOESM12 stacks four identically-titled
-   "HCT116 Ch3+5" blocks with no sgCh2-2 / sgMLH1-1 / sgMLH1-2 annotation; the figure's ∗ † ‡ §
-   symbols (which the legend compares pairwise) had to be matched to blocks by cross-referencing
-   the R code's condition order and the viability pattern (rescued ≈0.71 vs re-sensitized ≈0.34–0.47).
+3. **Two assays + a scientific-notation parser trap.** Sheet `"ED Fig 10f"` (n = 3) is the **15-day
+   clonogenic colony-staining** assay (published legend letter `e`, figure panel `f`), not the 7-day
+   viability assay (`"ED Fig 10c"`, n = 6). An earlier custom XLSX cell reader stripped exponents
+   from scientific-notation strings (`9.19E-2` → `9.19`), making `"ED Fig 10f"` look corrupted
+   (`0.80 / 0.082 / 0.011`) when in fact `"ED Fig 10f"` is clean and reproduces the paper's three
+   clonogenic P-values (`3.59e-6`, `8.47e-8`, `2.83e-8`) under the exact same `lm(value ~ CL + guide)`
+   shWRN1+shWRN2 model. Both assays (`10c` 7-day viability and `10f` 15-day clonogenic staining) are
+   now kernel-recomputed on the chain.
+4. **Layout quirks in MOESM12.** All four blocks are titled with their condition (`HCT116 Ch2`,
+   `HCT116 Ch3+5 + sgCh2-2`, `HCT116 Ch3+5 + sgMLH1-1`, `HCT116 Ch3+5 + sgMLH1-2`), corresponding to
+   the figure's ∗ † ‡ § symbols, though in the third viability block (`HCT116 Ch3+5 + sgMLH1-1`) the
+   column-B row labels (`value 1`, `value 2`, …) sit two rows above their numeric data, and MOESM12
+   labels the third shRNA `shRPL6` where the paper writes `shRPS6`.
 5. **Which rows: raw vs normalized.** Each block carries *both* raw counts and "value N normalized"
    rows; the analysis is on the normalized relative viability. Using raw values gives the wrong p.
 6. **Which bars: the shWRN-only contrast.** The decisive step. The legend says "two-way ANOVA" and
    the code says `lm(value ~ CL + guide)`, which *reads* like "test CL across all guides" — but
-   that dilutes the shWRN rescue with shRFP/pan-essential bars and gives ≈7e-5. The ∗†‡§ symbols
-   mark only the **shWRN** bars, so the ANOVA is run on the shWRN1+shWRN2 subset. Only with sheet
-   10c + normalized + shWRN-only does `value ~ CL + guide` land on 5.74e-20.
+   that dilutes the shWRN rescue with shRFP/pan-essential bars and gives ≈7e-5 (`7.2e-5`, `3.5e-4`,
+   `2.6e-8` across all five shRNAs). The figure's brackets show the **shWRN** subset (`shWRN1` +
+   `shWRN2`), though the legend text does not state that subset restriction. With sheet `10c` (or
+   `10f`) + normalized + shWRN-only, `value ~ CL + guide` reproduces all six published P-values.
 
 **The lesson for the audit chain.** Each wrong turn produced a *plausible* number (0.80; 7e-5),
 not an error — so without the published target p-value to check against, any of them could have
@@ -116,34 +126,33 @@ data and the exact model+subset**, and neither is reliably recoverable from a pa
 Source Data alone — the authors' analysis code was indispensable, and even with it the
 display↔analysis data mapping required reproducing the target number to confirm.
 
-## F4 — the competition-assay ANOVA pseudoreplicates: the published p is technical, not biological
+## F4 — ED Fig 3b competition assay: `guide` as fixed vs random effect (within-guide vs between-guide error term)
 
 **Where:** `data/WRN_manuscript/src/WRN_stats_calcs.Rmd:35,59,83,107,…` — the authors run
 `lm(value ~ is_WRN + guide) %>% anova()`, filtered to `term == 'is_WRN'`, for *every*
 competition-assay figure (Fig 2b/2d/3a/3b; the crossed `value ~ CL + guide` sibling backs ED Fig
-10c, see F3). `is_WRN = factor(grepl('WRN', guide))`, so **`guide` is nested in `is_WRN`** — each
-shRNA/sgRNA reagent is either WRN-targeting or control. The reported P tests the `is_WRN` main
-effect against the model **residual**.
+10c/10f, see F3). `is_WRN = factor(grepl('WRN', guide))`, so **`guide` is nested in `is_WRN`** — each
+shRNA/sgRNA reagent is either WRN-targeting or control. All four ED Fig 3b P-values (`0.37` ES2,
+`1.2e-7` OVK18, `0.23` SW620, `2.7e-19` KM12) reproduce from MOESM6 under this model.
 
-**The issue.** That residual is the **within-guide, technical-replicate** variation. For KM12
-(3 sgWRN + 2 control guides × 6 reps, N = 30) `is_WRN` is tested against **25 residual df** — but
-the independent **biological units** for a claim about *WRN* are the **5 guides** (≈ 2–3 df), not
-the 30 wells. The 6 reps per guide are technical (repeated reads of one perturbation); counting
-them as independent evidence that "depleting WRN impairs viability" is **pseudoreplication** —
-borrowing precision from technical replication that does not bear on biological generality,
-inflating the denominator df and the significance.
+**The methodological question.** The ED Fig 3b legend states `"n = 6 biological replicates"` (Methods:
+transduction in sextuplicate; experiment performed thrice). With the five guides entered as fixed
+effects, the `anova()` residual (`25 df` for `N = 30` wells across 3 `sgWRN` + 2 `sgCh2` guides) is
+the **well-to-well variation within a guide**, rather than the **guide-to-guide variation** (`3 df`)
+relevant to generalizing across WRN-targeting guides.
 
-**Quantified (recomputed locally, lme4; same KM12 data as `viab_KM12_sampleset`):**
+**Quantified across models (recomputed on KM12 & OVK18 from MOESM6):**
 
-| Model | Unit of inference | P (`is_WRN`) |
-|---|---|---|
-| `lm(value ~ is_WRN + guide)` — authors' | technical residual (25 df) | **2.74e-19** (reproduces paper's 2.7e-19) |
-| `lmer(value ~ is_WRN + (1\|guide))` LRT | guide as biological random effect | **2.15e-6** |
-| t-test on the 5 guide means | guide (2 df) | **2.3e-3** |
+| Model | Denominator / reference | KM12 P (`is_WRN`) | OVK18 P (`is_WRN`) |
+|---|---|---|---|
+| `lm(value ~ is_WRN + guide)` — authors' | within-guide well residual (25 df) | **2.74e-19** (paper: 2.7e-19) | **1.20e-7** (paper: 1.2e-7) |
+| Guide as random effect, `F(1, 3)` (= pooled t-test on 5 guide means) | between-guide mean square (`F(1, 3)` = 264.8 in KM12) | **5.0e-4** | **0.011** |
+| Welch t-test on the 5 guide means | between-guide Welch df | **2.3e-3** | — |
+| `lmer(value ~ is_WRN + (1\|guide))` ML LRT | asymptotic $\chi^2_1$ (anticonservative with 5 guides) | **2.15e-6** | — |
 
-The conclusion is **robust** — WRN depletion significantly impairs MSI viability under *all three*
-(p < 0.01) — but the published **2.74e-19 is a pseudoreplication artifact**, overstating the
-evidence by ~13–16 orders of magnitude relative to the biologically-honest analysis.
+The MSI viability effect holds under **every** model (`ES2` and `SW620` remain non-significant at
+`0.54` and `0.45` under `F(1, 3)`), while testing against the within-guide residual (or using an
+asymptotic $\chi^2_1$ LRT on 5 guides) overstates the precision relative to `F(1, 3)`.
 
 **Internal inconsistency in the paper.** The authors *do* use the correct mixed-effects approach
 elsewhere: the in-vivo xenograft (`in_vivo_KM12_analysis.R`) is analyzed with
@@ -194,34 +203,25 @@ both the reproduced number *and* the methodological caveat are first-class, quer
 (cf. F1, which did it on a sample size).
 
 > *Design note.* An earlier attempt lifted this as a deterministic between-guide nested ANOVA
-> (`nested_group_anova`'s F(1, k−2) sibling) inside the statistics institution. That was reverted:
-> it computes a *coarser proxy* (the pooled t-test on guide means, ≈2.3e-3) rather than the mixed
-> model we actually ran, and it grows the institution with a test whose principled form (REML) is
-> not deterministically re-checkable anyway. The R-runtime path uses the real model and reuses
-> existing infrastructure. (A deterministic biological-stratum primitive in the institution may still
-> be worth having later as a *second*, kernel-recomputed cross-check — but it is not the warrant.)
+> (`nested_group_anova`'s `F(1, k−2)` sibling, `P = 5.0e-4` on KM12 — equal to the pooled t-test on
+> the 5 guide means, whereas `2.3e-3` is Welch's t-test) inside the statistics institution. The
+> chain currently carries the R-runtime `lme4` ML LRT (`2.15e-6`, noting that its $\chi^2_1$
+> reference is anticonservative with five guides relative to `F(1, 3)`).
 
-## F1 — Spearman sample size: paper says n=54, data gives n=51
+## F1 — Spearman sample size & P value (ED Fig 2c): paper says n=54, P < 2.2e-16; data give n=51, exact P = 1.7e-9
 
 **Where:** main text (Extended Data Fig. 2c); `generate_figs.Rmd:329`
 `with(comb_data %>% filter(MSI), print_spearman_corr(ms_deletions_normed, avg_WRN_dep))`.
 
 **Forensics (against the pinned snapshot):**
-- The `MSI` flag is `CCLE_MSI == 'MSI'` (`generate_figs.Rmd:54`) — 99 MSI lines.
-- `avg_WRN_dep` is non-NA for exactly **51** of them (NA for the 48 lacking *both* screens; no coercion casualties; all 51 also have `ms_deletions_normed`). → Spearman n = **51**.
-- Independent cross-check against the **raw** published matrices: WRN values exist for **32** MSI lines in Achilles (CERES) and **34** in DRIVE (DEMETER2); **union = 51**, matching the curated Supplementary Table 1 exactly (0 lines dropped in curation).
-- **No published artifact yields 54** — neither the curated table nor the raw screen matrices.
+- The `MSI` flag is `CCLE_MSI == 'MSI'` (`generate_figs.Rmd:54`) — **99** MSI lines (`54` from MSI-predominant lineages + `45` from infrequent-MSI lineages, matching the ED Fig. 2b legend split).
+- `avg_WRN_dep` is finite for **51** of those 99 lines (`37` MSI-predominant + `14` infrequent-MSI, which the main text itself states: *"51 unique MSI … represented by one or both screening datasets"*). The 48 unscreened MSI lines are coded `avg_WRN_dep = "NaN"` (while `CRISPR_WRN_CERES` / `DRIVE_WRN_D2` use `"NA"`). → Spearman **n = 51**, **rho = −0.741** (reproducing `−0.74`).
+- Independent cross-check against the **raw** published matrices: WRN values exist for **32** MSI lines in Achilles (CERES) and **34** in DRIVE (DEMETER2); **union = 51**, matching Supplementary Table 1 (`0` lines dropped in curation).
+- **Origin of `n = 54`:** `54` equals the ED Fig. 2b count of all MSI lines from MSI-predominant lineages (`37` screened + `17` unscreened with `avg_WRN_dep = "NaN"`, see F2) — not an unrelated coincidence.
+- **Origin of `P < 2.2e-16`:** R's `cor.test(..., method = "spearman")` returns `p.value = 0` (`< 2.2e-16`) because Algorithm AS 89's Edgeworth expansion turns negative beyond `rho ≈ −0.735` at `n = 51` and R clamps negative probabilities to `0`. The exact permutation P-value is **1.7e-9** (importance sampling; *t*-approximation `5.0e-10`).
+- **Companion ED Fig. 2b notes:** ED Fig. 2b's deletion-load comparison (`54` common-MSI vs `45` infrequent-MSI) reproduces `P = 1.68e-9` (`1.7e-9`) using the unpaired Wilcoxon **rank-sum** test in `generate_figs.Rmd`, whereas the published legend misnames it a `"Wilcoxon signed-rank test"`. Its legend also prints `MSS (n = 541)` (the screened MSS count), while `generate_figs.Rmd:316` applies no screening filter (`1,218` MSS lines, drawn as a point-free violin).
 
-**Conclusion:** `n = 54` is a paper-internal inconsistency — most plausibly a stale count from
-an earlier analysis snapshot (pre-release DepMap version / pre-QC) where 3 additional MSI
-lines still carried a WRN dependency score. **rho = −0.74 is robust to the difference**
-(reproduced exactly), so the correlation's conclusion is unaffected and the error escaped review.
-
-**Significance:** benign (conclusion intact) but real and citable — and it appeared on the
-*first* recompute. Exactly the "audit chain surfaces what prose hides" demonstration: the
-qualitative claim + effect size hold within tolerance, while the reported sample size diverges
-and is flagged. When encoded, node `D-REFINE` should carry the recomputed `n = 51` with a
-`refutes`/annotation pointer recording the paper's `n = 54` and this provenance trail.
+**Significance:** conclusion unchanged (`rho = −0.741`, `P = 1.7e-9`), with both the `n = 54` count slip and R's AS 89 `P < 2.2e-16` clamp traced directly to the deposited table and R code.
 
 ## F2 — the dual `NA`/`NaN` sentinel, and the "measured cohort" definition
 
@@ -256,10 +256,10 @@ measurement**, equivalently any of (all yield 37 / 91 MSS):
 This is the cohort the validated `wrn_dep_sampleset` (37 MSI / 91 MSS) already uses, so C-WRN
 and D-BIOM are both correct as encoded.
 
-**Relation to F1.** F1's `54` is unrelated — it is the paper's all-lineage Spearman n, which
-matches *neither* sentinel interpretation (all-lineage MSI with `avg_WRN_dep`: 51 correct / 99
-naive) nor the common-lineage restriction (37). The two `54`s are a coincidence, not a shared
-cause. F1 remains a genuine paper-internal inconsistency; F2 is purely a re-derivation hazard.
+**Relation to F1.** The `54` above (`37` screened + `17` unscreened `"NaN"` MSI lines in
+MSI-predominant lineages) is the exact ED Fig. 2b common-MSI cohort size (`54` common + `45`
+infrequent = `99` MSI lines in Supplementary Table 1), which explains where F1's published `n = 54`
+came from (an earlier note here mistakenly called the two `54`s a coincidence).
 
 **Robustness note.** The `wrn_recq_sampleset` (32 MSI / 413 MSS) is immune by construction — it
 reads the Achilles gene-effect *matrix* directly and parses each cell with `float()`, which
@@ -298,11 +298,24 @@ IsDerivedAs witness. This lifts D-DIFF from **linked-external** to **reproduced-
   direct to Supp Table 1 — no sample_info bridge). **WRN rank 1 of 4,591, Q = 1.46e-45** — the
   paper's **1.5e-45**. WRN is #1 in *both* the CRISPR (Achilles) and RNAi (DRIVE) screens; commits
   `wrn:dd_drive:result` → `TopDifferentialDependency("WRN","DRIVE_MSI")`.
-- **GDSC PCR-MSI robustness (ED Fig 1b)** — `programs/differential-dependency/dd-gdsc-limma-program.json`, the Achilles
-  D-DIFF re-run grouped by the orthogonal GDSC PCR panel (MSI-H vs MSS/MSI-L; only 19 MSI-H lines)
-  instead of the NGS CCLE_MSI calls. Same pinned matrix + join, only the label column differs.
-  **WRN STILL rank 1 of 9,714, Q = 4.66e-20** — the headline does not depend on the MSI calling
-  method; commits `wrn:dd_gdsc:result` → `TopDifferentialDependency("WRN","Achilles_GDSC_MSI")`.
+- **GDSC PCR-MSI robustness across both screens (ED Fig 1b)** —
+  `programs/differential-dependency/dd-gdsc-limma-program.json` (Achilles CERES) and
+  `programs/differential-dependency/dd-gdsc-drive-limma-program.json` (DRIVE DEMETER2), re-running
+  D-DIFF grouped by the orthogonal GDSC multiplex-PCR panel (`GDSC_MSI`: `MSI-H` vs `MSS/MSI-L`)
+  instead of the NGS `CCLE_MSI` calls. **WRN ranks #1 genome-wide in both screens under PCR calls**:
+  Achilles **rank 1 of 9,714, Q = 4.66e-20** (`19` MSI-H vs `292` MSS/MSI-L; `wrn:dd_gdsc:result` →
+  `TopDifferentialDependency("WRN","Achilles_GDSC_MSI")`) and DRIVE **rank 1, Q = 3.66e-28** (`23`
+  MSI-H vs `253` MSS/MSI-L; `wrn:dd_gdsc_drive:result` →
+  `TopDifferentialDependency("WRN","DRIVE_GDSC_MSI")`), composed in `wrn:concl_dd_gdsc_two_screen`
+  (and corroborated in-kernel by `wrn:pcr_msi_achilles_plan` + `wrn:pcr_msi_drive_plan`).
+  *Caption count note:* `Supplementary Table 1.csv` and the authors' own `src/generate_figs.Rmd:68-71`
+  (`table(GDSC_MSI)` after `!is.na(CRISPR_WRN_CERES)` / `!is.na(DRIVE_WRN_D2)`) yield **19 MSI-H vs
+  292 MSS/MSI-L** in Achilles and **23 MSI-H vs 253 MSS/MSI-L** in DRIVE; the published ED Fig. 1b
+  caption prints `291` and `252` MSS/MSI-L, a `-1` count slip in both screens.
+- **RPL22L1 rank #2 across both screens (Fig 1c)** —
+  `programs/differential-dependency/dd-rpl22l1-achilles-program.json` (**rank 2, Q = 4.50e-12**) and
+  `programs/differential-dependency/dd-rpl22l1-drive-program.json` (**rank 2, Q = 1.48e-26**),
+  verifying `rnk == 2 && q < 0.05` and composing into `wrn:concl_rpl22l1_two_screen`.
 
 ## F6 — C-MECH (Fig 3a GSEA): WRN-KO transcriptional arrest signature, reproduced live through the substrate
 
@@ -325,14 +338,18 @@ enrichment statistic are a multi-stage pipeline; re-deriving them natively (D52)
 re-implementing two established methods. We **wrap the pinned tools** (D53 §6) and make the warrant
 re-checkable by the `content_hash` of both inputs + the image digest.
 
-**End-to-end through Eigenius.** `eig run` dispatches the program; the kernel resolves the `.gmt`
+**End-to-end through Eigenius.** `eig run` dispatches the program family; the kernel resolves the `.gmt`
 from `runtime:additional_inputs`; the substrate materializes + content-verifies both files; a
-DooD-spawned R worker reads them via `r_eigon_materialized_path` and runs limma-voom → fgsea; the
-result commits as `wrn:gsea_mech:result` (the NES/padj measures,
-`canonical_proposition = CausesCellCycleArrest("WRN","MSI")`) under a ProgramTrace → IsDerivedAs
-witness. It is a *transcriptional* corroboration of `concl_mech` alongside the FACS-ANOVA evidence,
-and the first consumer of the D53 Collection profile + the multi-input path for a ragged gene-set
-file. This lifts C-MECH/GSEA from **linked-external** to **reproduced-external**.
+DooD-spawned R worker reads them via `r_eigon_materialized_path` and runs limma-voom → fgsea.
+All four Hallmark gates check `padj < 0.05` (`G2M_CHECKPOINT` `padj = 2.50e-49`, `E2F_TARGETS`
+`padj = 2.50e-49`, `P53_PATHWAY` `padj = 9.87e-21`, `APOPTOSIS` `padj = 6.00e-4`). Because each
+`DerivedResource` carries a single `canonical_proposition`, four companion D56 programs emit the
+exact propositions declared in `08a-program-provenance.esl` (enforced by automated tests in
+`prose/build_program_inputs.py` and `kernel/tests/wrn_phase3.rs`): `gsea-mech-program.json`
+(`CausesCellCycleArrest`), `gsea-proliferation-program.json` (`DepletesProliferationSignatures`),
+`gsea-apoptosis-program.json` (`UpregulatesApoptosisSignatures`), and `gsea-p53-program.json`
+(`EnrichesP53PathwaySignature`), composed in `wrn:concl_gsea_transcriptional`. This lifts
+C-MECH/GSEA from **linked-external** to **reproduced-external**.
 
 ## F7 — C-MECH (ED Fig 5 IF): WRN-KO activates the p53 response, p53-status-gated, reproduced live through the substrate
 
@@ -347,27 +364,22 @@ adjusting for `cell_line`, computed over the **MSI + TP53-proficient** stratum. 
 logFC = +0.155 (t = 17.7, p = 7.1e-69); p21 rises logFC = +0.310 (p ≈ 0)** — WRN loss activates the p53
 DNA-damage response, MSI-selectively, exactly as the paper reports.
 
-**The refinement (why this is richer than a bare reproduction).** Naively pooling all lines gives
-*inconsistent* signs — and the resolution is biological, not a wiring bug. p21 is a p53 transcriptional
-target, so it can only be induced where p53 is intact. The p53-null MSI line **KM12** fails to induce p21
-(`p21_null_logfc` ≈ **−0.074**, emitted as a measurement) even though it is MSI. Stratifying by
-`TP53_status` recovers a clean, coherent pattern: p-p53/p21 rise on WRN-KO in MSI + p53-proficient lines
-(OVK18, SW48); the p53-null lines do not mount the p21 arm. This is the paper's own point — the upstream
-lesion (DSBs) and the lethality are **p53-independent**, while the transcriptional p21 readout is
-p53-dependent — recovered directly from the per-cell source data rather than asserted.
+**No discrepancy — every legend value reproduces.** Per-cell `log10` nuclear intensity from MOESM8
+reproduces all seven published mean log fold-changes (`p-p53(S15)`: `+0.059` OVK18, `−0.037` ES2;
+`p21`: `+0.13` SW48, `−0.016` SW620, `−0.032` KM12, `+0.157` OVK18, `−0.010` ES2) and every
+per-guide cell count in panels 5b, 5d, and 5f. The `if-ed5-lsmeans` program records natural-log
+contrasts, so KM12's `p21_null_logfc = −0.074` is the exact natural-log equivalent of the legend's
+`log10` value `−0.032` (`−0.032 × ln 10 = −0.074`), and the ED Fig. 5 legend itself explicitly notes
+`"KM12 is a p53-impaired MSI cell line"`.
 
-**End-to-end through Eigenius.** `eig run` dispatches the program; the kernel resolves Supp Table 1 from
-`runtime:additional_inputs`; the substrate materializes + content-verifies both files; a DooD-spawned R
-worker (image now bakes `emmeans`) runs the lsmeans contrasts; the result commits as `wrn:if_ed5:result`
-(the five logFC/p-value measures, `canonical_proposition = ActivatesP53Response("WRN","MSI")`, set when
-BOTH p-p53 and p21 rise significantly) under a ProgramTrace → IsDerivedAs witness. The
-`concl_p53_activation` justification:Conclusion (chain/08-phase3-invivo-mechanism.esl) discharges that witness — a reproduced-external
-corroboration of `concl_mech`. This lifts the p53-activation arm of C-MECH from **linked-external** to
-**reproduced-external**.
-
-**Remaining:** the DSB-marker readouts (γH2AX intensity ED 6c; γH2AX/53BP1/pATM/Chk2 foci *counts*
-ED 6/7) are the next microscopy lift (close-out #4) — count data over the same per-cell file-backed
-SampleSet shape, via D52-native ANOVA / a count-model warrant.
+**End-to-end through Eigenius.** `eig run` dispatches `if-ed5-lsmeans-program.json`; the kernel
+resolves Supp Table 1 from `runtime:additional_inputs`; the substrate materializes +
+content-verifies both files; a DooD-spawned R worker runs the `emmeans` contrasts and commits
+`wrn:if_ed5:result` (`canonical_proposition = onco:RaisesP53DamageMarkers("WRN","MSI")`, set when
+both p-p53 and p21 rise significantly in the MSI + TP53-proficient stratum) under a `ProgramTrace`
+→ `IsDerivedAs` witness. `wrn:p53_activation_rule` + `wrn:lit:lit_ps15_readout` (Loughery 2014 [17])
+lift that measured marker rise to `onco:ActivatesP53Response("WRN","MSI")` in
+`wrn:concl_p53_activation` (`chain/08-phase3-invivo-mechanism.esl`).
 
 ## F8 — C-MECH (ED Fig 6f/6h): WRN-KO induces 53BP1 DSB foci MSI-selectively, reproduced live through the substrate
 
@@ -394,9 +406,7 @@ content-verifies the foci slice + Supp Table 1; a DooD-spawned R worker fits the
 result commits as `wrn:foci_dsb:result` (the interaction estimate/p + per-stratum fold-changes,
 `canonical_proposition = CausesDSBs("WRN","MSI")`, set when the interaction is positive and significant)
 under a ProgramTrace → IsDerivedAs witness. The `concl_dsb_foci` justification:Conclusion (chain/08-phase3-invivo-mechanism.esl)
-discharges it — a reproduced-external corroboration of `concl_dsb`. This lifts the **53BP1 arm** of
-CausesDSBs from linked-external to reproduced-external; the broader marker panel (γH2AX intensity ED 6c,
-pATM(S1981)/Chk2(T68) ED 6/7) remains linked corroboration in `mech_dsb`, the same-shape backlog.
+discharges it — a reproduced-external corroboration of `concl_dsb` alongside `concl_dsb_gh2ax` (F14) and `concl_ddr_signaling` (F15; only the Chk2(T68) western blot in ED Fig 7e lacks per-cell numeric source data).
 
 ## F9 — ED Fig 9a: WRN's MSI-dependence is intrinsic, not a paralogue-co-loss confound, reproduced live over the 1.6 GB DepMap rds
 
@@ -436,30 +446,33 @@ across all paralogue controls) under a ProgramTrace → IsDerivedAs witness, dis
 recompute, mixed models (lme4), large-matrix limma, GSEA (fgsea), per-cell IF/foci (emmeans/interaction
 lm), and now the large multi-schema rds container — runs live through the platform.
 
-## F14 — ED Fig 6c: WRN-KO raises γH2AX (the canonical DSB marker) MSI-selectively, reproduced live
+## F14 — ED Fig 6c: WRN-KO raises γH2AX nuclear intensity MSI-selectively, reproduced live
 
-γH2AX is named *before* 53BP1 in the mechanism text ("substantially increased γH2AX and 53BP1 foci,
-markers of DSB"); ED 6c is its **published quantification** — nuclear γH2AX staining **intensity** per cell.
-The tidy slice `gh2ax_intensity_long.csv` (32,882 cells, ES2 MSS + OVK18 MSI; ED 6c via
-`extract/gh2ax-ed6c-extract.R`) runs through a D56 wrapped-R `emmeans` interaction on **log10** intensity
-(`programs/mechanism/gh2ax-intensity-program.json`). Reproduces the paper's reported statistic essentially
-exactly: mean log10 fold-change **0.055 (ES2)** / **0.144 (OVK18)** vs the paper's 0.055 / 0.147, and the
-OVK18-vs-ES2 contrast-of-LSM **P ≈ 2.7e-39 < 2×10⁻¹⁶** (paper: P<2×10⁻¹⁶). Commits `wrn:gh2ax:result`
-(`canonical_proposition = CausesDSBs("WRN","MSI")`, set on a positive, significant MSI-vs-MSS interaction),
-discharged by `concl_dsb_gh2ax`. The log base mattered: the paper uses log10, not natural log.
+γH2AX is named *before* 53BP1 in the mechanism text; ED 6c is its **published intensity quantification** —
+nuclear γH2AX staining **intensity** per cell. The tidy slice `gh2ax_intensity_long.csv` (32,882 cells,
+ES2 MSS + OVK18 MSI; ED 6c via `extract/gh2ax-ed6c-extract.R`) runs through a D56 wrapped-R `emmeans`
+interaction on **log10** intensity (`programs/mechanism/gh2ax-intensity-program.json`). No discrepancy:
+the paper's reported OVK18 mean `log10` fold-change **0.147** (`0.1468`) is the mean of the two per-guide
+means minus control, while pooling all knockout cells gives **0.144** (`ES2` gives **0.055** either way;
+note also that the ED Fig 6c legend prints `6,429` ES2 `sgCh2-2` cells where MOESM9 counts `6,426`), and
+the OVK18-vs-ES2 contrast-of-LSM gives **P ≈ 2.7e-39 < 2×10⁻¹⁶** (paper: `P < 2×10⁻¹⁶`). Commits
+`wrn:gh2ax:result` (`canonical_proposition = CausesDSBs("WRN","MSI")`, set on a positive, significant
+MSI-vs-MSS interaction), discharged by `concl_dsb_gh2ax`.
 
-## F14b — ED Fig 6a/6d: WRN-KO raises γH2AX foci MSI-selectively — but only if pan-nuclear cells are counted
+## F14b — ED Fig 6a/6d: γH2AX rises in KM12 and SW48 as pan-nuclear staining rather than more discrete foci
 
-ED 6a (colon) / 6d (ovarian) give the discrete per-cell γH2AX **foci** counts. The crucial subtlety: γH2AX
-is a *diffuse* marker that **saturates (goes pan-nuclear)** at high damage, and pan-nuclear cells have
-uncountable, blank foci. Those cells are the most-damaged ones and are MSI-enriched — on WRN loss the
-pan-nuclear fraction jumps (KM12 **13%→50%**, SW48 **1%→21%**) while MSS lines stay flat. **Dropping** them
-(the naive parse) discards the signal and yields a *spurious decrease* in MSI (interaction −0.43). Counting
-them at a saturation ceiling (`extract/gh2ax-ed6ad-extract.R`) recovers the true MSI-selective induction:
-interaction **+7.3 (p≈0)**, foci **×3.4 MSI vs ×1.0 MSS** (`programs/mechanism/gh2ax-foci-program.json` →
-`wrn:gh2ax_foci:result` → `CausesDSBs`, `concl_dsb_gh2ax_foci`). This is *why* the authors quantify γH2AX
-primarily by intensity (F14), and why this panel exists alongside it. A documented modeling decision, not a
-silent one.
+ED 6a (colon) and ED 6d (ovarian) record per-cell γH2AX staining in MOESM9, explicitly marking
+pan-nuclear cells at the Methods' mean-intensity threshold (`≥ 12,000`) and plotting them as a separate
+category (`"Pan-nuclear"`). In KM12 and SW48, the WRN-KO γH2AX response is a jump in the **pan-nuclear
+cell fraction** (KM12 **12.6% → 52.0% / 48.1%**; SW48 **0.7% → 33.5% / 13.5%**), whereas discrete foci
+per non-pan-nuclear cell do not rise (KM12 `3.93 → 3.07 / 3.43`; SW48 `2.89 → 2.85 / 2.72`). Discrete
+γH2AX foci do rise in OVK18 (`1.63 → 2.53 / 2.30`), and discrete Apple-53BP1 foci rise in both KM12
+(`2.68 → 5.09 / 4.95`) and OVK18 (`1.67 → 3.46 / 3.14`, F8). Assigning pan-nuclear cells an imputed
+saturation ceiling (`extract/gh2ax-ed6ad-extract.R` → `programs/mechanism/gh2ax-foci-program.json`,
+interaction **+7.3**) summarizes total damage on a single numeric scale, but that `+7.3` depends on our
+own ceiling imputation rather than discrete-foci counts — which is why prose sentence `#287` (*"increased
+γH2AX and 53BP1 foci"*) is classified as `Authors` rather than `Chain`, and why `dsb_gh2ax_recomputed`
+grounds `CausesDSBs` on the unimputed ED 6c nuclear intensity contrast (F14).
 
 ## F15 — ED Fig 7b/7d: WRN-KO activates pATM(S1981) DDR signaling MSI-selectively (the bridge to p53)
 

@@ -51,6 +51,11 @@ const STATS_RECOMPUTED: &[&str] = &[
     "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
+    "urn:eigenius:pub:wrn:concl_pcr_msi_recomputed",
+    "urn:eigenius:pub:wrn:concl_lineage_dep_recomputed",
+    "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed",
+    "urn:eigenius:pub:wrn:concl_refine_common_recomputed",
+    "urn:eigenius:pub:wrn:concl_mmr_clonogenic_recomputed",
 ];
 
 fn esl_against(source: &str, parent: &Arc<Layer>, name: &str) -> Arc<Layer> {
@@ -229,12 +234,27 @@ fn build_ctx() -> ExecutionContext {
         &onco,
         "wrn-literature",
     );
+    // The programs' pinned inputs and their reproducibility declarations come before the
+    // sample sets: `03` records which pinned files each sample set was extracted from
+    // (`prov:used`), and `04`/`05` conclusions cite wrapped-R results as alternatives.
+    let program_inputs = esl_against(
+        include_str!("../../experiments/publications/wrn-helicase/prose/wrn-program-inputs.esl"),
+        &literature,
+        "wrn-program-inputs",
+    );
+    let provenance = esl_against(
+        include_str!(
+            "../../experiments/publications/wrn-helicase/chain/08a-program-provenance.esl"
+        ),
+        &program_inputs,
+        "wrn-08a",
+    );
     // D54 two-phase load: plans (emitters) before conclusions (consumers).
     let recompute_plans = esl_against(
         include_str!(
             "../../experiments/publications/wrn-helicase/chain/03-phase1-recompute-plans.esl"
         ),
-        &literature,
+        &provenance,
         "wrn-recompute-plans",
     );
     let recompute = esl_against_pending(
@@ -255,63 +275,11 @@ fn build_ctx() -> ExecutionContext {
         &phase1,
         "wrn-phase2",
     );
-    // 08a commits the out-of-band programs' inputs (as observations) and their
-    // reproducibility claims (as declarations). It must precede 08, whose
-    // conclusions cite both: `emit_from_trace` resolves a trace's target on the
-    // chain, so the targets have to be in an ancestor layer.
-    // The programs' real inputs: content-addressed PinnedExternalFiles with
-    // reference + content_hash + media_type, declared beside each program.
-    // 08a used to mint hash-less stand-ins whose IRIs were TRUNCATED PREFIXES of
-    // these — `wrn:input_8d26fbb8aafb610a` for
-    // `ingest:file:8d26fbb8aafb610a4952…` — so an observation named 16 hex digits
-    // of a hash instead of pointing at the bytes.
-    let program_inputs = {
-        let mut b = LayerBuilder::new("wrn-program-inputs", Some(phase2.clone()));
-        for src in [
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/foci-ed6-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-foci-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-intensity-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/if-ed5-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/patm-foci-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/specificity/paralog-ed9a-files.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/invivo/xenograft-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/invivo/km12-competition-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/foci-ed6-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-foci-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/gh2ax-intensity-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/if-ed5-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/mechanism/patm-foci-input.json"),
-            include_str!("../../experiments/publications/wrn-helicase/programs/specificity/paralog-ed9a-input.json"),
-        ] {
-            for r in eigon_json::parse_document(src).unwrap() {
-                b.add_resource(r).unwrap();
-            }
-        }
-        // VALIDATE, like every other layer this test builds. Without it these inputs enter
-        // the chain through a path the live loader does not have: `esl_against` runs the
-        // structural gate on each ESL layer, but this one was a bare `build`. That is how 13
-        // `prov:was_generated_by` values holding prose instead of an Activity IRI stayed green
-        // here while the demo, going through the real commit pipeline, refused them.
-        let layer = Arc::new(b.build(LayerStorage::in_memory()));
-        let errors = eigenius_kernel::validation::Validator::new(layer.clone()).validate();
-        assert!(
-            errors.is_empty(),
-            "wrn-program-inputs must validate structurally — the live loader runs this: {errors:?}"
-        );
-        layer
-    };
-    let provenance = esl_against(
-        include_str!(
-            "../../experiments/publications/wrn-helicase/chain/08a-program-provenance.esl"
-        ),
-        &program_inputs,
-        "wrn-08a",
-    );
     let phase3 = esl_against_pending(
         include_str!(
             "../../experiments/publications/wrn-helicase/chain/08-phase3-invivo-mechanism.esl"
         ),
-        &provenance,
+        &phase2,
         "wrn-phase3",
         // No pending allowance — see the same note in wrn_phase3.rs. A computed
         // conclusion is `App(Declared(plan), Observed(input))` and both witnesses are

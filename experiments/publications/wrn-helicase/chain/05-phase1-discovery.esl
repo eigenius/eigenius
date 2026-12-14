@@ -1,25 +1,21 @@
-// WRN Helicase paper — Phase-1 narrative / deliverable layer.
+// WRN Helicase paper — Phase-1 discovery layer.
 //
-// Stacks ON TOP of wrn-phase1-recompute-{plans,conclusions}.esl (the kernel-recomputed
-// statistical-warrant layer). This file carries the parts that are NOT
-// institution-recomputed:
-//   - the Observed public datasets (provenance per data/MANIFEST.md);
+// Stacks on 03-phase1-recompute-plans.esl and 04-phase1-recompute-conclusions.esl (the
+// kernel-recomputed statistical warrants) and on 08a-program-provenance.esl (the wrapped-R
+// program declarations and their pinned inputs). This file carries:
 //   - the motivating hypothesis H1;
-//   - D-DIFF: the genome-wide differential-dependency "WRN is the top
-//     preferential dependency in two independent screens" — a linked-
-//     external bench:ToolArtifact boundary, because the exact limma
-//     moderated-t / genome-wide ranking awaits the Phase-2.5 limma
-//     institution (a single-gene Wilcoxon can't establish *top*);
-//   - the Declared two-screen discovery rule + the C-WRN conclusion it
-//     warrants (the paper's actual independent-replication argument);
-//   - the Phase-1 deliverable (bench:TaskOutput) citing the four
-//     kernel-recomputed conclusions from the statistics layer.
+//   - the Declared two-screen discovery rule;
+//   - D-DIFF: the genome-wide differential-dependency conclusions for both screens, under
+//     NGS MSI calls and under GDSC PCR MSI calls. Each is a wrapped-R limma program applied
+//     to its pinned inputs; the program declarations are in 08a;
+//   - C-WRN (`concl_wrn_selective`): four alternative grounds joined by `sum_l` — the kernel
+//     Wilcoxon on NGS MSI class, the discovery rule over the two NGS limma conclusions, the
+//     two-screen limma under GDSC PCR calls, and the kernel Wilcoxon under PCR calls;
+//   - `concl_p53_modulates`: TP53 status modulates WRN dependence;
+//   - the Phase-1 deliverable (bench:TaskOutput) citing six conclusions.
 //
-// The institution-recomputable warrants (C-WRN Wilcoxon, D-REFINE Spearman,
-// D-RECQ family, D-BIOM biomarker) are kernel-recomputed in the statistics
-// layer; their recorded bench:ToolArtifact predecessors have been retired.
-//
-// Validated by crates/eigenius-statistics/tests/wrn_phase1_recompute.rs.
+// Validated by crates/eigenius-statistics/tests/wrn_phase1_recompute.rs and
+// kernel/tests/wrn_phase2.rs.
 
 namespace core          = "urn:eigenius:core";
 namespace eigentt       = "urn:eigenius:eigentt";
@@ -27,28 +23,9 @@ namespace bench         = "urn:eigenius:benchmark";
 namespace onco          = "urn:eigenius:benchmark:onco";
 namespace wrn           = "urn:eigenius:pub:wrn";
 namespace justification = "urn:eigenius:justification";
+namespace stats         = "urn:eigenius:measurements";
 namespace prov       = "urn:eigenius:prov";
 namespace wrnact     = "urn:eigenius:pub:wrn:activity";
-
-// ─── Observed: the public datasets (provenance per data/MANIFEST.md) ──
-
-resource wrn:ds_achilles : bench:Dataset {
-    prov:was_generated_by        = wrnact:figshare_achilles;
-    bench:dataset_path        = "data/slices/achilles_18Q4_gene_effect.csv";
-    bench:dataset_description = "CRISPR/Cas9 gene-effect (CERES), cell lines x 17,634 genes. figshare md5 30f243486c3370d3e5cc6f8ef57b90b3; sha256 2186669d…2eb68b.";
-}
-
-resource wrn:ds_drive : bench:Dataset {
-    prov:was_generated_by        = wrnact:figshare_drive;
-    bench:dataset_path        = "data/slices/drive_D2_DRIVE_gene_dep_scores.csv";
-    bench:dataset_description = "RNAi gene-dependency (DEMETER2), genes x 398 cell lines. figshare md5 69b13ed329a027cad2d28166e1af20b0; sha256 3f863c29…38254b.";
-}
-
-resource wrn:ds_supp1 : bench:Dataset {
-    prov:was_generated_by        = wrnact:nihms_supp_table1;
-    bench:dataset_path        = "data/slices/wrn_supplementary_table_1.csv";
-    bench:dataset_description = "Per-cell-line MSI/MMR/TP53 status + WRN dependency + mutator load; 1,415 lines x 37 cols. sha256 eebd4602…7243f2. Provides the MSI grouping + ms_deletions for D-DIFF / D-REFINE.";
-}
 
 // ─── Declared: the motivating hypothesis (H1) ────────────────────────
 
@@ -65,64 +42,6 @@ resource wrn:h1_trace : prov:DeclarationTrace {
     prov:was_attributed_to  = wrn:authors;
     prov:had_primary_source = wrn:warrant_hypothesis;
     prov:timestamp   = "2026-06-12T13:00:00Z";
-}
-
-// ─── Derived: recompute artifacts (IsDerivedAs via ProgramTrace) ─────
-
-// D-DIFF (Achilles): WRN is the top preferential dependency in MSI vs MSS,
-// CRISPR. **Reproduced-external** (D53 file-pinned matrix + D56 wrapped-R
-// limma): the limma moderated-t over the Achilles CERES matrix gives WRN
-// rank 1, Q = 4.81e-24 — matching the paper's 4.8e-24. Run live through the
-// substrate via programs/differential-dependency/dd-achilles-limma-program.json (multi-input: the
-// pinned matrix + sample_info bridge + Supp Table 1 MSI labels), which
-// commits wrn:dd_achilles:result under a ProgramTrace -> IsDerivedAs witness.
-// This node is the narrative anchor the C-WRN certificate cites; running the
-// program emits the live witness carrying the same canonical_proposition.
-resource wrn:dd_achilles : bench:ToolArtifact {
-    prov:was_attributed_to = wrn:authors;
-    bench:tool            = "R limma::lmFit/eBayes moderated-t (D56 wrapped-R over a D53 PinnedExternalFile); reproduced live: WRN rank 1, Q = 4.81e-24 (vs paper 4.8e-24, CRISPR/Achilles)";
-    bench:produced_from   = ["urn:eigenius:pub:wrn:ds_achilles", "urn:eigenius:pub:wrn:ds_supp1"];
-    bench:tool_parameters = "MSI vs MSS differential dependency over 17,634 genes via limma moderated-t (3-file MSI join: DepMap_ID -> sample_info CCLE_name -> Supp Table 1 CCLE_MSI); WRN rank = 1; reproduced Q = 4.81e-24.";
-    // The artifact links to what produced it through the ACTIVITY. It used
-    // `prov:derivation`, which is class_typed at prov:ProductionTrace and so
-    // could not name the DeclarationTrace a transcription carries — the
-    // linkability problem reflection:ExternalExecutionTrace was invented to
-    // dodge. `prov:was_generated_by` is uniform across a kernel run and a
-    // transcribed one, and the trace still points back through prov:resource.
-    prov:was_generated_by = wrnact:dd_recompute;
-    eigentt:proposition = type_expr(
-        onco:TopDifferentialDependency("WRN", "Achilles_MSI")
-    );
-}
-resource wrn:dd_achilles_trace : prov:DeclarationTrace {
-    prov:was_attributed_to = wrn:authors;
-    prov:resource  = wrn:dd_achilles;
-    prov:was_generated_by    = wrnact:dd_recompute;
-    prov:timestamp = "2026-06-12T13:00:01Z";
-}
-
-// D-DIFF (DRIVE): same, independent RNAi screen. Paper Q = 1.5e-45.
-resource wrn:dd_drive : bench:ToolArtifact {
-    prov:was_attributed_to = wrn:authors;
-    bench:tool            = "R limma::lmFit/eBayes + BH (mean-diff + ranking recomputed; moderated-t Q linked, Phase 2.5)";
-    bench:produced_from   = ["urn:eigenius:pub:wrn:ds_drive", "urn:eigenius:pub:wrn:ds_supp1"];
-    bench:tool_parameters = "MSI vs MSS differential dependency; WRN rank = 1; paper Q = 1.5e-45 (RNAi/DRIVE).";
-    // The artifact links to what produced it through the ACTIVITY. It used
-    // `prov:derivation`, which is class_typed at prov:ProductionTrace and so
-    // could not name the DeclarationTrace a transcription carries — the
-    // linkability problem reflection:ExternalExecutionTrace was invented to
-    // dodge. `prov:was_generated_by` is uniform across a kernel run and a
-    // transcribed one, and the trace still points back through prov:resource.
-    prov:was_generated_by = wrnact:dd_recompute;
-    eigentt:proposition = type_expr(
-        onco:TopDifferentialDependency("WRN", "DRIVE_MSI")
-    );
-}
-resource wrn:dd_drive_trace : prov:DeclarationTrace {
-    prov:was_attributed_to = wrn:authors;
-    prov:resource  = wrn:dd_drive;
-    prov:was_generated_by    = wrnact:dd_recompute;
-    prov:timestamp = "2026-06-12T13:00:02Z";
 }
 
 // ─── Declared: the discovery rule ────────────────────────────────────
@@ -148,89 +67,250 @@ resource wrn:discovery_rule_trace : prov:DeclarationTrace {
     prov:timestamp   = "2026-06-12T13:00:04Z";
 }
 
+// ─── Screen conclusions the C-WRN alternatives rest on ───────────────
+// Wrapped-R limma conclusions for both screens under NGS and GDSC PCR MSI calls, and the
+// bridges from the PCR-classified results to SelectivelyEssential(WRN, MSI). Each conclusion
+// is `app(declared(<program>_yields_result), observed(<pinned input>), ...)`: WRN ranks first
+// in Achilles (Q = 4.81e-24; paper 4.8e-24) and in DRIVE (Q = 1.46e-45; paper 1.5e-45), and
+// under GDSC PCR calls in Achilles (Q = 4.66e-20) and DRIVE (Q = 3.66e-28).
+
+resource wrn:warrant_two_screen_concordance : prov:Source {
+    prov:was_attributed_to = wrn:authors;
+    core:description = "Warrant for two-screen orthogonal CRISPR-CERES (Project Achilles) and RNAi-DEMETER2 (Project DRIVE) differential-dependency concordance (ED Fig 1b GDSC PCR-MSI WRN #1 and Fig 1c RPL22L1 #2).";
+    core:short_name = "warrant_two_screen_concordance";
+}
+
+resource wrn:concl_dd_achilles : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(app(app(declared("urn:eigenius:pub:wrn:dd_achilles_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "Achilles_MSI")), observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "Achilles_MSI") )) );
+}
+
+resource wrn:concl_dd_drive : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(app(declared("urn:eigenius:pub:wrn:dd_drive_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "DRIVE_MSI")), observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "DRIVE_MSI") )) );
+}
+
+resource wrn:concl_dd_gdsc : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI")), observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI") )) );
+}
+
+resource wrn:concl_dd_gdsc_drive : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI")), observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI") )) );
+}
+
+resource wrn:bridge_dd_gdsc_two_screen : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:rationale   = "WRN ranks #1 genome-wide under GDSC multiplex-PCR MSI-H vs MSS/MSI-L classifications in both Project Achilles CRISPR-CERES (19 vs 292, Q = 4.66e-20) and Project DRIVE RNAi-DEMETER2 (23 vs 253, Q = 3.66e-28; ED Fig 1b).";
+    eigentt:proposition = type_expr(
+        onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI")
+        ->
+        onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI")
+        ->
+        onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen")
+    );
+}
+
+resource wrn:bridge_dd_gdsc_two_screen_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:bridge_dd_gdsc_two_screen;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:timestamp          = "2026-12-12T12:00:00Z";
+}
+
+resource wrn:concl_dd_gdsc_two_screen : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+            F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+            P_ACH = onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI"),
+            P_DRV = onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI"),
+            P_TWO = onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen"),
+            c_ach = app(app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result", core:Asserts(F_ACH) -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_ACH), observed(F_ACH, core:Asserts(F_ACH))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))),
+            c_drv = app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result", core:Asserts(F_DRV) -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_DRV), observed(F_DRV, core:Asserts(F_DRV))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))
+        in
+        app(app(declared("urn:eigenius:pub:wrn:bridge_dd_gdsc_two_screen", P_ACH -> P_DRV -> P_TWO), c_ach), c_drv)),
+               type_expr(justification:Grounds(
+                   onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen") )) );
+}
+
+resource wrn:bridge_gdsc_pcr_selective : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:rationale   = "ED Fig 1b repeats the two-screen differential-dependency analysis with MSI called by GDSC multiplex PCR instead of NGS; WRN ranking first in both screens under that classification is a second line of evidence that WRN is selectively essential in MSI.";
+    eigentt:proposition = type_expr(
+        onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen")
+        ->
+        onco:SelectivelyEssential("WRN", "MSI")
+    );
+}
+resource wrn:bridge_gdsc_pcr_selective_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:bridge_gdsc_pcr_selective;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:timestamp          = "2026-12-12T18:00:00Z";
+}
+
+resource wrn:bridge_pcr_class_selective : justification:Declaration {
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:rationale   = "WRN dependency is lower in GDSC multiplex-PCR MSI-H lines than in MSS/MSI-L lines in both screens (ED Fig 1b); selective essentiality under the PCR classification is a line of evidence for selective essentiality in MSI.";
+    eigentt:proposition = type_expr(
+        onco:SelectivelyEssential("WRN", "MSI_PCR")
+        ->
+        onco:SelectivelyEssential("WRN", "MSI")
+    );
+}
+resource wrn:bridge_pcr_class_selective_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:bridge_pcr_class_selective;
+    prov:was_attributed_to  = wrn:authors;
+    prov:had_primary_source = wrn:warrant_two_screen_concordance;
+    prov:timestamp          = "2026-12-12T18:00:00Z";
+}
+
 // ─── C-WRN: WRN is selectively essential in MSI ──────────────────────
 
 resource wrn:concl_wrn_selective : justification:Conclusion {
-
     // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
     // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
     justification:grounds_judgement =
         holds( eigentt:logic_kernel,
                type_expr(alias
-            G    = "WRN",
+            w2_CLAIM = "urn:eigenius:pub:wrn:wrn_dep_plan_yields_main_effect",
+            w2_OBSP = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
+            w2_cs = app(declared(w2_CLAIM, w2_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", w2_OBSP)),
+            w2_SS = "urn:eigenius:pub:wrn:wrn_dep_sampleset",
+            w2_BRIDGE = "urn:eigenius:pub:wrn:bridge_msi_selective",
+            w2_RESULT = "urn:eigenius:pub:wrn:wrn_dep_plan:result:main_effect",
+            w2_STAT = stats:lt(stats:mean_diff_of(w2_SS), 0.0),
+            w2_SE = onco:SelectivelyEssential("WRN", "MSI"),
+            g_F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+            g_F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+            g_P_ACH = onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI"),
+            g_P_DRV = onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI"),
+            g_P_TWO = onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen"),
+            g_c_ach = app(app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result", core:Asserts(g_F_ACH) -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> g_P_ACH), observed(g_F_ACH, core:Asserts(g_F_ACH))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))),
+            g_c_drv = app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result", core:Asserts(g_F_DRV) -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> g_P_DRV), observed(g_F_DRV, core:Asserts(g_F_DRV))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))),
+            p_SS0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_sampleset",
+            p_SS1 = "urn:eigenius:pub:wrn:pcr_msi_drive_sampleset",
+            p_C0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_plan_yields_main_effect",
+            p_C1 = "urn:eigenius:pub:wrn:pcr_msi_drive_plan_yields_main_effect",
+            p_BR = "urn:eigenius:pub:wrn:bridge_pcr_msi_selective",
+            p_O0 = core:Asserts(p_SS0),
+            p_O1 = core:Asserts(p_SS1),
+            p_S0 = stats:lt(stats:mean_diff_of(p_SS0), 0.0),
+            p_S1 = stats:lt(stats:mean_diff_of(p_SS1), 0.0),
+            p_SE = onco:SelectivelyEssential("WRN", "MSI_PCR"),
+            p_cs0 = app(declared(p_C0, p_O0 -> p_S0), observed(p_SS0, p_O0)),
+            p_cs1 = app(declared(p_C1, p_O1 -> p_S1), observed(p_SS1, p_O1)),
+            G = "WRN",
             ACTX = "Achilles_MSI",
             DCTX = "DRIVE_MSI",
-            MSI  = "MSI",
+            MSI = "MSI",
             RULE = "urn:eigenius:pub:wrn:discovery_rule",
-            DDA  = "urn:eigenius:pub:wrn:dd_achilles",
-            DDD  = "urn:eigenius:pub:wrn:dd_drive",
-
-            TA = onco:TopDifferentialDependency(G, ACTX),
-            TD = onco:TopDifferentialDependency(G, DCTX),
             SE = onco:SelectivelyEssential(G, MSI),
-
-            RULE_P = forall (g : core:string) =>
-                onco:TopDifferentialDependency(g, ACTX) ->
-                onco:TopDifferentialDependency(g, DCTX) ->
-                onco:SelectivelyEssential(g, MSI),
-
-            // `instantiate` narrows the proposition from the universal to WRN.
-            // Narrowing introduces no ground: the rule is declared before and
-            // after, and the certificate's leaf set is unchanged.
-            rule_cert = instantiate(
-                G,
-                declared(RULE, RULE_P)
-            ),
-            cert1 = app(rule_cert, declared(DDA, TA))
+            RULE_P = forall (g : core:string) => onco:TopDifferentialDependency(g, ACTX) -> onco:TopDifferentialDependency(g, DCTX) -> onco:SelectivelyEssential(g, MSI),
+            rule_cert = instantiate( G, declared(RULE, RULE_P) ),
+            lane_wilcoxon = app(declared(w2_BRIDGE, w2_STAT -> w2_SE), w2_cs ),
+            lane_two_screen = app(app(rule_cert, app(app(app(declared("urn:eigenius:pub:wrn:dd_achilles_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "Achilles_MSI")), observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))), app(app(declared("urn:eigenius:pub:wrn:dd_drive_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "DRIVE_MSI")), observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+            lane_gdsc_limma = app(declared("urn:eigenius:pub:wrn:bridge_gdsc_pcr_selective", onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen") -> SE), app(app(declared("urn:eigenius:pub:wrn:bridge_dd_gdsc_two_screen", g_P_ACH -> g_P_DRV -> g_P_TWO), g_c_ach), g_c_drv)),
+            lane_pcr_wilcoxon = app(declared("urn:eigenius:pub:wrn:bridge_pcr_class_selective", onco:SelectivelyEssential("WRN", "MSI_PCR") -> SE), app(app(declared(p_BR, p_S0 -> p_S1 -> p_SE), p_cs0), p_cs1))
         in
-        app(cert1, declared(DDD, TD))),
-               type_expr(alias
-            G    = "WRN",
-            ACTX = "Achilles_MSI",
-            DCTX = "DRIVE_MSI",
-            MSI  = "MSI",
-            RULE = "urn:eigenius:pub:wrn:discovery_rule",
-            DDA  = "urn:eigenius:pub:wrn:dd_achilles",
-            DDD  = "urn:eigenius:pub:wrn:dd_drive",
-
-            TA = onco:TopDifferentialDependency(G, ACTX),
-            TD = onco:TopDifferentialDependency(G, DCTX),
-            SE = onco:SelectivelyEssential(G, MSI),
-
-            RULE_P = forall (g : core:string) =>
-                onco:TopDifferentialDependency(g, ACTX) ->
-                onco:TopDifferentialDependency(g, DCTX) ->
-                onco:SelectivelyEssential(g, MSI),
-
-            // `instantiate` narrows the proposition from the universal to WRN.
-            // Narrowing introduces no ground: the rule is declared before and
-            // after, and the certificate's leaf set is unchanged.
-            rule_cert = instantiate(
-                G,
-                declared(RULE, RULE_P)
-            ),
-            cert1 = app(rule_cert, declared(DDA, TA))
-        in
-        justification:Grounds(
+        sum_l(sum_l(sum_l(lane_wilcoxon, lane_two_screen), lane_gdsc_limma), lane_pcr_wilcoxon)),
+               type_expr(justification:Grounds(
                    onco:SelectivelyEssential("WRN", "MSI") )) );
+}
 
+// ─── D-TP53: TP53 status modulates WRN dependence ────────────────────
+// Within-MSI comparison; rests on C-WRN (any of its alternatives).
 
+resource wrn:concl_p53_modulates : justification:Conclusion {
+    // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
+    // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            CLAIM = "urn:eigenius:pub:wrn:p53_dep_plan_yields_main_effect",
+            OBSP = core:Asserts("urn:eigenius:pub:wrn:p53_dep_sampleset"),
+            cs = app(declared(CLAIM, OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:p53_dep_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:p53_dep_sampleset", OBSP)),
+            SS = "urn:eigenius:pub:wrn:p53_dep_sampleset",
+            BRIDGE = "urn:eigenius:pub:wrn:bridge_p53_modulates",
+            RESULT = "urn:eigenius:pub:wrn:p53_dep_plan:result:main_effect",
+            STAT = stats:lt(stats:mean_diff_of(SS), 0.0),
+            MD = onco:ModulatesDependence("TP53", "WRN"),
+            w_w2_CLAIM = "urn:eigenius:pub:wrn:wrn_dep_plan_yields_main_effect",
+            w_w2_OBSP = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
+            w_w2_cs = app(declared(w_w2_CLAIM, w_w2_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", w_w2_OBSP)),
+            w_w2_SS = "urn:eigenius:pub:wrn:wrn_dep_sampleset",
+            w_w2_BRIDGE = "urn:eigenius:pub:wrn:bridge_msi_selective",
+            w_w2_RESULT = "urn:eigenius:pub:wrn:wrn_dep_plan:result:main_effect",
+            w_w2_STAT = stats:lt(stats:mean_diff_of(w_w2_SS), 0.0),
+            w_w2_SE = onco:SelectivelyEssential("WRN", "MSI"),
+            w_g_F_ACH = "urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b",
+            w_g_F_DRV = "urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b",
+            w_g_P_ACH = onco:TopDifferentialDependency("WRN", "Achilles_GDSC_MSI"),
+            w_g_P_DRV = onco:TopDifferentialDependency("WRN", "DRIVE_GDSC_MSI"),
+            w_g_P_TWO = onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen"),
+            w_g_c_ach = app(app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_limma_yields_result", core:Asserts(w_g_F_ACH) -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> w_g_P_ACH), observed(w_g_F_ACH, core:Asserts(w_g_F_ACH))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))),
+            w_g_c_drv = app(app(declared("urn:eigenius:pub:wrn:dd_gdsc_drive_limma_yields_result", core:Asserts(w_g_F_DRV) -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> w_g_P_DRV), observed(w_g_F_DRV, core:Asserts(w_g_F_DRV))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2"))),
+            w_p_SS0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_sampleset",
+            w_p_SS1 = "urn:eigenius:pub:wrn:pcr_msi_drive_sampleset",
+            w_p_C0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_plan_yields_main_effect",
+            w_p_C1 = "urn:eigenius:pub:wrn:pcr_msi_drive_plan_yields_main_effect",
+            w_p_BR = "urn:eigenius:pub:wrn:bridge_pcr_msi_selective",
+            w_p_O0 = core:Asserts(w_p_SS0),
+            w_p_O1 = core:Asserts(w_p_SS1),
+            w_p_S0 = stats:lt(stats:mean_diff_of(w_p_SS0), 0.0),
+            w_p_S1 = stats:lt(stats:mean_diff_of(w_p_SS1), 0.0),
+            w_p_SE = onco:SelectivelyEssential("WRN", "MSI_PCR"),
+            w_p_cs0 = app(declared(w_p_C0, w_p_O0 -> w_p_S0), observed(w_p_SS0, w_p_O0)),
+            w_p_cs1 = app(declared(w_p_C1, w_p_O1 -> w_p_S1), observed(w_p_SS1, w_p_O1)),
+            w_G = "WRN",
+            w_ACTX = "Achilles_MSI",
+            w_DCTX = "DRIVE_MSI",
+            w_MSI = "MSI",
+            w_RULE = "urn:eigenius:pub:wrn:discovery_rule",
+            w_SE = onco:SelectivelyEssential(w_G, w_MSI),
+            w_RULE_P = forall (g : core:string) => onco:TopDifferentialDependency(g, w_ACTX) -> onco:TopDifferentialDependency(g, w_DCTX) -> onco:SelectivelyEssential(g, w_MSI),
+            w_rule_cert = instantiate( w_G, declared(w_RULE, w_RULE_P) ),
+            w_lane_wilcoxon = app(declared(w_w2_BRIDGE, w_w2_STAT -> w_w2_SE), w_w2_cs ),
+            w_lane_two_screen = app(app(w_rule_cert, app(app(app(declared("urn:eigenius:pub:wrn:dd_achilles_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b") -> core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "Achilles_MSI")), observed("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b", core:Asserts("urn:eigenius:ingest:file:2186669de8ade17bfbf7f2bc3e67e8af59d644800bf793ef103c67a4692eb68b"))), observed("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498", core:Asserts("urn:eigenius:ingest:file:c5778e66e6c62c94386a39924be50f24086d5f0d5401117b065c3e6d7fbdb498"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))), app(app(declared("urn:eigenius:pub:wrn:dd_drive_limma_yields_result", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b") -> core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> onco:TopDifferentialDependency("WRN", "DRIVE_MSI")), observed("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b", core:Asserts("urn:eigenius:ingest:file:3f863c296188be1aa8a491ef5489b135a9bfd65266f05d0690225d20fc38254b"))), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+            w_lane_gdsc_limma = app(declared("urn:eigenius:pub:wrn:bridge_gdsc_pcr_selective", onco:TopDifferentialDependency("WRN", "GDSC_PCR_two_screen") -> w_SE), app(app(declared("urn:eigenius:pub:wrn:bridge_dd_gdsc_two_screen", w_g_P_ACH -> w_g_P_DRV -> w_g_P_TWO), w_g_c_ach), w_g_c_drv)),
+            w_lane_pcr_wilcoxon = app(declared("urn:eigenius:pub:wrn:bridge_pcr_class_selective", onco:SelectivelyEssential("WRN", "MSI_PCR") -> w_SE), app(app(declared(w_p_BR, w_p_S0 -> w_p_S1 -> w_p_SE), w_p_cs0), w_p_cs1))
+        in
+        app(app(declared(BRIDGE, onco:SelectivelyEssential("WRN", "MSI") -> STAT -> MD), sum_l(sum_l(sum_l(w_lane_wilcoxon, w_lane_two_screen), w_lane_gdsc_limma), w_lane_pcr_wilcoxon)), cs)),
+               type_expr(justification:Grounds(
+                   onco:ModulatesDependence("TP53", "WRN") )) );
 }
 
 // ─── D-REFINE / D-RECQ / D-BIOM: kernel-recomputed in the statistics
-//     layer (wrn-phase1-recompute-{plans,conclusions}.esl) ───────────────
+//     layers (03-phase1-recompute-plans.esl, 04-phase1-recompute-conclusions.esl) ──
 // These three warrants — the mutator-load Spearman (D-REFINE), the
 // RecQ-family uniqueness (D-RECQ), and the biomarker PPV/sensitivity
 // (D-BIOM) — are all institution-recomputable (D50 §2.2), so they live as
-// kernel-recomputed warrants in the statistics layer this file stacks on
+// kernel-recomputed warrants in the statistics layers this file stacks on
 // (concl_refine_recomputed / concl_recq_recomputed / concl_biomarker_recomputed).
-// Their recorded bench:ToolArtifact predecessors have been retired. The
-// deliverable below cites the recomputed conclusions.
+// The deliverable below cites the recomputed conclusions.
 
 // ─── Phase-1 deliverable: the computational-discovery finding ─────────
 // The discovery conclusion as a chain-resident deliverable (D50 §5b
 // TaskOutput, deliverable_kind = "prose"); reasoning_chain points at the
-// four warranted conclusions that compose it.
+// six warranted conclusions that compose it.
 
 resource wrn:discovery_finding : bench:TaskOutput {
     prov:was_attributed_to = wrn:authors;

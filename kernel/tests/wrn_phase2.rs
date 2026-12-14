@@ -15,27 +15,32 @@
 //! WRN Phase-2 wet-lab validation chain — the Declared experimental-design
 //! reasoning (the rescue / control logic), kernel-type-checked.
 //!
-//! Builds core → reflection → reasoning → statistics → bench-core → harness
-//! → onco → wrn-phase1-recompute-{plans,conclusions} → wrn-phase1 →
-//! wrn-phase2, then runs
-//! ValidateJustification on the four Phase-2 conclusions and asserts Holds:
-//! - C-VAL `SelectiveViabilityDependence(WRN, MSI)`
+//! Builds core → reflection → prov → reasoning → statistics → reference →
+//! bench-core → harness → `00-wrn-vocabulary` → `01-onco` → `02-literature` →
+//! `wrn-program-inputs` → `08a-program-provenance` → `03` → `04` → `05` → `07`.
+//!
+//! `wrn_phase2_validation_chain_validates` asserts that the three Declared
+//! experimental-design conclusions type-check:
 //! - D-ONTARGET `OnTarget(WRN, MSI_viability)` (sgWRN-EIJ rescue logic)
 //! - D-HELICASE `RequiresActivity(WRN, helicase)` (K577M fails to rescue)
 //! - D-HELICASE `DispensableActivity(WRN, exonuclease)` (E84A rescues)
 //!
-//! Phase-2 statistics are linked-external (the authors' wet-lab assays,
-//! recorded as bench:ToolArtifacts whose ProgramTrace is provenance only); the
-//! Declared rules lift those readouts into the conclusions. No statistics
-//! institution is needed here — the warrants are Declared + linked-external.
+//! `wrn_conclusions_project_their_alternatives` decodes the grounds terms of
+//! C-WRN and C-VAL as the chain stores them and asserts the projections
+//! `docs/guides/epistemic-stack.md` §7 and the Epistemic Reader report.
 
 use std::sync::Arc;
 
 use eigenius_kernel::context::{ExecutionContext, ExecutionMode};
 use eigenius_kernel::esl;
+use eigenius_kernel::justification::{
+    cited_iris, is_fully_verified, leaves_of, support, survives_without, Ground,
+};
 use eigenius_kernel::layer::{Layer, LayerBuilder, LayerStorage};
+use eigenius_kernel::nbe::term::Exp;
 use eigenius_kernel::ontology::eigon_json;
 use eigenius_kernel::ontology::iri::Iri;
+use eigenius_kernel::program::eigentt_type_mirror::decode_judgement;
 
 /// The kernel-recomputed (statistics-institution) conclusions: their
 /// plan declarations and input observations are committed by the statistics institution's
@@ -59,6 +64,11 @@ const STATS_RECOMPUTED: &[&str] = &[
     "urn:eigenius:pub:wrn:concl_mmr_restoration_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_wt_recomputed",
     "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
+    "urn:eigenius:pub:wrn:concl_pcr_msi_recomputed",
+    "urn:eigenius:pub:wrn:concl_lineage_dep_recomputed",
+    "urn:eigenius:pub:wrn:concl_biomarker_lineage_recomputed",
+    "urn:eigenius:pub:wrn:concl_refine_common_recomputed",
+    "urn:eigenius:pub:wrn:concl_mmr_clonogenic_recomputed",
 ];
 
 fn esl_against(source: &str, parent: &Arc<Layer>, name: &str) -> Arc<Layer> {
@@ -171,8 +181,8 @@ fn assert_holds(ctx: &ExecutionContext, iri: &str) {
     );
 }
 
-#[test]
-fn wrn_phase2_validation_chain_validates() {
+/// The WRN chain through the Phase-2 layer, every layer structurally validated.
+fn phase2_stack() -> Arc<Layer> {
     let core = {
         let mut b = LayerBuilder::new("core", None);
         for r in
@@ -241,9 +251,14 @@ fn wrn_phase2_validation_chain_validates() {
         &bench_core,
         "harness",
     );
+    let vocab = esl_against(
+        include_str!("../../experiments/publications/wrn-helicase/chain/00-wrn-vocabulary.esl"),
+        &harness,
+        "wrn-vocabulary",
+    );
     let onco = esl_against(
         include_str!("../../experiments/publications/wrn-helicase/chain/01-onco.esl"),
-        &harness,
+        &vocab,
         "onco",
     );
     // Literature layer: references + imported-claim warrants (reference:Citation).
@@ -254,12 +269,27 @@ fn wrn_phase2_validation_chain_validates() {
         &onco,
         "wrn-literature",
     );
+    // The programs' pinned inputs and their reproducibility declarations come before the
+    // sample sets: `03` records which pinned files each sample set was extracted from
+    // (`prov:used`), and `04`/`05` conclusions cite wrapped-R results as alternatives.
+    let program_inputs = esl_against(
+        include_str!("../../experiments/publications/wrn-helicase/prose/wrn-program-inputs.esl"),
+        &literature,
+        "wrn-program-inputs",
+    );
+    let provenance = esl_against(
+        include_str!(
+            "../../experiments/publications/wrn-helicase/chain/08a-program-provenance.esl"
+        ),
+        &program_inputs,
+        "wrn-08a",
+    );
     // D54 two-phase load: plans (emitters) before conclusions (consumers).
     let recompute_plans = esl_against(
         include_str!(
             "../../experiments/publications/wrn-helicase/chain/03-phase1-recompute-plans.esl"
         ),
-        &literature,
+        &provenance,
         "wrn-recompute-plans",
     );
     let recompute = esl_against_pending(
@@ -275,14 +305,35 @@ fn wrn_phase2_validation_chain_validates() {
         &recompute,
         "wrn-phase1",
     );
-    let phase2 = esl_against(
+    esl_against(
         include_str!("../../experiments/publications/wrn-helicase/chain/07-phase2-validation.esl"),
         &phase1,
         "wrn-phase2",
-    );
+    )
+}
 
+/// The grounds term of a conclusion, decoded from the judgement the chain stores.
+fn grounds_term(head: &Arc<Layer>, iri: &str) -> Exp {
+    let conclusion = head
+        .resolve(&Iri::parse(iri).expect("conclusion IRI"))
+        .unwrap_or_else(|| panic!("conclusion `{iri}` should be on the chain"));
+    let stored = conclusion
+        .properties()
+        .get(&Iri::parse("urn:eigenius:justification:grounds_judgement").expect("static IRI"))
+        .unwrap_or_else(|| panic!("`{iri}` should store a grounds judgement"));
+    decode_judgement(stored, head)
+        .unwrap_or_else(|e| panic!("`{iri}`: judgement does not decode: {e:?}"))
+        .term
+}
+
+fn wrn(local: &str) -> String {
+    format!("urn:eigenius:pub:wrn:{local}")
+}
+
+#[test]
+fn wrn_phase2_validation_chain_validates() {
     let ctx = ExecutionContext::new(
-        phase2,
+        phase2_stack(),
         "wrn-phase2",
         ExecutionMode::ReadOnly,
         LayerStorage::in_memory(),
@@ -294,4 +345,66 @@ fn wrn_phase2_validation_chain_validates() {
     assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_ontarget");
     assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_helicase_required");
     assert_holds(&ctx, "urn:eigenius:pub:wrn:concl_exo_dispensable");
+}
+
+/// The projections of two conclusions, read off the terms the chain stores.
+///
+/// `kernel/tests/justification_projection.rs` asks the same questions of terms it builds by
+/// hand. These are the chain's own: a conclusion that gains an alternative changes the answers
+/// here, and a transcription would keep reporting the old ones.
+#[test]
+fn wrn_conclusions_project_their_alternatives() {
+    let head = phase2_stack();
+
+    // C-WRN, "WRN is selectively essential in MSI": four analyses joined by `sum_l` — the
+    // kernel Wilcoxon on NGS MSI class, the two-screen discovery rule over the limma
+    // conclusions, the two-screen limma under GDSC PCR calls, the Wilcoxon under PCR calls.
+    let c_wrn = grounds_term(&head, &wrn("concl_wrn_selective"));
+    assert_eq!(support(&c_wrn).expect("projects").len(), 4);
+
+    let declared = leaves_of(&c_wrn, Ground::Declared).expect("projects");
+    let observed = leaves_of(&c_wrn, Ground::Observed).expect("projects");
+    assert_eq!(declared.len(), 13, "plans, programs and bridges");
+    assert_eq!(observed.len(), 7, "three sample sets and four pinned files");
+    assert!(declared.iter().any(|l| l.iri == wrn("discovery_rule")));
+    assert!(observed.iter().any(|l| l.iri == wrn("wrn_dep_sampleset")));
+    assert!(leaves_of(&c_wrn, Ground::Verified)
+        .expect("projects")
+        .is_empty());
+    assert!(!is_fully_verified(&c_wrn).expect("projects"));
+
+    // No ground is on all four alternatives, so withdrawing any single one leaves it standing.
+    let cited = cited_iris(&c_wrn).expect("projects");
+    assert_eq!(cited.len(), 20);
+    for iri in &cited {
+        assert!(
+            survives_without(&c_wrn, iri).expect("projects"),
+            "C-WRN should survive withdrawing {iri}"
+        );
+    }
+
+    // C-VAL, "WRN loss selectively impairs MSI viability": the published two-way ANOVA with
+    // guide as a fixed effect, or the lme4 likelihood-ratio test with guide as a random effect.
+    let c_val = grounds_term(&head, &wrn("concl_val_recomputed"));
+    let alternatives = support(&c_val).expect("projects");
+    assert_eq!(alternatives.len(), 2);
+    for iri in [
+        wrn("viab_KM12_plan_yields_main_effect"),
+        wrn("viab_KM12_bio_lme4_yields_result"),
+        wrn("viab_KM12_sampleset"),
+        wrn("viab_KM12_competition_table"),
+    ] {
+        assert!(
+            survives_without(&c_val, &iri).expect("projects"),
+            "C-VAL should survive withdrawing {iri}"
+        );
+    }
+    // The two analyses read one workbook. That is provenance (`prov:used` of the extraction
+    // run both inputs name), so the term's alternatives share no leaf; the lineage table of
+    // `validate-esl-chain --emit-support` is where the shared source shows.
+    let shared: Vec<_> = alternatives[0]
+        .iter()
+        .filter(|leaf| alternatives[1].contains(leaf))
+        .collect();
+    assert!(shared.is_empty(), "shared leaves: {shared:?}");
 }

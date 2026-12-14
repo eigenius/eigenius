@@ -18,7 +18,12 @@ raw checksummed slice  ──[column + filter + sort + group]──>  inlined Sa
   enforces its `sha256`, and re-derives the array from the named column +
   filter. Two modes:
   - `--check` (default) — re-derive every array and diff against the values
-    inlined in the ESL; exit non-zero on any drift or sha256 mismatch.
+    inlined in the ESL; exit non-zero on any drift or sha256 mismatch. It also
+    checks lineage: for each sample set and input table, the files the recipe
+    opened must be exactly the `prov:used` of the extraction run that its
+    `prov:ObservationTrace` names in the chain (`../chain/08a-program-provenance.esl`
+    and `03-phase1-recompute-plans.esl`). A row prints `lineage ok` or
+    `LINEAGE ✗` with both file lists.
   - `--emit` — print ESL-ready arrays, for regenerating the inlined blocks.
 
 The same recipe is also recorded **in-chain** on each SampleSet via the
@@ -27,14 +32,23 @@ The same recipe is also recorded **in-chain** on each SampleSet via the
 `experiments/benchmark/base-ontologies/bench-core.esl`).
 
 This directory also holds the **slice derivers** that reshape raw paper supplements
-into the pinned tidy slices (the file-backed SampleSet inputs). Each reproduces its
-pinned `sha256` byte-for-byte; all three are wired into [`../data/fetch.sh`](../data/fetch.sh):
+into the pinned tidy slices. Each reproduces its pinned `sha256` byte-for-byte, and
+[`../data/fetch.sh`](../data/fetch.sh) runs each one from its `derived` row in
+[`../data/sources.tsv`](../data/sources.tsv):
 
 - [`supp_table_1_to_csv.py`](supp_table_1_to_csv.py) — the paper's Supplementary
   Table 1 workbook → `wrn_supplementary_table_1.csv` (stdlib `zipfile` + `xml.etree`;
   `--check` verifies byte-identity).
 - [`if-ed5-extract.R`](if-ed5-extract.R) — ED Fig 5 IF workbook → `if_ed5_long.csv`.
-- [`foci-ed6-extract.R`](foci-ed6-extract.R) — ED Fig 6 foci workbook → `foci_53bp1_long.csv`.
+- [`foci-ed6-extract.R`](foci-ed6-extract.R) — ED Fig 6 workbook → `foci_53bp1_long.csv`.
+- [`gh2ax-ed6c-extract.R`](gh2ax-ed6c-extract.R) — ED Fig 6 workbook → `gh2ax_intensity_long.csv`.
+- [`gh2ax-ed6ad-extract.R`](gh2ax-ed6ad-extract.R) — ED Fig 6 workbook → `gh2ax_foci_long.csv`.
+- [`patm-ed7-extract.R`](patm-ed7-extract.R) — ED Fig 7 workbook → `patm_foci_long.csv`.
+- [`jats_to_text.py`](jats_to_text.py) — the JATS XML → `PMC6580861.txt`.
+
+The six slice derivations are on chain as `prov:Activity` runs in
+`../prose/wrn-program-inputs.esl` (generated from the same `derived` rows), each naming
+its input workbook in `prov:used`.
 
 ## Running the pin
 
@@ -55,7 +69,11 @@ cargo test -p eigenius-statistics -- --ignored inlined_samplesets_reproduce
 The test skips gracefully when the slices (or `python3`) are absent, and
 fails only on an actual drift between the inlined arrays and the raw data.
 
-## The three SampleSets
+## Three of the SampleSets
+
+The script covers all 29 sample sets and three program-input tables (the Fig 2d
+xenograft table and the KM12 and OVK18 competition tables); `--check` lists each. The
+three Supplementary Table 1 recipes below are the Phase-1 ones.
 
 | Resource | Slice → column | Filter / cohort |
 |---|---|---|

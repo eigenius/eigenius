@@ -9,22 +9,25 @@
 // conclusion is robust, but the published value overstates the evidence by ~13
 // orders of magnitude.
 //
-// This file lifts that *alternative* SAP into a kernel-checkable warrant. The
-// model is run through the R language runtime (D55/D56) — the same mechanism the
-// in-vivo arm (concl_vivo) uses for the authors' own lme4 mixed model — NOT
-// reimplemented as statistics-institution numerics: a mixed-effects LRT is a
-// runtime-dependent computation (D26 §2.2). The R program
-// (programs/invivo/km12-competition-lme4-program.json) commits
-// `wrn:viab_KM12_bio_lme4:result` carrying an IsDerivedAs witness over
-// onco:ViabilityDependenceAtBiologicalUnit("WRN","KM12"); concl_viab_KM12_biological
-// discharges it. The faithful (published) warrant — the nested-ANOVA
-// StatisticalAnalysisPlan in wrn-phase1-recompute-plans.esl — stays as the
-// "what the paper claimed" reproduction. Both are first-class on the chain; the
+// This file encodes that *alternative* SAP. The model is run through the R
+// language runtime (D55/D56) — the same mechanism the in-vivo arm (concl_vivo)
+// uses for the authors' own lme4 mixed model — NOT reimplemented as
+// statistics-institution numerics: a mixed-effects LRT is a runtime-dependent
+// computation (D26 §2.2). The R programs
+// (programs/invivo/km12-competition-lme4-program.json and
+// ovk18-competition-lme4-program.json) are declared in
+// 08a-program-provenance.esl to yield
+// onco:ViabilityDependenceAtBiologicalUnit("WRN", <line>) from their pinned
+// competition tables; concl_viab_KM12_biological and
+// concl_viab_OVK18_biological apply those declarations to the observed
+// tables. The faithful (published) analysis — the nested-ANOVA
+// StatisticalAnalysisPlan in 03-phase1-recompute-plans.esl — stays as the
+// "what the paper claimed" reproduction, and concl_val_recomputed
+// (04-phase1-recompute-conclusions.esl) joins the two with sum_l. The
 // dual-SAP annotation below records F4 as a queryable fact.
 //
-// Like concl_vivo, the witness only exists after the R program runs, so this
-// file is loaded by the live demo (demo/wrn-helicase/run.sh) after that step —
-// not by the in-process recompute tests.
+// The conclusions rest on the declarations, so this layer validates without
+// running R. The live demo (demo/wrn-helicase/run.sh) runs the programs.
 
 namespace core          = "urn:eigenius:core";
 namespace onco          = "urn:eigenius:benchmark:onco";
@@ -43,9 +46,9 @@ class wrn:CompetitionTable {
     description = "KM12 day-10 competition-assay relative-ratio table (ED Fig 3b) consumed by the biological-unit lme4 RuntimeScript program. Columns: viab_value, viab_guide. An ObservedResource so it carries the same tier-1 extraction pins (bench:extracted_from_*) as the SampleSets — the input data is traced to the pinned source slice via a re-runnable recipe, not trusted as typed-in numbers.";
 }
 
-// The biological-unit viability warrant: discharges the IsDerivedAs witness the
-// lme4 program commits (onco:ViabilityDependenceAtBiologicalUnit("WRN","KM12")).
-// Mirrors concl_vivo's shape (D54 certificate over a wrapped-R derived result).
+// The biological-unit viability conclusion: the lme4 program's declared yield
+// (wrn:viab_KM12_bio_lme4_yields_result, layer 08a) applied to the observed
+// competition table. Same shape as concl_vivo.
 resource wrn:concl_viab_KM12_biological : justification:Conclusion {
     // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
     // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
@@ -55,6 +58,18 @@ resource wrn:concl_viab_KM12_biological : justification:Conclusion {
                        observed("urn:eigenius:pub:wrn:viab_KM12_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table")))),
                type_expr(justification:Grounds(
                    onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12") )) );
+}
+
+// The same biological-unit test on the second MSI line of ED Fig 3b (OVK18).
+resource wrn:concl_viab_OVK18_biological : justification:Conclusion {
+    // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
+    // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(app(declared("urn:eigenius:pub:wrn:viab_OVK18_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")),
+                       observed("urn:eigenius:pub:wrn:viab_OVK18_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table")))),
+               type_expr(justification:Grounds(
+                   onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18") )) );
 }
 
 // F4 as a first-class chain fact: the two SAPs over the same KM12 competition

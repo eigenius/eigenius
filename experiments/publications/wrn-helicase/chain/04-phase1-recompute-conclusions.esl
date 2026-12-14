@@ -1,34 +1,36 @@
-// WRN Phase-1 recompute — CONCLUSIONS layer (consumers).
-// The concl_*_recomputed ReasoningSentences. Each AutoOnLoad-gates on
-// qc_validate_justification, citing the IsDerivedAs/IsDeclaredAs witnesses
-// committed by wrn-phase1-recompute-plans.esl — load that FIRST.
+// WRN recompute — CONCLUSIONS layer (consumers).
+// The concl_*_recomputed conclusions. Each AutoOnLoad-gates on
+// qc_validate_justification, composing the witnesses committed by
+// 03-phase1-recompute-plans.esl — load that FIRST. A conclusion with several
+// analyses joins them with sum_l (concl_val_recomputed: the published ANOVA
+// or the lme4 likelihood-ratio test).
 //
-// (Was wrn-phase1-recompute.esl; split for live two-phase loading.)
-// WRN Phase-1 — institution-recomputed statistical warrants.
+// (Plans and conclusions were one file; split for live two-phase loading.)
 //
-// The kernel-recomputed layer of the WRN Phase-1 chain: the statistics
-// institution RECOMPUTES every headline statistic from chain-resident
-// data (the pinned public-data snapshot, inlined as SampleSets) and emits
-// StatisticalAnalysisResults whose IsDerivedAs the reasoning certificates
-// consume. Declared statistical→domain bridges lift each statistical claim
-// to its domain conclusion. This replaces the recorded bench:ToolArtifacts
-// (agent-attested) of the narrative layer (wrn-phase1.esl, which stacks on
-// top of this one) for the institution-recomputable tier (D50 §2.2):
+// The statistics institution RECOMPUTES every statistic in these two layers
+// from chain-resident data (slices of the pinned files, inlined as
+// SampleSets) and emits StatisticalAnalysisResults. A declared
+// `<plan>_yields_<result>` claim states that applying the plan to its
+// recorded sample set yields that result, and a declared statistical→domain
+// bridge lifts the statistical proposition to its domain conclusion. The
+// file names say Phase 1; the layers hold the sample-set statistics of every
+// phase (29 sample sets and plans):
 //
-//   C-WRN     SelectivelyEssential(WRN, MSI)                — Wilcoxon (37 vs 91)
-//   D-REFINE  DependencyCorrelatesWithMutatorLoad(WRN, MSI) — Spearman (51 pairs)
-//   D-RECQ    OnlyMSISelectiveInFamily(WRN, RecQ_helicases) — Wilcoxon (32 vs 413)
-//                                                             + declared uniqueness
-//   D-BIOM    StrongBiomarker(MSI, WRN_dependency)          — PPV/sensitivity classifier
+//   Supplementary Table 1 — C-WRN (Wilcoxon, 37 vs 91), D-REFINE (Spearman,
+//     51 pairs), D-RECQ (Wilcoxon, 32 vs 413, + declared uniqueness), D-BIOM
+//     (PPV/sensitivity classifier), the lineage and PCR-MSI variants;
+//   Source Data workbooks — viability (ED Fig 3), rescue (Fig 2c), cell
+//     cycle and apoptosis (ED Fig 4), colocalisation (ED Fig 8), HCR and MMR
+//     restoration (ED Fig 10).
 //
-// Only the limma moderated-t differential-dependency (D-DIFF) stays a
-// linked-external bench:ToolArtifact in the narrative layer (Phase 2.5).
+// The limma differential dependency (D-DIFF) and the other wrapped-R analyses
+// are programs declared in 08a-program-provenance.esl, not plans here.
 //
 // Two institutions compose through the shared chain (the stats-and-
-// reasoning.json pattern): statistics writes the IsDerivedAs witness;
-// reasoning reads it. The result resource is emitted by the statistics
-// institution at commit and added to the chain by the test
-// (crates/eigenius-reasoning/tests/wrn_phase1_recompute.rs).
+// reasoning.json pattern): statistics writes the result; reasoning composes
+// it. The result resource is emitted by the statistics institution at commit
+// and added to the chain by the test
+// (crates/eigenius-statistics/tests/wrn_phase1_recompute.rs).
 //
 // Directionality: the SampleSet places MSI first (group_a), so
 // mean_diff_of(s) = mean(MSI) − mean(MSS); the OneSidedWitnessed test
@@ -41,6 +43,8 @@ namespace eigentt       = "urn:eigenius:eigentt";
 namespace onco          = "urn:eigenius:benchmark:onco";
 namespace wrn           = "urn:eigenius:pub:wrn";
 namespace justification = "urn:eigenius:justification";
+namespace prov          = "urn:eigenius:prov";
+namespace agent         = "urn:eigenius:prov:agent";
 
 // ─── Directionality witness (D52 §7.1) ───────────────────────────────
 // Licenses the one-sided test: the synthetic-lethal hypothesis is
@@ -360,39 +364,25 @@ resource wrn:concl_biomarker_recomputed : justification:Conclusion {
 
 }
 
-resource wrn:concl_p53_modulates : justification:Conclusion {
-
-    // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
-    // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
-    justification:grounds_judgement =
-        holds( eigentt:logic_kernel,
-               type_expr(alias
-            CLAIM = "urn:eigenius:pub:wrn:p53_dep_plan_yields_main_effect",
-            OBSP  = core:Asserts("urn:eigenius:pub:wrn:p53_dep_sampleset"),
-            cs    = app(declared(CLAIM, OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:p53_dep_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:p53_dep_sampleset", OBSP)),
-            SS     = "urn:eigenius:pub:wrn:p53_dep_sampleset",
-            BRIDGE = "urn:eigenius:pub:wrn:bridge_p53_modulates",
-            RESULT = "urn:eigenius:pub:wrn:p53_dep_plan:result:main_effect",
-            STAT   = stats:lt(stats:mean_diff_of(SS), 0.0),
-            MD     = onco:ModulatesDependence("TP53", "WRN")
-        in
-        app(declared(BRIDGE, STAT -> MD),
-                   cs
-               )),
-               type_expr(alias
-            CLAIM = "urn:eigenius:pub:wrn:p53_dep_plan_yields_main_effect",
-            OBSP  = core:Asserts("urn:eigenius:pub:wrn:p53_dep_sampleset"),
-            cs    = app(declared(CLAIM, OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:p53_dep_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:p53_dep_sampleset", OBSP)),
-            SS     = "urn:eigenius:pub:wrn:p53_dep_sampleset",
-            BRIDGE = "urn:eigenius:pub:wrn:bridge_p53_modulates",
-            RESULT = "urn:eigenius:pub:wrn:p53_dep_plan:result:main_effect",
-            STAT   = stats:lt(stats:mean_diff_of(SS), 0.0),
-            MD     = onco:ModulatesDependence("TP53", "WRN")
-        in
-        justification:Grounds(
-                   onco:ModulatesDependence("TP53", "WRN") )) );
-
-
+// C-VAL, second alternative: the same ED Fig 3b data analysed with the guide as the
+// biological unit (lme4 likelihood-ratio test, finding F4) in both MSI lines.
+resource wrn:bridge_viability_biological : justification:Declaration {
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:rationale   = "WRN depletion impairs viability at the biological unit (guide as random effect, likelihood-ratio test) in both MSI lines of ED Fig 3b, KM12 and OVK18. This is the selective viability dependence the published guide-fixed ANOVA concludes, reached without treating technical replicates as independent.";
+    eigentt:proposition = type_expr(
+        onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12")
+        ->
+        onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")
+        ->
+        onco:SelectiveViabilityDependence("WRN", "MSI")
+    );
+}
+resource wrn:bridge_viability_biological_trace : prov:DeclarationTrace {
+    prov:resource           = wrn:bridge_viability_biological;
+    prov:was_attributed_to  = agent:eigenius_core_team;
+    prov:had_primary_source = wrn:warrant_program_reproducibility;
+    prov:timestamp          = "2026-12-12T18:00:00Z";
 }
 
 resource wrn:concl_val_recomputed : justification:Conclusion {
@@ -402,36 +392,21 @@ resource wrn:concl_val_recomputed : justification:Conclusion {
         holds( eigentt:logic_kernel,
                type_expr(alias
             CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-            OBSP_0  = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
-            cs_0    = app(declared(CLAIM_0, OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", OBSP_0)),
+            OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
+            cs_0 = app(declared(CLAIM_0, OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", OBSP_0)),
             CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-            OBSP_1  = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
-            cs_1    = app(declared(CLAIM_1, OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", OBSP_1)),
+            OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
+            cs_1 = app(declared(CLAIM_1, OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", OBSP_1)),
             BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
             R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
-            R_OVK  = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
+            R_OVK = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
             K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
             O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
             SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
             cert1 = app(declared(BRIDGE, K -> O -> SVD), cs_0)
         in
-        app(cert1, cs_1)),
-               type_expr(alias
-            CLAIM_0 = "urn:eigenius:pub:wrn:viab_KM12_plan_yields_main_effect",
-            OBSP_0  = core:Asserts("urn:eigenius:pub:wrn:viab_KM12_sampleset"),
-            cs_0    = app(declared(CLAIM_0, OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_KM12_sampleset", OBSP_0)),
-            CLAIM_1 = "urn:eigenius:pub:wrn:viab_OVK18_plan_yields_main_effect",
-            OBSP_1  = core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_sampleset"),
-            cs_1    = app(declared(CLAIM_1, OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:viab_OVK18_sampleset", OBSP_1)),
-            BRIDGE = "urn:eigenius:pub:wrn:bridge_viability",
-            R_KM12 = "urn:eigenius:pub:wrn:viab_KM12_plan:result:main_effect",
-            R_OVK  = "urn:eigenius:pub:wrn:viab_OVK18_plan:result:main_effect",
-            K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_KM12_sampleset"), 0.0),
-            O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:viab_OVK18_sampleset"), 0.0),
-            SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
-            cert1 = app(declared(BRIDGE, K -> O -> SVD), cs_0)
-        in
-        justification:Grounds(
+        sum_l(app(cert1, cs_1), app(app(declared("urn:eigenius:pub:wrn:bridge_viability_biological", onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18") -> onco:SelectiveViabilityDependence("WRN", "MSI")), app(declared("urn:eigenius:pub:wrn:viab_KM12_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "KM12")), observed("urn:eigenius:pub:wrn:viab_KM12_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_KM12_competition_table")))), app(declared("urn:eigenius:pub:wrn:viab_OVK18_bio_lme4_yields_result", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table") -> onco:ViabilityDependenceAtBiologicalUnit("WRN", "OVK18")), observed("urn:eigenius:pub:wrn:viab_OVK18_competition_table", core:Asserts("urn:eigenius:pub:wrn:viab_OVK18_competition_table")))))),
+               type_expr(justification:Grounds(
                    onco:SelectiveViabilityDependence("WRN", "MSI") )) );
 }
 
@@ -496,14 +471,14 @@ resource wrn:concl_apoptosis_recomputed : justification:Conclusion {
         holds( eigentt:logic_kernel,
                type_expr(alias
             CLAIM_0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect",
-            OBSP_0  = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
-            cs_0    = app(declared(CLAIM_0, OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", OBSP_0)),
+            OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
+            cs_0 = app(declared(CLAIM_0, OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", OBSP_0)),
             CLAIM_1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect",
-            OBSP_1  = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
-            cs_1    = app(declared(CLAIM_1, OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", OBSP_1)),
+            OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
+            cs_1 = app(declared(CLAIM_1, OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", OBSP_1)),
             CLAIM_2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect",
-            OBSP_2  = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
-            cs_2    = app(declared(CLAIM_2, OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", OBSP_2)),
+            OBSP_2 = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
+            cs_2 = app(declared(CLAIM_2, OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", OBSP_2)),
             BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis",
             R_K = "urn:eigenius:pub:wrn:apop_KM12_plan:result:main_effect",
             R_S = "urn:eigenius:pub:wrn:apop_SW48_plan:result:main_effect",
@@ -514,32 +489,18 @@ resource wrn:concl_apoptosis_recomputed : justification:Conclusion {
             CA = onco:CausesApoptosis("WRN", "MSI"),
             RULE_P = K -> S -> O -> CA,
             cert1 = app(declared(BRIDGE, RULE_P), cs_0),
-            cert2 = app(cert1, cs_1)
+            cert2 = app(cert1, cs_1),
+            sh_CLAIM = "urn:eigenius:pub:wrn:apop_shrna_KM12_plan_yields_main_effect",
+            sh_OBSP = core:Asserts("urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset"),
+            sh_cs = app(declared(sh_CLAIM, sh_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset", sh_OBSP)),
+            sh_SS = "urn:eigenius:pub:wrn:apop_shrna_KM12_sampleset",
+            sh_BRIDGE = "urn:eigenius:pub:wrn:bridge_apop_shrna",
+            sh_RESULT = "urn:eigenius:pub:wrn:apop_shrna_KM12_plan:result:main_effect",
+            sh_STAT = stats:lt(stats:mean_diff_of(sh_SS), 0.0),
+            sh_CA = onco:CausesApoptosis("WRN", "MSI")
         in
-        app(cert2, cs_2)),
-               type_expr(alias
-            CLAIM_0 = "urn:eigenius:pub:wrn:apop_KM12_plan_yields_main_effect",
-            OBSP_0  = core:Asserts("urn:eigenius:pub:wrn:apop_KM12_sampleset"),
-            cs_0    = app(declared(CLAIM_0, OBSP_0 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_KM12_sampleset", OBSP_0)),
-            CLAIM_1 = "urn:eigenius:pub:wrn:apop_SW48_plan_yields_main_effect",
-            OBSP_1  = core:Asserts("urn:eigenius:pub:wrn:apop_SW48_sampleset"),
-            cs_1    = app(declared(CLAIM_1, OBSP_1 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_SW48_sampleset", OBSP_1)),
-            CLAIM_2 = "urn:eigenius:pub:wrn:apop_OVK18_plan_yields_main_effect",
-            OBSP_2  = core:Asserts("urn:eigenius:pub:wrn:apop_OVK18_sampleset"),
-            cs_2    = app(declared(CLAIM_2, OBSP_2 -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:apop_OVK18_sampleset", OBSP_2)),
-            BRIDGE = "urn:eigenius:pub:wrn:bridge_apoptosis",
-            R_K = "urn:eigenius:pub:wrn:apop_KM12_plan:result:main_effect",
-            R_S = "urn:eigenius:pub:wrn:apop_SW48_plan:result:main_effect",
-            R_O = "urn:eigenius:pub:wrn:apop_OVK18_plan:result:main_effect",
-            K = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_KM12_sampleset"), 0.0),
-            S = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_SW48_sampleset"), 0.0),
-            O = stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:apop_OVK18_sampleset"), 0.0),
-            CA = onco:CausesApoptosis("WRN", "MSI"),
-            RULE_P = K -> S -> O -> CA,
-            cert1 = app(declared(BRIDGE, RULE_P), cs_0),
-            cert2 = app(cert1, cs_1)
-        in
-        justification:Grounds(
+        sum_l(app(cert2, cs_2), app(declared(sh_BRIDGE, sh_STAT -> sh_CA), sh_cs ))),
+               type_expr(justification:Grounds(
                    onco:CausesApoptosis("WRN", "MSI") )) );
 }
 
@@ -653,4 +614,147 @@ resource wrn:concl_rescue_e84a_recomputed : justification:Conclusion {
         in
         justification:Grounds(
                    onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ") )) );
+}
+
+
+// ════════════════════════════════════════════════════════════════════
+// Closed chain-gap recomputed conclusions (2026-12-12 review)
+// ════════════════════════════════════════════════════════════════════
+
+// ─── PCR-based MSI selectivity (ED Fig 1b, #52): Achilles + DRIVE GDSC PCR-MSI.
+resource wrn:concl_pcr_msi_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS0 = "urn:eigenius:pub:wrn:pcr_msi_achilles_sampleset",
+            SS1 = "urn:eigenius:pub:wrn:pcr_msi_drive_sampleset",
+            C0  = "urn:eigenius:pub:wrn:pcr_msi_achilles_plan_yields_main_effect",
+            C1  = "urn:eigenius:pub:wrn:pcr_msi_drive_plan_yields_main_effect",
+            BR  = "urn:eigenius:pub:wrn:bridge_pcr_msi_selective",
+            O0  = core:Asserts(SS0),
+            O1  = core:Asserts(SS1),
+            S0  = stats:lt(stats:mean_diff_of(SS0), 0.0),
+            S1  = stats:lt(stats:mean_diff_of(SS1), 0.0),
+            SE  = onco:SelectivelyEssential("WRN", "MSI_PCR"),
+            cs0 = app(declared(C0, O0 -> S0), observed(SS0, O0)),
+            cs1 = app(declared(C1, O1 -> S1), observed(SS1, O1))
+        in
+        app(app(declared(BR, S0 -> S1 -> SE), cs0), cs1)),
+               type_expr(justification:Grounds(
+                   onco:SelectivelyEssential("WRN", "MSI_PCR") )) );
+}
+
+// ─── Rare vs predominant MSI lineage WRN dependency (ED Fig 2c, #89).
+resource wrn:concl_lineage_dep_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS  = "urn:eigenius:pub:wrn:lineage_wrn_dep_sampleset",
+            CL  = "urn:eigenius:pub:wrn:lineage_wrn_dep_plan_yields_main_effect",
+            BR  = "urn:eigenius:pub:wrn:bridge_lineage_wrn_dep",
+            OBS = core:Asserts(SS),
+            ST  = stats:lt(stats:mean_diff_of(SS), 0.0),
+            ED  = onco:ElevatedDependenceInCommonLineages("MSI_common", "MSI_uncommon")
+        in
+        app(declared(BR, ST -> ED), app(declared(CL, OBS -> ST), observed(SS, OBS)))),
+               type_expr(justification:Grounds(
+                   onco:ElevatedDependenceInCommonLineages("MSI_common", "MSI_uncommon") )) );
+}
+
+// ─── Lineage delineation improves MSI biomarker specificity/PPV (ED Fig 1d-e, #91).
+resource wrn:concl_biomarker_lineage_recomputed : justification:Conclusion {
+    // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
+    // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS_DEP = "urn:eigenius:pub:wrn:wrn_dep_sampleset",
+            SS_LIN = "urn:eigenius:pub:wrn:biomarker_lineage_precision_sampleset",
+            C_PPV = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv",
+            C_SENS = "urn:eigenius:pub:wrn:biomarker_plan_yields_sensitivity",
+            C_LIN = "urn:eigenius:pub:wrn:biomarker_lineage_precision_plan_yields_main_effect",
+            BR = "urn:eigenius:pub:wrn:bridge_biomarker_lineage",
+            O_DEP = core:Asserts(SS_DEP),
+            O_LIN = core:Asserts(SS_LIN),
+            PPVP = stats:ge(stats:ppv(SS_DEP), 0.7),
+            SENSP = stats:ge(stats:sensitivity(SS_DEP), 0.9),
+            LINP = stats:lt(stats:mean_diff_of(SS_LIN), 0.0),
+            LB = onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency"),
+            cs0 = app(declared(C_PPV, O_DEP -> PPVP), observed(SS_DEP, O_DEP)),
+            cs1 = app(declared(C_SENS, O_DEP -> SENSP), observed(SS_DEP, O_DEP)),
+            cs2 = app(declared(C_LIN, O_LIN -> LINP), observed(SS_LIN, O_LIN)),
+            bm_CLAIM_0 = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv",
+            bm_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
+            bm_cs_0 = app(declared(bm_CLAIM_0, bm_OBSP_0 -> stats:ge(stats:ppv("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.7)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", bm_OBSP_0)),
+            bm_CLAIM_1 = "urn:eigenius:pub:wrn:biomarker_plan_yields_sensitivity",
+            bm_OBSP_1 = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
+            bm_cs_1 = app(declared(bm_CLAIM_1, bm_OBSP_1 -> stats:ge(stats:sensitivity("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.9)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", bm_OBSP_1)),
+            bm_SS = "urn:eigenius:pub:wrn:wrn_dep_sampleset",
+            bm_BRIDGE = "urn:eigenius:pub:wrn:bridge_biomarker",
+            bm_R_PPV = "urn:eigenius:pub:wrn:biomarker_plan:result:ppv",
+            bm_R_SENS = "urn:eigenius:pub:wrn:biomarker_plan:result:sensitivity",
+            bm_PPVP = stats:ge(stats:ppv(bm_SS), 0.7),
+            bm_SENSP = stats:ge(stats:sensitivity(bm_SS), 0.9),
+            bm_SB = onco:StrongBiomarker("MSI", "WRN_dependency"),
+            bm_bridge_cert = declared(bm_BRIDGE, bm_PPVP -> bm_SENSP -> bm_SB),
+            bm_cert1 = app(bm_bridge_cert, bm_cs_0)
+        in
+        app(app(declared(BR, onco:StrongBiomarker("MSI", "WRN_dependency") -> LINP -> LB), app(bm_cert1, bm_cs_1)), cs2)),
+               type_expr(justification:Grounds(
+                   onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency") )) );
+}
+
+// ─── Spearman correlation within MSI-predominant lineages (ED Fig 2d, #95).
+resource wrn:concl_refine_common_recomputed : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS  = "urn:eigenius:pub:wrn:wrn_corr_common_sampleset",
+            CL  = "urn:eigenius:pub:wrn:wrn_corr_common_plan_yields_main_effect",
+            BR  = "urn:eigenius:pub:wrn:bridge_mutator_load_common",
+            OBS = core:Asserts(SS),
+            ST  = stats:lt(stats:spearman_rho(SS), 0.0),
+            DC  = onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI_common")
+        in
+        app(declared(BR, ST -> DC), app(declared(CL, OBS -> ST), observed(SS, OBS)))),
+               type_expr(justification:Grounds(
+                   onco:DependencyCorrelatesWithMutatorLoad("WRN", "MSI_common") )) );
+}
+
+// ─── Longer-term clonogenic rescue & MLH1-KO abolishment (ED Fig 10e-f, #409/#410).
+resource wrn:concl_mmr_clonogenic_recomputed : justification:Conclusion {
+    // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
+    // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            SS0 = "urn:eigenius:pub:wrn:mmr_clono_rescue_sampleset",
+            SS1 = "urn:eigenius:pub:wrn:mmr_clono_resens1_sampleset",
+            SS2 = "urn:eigenius:pub:wrn:mmr_clono_resens2_sampleset",
+            C0 = "urn:eigenius:pub:wrn:mmr_clono_rescue_plan_yields_main_effect",
+            C1 = "urn:eigenius:pub:wrn:mmr_clono_resens1_plan_yields_main_effect",
+            C2 = "urn:eigenius:pub:wrn:mmr_clono_resens2_plan_yields_main_effect",
+            BR = "urn:eigenius:pub:wrn:bridge_mmr_clonogenic",
+            O0 = core:Asserts(SS0),
+            O1 = core:Asserts(SS1),
+            O2 = core:Asserts(SS2),
+            K = stats:lt(stats:mean_diff_of(SS0), 0.0),
+            S = stats:lt(stats:mean_diff_of(SS1), 0.0),
+            O = stats:lt(stats:mean_diff_of(SS2), 0.0),
+            CR = onco:ClonogenicRestorationPartiallyRescues("dMMR", "WRN"),
+            cs0 = app(declared(C0, O0 -> K), observed(SS0, O0)),
+            cs1 = app(declared(C1, O1 -> S), observed(SS1, O1)),
+            cs2 = app(declared(C2, O2 -> O), observed(SS2, O2)),
+            h_CLAIM = "urn:eigenius:pub:wrn:hcr_plan_yields_main_effect",
+            h_OBSP = core:Asserts("urn:eigenius:pub:wrn:hcr_sampleset"),
+            h_cs = app(declared(h_CLAIM, h_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:hcr_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:hcr_sampleset", h_OBSP)),
+            h_SS = "urn:eigenius:pub:wrn:hcr_sampleset",
+            h_BRIDGE = "urn:eigenius:pub:wrn:bridge_hcr",
+            h_RESULT = "urn:eigenius:pub:wrn:hcr_plan:result:main_effect",
+            h_STAT = stats:lt(stats:mean_diff_of(h_SS), 0.0),
+            h_MR = onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5")
+        in
+        app(app(app(app(declared(BR, onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5") -> K -> S -> O -> CR), app(declared(h_BRIDGE, h_STAT -> h_MR), h_cs )), cs0), cs1), cs2)),
+               type_expr(justification:Grounds(
+                   onco:ClonogenicRestorationPartiallyRescues("dMMR", "WRN") )) );
 }
