@@ -116,7 +116,7 @@ Once Slices K1–K3 land in the kernel, only four small downstream updates (`~80
 
 ### Resolved Design Decisions
 
-1. **Website incorporation:** Publish [09-epistemic-reader-technical-report.md](file:///home/hm/src/eigenius/eigenius/experiments/publications/wrn-helicase/docs/09-epistemic-reader-technical-report.md) as a Starlight page under `/research/papers/wrn-epistemic-reader/` and link to it from `/research/` and `/examples/wrn-helicase/`.
+1. **Website incorporation:** Publish [09-epistemic-reader-technical-report.md](09-epistemic-reader-technical-report.md) as a Starlight page under `/research/papers/wrn-epistemic-reader/` and link to it from `/research/` and `/examples/wrn-helicase/`.
 2. **Rational axiom namespace (Slice K1):** Dedicated bootstrap `ontologies/rational/rational.esl` layer (`namespace rat = "urn:eigenius:rational"`) loaded immediately before `ontologies/units/units.esl` in `BOOTSTRAP_CHAIN`.
 3. **Collection folding surface (Slice K3):** Expose the existing `Exp::Map` and `Exp::Reduce` AST nodes in ESL (`eigentt:map`, `eigentt:reduce`) and the D47 `eigentt:Term` codec (`Map`, `Reduce` constructors in `ontologies/core/core-ontology.json`). *(Note: because editing `BOOTSTRAP_CHAIN` and `core-ontology.json` advances `bootstrap::current_manifest()`, we also reseed a fresh aligned lexicon snapshot via `scripts/reseed-chain.sh` for `--snapshot` validation.)*
 4. **Tab 2 switchboard behavior for `Verified` leaves:** Non-toggleable locked badge by default (since a machine-checked formal proof carries no revocable trust assumption).
