@@ -328,6 +328,45 @@ pub enum Neut {
 // generation logic (Phase 11b step 15+) inspects these forms when
 // type-checking sized inductive/coinductive applications.
 
+/// Global environment handle captured by a [`Clos`].
+///
+/// Holds a strong [`crate::nbe::env_global::Env`] during ordinary evaluation so standalone
+/// `Val`s outlive temporary [`crate::nbe::eval::EvalCtx`] instances, and downgrades to
+/// [`std::sync::Weak`] when a [`Val`] is stored inside a cache owned by [`crate::layer::Layer`]
+/// (specifically `Layer::axiom_env`), preventing an `Arc<Layer>` reference cycle.
+#[derive(Debug, Clone)]
+pub enum ClosEnv {
+    Strong(crate::nbe::env_global::Env),
+    Weak {
+        layer: std::sync::Weak<crate::layer::Layer>,
+        locals: std::collections::BTreeMap<Iri, Arc<InductiveDecl>>,
+    },
+}
+
+impl ClosEnv {
+    pub fn to_env(&self) -> crate::nbe::env_global::Env {
+        match self {
+            Self::Strong(env) => env.clone(),
+            Self::Weak { layer, locals } => {
+                crate::nbe::env_global::Env::from_parts(layer.upgrade(), locals.clone())
+            }
+        }
+    }
+
+    pub fn downgrade(&self) -> Self {
+        match self {
+            Self::Strong(env) => match env.layer() {
+                Some(layer) => Self::Weak {
+                    layer: Arc::downgrade(layer),
+                    locals: env.locals().clone(),
+                },
+                None => Self::Strong(env.clone()),
+            },
+            Self::Weak { .. } => self.clone(),
+        }
+    }
+}
+
 /// Heap-shared payload of [`Clos`].
 ///
 /// Wrapping the closure body and environments in [`Arc`] keeps `sizeof(Clos) == 8` bytes (shrinking
@@ -338,7 +377,7 @@ pub struct ClosInner {
     pub patt: Patt,
     pub body: Exp,
     pub env: Rho,
-    pub global_env: crate::nbe::env_global::Env,
+    pub global_env: ClosEnv,
 }
 
 /// A closure: a pattern, body expression, captured value environment, and captured global environment.
@@ -372,15 +411,22 @@ impl Clos {
             patt,
             body,
             env,
-            global_env,
+            global_env: ClosEnv::Strong(global_env),
         }))
+    }
+
+    pub(crate) fn downgrade_layer_refs(&mut self) {
+        let mut inner = (*self.0).clone();
+        inner.env.downgrade_layer_refs();
+        inner.global_env = inner.global_env.downgrade();
+        self.0 = Arc::new(inner);
     }
 
     /// Instantiate the closure with a value in its captured global environment (no IO hooks).
     pub fn apply(&self, v: Val) -> Result<Val, EvalError> {
         self.apply_ctx(
             v,
-            &crate::nbe::eval::EvalCtx::in_env(self.global_env.clone()),
+            &crate::nbe::eval::EvalCtx::in_env(self.global_env.to_env()),
         )
     }
 
@@ -397,12 +443,14 @@ impl Clos {
         ctx: &crate::nbe::eval::EvalCtx,
     ) -> Result<(Val, T::Node), EvalError> {
         let fallback_ctx;
-        let effective_ctx = if ctx.layer().is_none()
-            && ctx.hooks().is_none()
-            && self.global_env.layer().is_some()
-        {
-            fallback_ctx = crate::nbe::eval::EvalCtx::in_env(self.global_env.clone());
-            &fallback_ctx
+        let effective_ctx = if ctx.layer().is_none() && ctx.hooks().is_none() {
+            let captured = self.global_env.to_env();
+            if captured.layer().is_some() || !captured.is_empty() {
+                fallback_ctx = crate::nbe::eval::EvalCtx::in_env(captured);
+                &fallback_ctx
+            } else {
+                ctx
+            }
         } else {
             ctx
         };
@@ -547,6 +595,128 @@ impl Val {
             Val::Pair(_, u2) => Ok(*u2),
             Val::Nt(k) => Ok(Val::Nt(Neut::Snd(Box::new(k)))),
             other => Err(EvalError::NotAPair(format!("vsnd: {other:?}"))),
+        }
+    }
+
+    /// Downgrade strong `Arc<Layer>` handles inside nested closures/environments to `Weak<Layer>`
+    /// so caching a [`Val`] on [`crate::layer::Layer`] does not form a reference cycle.
+    pub(crate) fn downgrade_layer_refs(&mut self) {
+        match self {
+            Val::Lam(clos) => clos.downgrade_layer_refs(),
+            Val::Pair(a, b) => {
+                a.downgrade_layer_refs();
+                b.downgrade_layer_refs();
+            }
+            Val::Con(_, v) | Val::Refine(v, _) | Val::Refl(v) => v.downgrade_layer_refs(),
+            Val::Pi(a, clos) | Val::Sig(a, clos) => {
+                a.downgrade_layer_refs();
+                clos.downgrade_layer_refs();
+            }
+            Val::Record(_, rho) | Val::Fun(_, rho) | Val::Data(_, rho) => {
+                rho.downgrade_layer_refs();
+            }
+            Val::Nt(n) => n.downgrade_layer_refs(),
+            Val::Id(a, x, y) => {
+                a.downgrade_layer_refs();
+                x.downgrade_layer_refs();
+                y.downgrade_layer_refs();
+            }
+            Val::TemplateVal(_, fields) => {
+                for (_, v) in fields {
+                    v.downgrade_layer_refs();
+                }
+            }
+            Val::List(items) => {
+                for v in items {
+                    v.downgrade_layer_refs();
+                }
+            }
+            Val::InductiveType {
+                params, indices, ..
+            } => {
+                for v in params {
+                    v.downgrade_layer_refs();
+                }
+                for v in indices {
+                    v.downgrade_layer_refs();
+                }
+            }
+            Val::InductiveVal { args, .. } => {
+                for v in args {
+                    v.downgrade_layer_refs();
+                }
+            }
+            Val::Unit
+            | Val::Sort(_)
+            | Val::One
+            | Val::EigonClass(_)
+            | Val::EigonPrimitive(_)
+            | Val::ResourceVal(_)
+            | Val::LitString(_)
+            | Val::LitInt(_)
+            | Val::LitFloat(_)
+            | Val::LitBool(_)
+            | Val::LitRat(_)
+            | Val::LitUnit(_)
+            | Val::ChainWitness(_) => {}
+        }
+    }
+}
+
+impl Neut {
+    pub(crate) fn downgrade_layer_refs(&mut self) {
+        match self {
+            Neut::Const(_, _) | Neut::Gen(_, _) | Neut::EigonAxiom(_) | Neut::Checked(_) => {}
+            Neut::Meta(_, spine) => {
+                for v in spine {
+                    v.downgrade_layer_refs();
+                }
+            }
+            Neut::App(n, v) => {
+                n.downgrade_layer_refs();
+                v.downgrade_layer_refs();
+            }
+            Neut::Fst(n) | Neut::Snd(n) | Neut::PropAccess(n, _) => n.downgrade_layer_refs(),
+            Neut::NtFun(_, rho, n) => {
+                rho.downgrade_layer_refs();
+                n.downgrade_layer_refs();
+            }
+            Neut::Apart(a, x, y) => {
+                a.downgrade_layer_refs();
+                x.downgrade_layer_refs();
+                y.downgrade_layer_refs();
+            }
+            Neut::IdJ(vals, n) => {
+                for v in vals.iter_mut() {
+                    v.downgrade_layer_refs();
+                }
+                n.downgrade_layer_refs();
+            }
+            Neut::NtMap(f, n) => {
+                f.downgrade_layer_refs();
+                n.downgrade_layer_refs();
+            }
+            Neut::NtReduce(step, init, n) => {
+                step.downgrade_layer_refs();
+                init.downgrade_layer_refs();
+                n.downgrade_layer_refs();
+            }
+            Neut::NtRec {
+                motive,
+                minors,
+                major,
+                ..
+            } => {
+                motive.downgrade_layer_refs();
+                for m in minors {
+                    m.downgrade_layer_refs();
+                }
+                major.downgrade_layer_refs();
+            }
+            Neut::NtMatch { scrutinee, env, .. } => {
+                scrutinee.downgrade_layer_refs();
+                env.downgrade_layer_refs();
+            }
         }
     }
 }

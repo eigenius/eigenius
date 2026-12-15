@@ -574,7 +574,9 @@ impl Layer {
         self: &std::sync::Arc<Self>,
     ) -> std::sync::Arc<crate::program::axiom_env::AxiomEnv> {
         let env = self.axiom_env.get_or_init(|| {
-            std::sync::Arc::new(crate::program::axiom_env::build_axiom_env_lenient(self))
+            let mut built = crate::program::axiom_env::build_axiom_env_lenient(self);
+            built.downgrade_layer_refs();
+            std::sync::Arc::new(built)
         });
         std::sync::Arc::clone(env)
     }

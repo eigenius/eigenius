@@ -91,6 +91,15 @@ impl AxiomEnv {
     pub fn is_empty(&self) -> bool {
         self.axioms.is_empty()
     }
+
+    /// Downgrade strong `Arc<Layer>` handles inside admitted axiom type closures to `Weak<Layer>`
+    /// before storing this `AxiomEnv` in `Layer::axiom_env` (`OnceLock<Arc<AxiomEnv>>`), breaking
+    /// the `Layer -> AxiomEnv -> Val -> Clos -> Layer` reference cycle.
+    pub(crate) fn downgrade_layer_refs(&mut self) {
+        for entry in self.axioms.values_mut() {
+            entry.typ.downgrade_layer_refs();
+        }
+    }
 }
 
 /// Errors raised when building an axiom environment from a chain.

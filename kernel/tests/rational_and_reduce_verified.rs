@@ -802,3 +802,28 @@ property fx:nums : core:value_array {
         "expected TypeMismatch on inhomogeneous core:value_array, got {errs:?}"
     );
 }
+
+#[test]
+fn axiom_env_cache_does_not_leak_layer_arc_cycle() {
+    let weak = {
+        let child = build_layer(
+            "axiom-env-drop",
+            r#"
+namespace fx = "urn:eigenius:test:axdrop";
+
+axiom fx:dep_id : forall (A : Type 0) => A -> A
+"#,
+            boot_layer(),
+        );
+        let env = child.axiom_env();
+        assert!(env
+            .get(&Iri::parse("urn:eigenius:test:axdrop:dep_id").unwrap())
+            .is_some());
+        drop(env);
+        Arc::downgrade(&child)
+    };
+    assert!(
+        weak.upgrade().is_none(),
+        "Layer::axiom_env must downgrade closure layer refs so Layer drops cleanly"
+    );
+}

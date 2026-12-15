@@ -170,6 +170,14 @@ impl Env {
         }
     }
 
+    /// Reconstruct an environment from an optional layer handle and local declarations.
+    pub(crate) fn from_parts(
+        layer: Option<Arc<Layer>>,
+        locals: std::collections::BTreeMap<Iri, Arc<InductiveDecl>>,
+    ) -> Self {
+        Self { layer, locals }
+    }
+
     /// This environment plus one declaration the chain does not hold.
     ///
     /// Shadows both the chain and the intrinsics, per nanoda's ordering: a
@@ -183,6 +191,11 @@ impl Env {
     /// directly during the migration.
     pub fn layer(&self) -> Option<&Arc<Layer>> {
         self.layer.as_ref()
+    }
+
+    /// Local in-progress declarations carried alongside the layer chain.
+    pub(crate) fn locals(&self) -> &std::collections::BTreeMap<Iri, Arc<InductiveDecl>> {
+        &self.locals
     }
 
     /// Is this the empty environment? For diagnostics only — a *judgment* must
