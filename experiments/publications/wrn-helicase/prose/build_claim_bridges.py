@@ -122,6 +122,11 @@ PROOF_THREADS: dict[str, dict] = {
         "chain_anchor": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
         "premise": 'core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")',
     },
+    "screened_cohort_counts": {
+        "label": "Kernel-verified fold (`eigentt:reduce`) over observed 680-line screened cohort in Supplementary Table 1: 51 unique MSI & 541 unique MSS cell lines (3 indeterminate excluded)",
+        "tier": "verified_cohort_reduction",
+        "chain_anchor": "urn:eigenius:pub:wrn:concl_obs_screened_counts",
+    },
     "wrn_selective_recomputed": {
         "label": "WRN selectively essential in MSI on any of four grounds: kernel-recomputed Wilcoxon in MSI-predominant lineages (ED Fig 2a, n = 37 vs 91); two-screen limma discovery rule (Fig 1c); two-screen limma under GDSC PCR MSI calls (ED Fig 1b); kernel-recomputed Wilcoxons under GDSC PCR MSI calls",
         "tier": "kernel_recomputed_statistics",
@@ -133,7 +138,7 @@ PROOF_THREADS: dict[str, dict] = {
         "chain_anchor": "urn:eigenius:pub:wrn:concl_recq_recomputed",
     },
     "biomarker_recomputed": {
-        "label": "Kernel-recomputed MSI biomarker PPV >= 0.7 & sensitivity >= 0.9 classifier (ED Fig 1d-e, n = 37 vs 91)",
+        "label": "MSI strong biomarker (ED Fig 1d-e, n = 37 vs 91) on either ground: verified exact-rational cohort fold (PPV = 27/37 >= 0.70r & sensitivity = 27/27 >= 0.90r) or kernel-recomputed ClassificationAnalysisPlan",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_biomarker_recomputed",
     },
@@ -172,13 +177,23 @@ PROOF_THREADS: dict[str, dict] = {
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
     },
+    "wrn_catalytic_disjoint": {
+        "label": "Kernel-verified WRN catalytic domain disjointness & allele apartness: E84A (aa 84 in exonuclease [38, 236]) != K577M (aa 577 in helicase [500, 859]), 236 < 500",
+        "tier": "verified_formal_proof",
+        "chain_anchor": "urn:eigenius:pub:wrn:concl_wrn_catalytic_disjoint",
+    },
+    "wrn_separable_mutants": {
+        "label": "Verified WRN exonuclease/helicase domain disjointness (V-STRUCT) paired with Swanson et al. 2004 [14] biochemical separability of E84A and K577M",
+        "tier": "verified_plus_literature_warrant",
+        "chain_anchor": "urn:eigenius:pub:wrn:concl_wrn_separable_mutants",
+    },
     "exo_dispensable_recomputed": {
-        "label": "Kernel-recomputed exonuclease-dead E84A WRN cDNA rescue (Fig 2c, P = 3.4e-6) + Swanson 2004 [14] + the on-target wild-type rescue",
+        "label": "Kernel-recomputed exonuclease-dead E84A WRN cDNA rescue (Fig 2c, P = 3.4e-6) + verified/Swanson [14] separable-mutant dissection + the on-target wild-type rescue",
         "tier": "kernel_recomputed_statistics",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_exo_dispensable",
     },
     "helicase_required": {
-        "label": "Declared helicase-dead K577M non-rescue readout (Fig 2c) + Swanson 2004 [14] structure-function deduction + the on-target wild-type rescue",
+        "label": "Declared helicase-dead K577M non-rescue readout (Fig 2c) + verified/Swanson [14] separable-mutant dissection + the on-target wild-type rescue",
         "tier": "experimental_design_deduction",
         "chain_anchor": "urn:eigenius:pub:wrn:concl_helicase_required",
     },
@@ -432,15 +447,21 @@ _ARREST_AND_APOPTOSIS = [concl("concl_cellcycle_recomputed"), concl("concl_apopt
 # sheet `Fig 2d`) cite `observed_dataset(...)`; `extract/extract_samplesets.py --check`
 # enforces byte-level verification of every `observed_dataset` entry against the pinned slices.
 CHAIN_READOUTS: dict[int, list[Result] | tuple[list[Result], ...] | None] = {
-    # Direct dataset observations over pinned Supplementary Table 1 (`OBS-MSI`) & Fig. 2 Source Data (`MOESM3`).
-    47: [observed_dataset(SUPP_TABLE_1_CSV)],
-    48: [observed_dataset(SUPP_TABLE_1_CSV)],
-    85: [observed_dataset(SUPP_TABLE_1_CSV)],
-    86: [observed_dataset(SUPP_TABLE_1_CSV)],
-    90: [observed_dataset(SUPP_TABLE_1_CSV)],
+    # Direct dataset observations (`O`) & verified cohort reductions (`V+O`) over pinned Supplementary Table 1 (`OBS-MSI`) & Fig. 2 Source Data (`MOESM3`).
+    47: [concl("concl_obs_screened_counts")],
+    48: [concl("concl_obs_indeterminate_excluded")],
+    85: [concl("concl_obs_rare_msi_count")],
+    86: [concl("concl_obs_rare_msi_partition")],
+    90: [concl("concl_obs_rare_msi_mmr_loss")],
     259: [observed_dataset(SUPP_TABLE_1_CSV)],
     478: [observed_dataset(SUPP_TABLE_1_CSV)],
-    694: [observed_dataset(SOURCEDATA_FIG2_XLSX)],
+    694: [concl("concl_obs_xenograft_arm_counts")],
+    # Pure Verified (`V`): ED Fig. 9a zero-residual dependency difference identity (#392).
+    392: [concl("concl_full_explanation_zero_residual")],
+    # Verified + Declared (`V+D`): V-STRUCT catalytic domain disjointness + Swanson 2004 [14] (#143, #144, #550).
+    143: [concl("concl_wrn_separable_mutants")],
+    144: [concl("concl_wrn_separable_mutants")],
+    550: [concl("concl_wrn_separable_mutants")],
     # wrn_selective_recomputed. #14 says "in vitro and in vivo": screen result and xenograft.
     14: [concl("concl_wrn_selective"), concl("concl_vivo")],
     66: THREAD,
@@ -558,8 +579,7 @@ LIT_WARRANTS: dict[str, tuple[str, str]] = {
 # imported propositions. #367 is kept as a paraphrase of WRNNucleolarDynamics.
 CITATION_READOUTS: dict[int, str] = {
     4: "lit_synthetic_lethality",
-    141: "lit_wrn_separable", 143: "lit_wrn_separable", 144: "lit_wrn_separable",
-    550: "lit_wrn_separable",
+    141: "lit_wrn_separable",
     224: "lit_ps15_readout",
     367: "lit_wrn_nucleolar",
 }
@@ -587,6 +607,8 @@ def assign_thread(ordinal: int, locator: str) -> str:
         35: "h1_msi_vulnerability",
         39: "dd_drive",
         46: "pcr_msi_recomputed",
+        47: "screened_cohort_counts",
+        48: "screened_cohort_counts",
         51: "dd_drive",
         52: "dd_gdsc_pcr",
         63: "pcr_msi_recomputed",
@@ -596,7 +618,10 @@ def assign_thread(ordinal: int, locator: str) -> str:
         91: "biomarker_lineage_recomputed",
         95: "refine_common_recomputed",
         140: "helicase_required",
-        144: "helicase_required",
+        141: "wrn_catalytic_disjoint",
+        142: "wrn_catalytic_disjoint",
+        143: "wrn_separable_mutants",
+        144: "wrn_separable_mutants",
         145: "helicase_required",
         148: "helicase_required",
         149: "helicase_required",
@@ -623,6 +648,12 @@ def assign_thread(ordinal: int, locator: str) -> str:
         426: "hcr_recomputed",
         427: "hcr_recomputed",
         441: "hcr_recomputed",
+        548: "wrn_separable_mutants",
+        549: "wrn_separable_mutants",
+        550: "wrn_separable_mutants",
+        551: "wrn_separable_mutants",
+        552: "wrn_catalytic_disjoint",
+        553: "wrn_separable_mutants",
     }
     if ordinal in ordinal_overrides:
         return ordinal_overrides[ordinal]

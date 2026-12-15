@@ -460,6 +460,8 @@ impl Printer<'_> {
             "Refl" => "refl",
             "IdJ" => "J",
             "Apart" => "apart",
+            "Map" => "map",
+            "Reduce" => "reduce",
             _ => "field",
         };
         let mut parts = Vec::with_capacity(own.len() + extra.len());
@@ -616,7 +618,7 @@ impl Printer<'_> {
             // D99 §10 — the identity type and the proof-level forms, as their `eigentt:`
             // pseudo-applications (`Compiler`'s `IdentityForm`). `Id` prints as `eigentt:Eq`:
             // `eigentt:Id` would reparse as the quoted-term constructor `Id`.
-            "Id" | "Refl" | "IdJ" | "Apart" | "PropAccess" => {
+            "Id" | "Refl" | "IdJ" | "Apart" | "PropAccess" | "Map" | "Reduce" => {
                 self.identity_form(ctor, args, &[], path, ind)
             }
 
@@ -673,8 +675,9 @@ impl Printer<'_> {
                 let head_path = format!("{path}{}", "App[0].".repeat(spine.len()));
                 // An identity form applied — `eigentt:apart(T, x, y, p)` — takes the spine as
                 // extra arguments, the inverse of the compiler's curried reading.
-                if let Some(hctor @ ("Id" | "Refl" | "IdJ" | "Apart" | "PropAccess")) =
-                    head.get("ctor").and_then(Value::as_str)
+                if let Some(
+                    hctor @ ("Id" | "Refl" | "IdJ" | "Apart" | "PropAccess" | "Map" | "Reduce"),
+                ) = head.get("ctor").and_then(Value::as_str)
                 {
                     let own = head
                         .get("args")
@@ -887,6 +890,8 @@ const D47_CTORS: &[&str] = &[
     "IdJ",
     "Apart",
     "PropAccess",
+    "Map",
+    "Reduce",
     "LitString",
     "LitInt",
     "LitRat",

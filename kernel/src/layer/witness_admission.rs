@@ -205,15 +205,17 @@ fn hash_normal_proposition(
 ) -> Option<[u8; 32]> {
     let layer_arc = Arc::new(layer.clone());
     let env = crate::nbe::env_global::Env::of(Arc::clone(&layer_arc));
-    let normal = match crate::nbe::eval::eval_env(prop, &crate::nbe::env::Rho::Nil, &env) {
-        Ok(v) => crate::nbe::readback::readback_val(0, &v),
+    let normal = match crate::nbe::eval::eval_env(prop, &crate::nbe::env::Rho::Nil, &env)
+        .and_then(|v| crate::nbe::readback::try_readback_val(0, &v))
+    {
+        Ok(exp) => exp,
         Err(e) => {
             tracing::warn!(
                 { field::OPERATION } = operation::WITNESS_DECODE,
                 { field::ERROR_KIND } = "proposition_eval_failed",
                 { field::ERROR_MESSAGE } = %format!("{e:?}"),
                 resource_iri = %owner,
-                "decoded proposition did not evaluate; no witness can be admitted for it"
+                "decoded proposition did not evaluate/readback; no witness can be admitted for it"
             );
             return None;
         }
@@ -656,14 +658,7 @@ pub fn lookup_chain_witness(layer: &Layer, key: &WitnessKey) -> bool {
 /// walk the `core:mentions` indexer uses, so "what this proposition depends on" has one
 /// answer rather than two.
 fn proposition_dependencies(admitting: &Layer, key: &WitnessKey) -> BTreeSet<Iri> {
-    let mut out = BTreeSet::new();
-
-    // The TARGET ITSELF, always. A witness says "the resource at `iri` states P", so a
-    // descendant that redefines that resource changes what the credit was earned for.
-    // It is also the whole dependency of the `Asserts(iri)` default, which is the
-    // proposition for every target carrying no stored one — the common shape. Leaving it
-    // out made the check a no-op for exactly those.
-    out.insert(key.iri.clone());
+    let mut term_mentions = BTreeSet::new();
 
     if let Some(target) = admitting.resolve(&key.iri) {
         // Every slot `target_proposition_hash` and `emit_from_proof_judgement` read.
@@ -674,7 +669,11 @@ fn proposition_dependencies(admitting: &Layer, key: &WitnessKey) -> BTreeSet<Iri
             PROOF_JUDGEMENT,
         ] {
             if let Some(encoded) = Iri::parse(slot).ok().and_then(|i| target.get(&i)) {
-                crate::layer::term_mentions::json_mentions_of_value(encoded, admitting, &mut out);
+                crate::layer::term_mentions::json_mentions_of_value(
+                    encoded,
+                    admitting,
+                    &mut term_mentions,
+                );
             }
         }
     }
@@ -688,12 +687,115 @@ fn proposition_dependencies(admitting: &Layer, key: &WitnessKey) -> BTreeSet<Iri
     if let Ok(judgement_prop) = Iri::parse(wk::PROV_JUDGEMENT) {
         any_trace_targeting(admitting, &key.iri, |trace| {
             if let Some(encoded) = trace.get(&judgement_prop) {
-                crate::layer::term_mentions::json_mentions_of_value(encoded, admitting, &mut out);
+                crate::layer::term_mentions::json_mentions_of_value(
+                    encoded,
+                    admitting,
+                    &mut term_mentions,
+                );
             }
             false
         });
     }
+
+    // Transitively close `term_mentions` over:
+    //   1. `wk::INDUCTIVE` term-valued properties on `Definition` / `InductiveType` / `Axiom`
+    //      declarations (so a definition unfolding to a cohort resource or helper is tracked);
+    //   2. `core:sub_class_of`, `core:requires`, and `core:recommends` on `core:Class` resources;
+    //   3. `core:resource`, `core:resource_array`, and `core:iri` properties on term-mentioned
+    //      individual resources (so rows reached via `eigentt:field(cohort, wrn:cohort_rows)` are
+    //      dependencies of any theorem folding over `cohort`).
+    let mut out = term_mentions.clone();
+    let mut queue: Vec<Iri> = term_mentions.into_iter().collect();
+    while let Some(dep_iri) = queue.pop() {
+        let Some(res) = admitting.resolve(&dep_iri) else {
+            continue;
+        };
+        let is_class = res.is_a().iter().any(|c| c.as_str() == wk::CLASS);
+        let is_type_or_decl = res.is_a().iter().any(|c| {
+            matches!(
+                c.as_str(),
+                wk::CLASS
+                    | wk::PROPERTY
+                    | wk::DATA_TYPE
+                    | "urn:eigenius:eigentt:InductiveType"
+                    | "urn:eigenius:eigentt:Axiom"
+                    | "urn:eigenius:eigentt:Definition"
+            )
+        });
+        let mut discovered = BTreeSet::new();
+        for (prop_iri, val) in res.properties() {
+            if prop_iri.as_str() == wk::IS_A {
+                continue;
+            }
+            let dt = admitting
+                .resolve(prop_iri)
+                .and_then(|p| {
+                    Iri::parse(wk::DATA_TYPE_PROP)
+                        .ok()
+                        .and_then(|k| p.get(&k).cloned())
+                })
+                .and_then(|v| v.as_str().map(str::to_string));
+            match dt.as_deref() {
+                Some(wk::INDUCTIVE) if is_type_or_decl => {
+                    crate::layer::term_mentions::json_mentions_of_value(
+                        val,
+                        admitting,
+                        &mut discovered,
+                    );
+                }
+                Some(wk::RESOURCE) | Some(wk::RESOURCE_ARRAY) | Some(wk::IRI_TYPE) => {
+                    let follow = if is_class {
+                        matches!(
+                            prop_iri.as_str(),
+                            wk::PARENT_CLASSES | wk::REQUIRES | wk::RECOMMENDS
+                        )
+                    } else {
+                        !is_type_or_decl
+                    };
+                    if follow {
+                        collect_reference_iris(val, &mut discovered);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for next in discovered {
+            if out.insert(next.clone()) {
+                queue.push(next);
+            }
+        }
+    }
+
+    // The TARGET ITSELF, always. Added after the instance-reference walk so provenance pointers on
+    // `key.iri` (like `prov:was_attributed_to`) are not treated as term-evaluated data rows unless
+    // `key.iri` itself was mentioned inside the proposition or proof term.
+    out.insert(key.iri.clone());
     out
+}
+
+fn collect_reference_iris(v: &crate::ontology::resource::Value, out: &mut BTreeSet<Iri>) {
+    use crate::ontology::resource::Value;
+    match v {
+        Value::String(s) => {
+            if let Ok(iri) = Iri::parse(s) {
+                out.insert(iri);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_reference_iris(item, out);
+            }
+        }
+        Value::Embedded(r) => {
+            if let Some(id) = r.id() {
+                out.insert(id.clone());
+            }
+            for (_, inner) in r.properties() {
+                collect_reference_iris(inner, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Does a rebinding between the query point and the admitting layer invalidate the

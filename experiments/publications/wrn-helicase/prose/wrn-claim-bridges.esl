@@ -2558,13 +2558,18 @@ resource wrn_bridge:concl_claim_18 : justification:Conclusion {
         holds(eigentt:logic_kernel,
               type_expr(alias
                      R1_RULE = "urn:eigenius:pub:wrn:helicase_rule",
+                     R1_PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+                     R1_DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
                      R1_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
                      R1_ART = "urn:eigenius:pub:wrn:va_fail_k577m",
-                     R1_SEP = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_CD = wrn:CatalyticDomainsDisjoint("WRN"),
+                     R1_WS = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_SEP = wrn:SeparableMutantDissection("WRN"),
                      R1_FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
                      R1_RA = onco:RequiresActivity("WRN", "helicase"),
                      R1_RULE_P = R1_SEP -> onco:OnTarget("WRN", "MSI_viability") -> R1_FR -> R1_RA,
-                     R1_cert1 = app(declared(R1_RULE, R1_RULE_P), declared(R1_LIT, R1_SEP)),
+                     R1_sep_cert = app(app(verified(R1_PAIR, R1_CD -> R1_WS -> R1_SEP), verified(R1_DISJ, R1_CD)), declared(R1_LIT, R1_WS)),
+                     R1_cert1 = app(declared(R1_RULE, R1_RULE_P), R1_sep_cert),
                      R1_ot_c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
                      R1_ot_c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
                      R1_ot_c_rescue_wt_re_0_cs = app(declared(R1_ot_c_rescue_wt_re_0_CLAIM, R1_ot_c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", R1_ot_c_rescue_wt_re_0_OBSP)),
@@ -2665,13 +2670,18 @@ resource wrn_bridge:concl_claim_19 : justification:Conclusion {
                      R1_c_rescue_e84a__1_STAT = stats:lt(stats:mean_diff_of(R1_c_rescue_e84a__1_SS), 0.0),
                      R1_c_rescue_e84a__1_RD = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
                      R1_RULE = "urn:eigenius:pub:wrn:exo_rule",
+                     R1_PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+                     R1_DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
                      R1_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
                      R1_CONCL = "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
-                     R1_SEP = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_CD = wrn:CatalyticDomainsDisjoint("WRN"),
+                     R1_WS = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_SEP = wrn:SeparableMutantDissection("WRN"),
                      R1_RES = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
                      R1_DA = onco:DispensableActivity("WRN", "exonuclease"),
                      R1_RULE_P = R1_SEP -> onco:OnTarget("WRN", "MSI_viability") -> R1_RES -> R1_DA,
-                     R1_cert1 = app(declared(R1_RULE, R1_RULE_P), declared(R1_LIT, R1_SEP)),
+                     R1_sep_cert = app(app(verified(R1_PAIR, R1_CD -> R1_WS -> R1_SEP), verified(R1_DISJ, R1_CD)), declared(R1_LIT, R1_WS)),
+                     R1_cert1 = app(declared(R1_RULE, R1_RULE_P), R1_sep_cert),
                      R1_ot_c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
                      R1_ot_c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
                      R1_ot_c_rescue_wt_re_0_cs = app(declared(R1_ot_c_rescue_wt_re_0_CLAIM, R1_ot_c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", R1_ot_c_rescue_wt_re_0_OBSP)),
@@ -2825,13 +2835,18 @@ resource wrn_bridge:concl_claim_20 : justification:Conclusion {
                      R1_v_SVD = onco:SelectiveViabilityDependence("WRN", "MSI"),
                      R1_v_cert1 = app(declared(R1_v_BRIDGE, R1_v_K -> R1_v_O -> R1_v_SVD), R1_v_cs_0),
                      R1_h_RULE = "urn:eigenius:pub:wrn:helicase_rule",
+                     R1_h_PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+                     R1_h_DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
                      R1_h_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
                      R1_h_ART = "urn:eigenius:pub:wrn:va_fail_k577m",
-                     R1_h_SEP = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_h_CD = wrn:CatalyticDomainsDisjoint("WRN"),
+                     R1_h_WS = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_h_SEP = wrn:SeparableMutantDissection("WRN"),
                      R1_h_FR = onco:FailsToRescue("WRN_cDNA_K577M", "sgWRN_EIJ"),
                      R1_h_RA = onco:RequiresActivity("WRN", "helicase"),
                      R1_h_RULE_P = R1_h_SEP -> onco:OnTarget("WRN", "MSI_viability") -> R1_h_FR -> R1_h_RA,
-                     R1_h_cert1 = app(declared(R1_h_RULE, R1_h_RULE_P), declared(R1_h_LIT, R1_h_SEP)),
+                     R1_h_sep_cert = app(app(verified(R1_h_PAIR, R1_h_CD -> R1_h_WS -> R1_h_SEP), verified(R1_h_DISJ, R1_h_CD)), declared(R1_h_LIT, R1_h_WS)),
+                     R1_h_cert1 = app(declared(R1_h_RULE, R1_h_RULE_P), R1_h_sep_cert),
                      R1_h_ot_c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
                      R1_h_ot_c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
                      R1_h_ot_c_rescue_wt_re_0_cs = app(declared(R1_h_ot_c_rescue_wt_re_0_CLAIM, R1_h_ot_c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", R1_h_ot_c_rescue_wt_re_0_OBSP)),
@@ -5452,9 +5467,9 @@ resource wrn_bridge:readout_claim_47 : justification:Declaration {
     core:short_name         = "readout_claim_47";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#body.p1.s4 | CNL #47] «The screening datasets represented 51 unique MSI cell lines and 541 unique MSS cell lines.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
+    prov:rationale          = "[#body.p1.s4 | CNL #47] «The screening datasets represented 51 unique MSI cell lines and 541 unique MSS cell lines.» states the result wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r), established by wrn:concl_obs_screened_counts.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (logic:And(
+        wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r) -> (logic:And(
             ontology:has_count(
                 (exists x0 : umlscui:C0007600 =>
                     logic:And(
@@ -5525,6 +5540,10 @@ resource wrn_bridge:concl_claim_47 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
+                     R1_THM = "urn:eigenius:pub:wrn:thm_screened_msi_mss_counts",
+                     R1_OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+                     R1_REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+                     R1_RES = wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r),
                      B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_47",
                      P_CLAIM = logic:And(
             ontology:has_count(
@@ -5586,7 +5605,7 @@ resource wrn_bridge:concl_claim_47 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+                     app(declared(B_READOUT, wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r) -> P_CLAIM), app(verified(R1_THM, R1_REC -> R1_RES), observed(R1_OBS, R1_REC)))),
               type_expr(justification:Grounds(logic:And(
             ontology:has_count(
                 (exists x0 : umlscui:C0007600 =>
@@ -5651,9 +5670,9 @@ resource wrn_bridge:readout_claim_48 : justification:Declaration {
     core:short_name         = "readout_claim_48";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#body.p1.s4 | CNL #48] «Cell lines marked indeterminate were excluded from the totals.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
+    prov:rationale          = "[#body.p1.s4 | CNL #48] «Cell lines marked indeterminate were excluded from the totals.» states the result wrn:IndeterminateExcludedFromTotals(wrn:supp1_screened_cohort, 3r, 592r), established by wrn:concl_obs_indeterminate_excluded.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (logic:And(
+        wrn:IndeterminateExcludedFromTotals(wrn:supp1_screened_cohort, 3r, 592r) -> (logic:And(
             (forall (x0 : Prop) =>
                 (forall (x1 : lexicon:Entity) =>
                     wn:v00615774_t(
@@ -5699,6 +5718,10 @@ resource wrn_bridge:concl_claim_48 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
+                     R1_THM = "urn:eigenius:pub:wrn:thm_indeterminate_excluded",
+                     R1_OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+                     R1_REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+                     R1_RES = wrn:IndeterminateExcludedFromTotals(wrn:supp1_screened_cohort, 3r, 592r),
                      B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_48",
                      P_CLAIM = logic:And(
             (forall (x0 : Prop) =>
@@ -5735,7 +5758,7 @@ resource wrn_bridge:concl_claim_48 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+                     app(declared(B_READOUT, wrn:IndeterminateExcludedFromTotals(wrn:supp1_screened_cohort, 3r, 592r) -> P_CLAIM), app(verified(R1_THM, R1_REC -> R1_RES), observed(R1_OBS, R1_REC)))),
               type_expr(justification:Grounds(logic:And(
             (forall (x0 : Prop) =>
                 (forall (x1 : lexicon:Entity) =>
@@ -10687,9 +10710,9 @@ resource wrn_bridge:readout_claim_85 : justification:Declaration {
     core:short_name         = "readout_claim_85";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#body.p3.s2 | CNL #85] «We also identified 14 MSI cell lines from rare lineages.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
+    prov:rationale          = "[#body.p3.s2 | CNL #85] «We also identified 14 MSI cell lines from rare lineages.» states the result wrn:RareMsiCohortCount(wrn:supp1_screened_cohort, 14r), established by wrn:concl_obs_rare_msi_count.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (ontology:has_count(
+        wrn:RareMsiCohortCount(wrn:supp1_screened_cohort, 14r) -> (ontology:has_count(
             (exists x0 : umlscui:C0007600 =>
                 logic:And(
                     ontology:compound_kind(x0, umlscui:C0920269),
@@ -10727,6 +10750,10 @@ resource wrn_bridge:concl_claim_85 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
+                     R1_THM = "urn:eigenius:pub:wrn:thm_rare_msi_count",
+                     R1_OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+                     R1_REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+                     R1_RES = wrn:RareMsiCohortCount(wrn:supp1_screened_cohort, 14r),
                      B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_85",
                      P_CLAIM = ontology:has_count(
             (exists x0 : umlscui:C0007600 =>
@@ -10755,7 +10782,7 @@ resource wrn_bridge:concl_claim_85 : justification:Conclusion {
             units:mk_quantity(r"14", 0)
         )
                  in
-                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+                     app(declared(B_READOUT, wrn:RareMsiCohortCount(wrn:supp1_screened_cohort, 14r) -> P_CLAIM), app(verified(R1_THM, R1_REC -> R1_RES), observed(R1_OBS, R1_REC)))),
               type_expr(justification:Grounds(ontology:has_count(
             (exists x0 : umlscui:C0007600 =>
                 logic:And(
@@ -10787,9 +10814,9 @@ resource wrn_bridge:readout_claim_86 : justification:Declaration {
     core:short_name         = "readout_claim_86";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#body.p3.s2 | CNL #86] «The 14 rare-lineage MSI cell lines included 6 leukemia models, 2 prostate models and single models of other lineages.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
+    prov:rationale          = "[#body.p3.s2 | CNL #86] «The 14 rare-lineage MSI cell lines included 6 leukemia models, 2 prostate models and single models of other lineages.» states the result wrn:RareMsiLineagePartition(wrn:supp1_screened_cohort, 6r, 2r, 6r), established by wrn:concl_obs_rare_msi_partition.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (logic:And(
+        wrn:RareMsiLineagePartition(wrn:supp1_screened_cohort, 6r, 2r, 6r) -> (logic:And(
             ontology:has_count(
                 (exists x0 : wn:n05890249 =>
                     logic:And(
@@ -10883,6 +10910,10 @@ resource wrn_bridge:concl_claim_86 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
+                     R1_THM = "urn:eigenius:pub:wrn:thm_rare_msi_partition",
+                     R1_OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+                     R1_REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+                     R1_RES = wrn:RareMsiLineagePartition(wrn:supp1_screened_cohort, 6r, 2r, 6r),
                      B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_86",
                      P_CLAIM = logic:And(
             ontology:has_count(
@@ -10967,7 +10998,7 @@ resource wrn_bridge:concl_claim_86 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+                     app(declared(B_READOUT, wrn:RareMsiLineagePartition(wrn:supp1_screened_cohort, 6r, 2r, 6r) -> P_CLAIM), app(verified(R1_THM, R1_REC -> R1_RES), observed(R1_OBS, R1_REC)))),
               type_expr(justification:Grounds(logic:And(
             ontology:has_count(
                 (exists x0 : wn:n05890249 =>
@@ -11503,9 +11534,9 @@ resource wrn_bridge:readout_claim_90 : justification:Declaration {
     core:short_name         = "readout_claim_90";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#body.p3.s4 | CNL #90] «The rare-lineage MSI cell lines possessed events that are predictive of MMR deficiency.» states the result core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\"), established by file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2.";
+    prov:rationale          = "[#body.p3.s4 | CNL #90] «The rare-lineage MSI cell lines possessed events that are predictive of MMR deficiency.» states the result wrn:AllRareMsiHaveMmrLoss(wrn:supp1_screened_cohort, 14r), established by wrn:concl_obs_rare_msi_mmr_loss.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> (wn:v02632167_t(
+        wrn:AllRareMsiHaveMmrLoss(wrn:supp1_screened_cohort, 14r) -> (wn:v02632167_t(
             ontology:kind_of(
                 (exists x0 : wn:n00029378 =>
                     measurements:gt(
@@ -11540,6 +11571,10 @@ resource wrn_bridge:concl_claim_90 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
+                     R1_THM = "urn:eigenius:pub:wrn:thm_rare_msi_mmr_loss",
+                     R1_OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+                     R1_REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+                     R1_RES = wrn:AllRareMsiHaveMmrLoss(wrn:supp1_screened_cohort, 14r),
                      B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_90",
                      P_CLAIM = wn:v02632167_t(
             ontology:kind_of(
@@ -11565,7 +11600,7 @@ resource wrn_bridge:concl_claim_90 : justification:Conclusion {
                         ))
         )
                  in
-                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2") -> P_CLAIM), observed("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2", core:Asserts("urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2")))),
+                     app(declared(B_READOUT, wrn:AllRareMsiHaveMmrLoss(wrn:supp1_screened_cohort, 14r) -> P_CLAIM), app(verified(R1_THM, R1_REC -> R1_RES), observed(R1_OBS, R1_REC)))),
               type_expr(justification:Grounds(wn:v02632167_t(
             ontology:kind_of(
                 (exists x0 : wn:n00029378 =>
@@ -11683,6 +11718,12 @@ resource wrn_bridge:concl_claim_91 : justification:Conclusion {
                      R1_cs0 = app(declared(R1_C_PPV, R1_O_DEP -> R1_PPVP), observed(R1_SS_DEP, R1_O_DEP)),
                      R1_cs1 = app(declared(R1_C_SENS, R1_O_DEP -> R1_SENSP), observed(R1_SS_DEP, R1_O_DEP)),
                      R1_cs2 = app(declared(R1_C_LIN, R1_O_LIN -> R1_LINP), observed(R1_SS_LIN, R1_O_LIN)),
+                     R1_bm_V_THM = "urn:eigenius:pub:wrn:thm_biomarker_ppv_sens_verified",
+                     R1_bm_V_OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+                     R1_bm_V_BR = "urn:eigenius:pub:wrn:bridge_biomarker_verified",
+                     R1_bm_V_REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+                     R1_bm_V_BND = wrn:PredominantLineageBiomarkerBounds(wrn:supp1_screened_cohort, 0.70r, 0.90r),
+                     R1_bm_v_lane = app(declared(R1_bm_V_BR, R1_bm_V_BND -> onco:StrongBiomarker("MSI", "WRN_dependency")), app(verified(R1_bm_V_THM, R1_bm_V_REC -> R1_bm_V_BND), observed(R1_bm_V_OBS, R1_bm_V_REC))),
                      R1_bm_CLAIM_0 = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv",
                      R1_bm_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
                      R1_bm_cs_0 = app(declared(R1_bm_CLAIM_0, R1_bm_OBSP_0 -> stats:ge(stats:ppv("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.7)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", R1_bm_OBSP_0)),
@@ -11760,7 +11801,7 @@ resource wrn_bridge:concl_claim_91 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(B_READOUT, onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency") -> P_CLAIM), app(app(declared(R1_BR, onco:StrongBiomarker("MSI", "WRN_dependency") -> R1_LINP -> R1_LB), app(R1_bm_cert1, R1_bm_cs_1)), R1_cs2))),
+                     app(declared(B_READOUT, onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency") -> P_CLAIM), app(app(declared(R1_BR, onco:StrongBiomarker("MSI", "WRN_dependency") -> R1_LINP -> R1_LB), sum_l(R1_bm_v_lane, app(R1_bm_cert1, R1_bm_cs_1))), R1_cs2))),
               type_expr(justification:Grounds(logic:And(
             wn:v00205046_i(
                 eigentt:fst(ontology:the(
@@ -18349,13 +18390,13 @@ resource wrn_bridge:concl_claim_142 : justification:Conclusion {
             )
         ))));
 }
-resource wrn_bridge:citing_claim_143 : justification:Declaration {
-    core:short_name         = "citing_claim_143";
+resource wrn_bridge:readout_claim_143 : justification:Declaration {
+    core:short_name         = "readout_claim_143";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#body.p5.s2 | CNL #143] «The variant E84A is an exonuclease-dead mutant of WRN cDNA.» restates the claim imported from reference [14] (lit_wrn_separable).";
+    prov:rationale          = "[#body.p5.s2 | CNL #143] «The variant E84A is an exonuclease-dead mutant of WRN cDNA.» states the result wrn:SeparableMutantDissection(\"WRN\"), established by wrn:concl_wrn_separable_mutants.";
     eigentt:proposition     = type_expr(
-        (litclaim:WRNActivitiesSeparable("WRN")) -> (ontology:is_a(
+        wrn:SeparableMutantDissection("WRN") -> (ontology:is_a(
             eigentt:fst(ontology:the(
                             (exists x0 : lexicon:Entity =>
                                 logic:And(
@@ -18380,8 +18421,8 @@ resource wrn_bridge:citing_claim_143 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:citing_claim_143_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:citing_claim_143;
+resource wrn_bridge:readout_claim_143_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_143;
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
@@ -18390,9 +18431,13 @@ resource wrn_bridge:concl_claim_143 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     L_WARRANT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-                     L_CLAIM = litclaim:WRNActivitiesSeparable("WRN"),
-                     L_CITING = "urn:eigenius:pub:wrn-bridge:citing_claim_143",
+                     R1_PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+                     R1_DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
+                     R1_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
+                     R1_CD = wrn:CatalyticDomainsDisjoint("WRN"),
+                     R1_WS = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_SMD = wrn:SeparableMutantDissection("WRN"),
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_143",
                      P_CLAIM = ontology:is_a(
             eigentt:fst(ontology:the(
                             (exists x0 : lexicon:Entity =>
@@ -18417,7 +18462,7 @@ resource wrn_bridge:concl_claim_143 : justification:Conclusion {
                 ))
         )
                  in
-                     app(declared(L_CITING, L_CLAIM -> P_CLAIM), declared(L_WARRANT, L_CLAIM))),
+                     app(declared(B_READOUT, wrn:SeparableMutantDissection("WRN") -> P_CLAIM), app(app(verified(R1_PAIR, R1_CD -> R1_WS -> R1_SMD), verified(R1_DISJ, R1_CD)), declared(R1_LIT, R1_WS)))),
               type_expr(justification:Grounds(ontology:is_a(
             eigentt:fst(ontology:the(
                             (exists x0 : lexicon:Entity =>
@@ -18442,13 +18487,13 @@ resource wrn_bridge:concl_claim_143 : justification:Conclusion {
                 ))
         ))));
 }
-resource wrn_bridge:citing_claim_144 : justification:Declaration {
-    core:short_name         = "citing_claim_144";
+resource wrn_bridge:readout_claim_144 : justification:Declaration {
+    core:short_name         = "readout_claim_144";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#body.p5.s2 | CNL #144] «The variant K577M is a helicase-dead mutant of WRN cDNA.» restates the claim imported from reference [14] (lit_wrn_separable).";
+    prov:rationale          = "[#body.p5.s2 | CNL #144] «The variant K577M is a helicase-dead mutant of WRN cDNA.» states the result wrn:SeparableMutantDissection(\"WRN\"), established by wrn:concl_wrn_separable_mutants.";
     eigentt:proposition     = type_expr(
-        (litclaim:WRNActivitiesSeparable("WRN")) -> (ontology:is_a(
+        wrn:SeparableMutantDissection("WRN") -> (ontology:is_a(
             eigentt:fst(ontology:the(
                             (exists x0 : lexicon:Entity =>
                                 logic:And(
@@ -18473,8 +18518,8 @@ resource wrn_bridge:citing_claim_144 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:citing_claim_144_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:citing_claim_144;
+resource wrn_bridge:readout_claim_144_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_144;
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
@@ -18483,9 +18528,13 @@ resource wrn_bridge:concl_claim_144 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     L_WARRANT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-                     L_CLAIM = litclaim:WRNActivitiesSeparable("WRN"),
-                     L_CITING = "urn:eigenius:pub:wrn-bridge:citing_claim_144",
+                     R1_PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+                     R1_DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
+                     R1_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
+                     R1_CD = wrn:CatalyticDomainsDisjoint("WRN"),
+                     R1_WS = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_SMD = wrn:SeparableMutantDissection("WRN"),
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_144",
                      P_CLAIM = ontology:is_a(
             eigentt:fst(ontology:the(
                             (exists x0 : lexicon:Entity =>
@@ -18510,7 +18559,7 @@ resource wrn_bridge:concl_claim_144 : justification:Conclusion {
                 ))
         )
                  in
-                     app(declared(L_CITING, L_CLAIM -> P_CLAIM), declared(L_WARRANT, L_CLAIM))),
+                     app(declared(B_READOUT, wrn:SeparableMutantDissection("WRN") -> P_CLAIM), app(app(verified(R1_PAIR, R1_CD -> R1_WS -> R1_SMD), verified(R1_DISJ, R1_CD)), declared(R1_LIT, R1_WS)))),
               type_expr(justification:Grounds(ontology:is_a(
             eigentt:fst(ontology:the(
                             (exists x0 : lexicon:Entity =>
@@ -18942,13 +18991,18 @@ resource wrn_bridge:concl_claim_147 : justification:Conclusion {
                      R1_c_rescue_e84a__1_STAT = stats:lt(stats:mean_diff_of(R1_c_rescue_e84a__1_SS), 0.0),
                      R1_c_rescue_e84a__1_RD = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
                      R1_RULE = "urn:eigenius:pub:wrn:exo_rule",
+                     R1_PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+                     R1_DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
                      R1_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
                      R1_CONCL = "urn:eigenius:pub:wrn:concl_rescue_e84a_recomputed",
-                     R1_SEP = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_CD = wrn:CatalyticDomainsDisjoint("WRN"),
+                     R1_WS = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_SEP = wrn:SeparableMutantDissection("WRN"),
                      R1_RES = onco:RescuesDepletion("WRN_cDNA_E84A", "sgWRN_EIJ"),
                      R1_DA = onco:DispensableActivity("WRN", "exonuclease"),
                      R1_RULE_P = R1_SEP -> onco:OnTarget("WRN", "MSI_viability") -> R1_RES -> R1_DA,
-                     R1_cert1 = app(declared(R1_RULE, R1_RULE_P), declared(R1_LIT, R1_SEP)),
+                     R1_sep_cert = app(app(verified(R1_PAIR, R1_CD -> R1_WS -> R1_SEP), verified(R1_DISJ, R1_CD)), declared(R1_LIT, R1_WS)),
+                     R1_cert1 = app(declared(R1_RULE, R1_RULE_P), R1_sep_cert),
                      R1_ot_c_rescue_wt_re_0_CLAIM = "urn:eigenius:pub:wrn:rescue_wt_plan_yields_main_effect",
                      R1_ot_c_rescue_wt_re_0_OBSP = core:Asserts("urn:eigenius:pub:wrn:rescue_wt_sampleset"),
                      R1_ot_c_rescue_wt_re_0_cs = app(declared(R1_ot_c_rescue_wt_re_0_CLAIM, R1_ot_c_rescue_wt_re_0_OBSP -> stats:lt(stats:mean_diff_of("urn:eigenius:pub:wrn:rescue_wt_sampleset"), 0.0)), observed("urn:eigenius:pub:wrn:rescue_wt_sampleset", R1_ot_c_rescue_wt_re_0_OBSP)),
@@ -53723,13 +53777,13 @@ resource wrn_bridge:concl_claim_391 : justification:Conclusion {
                 )
             ))));
 }
-resource wrn_bridge:reading_claim_392 : justification:Declaration {
-    core:short_name         = "reading_claim_392";
+resource wrn_bridge:readout_claim_392 : justification:Declaration {
+    core:short_name         = "readout_claim_392";
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
-    prov:rationale          = "[#ed-fig9.p1.s1 | CNL #392] «The dependency difference would equal 0 if loss of a single gene fully explained the WRN dependency in MSI cells.» is the encoder reading of what wdoc:u0252 states.";
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
+    prov:rationale          = "[#ed-fig9.p1.s1 | CNL #392] «The dependency difference would equal 0 if loss of a single gene fully explained the WRN dependency in MSI cells.» states the result wrn:ZeroResidualIfEqualMeans, established by wrn:concl_full_explanation_zero_residual.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:pub:wrn-doc:u0252") -> (logic:And(
+        wrn:ZeroResidualIfEqualMeans -> (logic:And(
             logic:And(
                 logic:And(
                     wn:v00939277_t(
@@ -53809,19 +53863,17 @@ resource wrn_bridge:reading_claim_392 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:reading_claim_392_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:reading_claim_392;
+resource wrn_bridge:readout_claim_392_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_392;
     prov:was_attributed_to  = wdoc:encoding_agent;
-    prov:had_primary_source = wrn_bridge:warrant_prose_reading;
+    prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
 }
 resource wrn_bridge:concl_claim_392 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     A_UNIT = "urn:eigenius:pub:wrn-doc:u0252",
-                     A_SAID = core:Asserts(A_UNIT),
-                     A_READING = "urn:eigenius:pub:wrn-bridge:reading_claim_392",
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_392",
                      P_CLAIM = logic:And(
             logic:And(
                 logic:And(
@@ -53901,7 +53953,7 @@ resource wrn_bridge:concl_claim_392 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(A_READING, A_SAID -> P_CLAIM), declared(A_UNIT, A_SAID))),
+                     app(declared(B_READOUT, wrn:ZeroResidualIfEqualMeans -> P_CLAIM), verified( "urn:eigenius:pub:wrn:thm_full_explanation_zero_residual", wrn:ZeroResidualIfEqualMeans))),
               type_expr(justification:Grounds(logic:And(
             logic:And(
                 logic:And(
@@ -75586,13 +75638,13 @@ resource wrn_bridge:concl_claim_549 : justification:Conclusion {
             ontology:kind_of((exists x0 : umlscui:C2827395 => wn:a02599939(x0)))
         ))));
 }
-resource wrn_bridge:citing_claim_550 : justification:Declaration {
-    core:short_name         = "citing_claim_550";
+resource wrn_bridge:readout_claim_550 : justification:Declaration {
+    core:short_name         = "readout_claim_550";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#methods/generation-of-ectopic-wrn-cdna-expressing-cell-l.p0.s1 | CNL #550] «Prior biochemical studies demonstrated loss of enzymatic activity in the missense WRN mutants.» restates the claim imported from reference [14] (lit_wrn_separable).";
+    prov:rationale          = "[#methods/generation-of-ectopic-wrn-cdna-expressing-cell-l.p0.s1 | CNL #550] «Prior biochemical studies demonstrated loss of enzymatic activity in the missense WRN mutants.» states the result wrn:SeparableMutantDissection(\"WRN\"), established by wrn:concl_wrn_separable_mutants.";
     eigentt:proposition     = type_expr(
-        (litclaim:WRNActivitiesSeparable("WRN")) -> (logic:And(
+        wrn:SeparableMutantDissection("WRN") -> (logic:And(
             logic:And(
                 wn:v00664788_t(
                     ontology:kind_of(wn:n13509196),
@@ -75639,8 +75691,8 @@ resource wrn_bridge:citing_claim_550 : justification:Declaration {
         ))
     );
 }
-resource wrn_bridge:citing_claim_550_trace : prov:DeclarationTrace {
-    prov:resource           = wrn_bridge:citing_claim_550;
+resource wrn_bridge:readout_claim_550_trace : prov:DeclarationTrace {
+    prov:resource           = wrn_bridge:readout_claim_550;
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
     prov:timestamp          = "2026-11-30T18:15:00Z";
@@ -75649,9 +75701,13 @@ resource wrn_bridge:concl_claim_550 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
-                     L_WARRANT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-                     L_CLAIM = litclaim:WRNActivitiesSeparable("WRN"),
-                     L_CITING = "urn:eigenius:pub:wrn-bridge:citing_claim_550",
+                     R1_PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+                     R1_DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
+                     R1_LIT = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
+                     R1_CD = wrn:CatalyticDomainsDisjoint("WRN"),
+                     R1_WS = litclaim:WRNActivitiesSeparable("WRN"),
+                     R1_SMD = wrn:SeparableMutantDissection("WRN"),
+                     B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_550",
                      P_CLAIM = logic:And(
             logic:And(
                 wn:v00664788_t(
@@ -75698,7 +75754,7 @@ resource wrn_bridge:concl_claim_550 : justification:Conclusion {
             )
         )
                  in
-                     app(declared(L_CITING, L_CLAIM -> P_CLAIM), declared(L_WARRANT, L_CLAIM))),
+                     app(declared(B_READOUT, wrn:SeparableMutantDissection("WRN") -> P_CLAIM), app(app(verified(R1_PAIR, R1_CD -> R1_WS -> R1_SMD), verified(R1_DISJ, R1_CD)), declared(R1_LIT, R1_WS)))),
               type_expr(justification:Grounds(logic:And(
             logic:And(
                 wn:v00664788_t(
@@ -94397,9 +94453,9 @@ resource wrn_bridge:readout_claim_694 : justification:Declaration {
     core:short_name         = "readout_claim_694";
     prov:was_attributed_to  = wdoc:encoding_agent;
     prov:had_primary_source = wrn_bridge:warrant_prose_claim_alignment;
-    prov:rationale          = "[#methods/in-vivo-xenograft-studies.p0.s7 | CNL #694] «Each xenograft treatment arm included four or five tumors.» states the result core:Asserts(\"urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e\"), established by file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e.";
+    prov:rationale          = "[#methods/in-vivo-xenograft-studies.p0.s7 | CNL #694] «Each xenograft treatment arm included four or five tumors.» states the result wrn:XenograftArmCounts(wrn:fig2d_xenograft_cohort, 5r, 4r, 5r, 4r, 4r), established by wrn:concl_obs_xenograft_arm_counts.";
     eigentt:proposition     = type_expr(
-        core:Asserts("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e") -> (forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
+        wrn:XenograftArmCounts(wrn:fig2d_xenograft_cohort, 5r, 4r, 5r, 4r, 4r) -> (forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
             logic:Or(
                 ontology:has_count(
                     wn:n14235200,
@@ -94424,6 +94480,10 @@ resource wrn_bridge:concl_claim_694 : justification:Conclusion {
     justification:grounds_judgement =
         holds(eigentt:logic_kernel,
               type_expr(alias
+                     R1_THM = "urn:eigenius:pub:wrn:thm_xenograft_arm_counts",
+                     R1_OBS = "urn:eigenius:pub:wrn:obs_fig2d_xenograft_cohort",
+                     R1_REC = wrn:RecordedXenograftCohort(wrn:fig2d_xenograft_cohort),
+                     R1_RES = wrn:XenograftArmCounts(wrn:fig2d_xenograft_cohort, 5r, 4r, 5r, 4r, 4r),
                      B_READOUT = "urn:eigenius:pub:wrn-bridge:readout_claim_694",
                      P_CLAIM = forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
             logic:Or(
@@ -94439,7 +94499,7 @@ resource wrn_bridge:concl_claim_694 : justification:Conclusion {
                 )
             )
                  in
-                     app(declared(B_READOUT, core:Asserts("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e") -> P_CLAIM), observed("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e", core:Asserts("urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e")))),
+                     app(declared(B_READOUT, wrn:XenograftArmCounts(wrn:fig2d_xenograft_cohort, 5r, 4r, 5r, 4r, 4r) -> P_CLAIM), app(verified(R1_THM, R1_REC -> R1_RES), observed(R1_OBS, R1_REC)))),
               type_expr(justification:Grounds(forall (x0 : exists x0 : umlscui:C1522541 => ontology:compound_kind(x0, umlscui:C0520484)) =>
             logic:Or(
                 ontology:has_count(

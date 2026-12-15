@@ -459,6 +459,27 @@ pub const UNITS_MUL: &str = "urn:eigenius:units:mul";
 /// See [`UNITS_MUL`].
 pub const UNITS_POW: &str = "urn:eigenius:units:pow";
 
+// --- Exact rational & decidable comparison axioms (`ontologies/rational/rational.esl`) ---
+
+pub const RAT_ADD: &str = "urn:eigenius:rational:add";
+pub const RAT_SUB: &str = "urn:eigenius:rational:sub";
+pub const RAT_MUL: &str = "urn:eigenius:rational:mul";
+pub const RAT_DIV: &str = "urn:eigenius:rational:div";
+pub const RAT_NEG: &str = "urn:eigenius:rational:neg";
+pub const RAT_ABS: &str = "urn:eigenius:rational:abs";
+pub const RAT_OF_INT: &str = "urn:eigenius:rational:of_int";
+pub const RAT_EQ_B: &str = "urn:eigenius:rational:eq_b";
+pub const RAT_LT_B: &str = "urn:eigenius:rational:lt_b";
+pub const RAT_LE_B: &str = "urn:eigenius:rational:le_b";
+pub const RAT_INT_EQ_B: &str = "urn:eigenius:rational:int_eq_b";
+pub const RAT_INT_LT_B: &str = "urn:eigenius:rational:int_lt_b";
+pub const RAT_INT_LE_B: &str = "urn:eigenius:rational:int_le_b";
+pub const RAT_STR_EQ_B: &str = "urn:eigenius:rational:str_eq_b";
+pub const RAT_BOOL_AND: &str = "urn:eigenius:rational:bool_and";
+pub const RAT_BOOL_OR: &str = "urn:eigenius:rational:bool_or";
+pub const RAT_BOOL_NOT: &str = "urn:eigenius:rational:bool_not";
+pub const RAT_ITE: &str = "urn:eigenius:rational:ite";
+
 /// **D79 §2.2 — the synthetic index predicate for term references.**
 ///
 /// `(R, core:mentions, i)` means *`R` carries a D47-encoded term that names `i`*.

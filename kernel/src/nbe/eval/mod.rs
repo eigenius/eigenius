@@ -29,7 +29,8 @@ pub use hooks::{Decision, EffectHooks};
 use iota::iota_reduce_impl;
 use mapreduce::{eval_map_impl, eval_reduce_impl};
 pub use marshal::{
-    literal_as_resource, resource_value_to_val, string_role_of, val_to_resource_value, StringRole,
+    literal_as_resource, resource_value_to_val, resource_value_to_val_in, string_role_of,
+    val_to_resource_value, StringRole,
 };
 pub(crate) use tracer::{NoTrace, Tracer, TreeTracer};
 
@@ -73,6 +74,12 @@ pub enum EvalError {
     /// A `units:mul` or `units:pow` whose result leaves the unit exponents' fixed width (D93) —
     /// refused rather than wrapped, since a wrapped exponent is a different unit.
     UnitOverflow(String),
+    /// A `rat:*` operation whose numerator or denominator exceeds [`crate::numeric::MAX_BITS`] (D94).
+    RationalOverflow(String),
+    /// A `PropAccess` (`eigentt:field`) whose target is not a resource or does not carry the
+    /// requested property. Returning an error rather than `Val::Unit` prevents two invalid or
+    /// unresolvable projections from becoming definitionally equal.
+    PropertyAccessFailed(String),
 }
 
 impl std::fmt::Display for EvalError {
@@ -92,6 +99,8 @@ impl std::fmt::Display for EvalError {
                 message,
             } => write!(f, "component '{component_iri}' failed: {message}"),
             Self::UnitOverflow(s) => write!(f, "unit exponent out of range: {s}"),
+            Self::RationalOverflow(s) => write!(f, "rational arithmetic overflow: {s}"),
+            Self::PropertyAccessFailed(s) => write!(f, "property access failed: {s}"),
         }
     }
 }
@@ -102,7 +111,6 @@ use crate::layer::Layer;
 use crate::nbe::env::Rho;
 use crate::nbe::term::{Constraint, Exp, Patt};
 use crate::nbe::val::{Clos, Neut, Val};
-use crate::observability::{field, operation};
 use crate::ontology::iri::Iri;
 use crate::program::trace::Trace;
 use std::sync::Arc;
@@ -266,7 +274,12 @@ pub(crate) fn eval_impl<T: Tracer>(
         }
 
         Exp::Lam(p, e) => Ok((
-            Val::Lam(Clos::new(p.clone(), *e.clone(), rho.clone())),
+            Val::Lam(Clos::in_env(
+                p.clone(),
+                *e.clone(),
+                rho.clone(),
+                ctx.env().clone(),
+            )),
             T::leaf(),
         )),
 
@@ -275,7 +288,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Pi(
                     Box::new(a_val),
-                    Clos::new(p.clone(), *b.clone(), rho.clone()),
+                    Clos::in_env(p.clone(), *b.clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -370,7 +383,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Sig(
                     Box::new(a_val),
-                    Clos::new(p.clone(), *b.clone(), rho.clone()),
+                    Clos::in_env(p.clone(), *b.clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -490,7 +503,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Pi(
                     Box::new(a_val),
-                    Clos::new(Patt::Unit, *b.clone(), rho.clone()),
+                    Clos::in_env(Patt::Unit, *b.clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -501,7 +514,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Sig(
                     Box::new(a_val),
-                    Clos::new(Patt::Unit, *b.clone(), rho.clone()),
+                    Clos::in_env(Patt::Unit, *b.clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -674,6 +687,7 @@ pub(crate) fn eval_impl<T: Tracer>(
 
         Exp::PropAccess(e, prop) => {
             let (v, source_node) = ev(e)?;
+            let layer_ref = ctx.layer().map(|l| l.as_ref());
             match v {
                 Val::ResourceVal(r) => {
                     // Direct property access on a known resource.
@@ -681,35 +695,48 @@ pub(crate) fn eval_impl<T: Tracer>(
                     // Whether a string value is a reference is decided by the property's declared
                     // `core:data_type`, not by whether the text starts with `urn:`. With no layer
                     // there is no declaration to read, and the strict answer is text.
-                    let role = ctx
-                        .layer()
-                        .map_or(StringRole::Text, |l| string_role_of(l, prop));
-                    let result = match r.get(prop) {
-                        Some(val) => resource_value_to_val(val, role),
-                        None => {
-                            tracing::warn!(
-                                { field::OPERATION } = operation::NBE_EVAL,
-                                { field::ERROR_KIND } = "property_missing",
-                                { field::PROPERTY_IRI } = %prop,
-                                "property not found on resource during eval; returning Unit"
-                            );
-                            Val::Unit
-                        }
-                    };
+                    let role = layer_ref.map_or(StringRole::Text, |l| string_role_of(l, prop));
+                    let val = r.get(prop).ok_or_else(|| {
+                        EvalError::PropertyAccessFailed(format!(
+                            "property '{prop}' not found on resource {:?}",
+                            r.id()
+                        ))
+                    })?;
+                    let result = resource_value_to_val_in(val, role, layer_ref);
+                    Ok((result, T::project(source_node, prop)))
+                }
+                Val::EigonClass(ref iri) => {
+                    let layer = layer_ref.ok_or_else(|| {
+                        EvalError::PropertyAccessFailed(format!(
+                            "cannot project '{prop}' from reference '{iri}' without a chain layer"
+                        ))
+                    })?;
+                    let r = layer.resolve(iri).ok_or_else(|| {
+                        EvalError::PropertyAccessFailed(format!(
+                            "referenced resource '{iri}' could not be resolved for property '{prop}'"
+                        ))
+                    })?;
+                    if !marshal::is_individual_resource(&r) {
+                        return Err(EvalError::PropertyAccessFailed(format!(
+                            "'{iri}' is not a term-level resource instance; cannot project '{prop}'"
+                        )));
+                    }
+                    let role = string_role_of(layer, prop);
+                    let val = r.get(prop).ok_or_else(|| {
+                        EvalError::PropertyAccessFailed(format!(
+                            "property '{prop}' not found on referenced resource '{iri}'"
+                        ))
+                    })?;
+                    let result = resource_value_to_val_in(val, role, Some(layer));
                     Ok((result, T::project(source_node, prop)))
                 }
                 Val::Nt(n) => Ok((
                     Val::Nt(Neut::PropAccess(Box::new(n), prop.clone())),
                     T::project(source_node, prop),
                 )),
-                _other => {
-                    tracing::warn!(
-                        { field::OPERATION } = operation::NBE_EVAL,
-                        { field::ERROR_KIND } = "property_access_non_resource",
-                        "property access on non-resource value during eval; returning Unit"
-                    );
-                    Ok((Val::Unit, source_node))
-                }
+                other => Err(EvalError::PropertyAccessFailed(format!(
+                    "cannot project '{prop}' from non-resource value {other:?}"
+                ))),
             }
         }
 
@@ -1486,9 +1513,7 @@ mod tests {
     }
 
     #[test]
-    fn prop_access_missing_property_returns_unit() -> Result<(), EvalError> {
-        // Phase 10c: PropAccess on a missing property should return Val::Unit
-        // instead of panicking.
+    fn prop_access_missing_property_errors() {
         let ctx = io_ctx();
         let mut r = Resource::new_embedded();
         r.set(
@@ -1500,32 +1525,26 @@ mod tests {
             Box::new(Exp::Var("r".to_string())),
             Iri::parse("urn:eigenius:test:missing").unwrap(),
         );
-        let (val, _trace) = eval_traced(&exp, &rho, &ctx)?;
+        let err = eval_traced(&exp, &rho, &ctx).expect_err("missing property must error");
         assert!(
-            matches!(val, Val::Unit),
-            "missing property should return Val::Unit, got {:?}",
-            val
+            matches!(err, EvalError::PropertyAccessFailed(_)),
+            "expected PropertyAccessFailed, got {err:?}"
         );
-        Ok(())
     }
 
     #[test]
-    fn prop_access_on_non_resource_returns_unit() -> Result<(), EvalError> {
-        // Phase 10c: PropAccess where the target evaluates to a non-resource
-        // Val should return Val::Unit instead of panicking.
+    fn prop_access_on_non_resource_errors() {
         let ctx = io_ctx();
         let rho = Rho::Nil.extend(Patt::Var("x".to_string()), Val::sort(1));
         let exp = Exp::PropAccess(
             Box::new(Exp::Var("x".to_string())),
             Iri::parse("urn:eigenius:test:prop").unwrap(),
         );
-        let (val, _trace) = eval_traced(&exp, &rho, &ctx)?;
+        let err = eval_traced(&exp, &rho, &ctx).expect_err("non-resource projection must error");
         assert!(
-            matches!(val, Val::Unit),
-            "PropAccess on non-resource should return Val::Unit, got {:?}",
-            val
+            matches!(err, EvalError::PropertyAccessFailed(_)),
+            "expected PropertyAccessFailed, got {err:?}"
         );
-        Ok(())
     }
 
     #[test]

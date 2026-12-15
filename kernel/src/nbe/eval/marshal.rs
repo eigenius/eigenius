@@ -27,6 +27,10 @@ use crate::ontology::iri::Iri;
 pub enum StringRole {
     /// The slot is declared `core:iri`, `core:resource` or `core:resource_array`.
     Reference,
+    /// The slot is declared `core:rational` or `core:bigint` (canonical string representation, D94).
+    Rational,
+    /// The slot is declared `core:unit` (canonical unit string representation, D93).
+    Unit,
     /// Anything else, including a slot whose declaration cannot be resolved.
     Text,
 }
@@ -37,39 +41,96 @@ pub enum StringRole {
 /// reference out of a string nothing declared as one is the defect this replaced.
 pub fn string_role_of(layer: &crate::layer::Layer, prop: &Iri) -> StringRole {
     use crate::ontology::well_known as wk;
-    let data_type = layer
-        .resolve(prop)
+    let prop_res = layer.resolve(prop);
+    let data_type = prop_res
+        .as_ref()
         .and_then(|p| {
             Iri::parse(wk::DATA_TYPE_PROP)
                 .ok()
                 .and_then(|k| p.get(&k).cloned())
         })
         .and_then(|v| v.as_str().map(str::to_string));
-    match data_type.as_deref() {
+    let effective_dt = if data_type.as_deref() == Some(wk::VALUE_ARRAY) {
+        prop_res
+            .as_ref()
+            .and_then(|p| {
+                Iri::parse(wk::ELEMENT_TYPE)
+                    .ok()
+                    .and_then(|k| p.get(&k).cloned())
+            })
+            .and_then(|v| v.as_str().map(str::to_string))
+    } else {
+        data_type
+    };
+    match effective_dt.as_deref() {
         Some(wk::IRI_TYPE) | Some(wk::RESOURCE) | Some(wk::RESOURCE_ARRAY) => StringRole::Reference,
+        Some(wk::RATIONAL) | Some(wk::BIGINT) => StringRole::Rational,
+        Some(wk::UNIT) => StringRole::Unit,
         _ => StringRole::Text,
     }
 }
 
-/// Convert an Eigon resource Value to a EigenTT Val.
+/// Whether `resource` is a plain term-level individual instance rather than a type/declaration
+/// resource (`core:Class`, `core:DataType`, `eigentt:InductiveType`, `eigentt:Axiom`, or
+/// `eigentt:Definition`), matching `eigentt_type_mirror::resolve_const_ref`.
+pub(crate) fn is_individual_resource(resource: &crate::ontology::resource::Resource) -> bool {
+    use crate::ontology::well_known as wk;
+    !resource.is_a().iter().any(|c| {
+        matches!(
+            c.as_str(),
+            wk::CLASS
+                | wk::DATA_TYPE
+                | "urn:eigenius:eigentt:InductiveType"
+                | "urn:eigenius:eigentt:Axiom"
+                | "urn:eigenius:eigentt:Definition"
+        )
+    })
+}
+
+/// Convert an Eigon resource Value to a EigenTT Val (with no chain layer for reference resolution).
 ///
 /// `role` decides what a string means, and comes from the declaration of the property the value
 /// sits under — see [`string_role_of`]. An array passes its own role down, which is right: the
 /// elements of a `core:resource_array` are references and the elements of a string array are not.
 ///
-/// Callers with no layer pass [`StringRole::Text`]. That is not a fallback to the old guess; it is
-/// the same strict reading, applied where no declaration is reachable.
+/// Callers with a chain layer should prefer [`resource_value_to_val_in`] so a reference to a
+/// term-level individual resource evaluates to `Val::ResourceVal` — convertible with the same
+/// resource named directly (`Exp::EigonResource`).
 pub fn resource_value_to_val(v: &crate::ontology::resource::Value, role: StringRole) -> Val {
+    resource_value_to_val_in(v, role, None)
+}
+
+/// Convert an Eigon resource Value to a EigenTT Val, resolving term-level individual references
+/// against `layer` when provided.
+pub fn resource_value_to_val_in(
+    v: &crate::ontology::resource::Value,
+    role: StringRole,
+    layer: Option<&crate::layer::Layer>,
+) -> Val {
     use crate::ontology::resource::Value as RVal;
     match v {
-        RVal::String(s) => {
-            if role == StringRole::Reference {
+        RVal::String(s) => match role {
+            StringRole::Reference => {
                 if let Ok(iri) = Iri::parse(s) {
+                    if let Some(res) = layer.and_then(|l| l.resolve(&iri)) {
+                        if is_individual_resource(&res) {
+                            return Val::ResourceVal(Box::new(res.as_ref().clone()));
+                        }
+                    }
                     return Val::EigonClass(iri);
                 }
+                Val::LitString(s.clone())
             }
-            Val::LitString(s.clone())
-        }
+            StringRole::Rational => match crate::numeric::Rational::parse_canonical(s) {
+                Ok(r) => Val::LitRat(r),
+                Err(_) => Val::LitString(s.clone()),
+            },
+            StringRole::Unit => match crate::units::Unit::parse_canonical(s) {
+                Ok(u) => Val::LitUnit(u),
+                Err(_) => Val::LitString(s.clone()),
+            },
+            StringRole::Text => Val::LitString(s.clone()),
+        },
         // The inbound mirror of the `val_to_resource_value`
         // literal arms. These three used to collapse to an EMPTY embedded
         // resource, so `Construct { p = 42 }` followed by `.p` read back
@@ -91,7 +152,7 @@ pub fn resource_value_to_val(v: &crate::ontology::resource::Value, role: StringR
         RVal::Array(items) => Val::List(
             items
                 .iter()
-                .map(|i| resource_value_to_val(i, role))
+                .map(|i| resource_value_to_val_in(i, role, layer))
                 .collect(),
         ),
         RVal::Json(_) => Val::Unit,
@@ -122,6 +183,14 @@ pub fn literal_as_resource(val: &Val) -> Option<crate::ontology::resource::Resou
         Val::LitInt(n) => ("urn:eigenius:core:integer", RVal::Integer(*n)),
         Val::LitFloat(f) => ("urn:eigenius:core:float", RVal::Float(*f)),
         Val::LitBool(b) => ("urn:eigenius:core:boolean", RVal::Boolean(*b)),
+        Val::LitRat(r) => (
+            "urn:eigenius:core:rational",
+            RVal::String(r.to_canonical_string()),
+        ),
+        Val::LitUnit(u) => (
+            "urn:eigenius:core:unit",
+            RVal::String(u.to_canonical_string()),
+        ),
         _ => return None,
     };
     let mut r = crate::ontology::resource::Resource::new_embedded();
@@ -154,6 +223,8 @@ pub fn val_to_resource_value(val: &Val) -> crate::ontology::resource::Value {
         Val::LitInt(n) => RVal::Integer(*n),
         Val::LitFloat(f) => RVal::Float(*f),
         Val::LitBool(b) => RVal::Boolean(*b),
+        Val::LitRat(r) => RVal::String(r.to_canonical_string()),
+        Val::LitUnit(u) => RVal::String(u.to_canonical_string()),
         Val::EigonClass(iri) => RVal::String(iri.as_str().to_string()),
         Val::List(items) => RVal::Array(items.iter().map(val_to_resource_value).collect()),
         Val::Con(ref name, _) if name == "nil" || name == "cons" => {

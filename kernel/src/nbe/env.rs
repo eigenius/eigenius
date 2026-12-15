@@ -90,6 +90,22 @@ impl Rho {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+
+    /// Downgrade any strong `Arc<Layer>` handles inside values captured by this environment to
+    /// `Weak<Layer>` so values cached on a `Layer` (such as `Layer::axiom_env`) do not form a
+    /// reference cycle with the `Layer` itself.
+    pub(crate) fn downgrade_layer_refs(&mut self) {
+        match self {
+            Rho::Nil => {}
+            Rho::UpVar(rho, _, val) => {
+                rho.downgrade_layer_refs();
+                val.downgrade_layer_refs();
+            }
+            Rho::UpDec(rho, _) => {
+                rho.downgrade_layer_refs();
+            }
+        }
+    }
 }
 
 /// Project a value out of a pattern binding.
@@ -114,9 +130,9 @@ fn pat_proj(patt: &Patt, name: &str, val: &Val) -> Result<Val, String> {
 /// Type environment: maps names to their types.
 pub type Gamma = Vec<(Name, Val)>;
 
-/// Look up a name in the type environment.
+/// Look up a name in the type environment (innermost binding wins, matching [`Rho::get`]).
 pub fn lookup_gamma(gamma: &Gamma, name: &str) -> Result<Val, String> {
-    for (n, t) in gamma {
+    for (n, t) in gamma.iter().rev() {
         if n == name {
             return Ok(t.clone());
         }

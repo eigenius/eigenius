@@ -155,17 +155,17 @@ pub fn try_readback_val(level: usize, val: &Val) -> Result<Exp, EvalError> {
         Val::EigonPrimitive(p) => Exp::EigonPrimitive(*p),
         Val::ResourceVal(r) => Exp::EigonResource(r.clone()),
 
-        // Map/Reduce (Phase 11a)
+        // Map/Reduce (Phase 11a/11b): read back to canonical `core:List` constructors so list
+        // values agree with `Val::InductiveVal` in conversion (`eq_nf`) and round-trip cleanly
+        // through the D47 `eigentt:Term` codec and `witness_admission` proposition hashing.
         Val::List(items) => {
-            // Read back as nested Con("cons", Pair(head, ...)) terminated by Con("nil", Unit)
-            let mut result = Exp::Con("nil".into(), Box::new(Exp::Unit));
+            let list_iri = crate::nbe::term::list_decl().iri.clone();
+            let mut result = Exp::InductiveCtor(list_iri.clone(), "nil".into(), Vec::new());
             for item in items.iter().rev() {
-                result = Exp::Con(
+                result = Exp::InductiveCtor(
+                    list_iri.clone(),
                     "cons".into(),
-                    Box::new(Exp::Pair(
-                        Box::new(try_readback_val(level, item)?),
-                        Box::new(result),
-                    )),
+                    vec![try_readback_val(level, item)?, result],
                 );
             }
             result
@@ -487,15 +487,16 @@ mod tests {
     fn readback_empty_list() {
         let v = Val::List(vec![]);
         let e = readback_val(0, &v);
-        assert!(matches!(e, Exp::Con(ref c, _) if c == "nil"));
+        assert!(matches!(e, Exp::InductiveCtor(ref iri, ref c, ref args)
+                if iri.as_str() == crate::ontology::well_known::LIST && c == "nil" && args.is_empty()));
     }
 
     #[test]
     fn readback_two_element_list() {
         let v = Val::List(vec![Val::Unit, Val::sort(1)]);
         let e = readback_val(0, &v);
-        // Should be Con("cons", Pair(Unit, Con("cons", Pair(Set, Con("nil", Unit)))))
-        assert!(matches!(e, Exp::Con(ref c, _) if c == "cons"));
+        assert!(matches!(e, Exp::InductiveCtor(ref iri, ref c, ref args)
+                if iri.as_str() == crate::ontology::well_known::LIST && c == "cons" && args.len() == 2));
     }
 
     #[test]

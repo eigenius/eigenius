@@ -644,6 +644,10 @@ impl<'a> Parser<'a> {
                         self.advance();
                         Ok(serde_json::json!(-f))
                     }
+                    TokenKind::RatLit(r) => {
+                        self.advance();
+                        Ok(serde_json::Value::String(r.neg().to_canonical_string()))
+                    }
                     other => Err(EslError::parser(
                         Some(self.current_pos()),
                         format!("`-` in a JSON literal must precede a number, found {other:?}"),
@@ -748,6 +752,10 @@ impl<'a> Parser<'a> {
                     TokenKind::FloatLit(f) => {
                         self.advance();
                         Ok(Value::Float(-f))
+                    }
+                    TokenKind::RatLit(r) => {
+                        self.advance();
+                        Ok(Value::String(r.neg().to_canonical_string()))
                     }
                     other => Err(EslError::parser(
                         Some(pos),
@@ -1394,6 +1402,34 @@ impl<'a> Parser<'a> {
             TokenKind::BoolLit(b) => {
                 self.advance();
                 return Ok(Term::LitBool { value: b, pos });
+            }
+            TokenKind::Minus => {
+                self.advance();
+                match self.peek().clone() {
+                    TokenKind::IntLit(n) => {
+                        self.advance();
+                        return Ok(Term::LitInt { value: -n, pos });
+                    }
+                    TokenKind::FloatLit(f) => {
+                        self.advance();
+                        return Ok(Term::LitFloat { value: -f, pos });
+                    }
+                    TokenKind::RatLit(r) => {
+                        self.advance();
+                        return Ok(Term::LitRat {
+                            value: r.neg(),
+                            pos,
+                        });
+                    }
+                    other => {
+                        return Err(EslError::parser(
+                            Some(pos),
+                            format!(
+                            "unary `-` in a term only applies to numeric literals; got {other:?}"
+                        ),
+                        ))
+                    }
+                }
             }
             _ => {}
         }

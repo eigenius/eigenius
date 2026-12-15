@@ -91,6 +91,15 @@ impl AxiomEnv {
     pub fn is_empty(&self) -> bool {
         self.axioms.is_empty()
     }
+
+    /// Downgrade strong `Arc<Layer>` handles inside admitted axiom type closures to `Weak<Layer>`
+    /// before storing this `AxiomEnv` in `Layer::axiom_env` (`OnceLock<Arc<AxiomEnv>>`), breaking
+    /// the `Layer -> AxiomEnv -> Val -> Clos -> Layer` reference cycle.
+    pub(crate) fn downgrade_layer_refs(&mut self) {
+        for entry in self.axioms.values_mut() {
+            entry.typ.downgrade_layer_refs();
+        }
+    }
 }
 
 /// Errors raised when building an axiom environment from a chain.
@@ -495,6 +504,25 @@ mod tests {
             "urn:eigenius:units:lt",
             "urn:eigenius:units:le",
             "urn:eigenius:units:approx",
+            // D94 — closed exact-rational, comparison, and boolean operators (`nbe/rat_ext.rs`).
+            "urn:eigenius:rational:add",
+            "urn:eigenius:rational:sub",
+            "urn:eigenius:rational:mul",
+            "urn:eigenius:rational:div",
+            "urn:eigenius:rational:neg",
+            "urn:eigenius:rational:abs",
+            "urn:eigenius:rational:of_int",
+            "urn:eigenius:rational:eq_b",
+            "urn:eigenius:rational:lt_b",
+            "urn:eigenius:rational:le_b",
+            "urn:eigenius:rational:int_eq_b",
+            "urn:eigenius:rational:int_lt_b",
+            "urn:eigenius:rational:int_le_b",
+            "urn:eigenius:rational:str_eq_b",
+            "urn:eigenius:rational:bool_and",
+            "urn:eigenius:rational:bool_or",
+            "urn:eigenius:rational:bool_not",
+            "urn:eigenius:rational:ite",
             // Degree intensifier operator (`very`, `closed-class.esl`).
             "urn:eigenius:lexicon:very_deg",
         ];

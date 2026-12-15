@@ -20,7 +20,6 @@
 
 use crate::layer::Layer;
 use crate::nbe::check::{CheckError, CheckHooks};
-use crate::nbe::readback::readback_val;
 use crate::nbe::val::Val;
 use crate::ontology::iri::Iri;
 use crate::ontology::well_known as wk;
@@ -73,7 +72,7 @@ impl CheckHooks for DefaultCheckHooks {
         let iri = Iri::parse(&iri_str)
             .map_err(|e| format!("ChainWitness `{}`: invalid iri `{iri_str}`: {e}", decl.name))?;
 
-        let prop_exp = readback_val(level, &indices[1]);
+        let prop_exp = crate::nbe::readback::try_readback_val(level, &indices[1])?;
 
         let layer = layer.ok_or_else(|| {
             format!(

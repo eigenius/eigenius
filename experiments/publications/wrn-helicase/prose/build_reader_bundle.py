@@ -555,6 +555,17 @@ NODE_SPECS: dict[str, dict] = {
             {"label": "Supp Table 1", "value": "1,415 lines"},
         ],
     },
+    "screened_cohort_counts": {
+        "code": "V-COHORT",
+        "title": "Verified Screened Cohort Fold (51 MSI / 541 MSS)",
+        "stage": "stage1",
+        "plot_id": "ngs_msi_scatter",
+        "metrics": [
+            {"label": "Screened MSI", "value": "51r (verified fold)"},
+            {"label": "Screened MSS", "value": "541r (verified fold)"},
+            {"label": "Excluded Indet.", "value": "3r (of 680 screened)"},
+        ],
+    },
     "dd_achilles": {
         "code": "D-ACH",
         "title": "Achilles CRISPR Screen (#1 WRN)",
@@ -709,6 +720,28 @@ NODE_SPECS: dict[str, dict] = {
             {"label": "GFP + EIJ", "value": "0.407 rel. viab."},
             {"label": "WT cDNA + EIJ", "value": "0.685 rel. viab."},
             {"label": "t-test P", "value": "2.4e-7 (n = 6)"},
+        ],
+    },
+    "wrn_catalytic_disjoint": {
+        "code": "V-STRUCT",
+        "title": "Verified WRN Domain Disjointness & Mutant Apartness",
+        "stage": "stage2",
+        "plot_id": "cdna_rescue_fig2c",
+        "metrics": [
+            {"label": "Exonuclease / E84A", "value": "aa 38-236 (E84A @ 84)"},
+            {"label": "Helicase / K577M", "value": "aa 500-859 (K577M @ 577)"},
+            {"label": "Kernel Proof", "value": "236 < 500 & E84A != K577M"},
+        ],
+    },
+    "wrn_separable_mutants": {
+        "code": "L-SEPARABLE",
+        "title": "Separable Exonuclease & Helicase Mutants [14]",
+        "stage": "stage2",
+        "plot_id": "cdna_rescue_fig2c",
+        "metrics": [
+            {"label": "Structural Proof", "value": "V-STRUCT (Verified)"},
+            {"label": "Biochemical Ref", "value": "Swanson 2004 [14]"},
+            {"label": "Dissection", "value": "SeparableMutantDissection"},
         ],
     },
     "exo_dispensable_recomputed": {
@@ -1684,9 +1717,11 @@ def nodes_used(support: grounds_support.Support, anchors: dict[str, str], alt: f
 
 
 def _leaf_rank(support: grounds_support.Support, iri: str) -> tuple[int, str]:
+    if support.ground[iri] == "verified":
+        return (0, iri)
     if support.ground[iri] == "declared":
-        return (0 if support.declared_kind.get(iri) == "rule" else 1, iri)
-    return (2, iri)
+        return (1 if support.declared_kind.get(iri) == "rule" else 2, iri)
+    return (3, iri)
 
 
 
@@ -1732,7 +1767,12 @@ def main() -> None:
         if not iri.rsplit(":", 1)[-1].startswith("concl_")
     }
     support = grounds_support.Support(single_leaf)
-    switchable = {leaf for iri in anchors.values() for leaf in support.leaves(iri)}
+    switchable = {
+        leaf
+        for iri in anchors.values()
+        for leaf in support.leaves(iri)
+        if support.ground.get(leaf) != "verified"
+    }
     descriptions = resource_descriptions()
 
     # Collect grounded units per thread and enrich compact unit records
@@ -1893,9 +1933,10 @@ def main() -> None:
             "label": grounds_support.curie(iri),
             "desc": desc if len(desc) <= 260 else desc[:257].rstrip() + "…",
             "ground": support.ground[iri],
-            "kind": support.declared_kind.get(iri, "data"),
+            "kind": "proof" if support.ground[iri] == "verified" else support.declared_kind.get(iri, "data"),
         }
-        all_warrants.setdefault(sid, {**w, "node_id": tid})
+        if support.ground[iri] != "verified":
+            all_warrants.setdefault(sid, {**w, "node_id": tid})
         return w
 
     for tid, spec in NODE_SPECS.items():
@@ -1906,7 +1947,11 @@ def main() -> None:
         lanes = []
         for i, alt in enumerate(alts):
             lane_id = f"{tid}.alt{i + 1}"
-            own_rules = [l for l in sorted(alt - common, key=lambda l: _leaf_rank(support, l)) if support.ground[l] == "declared"]
+            own_rules = [
+                l
+                for l in sorted(alt - common, key=lambda l: _leaf_rank(support, l))
+                if support.ground[l] in ("verified", "declared")
+            ]
             if len(alts) == 1:
                 label = "Grounds"
             else:
@@ -2012,6 +2057,25 @@ def main() -> None:
                 seen_t_alts.setdefault((sw, alt_g))
             alts = [list(sw) for sw, _ in seen_t_alts]
             alt_grounds = [list(alt_g) for _, alt_g in seen_t_alts]
+            raw_ver = sorted(
+                {
+                    l
+                    for a in support.raw_alternatives(iri)
+                    for l in a
+                    if support.ground.get(l) == "verified"
+                }
+            )
+            verified_theorems = [
+                {
+                    "curie": grounds_support.curie(v),
+                    "desc": (
+                        descriptions.get(v, "")[:240].rstrip() + "…"
+                        if len(descriptions.get(v, "")) > 240
+                        else descriptions.get(v, "")
+                    ),
+                }
+                for v in raw_ver
+            ]
             esl_targets[res_curie] = {
                 "kind": "conclusion",
                 "curie": res_curie,
@@ -2022,6 +2086,7 @@ def main() -> None:
                 "other_nodes": other_nodes,
                 "exact_node": exact_node,
                 "samplesets": ss_list,
+                "verified_theorems": verified_theorems,
                 "alts": alts,
                 "alt_grounds": alt_grounds,
             }

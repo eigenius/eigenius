@@ -395,6 +395,8 @@ pub(crate) fn encode_term(exp: &Exp, names: &CodecNames) -> Result<Value, Encode
             "PropAccess",
             vec![enc(e)?, Value::String(prop.as_str().to_string())],
         ),
+        Exp::Map(f, coll) => term(names, "Map", vec![enc(f)?, enc(coll)?]),
+        Exp::Reduce(f, init, coll) => term(names, "Reduce", vec![enc(f)?, enc(init)?, enc(coll)?]),
         Exp::EigonClass(iri) | Exp::EigonAxiom(iri) => const_ref(names, iri.as_str(), &[]),
         Exp::EigonResource(res) => {
             let iri = res.id().ok_or_else(|| {
@@ -473,14 +475,15 @@ fn exp_contains_lam(exp: &Exp) -> bool {
         | Exp::Sig(_, h, a)
         | Exp::Arrow(h, a)
         | Exp::Times(h, a)
-        | Exp::Pair(h, a) => exp_contains_lam(h) || exp_contains_lam(a),
+        | Exp::Pair(h, a)
+        | Exp::Map(h, a) => exp_contains_lam(h) || exp_contains_lam(a),
         Exp::Record(fields) => fields.iter().any(|(_, _, ty)| exp_contains_lam(ty)),
         Exp::Refine(carrier, _)
         | Exp::Refl(carrier)
         | Exp::PropAccess(carrier, _)
         | Exp::Fst(carrier)
         | Exp::Snd(carrier) => exp_contains_lam(carrier),
-        Exp::Id(ty, x, y) | Exp::Apart(ty, x, y) => {
+        Exp::Id(ty, x, y) | Exp::Apart(ty, x, y) | Exp::Reduce(ty, x, y) => {
             exp_contains_lam(ty) || exp_contains_lam(x) || exp_contains_lam(y)
         }
         Exp::IdJ(six) => six.iter().any(exp_contains_lam),
@@ -526,6 +529,8 @@ fn restore_binder_vars(exp: &Exp, binder_vars: &[(String, String)]) -> Exp {
         }
         Exp::Apart(ty, x, y) => Exp::Apart(Box::new(go(ty)), Box::new(go(x)), Box::new(go(y))),
         Exp::PropAccess(e, prop) => Exp::PropAccess(Box::new(go(e)), prop.clone()),
+        Exp::Map(f, c) => Exp::Map(Box::new(go(f)), Box::new(go(c))),
+        Exp::Reduce(f, i, c) => Exp::Reduce(Box::new(go(f)), Box::new(go(i)), Box::new(go(c))),
         Exp::Pair(a, b) => Exp::Pair(Box::new(go(a)), Box::new(go(b))),
         Exp::Fst(p) => Exp::Fst(Box::new(go(p))),
         Exp::Snd(p) => Exp::Snd(Box::new(go(p))),
@@ -753,6 +758,71 @@ fn encode_term_typed(
                 Value::String(prop.as_str().to_string()),
             ],
         ),
+        Exp::Map(f, coll) => {
+            let coll_enc = encode_term_typed(coll, None, ctx, binder_vars, names)?;
+            let f_expected = crate::nbe::check::check_infer(ctx, coll)
+                .ok()
+                .and_then(|ct| crate::nbe::check::extract_list_element_type(&ct))
+                .and_then(|elem_ty| {
+                    let b_ty = expected
+                        .and_then(crate::nbe::check::extract_list_element_type)
+                        .or_else(|| {
+                            if let Exp::Lam(patt, body) = f.as_ref() {
+                                let lvl = ctx.rho.len();
+                                let gen = Val::Nt(Neut::Gen(lvl, "ENC#".to_string()));
+                                ctx.extend(patt, &elem_ty, &gen).ok().and_then(|mut inner| {
+                                    crate::nbe::check::check_infer(&mut inner, body).ok()
+                                })
+                            } else {
+                                None
+                            }
+                        })?;
+                    let a_exp = restore_binder_vars(
+                        &crate::nbe::readback::try_readback_val(ctx.rho.len(), &elem_ty).ok()?,
+                        binder_vars,
+                    );
+                    let b_exp = restore_binder_vars(
+                        &crate::nbe::readback::try_readback_val(ctx.rho.len(), &b_ty).ok()?,
+                        binder_vars,
+                    );
+                    let arr = Exp::Arrow(Box::new(a_exp), Box::new(b_exp));
+                    ctx.eval(&arr, &ctx.rho).ok()
+                });
+            let f_enc = encode_term_typed(f, f_expected.as_ref(), ctx, binder_vars, names)?;
+            term(names, "Map", vec![f_enc, coll_enc])
+        }
+        Exp::Reduce(f, init, coll) => {
+            let init_enc = encode_term_typed(init, expected, ctx, binder_vars, names)?;
+            let coll_enc = encode_term_typed(coll, None, ctx, binder_vars, names)?;
+            let b_opt = expected
+                .cloned()
+                .or_else(|| crate::nbe::check::check_infer(ctx, init).ok());
+            let a_opt = crate::nbe::check::check_infer(ctx, coll)
+                .ok()
+                .and_then(|ct| crate::nbe::check::extract_list_element_type(&ct));
+            let f_expected = match (b_opt, a_opt) {
+                (Some(b_ty), Some(a_ty)) => {
+                    let b_exp = restore_binder_vars(
+                        &crate::nbe::readback::try_readback_val(ctx.rho.len(), &b_ty)
+                            .map_err(|_| EncodeError::LamWithoutAnnotation)?,
+                        binder_vars,
+                    );
+                    let a_exp = restore_binder_vars(
+                        &crate::nbe::readback::try_readback_val(ctx.rho.len(), &a_ty)
+                            .map_err(|_| EncodeError::LamWithoutAnnotation)?,
+                        binder_vars,
+                    );
+                    let step_exp = Exp::Arrow(
+                        Box::new(b_exp.clone()),
+                        Box::new(Exp::Arrow(Box::new(a_exp), Box::new(b_exp))),
+                    );
+                    ctx.eval(&step_exp, &ctx.rho).ok()
+                }
+                _ => None,
+            };
+            let f_enc = encode_term_typed(f, f_expected.as_ref(), ctx, binder_vars, names)?;
+            term(names, "Reduce", vec![f_enc, init_enc, coll_enc])
+        }
         Exp::Pair(a, b) => {
             if let Some(Val::Sig(t, g)) = expected {
                 let a_enc = encode_term_typed(a, Some(t), ctx, binder_vars, names)?;
@@ -1380,6 +1450,19 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             let prop = Iri::parse(&prop)
                 .map_err(|_| wrong_shape("PropAccess", 1, "expected a property IRI"))?;
             Ok(Exp::PropAccess(Box::new(subject), prop))
+        }
+        "Map" => {
+            expect_arg_count("Map", 2, args)?;
+            let func = decode_arg(args[0], ctx)?;
+            let coll = decode_arg(args[1], ctx)?;
+            Ok(Exp::Map(Box::new(func), Box::new(coll)))
+        }
+        "Reduce" => {
+            expect_arg_count("Reduce", 3, args)?;
+            let func = decode_arg(args[0], ctx)?;
+            let init = decode_arg(args[1], ctx)?;
+            let coll = decode_arg(args[2], ctx)?;
+            Ok(Exp::Reduce(Box::new(func), Box::new(init), Box::new(coll)))
         }
         "App" => {
             expect_arg_count("App", 2, args)?;
