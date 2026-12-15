@@ -103,7 +103,7 @@ pub(super) fn iota_reduce_impl<T: Tracer>(
             // b₁ … b_k)` binder `derive_minor_type` emits. The recursive call cannot be made here
             // because there is no value to recurse ON until the hypothesis is applied.
             (
-                higher_order_ih(decl, motive, minors, arg, shape.binders.len())?,
+                higher_order_ih(decl, motive, minors, arg, shape.binders.len(), ctx)?,
                 T::leaf(),
             )
         };
@@ -177,6 +177,7 @@ fn higher_order_ih(
     minors: &[Val],
     arg: &Val,
     arity: usize,
+    ctx: &EvalCtx,
 ) -> Result<Val, EvalError> {
     let binder_names: Vec<String> = (0..arity).map(|j| format!("HB#{j}")).collect();
     let minor_names: Vec<String> = (0..minors.len()).map(|j| format!("HM#{j}")).collect();
@@ -205,10 +206,11 @@ fn higher_order_ih(
         body = Exp::Lam(Patt::Var(name.clone()), Box::new(body));
     }
     match binder_names.first() {
-        Some(first) => Ok(Val::Lam(crate::nbe::val::Clos::new(
+        Some(first) => Ok(Val::Lam(crate::nbe::val::Clos::in_env(
             Patt::Var(first.clone()),
             body,
             env,
+            ctx.env().clone(),
         ))),
         // `arity == 0` is the direct case, which never reaches here.
         None => Err(EvalError::InvalidCaseTarget(

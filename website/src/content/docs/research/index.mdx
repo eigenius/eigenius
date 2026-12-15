@@ -23,7 +23,10 @@ The monograph develops the theory in full, and the
 [EigeniusTheory](https://github.com/eigenius/theory) library
 formalizes it in Lean 4. The LICS paper, in preparation, presents
 the theory at conference length. The arXiv preprint describes the
-system built on it.
+system built on it, and the
+[WRN Epistemic Reader technical report](/research/papers/wrn-epistemic-reader/)
+walks through the end-to-end formalization and interactive audit of a
+complete *Nature* functional-genomics publication.
 
 ## How to cite
 
@@ -114,8 +117,11 @@ surface, read [ESL §9 — Institutions](/docs/esl/09-institutions/)
 and the [composition guide](/docs/composition/).
 
 **From provenance and FAIR / ALCOA+**:
-the [Drug-screening example](/examples/drug-screening/) is the
-canonical end-to-end illustration. The chain delivers most of
+the [Drug-screening example](/examples/drug-screening/) is a concise
+walkthrough, and the [WRN Helicase Epistemic Reader](/examples/wrn-helicase/)
+(described in its [technical report](/research/papers/wrn-epistemic-reader/))
+applies the full pipeline to an entire *Nature* cancer-genomics paper.
+The chain delivers most of
 the ALCOA+ enumeration structurally; the verifier closes the
 *accurate* principle by deterministic re-execution rather than
 by author attestation.

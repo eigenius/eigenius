@@ -18,7 +18,7 @@ from pathlib import Path
 
 PROSE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PROSE_DIR.parents[3]
-DEFAULT_SNAPSHOT = REPO_ROOT.parent / "db-snapshot/wordnet-umls-hpo-aligned-2026-11-07-systematic"
+DEFAULT_SNAPSHOT = REPO_ROOT.parent / "db-snapshot/wordnet-umls-hpo-aligned-2026-12-14-rational"
 
 
 def main() -> int:

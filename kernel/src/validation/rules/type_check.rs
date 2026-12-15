@@ -39,6 +39,44 @@ impl Validator {
         };
 
         let ok = match dt.as_str() {
+            wk::RESOURCE_ARRAY => match value {
+                Value::Array(arr) => arr.iter().all(|v| match v {
+                    Value::Embedded(_) => true,
+                    Value::String(_) => v.as_iri().is_some(),
+                    _ => false,
+                }),
+                _ => false,
+            },
+            wk::VALUE_ARRAY => match value {
+                Value::Array(arr) => {
+                    let elem_dt = Iri::parse(wk::ELEMENT_TYPE)
+                        .ok()
+                        .and_then(|k| prop_def.get(&k))
+                        .and_then(|v| v.as_str());
+                    match elem_dt {
+                        Some(edt) => arr.iter().all(|v| Self::scalar_value_matches(edt, v)),
+                        None => true,
+                    }
+                }
+                _ => false,
+            },
+            other => Self::scalar_value_matches(other, value),
+        };
+
+        if ok {
+            vec![]
+        } else {
+            vec![ValidationError {
+                resource_id: res_id.clone(),
+                property: Some(prop_iri.clone()),
+                rule: ValidationRule::TypeMismatch,
+                message: format!("expected data_type '{dt}', got incompatible value"),
+            }]
+        }
+    }
+
+    fn scalar_value_matches(dt: &str, value: &Value) -> bool {
+        match dt {
             wk::STRING => matches!(value, Value::String(_)),
             wk::INTEGER => matches!(value, Value::Integer(_)),
             wk::FLOAT => matches!(value, Value::Float(_) | Value::Integer(_)),
@@ -67,65 +105,17 @@ impl Validator {
                 matches!(value, Value::String(s)
                     if crate::units::Unit::parse_canonical(s).is_ok())
             }
-            wk::RESOURCE => {
-                // A resource reference is an IRI-valued text. Rule 3 is the wire-level
-                // *shape* gate and must be invariant under persist/reload, so it accepts
-                // `String` (a reference) and `Embedded` (an inlined Resource). Whether the
-                // IRI actually *resolves* is reference integrity's job (Rule 22), not this
-                // rule's — but whether it IS an IRI is this rule's, and was nobody's.
-                //
-                // The string has to PARSE. Accepting any string here left prose in a
-                // reference slot detectable only by accident: Rule 22 collects targets with
-                // `value.as_iri()`, so a value that does not parse yields no targets and the
-                // resolve loop never runs. `prov:was_generated_by` — `core:resource` at
-                // `class_types: [prov:Activity]` — held a description in 14 places across the
-                // WRN inputs, and exactly ONE was ever reported: the one whose text contains
-                // `Firefly:Renilla`, which parses as an IRI and therefore reached the check.
-                // Thirteen equally wrong values were green because their prose had no colon.
-                //
-                // So the slot's declared type decides the shape, and the downstream rule stops
-                // inferring intent from punctuation.
-                //
-                // A `Value::ResourceRef` was accepted here too, until it was retired on
-                // `2026-08-31` (D85 §6.2). It was exactly the non-durable distinction this
-                // comment warned about: `LayerBuilder::build` produced it in memory, the CBOR
-                // codec serialised it as `Text`, and a reloaded layer carried `String`.
-                //
-                // A slot whose `class_types` names an `InductiveType` needs no separate arm:
-                // an inductive value is a resource (D85 §6.1), so it arrives `Embedded` like
-                // any other, and Rule 6 checks its constructor class against `class_types`.
-                match value {
-                    Value::Embedded(_) => true,
-                    Value::String(_) => value.as_iri().is_some(),
-                    _ => false,
-                }
-            }
-            wk::RESOURCE_ARRAY => match value {
-                Value::Array(arr) => arr.iter().all(|v| match v {
-                    Value::Embedded(_) => true,
-                    Value::String(_) => v.as_iri().is_some(),
-                    _ => false,
-                }),
+            wk::RESOURCE => match value {
+                Value::Embedded(_) => true,
+                Value::String(_) => value.as_iri().is_some(),
                 _ => false,
             },
-            wk::VALUE_ARRAY => matches!(value, Value::Array(_)),
             wk::JSON => true, // Any value is valid for JSON
             // An inductive value is a resource whose `is_a` names the constructor's class
             // (D85 §6.1), so it lands `Embedded` and nothing else. Which constructor, and
             // whether its arguments type-check, is Rule 6's and Rule 23's to say.
             wk::INDUCTIVE => matches!(value, Value::Embedded(_)),
             _ => true, // Unknown data type, skip
-        };
-
-        if ok {
-            vec![]
-        } else {
-            vec![ValidationError {
-                resource_id: res_id.clone(),
-                property: Some(prop_iri.clone()),
-                rule: ValidationRule::TypeMismatch,
-                message: format!("expected data_type '{dt}', got incompatible value"),
-            }]
         }
     }
 }

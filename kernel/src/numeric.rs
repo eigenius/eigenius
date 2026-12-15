@@ -138,6 +138,54 @@ impl Rational {
         self.0.denom().is_one()
     }
 
+    /// Exact additive inverse (`-self`). Preserves canonical form and bit-width (`|-n| == |n|`).
+    pub fn neg(&self) -> Self {
+        Rational(BigRational::new_raw(
+            -self.0.numer(),
+            self.0.denom().clone(),
+        ))
+    }
+
+    /// Exact absolute value (`|self|`). Preserves canonical form and bit-width.
+    pub fn abs(&self) -> Self {
+        use num_traits::Signed;
+        Rational(BigRational::new_raw(
+            self.0.numer().abs(),
+            self.0.denom().clone(),
+        ))
+    }
+
+    fn check_reduced(r: BigRational) -> Result<Self, RationalError> {
+        check_bits(r.numer(), Component::Numerator)?;
+        check_bits(r.denom(), Component::Denominator)?;
+        Ok(Rational(r))
+    }
+
+    /// Checked addition (`self + rhs`). Both inputs are already bounded at [`MAX_BITS`], and
+    /// `BigRational` divides by `gcd(den_a, den_b)` before multiplying, so an in-bounds sum with
+    /// large shared denominator factors never trips a spurious pre-reduction overflow.
+    pub fn checked_add(&self, rhs: &Self) -> Result<Self, RationalError> {
+        Self::check_reduced(&self.0 + &rhs.0)
+    }
+
+    /// Checked subtraction (`self - rhs`).
+    pub fn checked_sub(&self, rhs: &Self) -> Result<Self, RationalError> {
+        Self::check_reduced(&self.0 - &rhs.0)
+    }
+
+    /// Checked multiplication (`self * rhs`), cross-cancelling GCD factors before multiplying.
+    pub fn checked_mul(&self, rhs: &Self) -> Result<Self, RationalError> {
+        Self::check_reduced(&self.0 * &rhs.0)
+    }
+
+    /// Checked division (`self / rhs`), cross-cancelling GCD factors before multiplying.
+    pub fn checked_div(&self, rhs: &Self) -> Result<Self, RationalError> {
+        if rhs.0.numer().is_zero() {
+            return Err(RationalError::ZeroDenominator);
+        }
+        Self::check_reduced(&self.0 / &rhs.0)
+    }
+
     /// Parses the canonical decimal form, refusing anything else.
     ///
     /// The grammar is `'-'? uint ('/' uint)?` with `uint` being `'0'` or `[1-9][0-9]*`. Leading

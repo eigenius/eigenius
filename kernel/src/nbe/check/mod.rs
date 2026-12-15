@@ -42,7 +42,7 @@ use crate::nbe::env::{gen_val, lookup_gamma, up_gamma, Gamma, Rho};
 // `Γ_env`; an env-less call would leave a de-inlined `Const` as a neutral
 // instead of the declaration it names. Tests import it explicitly.
 use crate::nbe::eval::eval_ctx;
-use crate::nbe::readback::readback_val;
+use crate::nbe::readback::{readback_val, try_readback_val};
 use crate::nbe::term::{Decl, Exp, Patt};
 use crate::nbe::val::{Clos, Val};
 use crate::ontology::iri::Iri;
@@ -630,14 +630,15 @@ pub fn check(ctx: &mut CheckCtx, exp: &Exp, typ: &Val) -> Result<(), CheckError>
                 // The prefix must differ from `G#`: `readback_val` below starts generating at
                 // `ctx.rho.len()`, so `G#{ctx.rho.len()}` is a name the motive itself may contain.
                 let arg_name = format!("CB#{}", ctx.rho.len());
-                let g_c = Clos {
-                    patt: Patt::Var(arg_name.clone()),
-                    body: Exp::App(
-                        Box::new(readback_val(ctx.rho.len(), &Val::Lam(g.clone()))),
+                let g_c = Clos::in_env(
+                    Patt::Var(arg_name.clone()),
+                    Exp::App(
+                        Box::new(try_readback_val(ctx.rho.len(), &Val::Lam(g.clone()))?),
                         Box::new(Exp::Con(c.clone(), Box::new(Exp::Var(arg_name)))),
                     ),
-                    env: ctx.rho.clone(),
-                };
+                    ctx.rho.clone(),
+                    ctx.env.clone(),
+                );
                 check(ctx, &branch.body, &Val::Pi(Box::new(a_val), g_c))?;
             }
             Ok(())
@@ -1234,57 +1235,102 @@ pub fn check_infer(ctx: &mut CheckCtx, exp: &Exp) -> Result<Val, CheckError> {
             Ok(ctx.eval(&result, &ctx.rho)?)
         }
 
-        // Map(f, coll): infer f : A → B, coll : List A, return List B.
+        // Map(f, coll): infer coll : core:List A first, then either check Lam(p, body) by
+        // extending p : A and inferring body : B (surviving D47 Lam domain erasure) or infer
+        // f : A -> B. Construct Val::InductiveType(core:List, [B]) directly so open type variables
+        // (polymorphic definitions) work without a readback/re-eval round-trip.
         Exp::Map(f, coll) => {
-            let f_type = check_infer(ctx, f)?;
-            let (a, b_clos) = ext_pi(&f_type).map_err(|_| {
-                CheckError::ExpectedPi("Map: first argument must be a function (A → B)".to_string())
-            })?;
             let coll_type = check_infer(ctx, coll)?;
             let elem_type = extract_list_element_type(&coll_type).ok_or_else(|| {
                 format!(
-                    "Map: second argument must be a list type, got {:?}",
-                    readback_val(ctx.rho.len(), &coll_type)
+                    "Map: second argument must be core:List, got {:?}",
+                    try_readback_val(ctx.rho.len(), &coll_type)
                 )
             })?;
-            eq_nf(ctx.rho.len(), &a, &elem_type).map_err(|_| {
-                format!(
-                    "Map: function domain {:?} does not match list element type {:?}",
-                    readback_val(ctx.rho.len(), &a),
-                    readback_val(ctx.rho.len(), &elem_type)
-                )
-            })?;
-            // Compute result element type B by applying closure to a dummy
-            let b = ctx.apply(&b_clos, gen_val(&ctx.rho))?;
-            // Build list type with element type B
-            let list_exp = Exp::list(readback_val(ctx.rho.len(), &b));
-            ctx.eval(&list_exp, &ctx.rho).map_err(CheckError::from)
+            let b = if let Exp::Lam(patt, body) = f.as_ref() {
+                let gen = gen_val(&ctx.rho);
+                let mut inner = ctx.extend(patt, &elem_type, &gen)?;
+                check_infer(&mut inner, body)?
+            } else {
+                let f_type = check_infer(ctx, f)?;
+                let (a, b_clos) = ext_pi(&f_type).map_err(|_| {
+                    CheckError::ExpectedPi(
+                        "Map: first argument must be a function (A → B)".to_string(),
+                    )
+                })?;
+                eq_nf(ctx.rho.len(), &a, &elem_type).map_err(|_| {
+                    format!(
+                        "Map: function domain {:?} does not match list element type {:?}",
+                        try_readback_val(ctx.rho.len(), &a),
+                        try_readback_val(ctx.rho.len(), &elem_type)
+                    )
+                })?;
+                ctx.apply(&b_clos, gen_val(&ctx.rho))?
+            };
+            Ok(Val::InductiveType {
+                decl: crate::nbe::term::list_decl(),
+                params: vec![b],
+                indices: Vec::new(),
+            })
         }
 
-        // Reduce(f, init, coll): infer f : B → A → B, init : B, coll : List A, return B.
+        // Reduce(f, init, coll): infer init : B and coll : core:List A first, then check f against
+        // `B -> A -> B` directly on semantic `Val`s so open type variables (generic fold
+        // definitions) and Curry-style lambdas both type-check without readback/re-eval loss.
         Exp::Reduce(f, init, coll) => {
-            let f_type = check_infer(ctx, f)?;
-            let (b, inner_clos) = ext_pi(&f_type).map_err(|_| {
-                CheckError::ExpectedPi(
-                    "Reduce: first argument must be a function (B → A → B)".to_string(),
-                )
-            })?;
-            // f's return must be a function A → B
-            let inner_type = ctx.apply(&inner_clos, gen_val(&ctx.rho))?;
-            let (_a_inner, _b_ret_clos) = ext_pi(&inner_type).map_err(|_| {
-                "Reduce: first argument must be a curried function (B → A → B)".to_string()
-            })?;
-            // Check init : B
-            check(ctx, init, &b)?;
-            // Check coll is a list type
+            let b = check_infer(ctx, init)?;
             let coll_type = check_infer(ctx, coll)?;
-            let _elem_type = extract_list_element_type(&coll_type).ok_or_else(|| {
+            let elem_type = extract_list_element_type(&coll_type).ok_or_else(|| {
                 format!(
-                    "Reduce: third argument must be a list type, got {:?}",
-                    readback_val(ctx.rho.len(), &coll_type)
+                    "Reduce: third argument must be core:List, got {:?}",
+                    try_readback_val(ctx.rho.len(), &coll_type)
                 )
             })?;
-            // Return type is B (the accumulator type)
+            match f.as_ref() {
+                Exp::Lam(p1, body1) => {
+                    let gen1 = gen_val(&ctx.rho);
+                    let mut inner1 = ctx.extend(p1, &b, &gen1)?;
+                    if let Exp::Lam(p2, body2) = body1.as_ref() {
+                        let gen2 = gen_val(&inner1.rho);
+                        let mut inner2 = inner1.extend(p2, &elem_type, &gen2)?;
+                        check(&mut inner2, body2, &b)?;
+                    } else {
+                        let body1_ty = check_infer(&mut inner1, body1)?;
+                        let (dom2, cod2) = ext_pi(&body1_ty).map_err(|_| {
+                            CheckError::ExpectedPi(
+                                "Reduce: step function must have type B → A → B".to_string(),
+                            )
+                        })?;
+                        conv::subtype_of(&inner1.env, inner1.rho.len(), &elem_type, &dom2)?;
+                        let ret_ty = inner1.apply(&cod2, gen_val(&inner1.rho))?;
+                        conv::subtype_of(&inner1.env, inner1.rho.len() + 1, &ret_ty, &b)?;
+                    }
+                }
+                _ => {
+                    let f_ty = check_infer(ctx, f)?;
+                    let (dom1, cod1) = ext_pi(&f_ty).map_err(|_| {
+                        CheckError::ExpectedPi(
+                            "Reduce: first argument must be a function B → A → B".to_string(),
+                        )
+                    })?;
+                    conv::subtype_of(&ctx.env, ctx.rho.len(), &b, &dom1)?;
+                    let gen1 = gen_val(&ctx.rho);
+                    let after1_ty = ctx.apply(&cod1, gen1)?;
+                    let (dom2, cod2) = ext_pi(&after1_ty).map_err(|_| {
+                        CheckError::ExpectedPi(
+                            "Reduce: first argument must be a binary function B → A → B"
+                                .to_string(),
+                        )
+                    })?;
+                    conv::subtype_of(&ctx.env, ctx.rho.len() + 1, &elem_type, &dom2)?;
+                    let gen2 = Val::Nt(crate::nbe::val::Neut::Gen(
+                        ctx.rho.len() + 1,
+                        "TC#".to_string(),
+                    ));
+                    let ret_ty = ctx.apply(&cod2, gen2)?;
+                    conv::subtype_of(&ctx.env, ctx.rho.len() + 2, &ret_ty, &b)?;
+                }
+            }
             Ok(b)
         }
 
@@ -1626,18 +1672,15 @@ fn ext_sig(val: &Val) -> Result<(Val, Clos), CheckError> {
     }
 }
 
-/// Check if a value is a list type and return the element type.
-///
-/// Recognises the canonical `List(A)` inductive type (the form
-/// produced by `Exp::list()` since Phase 11b step 6, D19 §9).
-fn extract_list_element_type(val: &Val) -> Option<Val> {
+/// Check if a value is the canonical `core:List(A)` type (`urn:eigenius:core:List`) and return `A`.
+pub(crate) fn extract_list_element_type(val: &Val) -> Option<Val> {
     if let Val::InductiveType {
         decl,
         params,
         indices: _,
     } = val
     {
-        if decl.name == "List" && params.len() == 1 {
+        if crate::nbe::val::is_core_list_iri(&decl.iri) && params.len() == 1 {
             return Some(params[0].clone());
         }
     }

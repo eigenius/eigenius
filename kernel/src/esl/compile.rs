@@ -540,6 +540,8 @@ pub fn collect_macros_from_layer(layer: &crate::layer::Layer) -> BTreeMap<String
 /// | `eigentt:J(A, C, d, x, y, p)` | `IdJ` — `C : (x y : A) -> Id(A, x, y) -> Type`, `d : (x : A) -> C(x, x, refl(x))` |
 /// | `eigentt:apart(T, x, y)` | `Apart(T, x, y) : Id(T, x, y) -> logic:False`, for distinct literals |
 /// | `eigentt:field(e, p)` | `PropAccess(e, p)` — `p` names a property |
+/// | `eigentt:map(f, xs)` | `Map(f, xs)` — finite list map |
+/// | `eigentt:reduce(f, init, xs)` | `Reduce(f, init, xs)` — finite list left-fold |
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum IdentityForm {
     Eq,
@@ -547,6 +549,8 @@ enum IdentityForm {
     J,
     Apart,
     Field,
+    Map,
+    Reduce,
 }
 
 impl IdentityForm {
@@ -557,6 +561,8 @@ impl IdentityForm {
             "urn:eigenius:eigentt:J" => Self::J,
             "urn:eigenius:eigentt:apart" => Self::Apart,
             "urn:eigenius:eigentt:field" => Self::Field,
+            "urn:eigenius:eigentt:map" => Self::Map,
+            "urn:eigenius:eigentt:reduce" => Self::Reduce,
             _ => return None,
         })
     }
@@ -564,8 +570,8 @@ impl IdentityForm {
     fn arity(self) -> usize {
         match self {
             Self::Refl => 1,
-            Self::Field => 2,
-            Self::Eq | Self::Apart => 3,
+            Self::Field | Self::Map => 2,
+            Self::Eq | Self::Apart | Self::Reduce => 3,
             Self::J => 6,
         }
     }
@@ -578,6 +584,8 @@ impl IdentityForm {
             Self::J => "IdJ",
             Self::Apart => "Apart",
             Self::Field => "PropAccess",
+            Self::Map => "Map",
+            Self::Reduce => "Reduce",
         }
     }
 
@@ -588,6 +596,8 @@ impl IdentityForm {
             Self::J => "eigentt:J",
             Self::Apart => "eigentt:apart",
             Self::Field => "eigentt:field",
+            Self::Map => "eigentt:map",
+            Self::Reduce => "eigentt:reduce",
         }
     }
 }
@@ -1788,41 +1798,21 @@ impl Compiler {
     /// silently rewriting an author's body is worse than telling them it contains a redex.
     fn compile_def(&self, decl: &ast::DefDecl) -> Result<Vec<Resource>, EslError> {
         let mut scope: std::collections::HashSet<&str> = std::collections::HashSet::new();
-        let mut binders: Vec<(crate::nbe::term::Patt, Exp)> = Vec::new();
+        let mut encoded_params: Vec<(String, Value)> = Vec::with_capacity(decl.params.len());
         for p in &decl.params {
-            let dom = self.lower_type_expr_to_exp(&p.typ, &scope)?;
-            binders.push((crate::nbe::term::Patt::Var(p.name.clone()), dom));
+            let dom_val = self.encode_type_expr_to_value(&p.typ, &scope)?;
+            encoded_params.push((p.name.clone(), dom_val));
             scope.insert(p.name.as_str());
         }
-        let result_exp = self.lower_type_expr_to_exp(&decl.result, &scope)?;
-        let body_exp = self.lower_type_expr_to_exp(&decl.body, &scope)?;
-
-        // The declared type: one `Pi` per parameter, ending in the result type.
-        let mut type_exp = result_exp;
-        for (patt, dom) in binders.iter().rev() {
-            type_exp = Exp::Pi(patt.clone(), Box::new(dom.clone()), Box::new(type_exp));
+        let mut encoded_type = self.encode_type_expr_to_value(&decl.result, &scope)?;
+        let mut encoded_body = self.encode_type_expr_to_value(&decl.body, &scope)?;
+        for (name, dom_val) in encoded_params.into_iter().rev() {
+            encoded_type = self.term(
+                "Pi",
+                vec![Value::String(name.clone()), dom_val.clone(), encoded_type],
+            )?;
+            encoded_body = self.term("Lam", vec![Value::String(name), dom_val, encoded_body])?;
         }
-
-        let encoded_type =
-            crate::program::eigentt_type_mirror::encode_type(&type_exp, &self.codec_names)
-                .map_err(|e| {
-                    EslError::compiler(
-                        Some(decl.pos.clone()),
-                        format!("definition type encoding failed: {e}"),
-                    )
-                })?;
-        // `Exp::Lam` carries no domain slot, so the encoder takes the annotations separately.
-        let encoded_body = crate::program::eigentt_type_mirror::encode_lam_chain(
-            &binders,
-            &body_exp,
-            &self.codec_names,
-        )
-        .map_err(|e| {
-            EslError::compiler(
-                Some(decl.pos.clone()),
-                format!("definition body encoding failed: {e}"),
-            )
-        })?;
 
         let id = self.resolve_iri(&decl.name)?;
         let mut r = Resource::new(id);
@@ -2321,6 +2311,8 @@ impl Compiler {
             IdentityForm::Eq => Exp::Id(next(), next(), next()),
             IdentityForm::Refl => Exp::Refl(next()),
             IdentityForm::Apart => Exp::Apart(next(), next(), next()),
+            IdentityForm::Map => Exp::Map(next(), next()),
+            IdentityForm::Reduce => Exp::Reduce(next(), next(), next()),
             IdentityForm::J => Exp::IdJ(Box::new([
                 *next(),
                 *next(),

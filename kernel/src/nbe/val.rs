@@ -328,22 +328,60 @@ pub enum Neut {
 // generation logic (Phase 11b step 15+) inspects these forms when
 // type-checking sized inductive/coinductive applications.
 
-/// A closure: a pattern, body expression, and captured environment.
+/// Heap-shared payload of [`Clos`].
+///
+/// Wrapping the closure body and environments in [`Arc`] keeps `sizeof(Clos) == 8` bytes (shrinking
+/// [`Val`] across every NbE / type-checker stack frame) and makes cloning a fold step closure
+/// across hundreds of rows `O(1)` rather than deep-cloning its AST on every element.
 #[derive(Debug, Clone)]
-pub struct Clos {
+pub struct ClosInner {
     pub patt: Patt,
     pub body: Exp,
     pub env: Rho,
+    pub global_env: crate::nbe::env_global::Env,
+}
+
+/// A closure: a pattern, body expression, captured value environment, and captured global environment.
+///
+/// Carrying `global_env` ensures that instantiating the closure during readback or conversion
+/// (`Clos::apply`) retains the chain layer under which the binder was evaluated, so `Const` and
+/// `PropAccess` inside binders resolve identically to top-level evaluation.
+#[derive(Debug, Clone)]
+pub struct Clos(Arc<ClosInner>);
+
+impl std::ops::Deref for Clos {
+    type Target = ClosInner;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 impl Clos {
     pub fn new(patt: Patt, body: Exp, env: Rho) -> Self {
-        Self { patt, body, env }
+        Self::in_env(patt, body, env, crate::nbe::env_global::Env::empty())
     }
 
-    /// Instantiate the closure with a value (Pure mode).
+    pub fn in_env(
+        patt: Patt,
+        body: Exp,
+        env: Rho,
+        global_env: crate::nbe::env_global::Env,
+    ) -> Self {
+        Self(Arc::new(ClosInner {
+            patt,
+            body,
+            env,
+            global_env,
+        }))
+    }
+
+    /// Instantiate the closure with a value in its captured global environment (no IO hooks).
     pub fn apply(&self, v: Val) -> Result<Val, EvalError> {
-        self.apply_ctx(v, &crate::nbe::eval::EvalCtx::pure())
+        self.apply_ctx(
+            v,
+            &crate::nbe::eval::EvalCtx::in_env(self.global_env.clone()),
+        )
     }
 
     /// Instantiate the closure with a value and capability context.
@@ -358,10 +396,20 @@ impl Clos {
         v: Val,
         ctx: &crate::nbe::eval::EvalCtx,
     ) -> Result<(Val, T::Node), EvalError> {
+        let fallback_ctx;
+        let effective_ctx = if ctx.layer().is_none()
+            && ctx.hooks().is_none()
+            && self.global_env.layer().is_some()
+        {
+            fallback_ctx = crate::nbe::eval::EvalCtx::in_env(self.global_env.clone());
+            &fallback_ctx
+        } else {
+            ctx
+        };
         crate::nbe::eval::eval_impl::<T>(
             &self.body,
             &self.env.clone().extend(self.patt.clone(), v),
-            ctx,
+            effective_ctx,
         )
     }
 }
@@ -470,12 +518,15 @@ impl Val {
             }
             Val::Nt(k) => {
                 let n = Neut::App(Box::new(k), Box::new(v));
-                // D93: a complete `units:mul` / `units:pow` application reduces here — the place
-                // nanoda's `try_reduce_nat` sits relative to its `whnf`.
-                match crate::nbe::unit_ext::try_reduce_unit(&n)? {
-                    Some(reduced) => Ok((reduced, arg_node)),
-                    None => Ok((Val::Nt(n), arg_node)),
+                // D93 / D94: complete `units:*` and `rat:*` axiom applications reduce here — the
+                // place nanoda's `try_reduce_nat` sits relative to its `whnf`.
+                if let Some(reduced) = crate::nbe::unit_ext::try_reduce_unit(&n)? {
+                    return Ok((reduced, arg_node));
                 }
+                if let Some(reduced) = crate::nbe::rat_ext::try_reduce_rational(&n)? {
+                    return Ok((reduced, arg_node));
+                }
+                Ok((Val::Nt(n), arg_node))
             }
             other => Err(EvalError::NotAFunction(format!("{other:?}"))),
         }
@@ -538,6 +589,11 @@ pub fn cons_to_vec(val: &Val) -> Option<Vec<Val>> {
 /// `Exp::InductiveCtor(list_decl(), …)` use) will produce
 /// `InductiveVal`-backed lists; Map/Reduce dispatch on this helper
 /// to keep them working uniformly.
+/// Whether `iri` names the canonical kernel `core:List` inductive (`urn:eigenius:core:List`).
+pub fn is_core_list_iri(iri: &Iri) -> bool {
+    iri.as_str() == crate::ontology::well_known::LIST
+}
+
 pub fn inductive_list_to_vec(val: &Val) -> Option<Vec<Val>> {
     let mut items = Vec::new();
     let mut current = val;
@@ -547,7 +603,7 @@ pub fn inductive_list_to_vec(val: &Val) -> Option<Vec<Val>> {
                 iri,
                 ctor_name,
                 args,
-            } if iri.local_name() == "List" && ctor_name == "nil" => {
+            } if is_core_list_iri(iri) && ctor_name == "nil" => {
                 if !args.is_empty() {
                     return None;
                 }
@@ -557,7 +613,7 @@ pub fn inductive_list_to_vec(val: &Val) -> Option<Vec<Val>> {
                 iri,
                 ctor_name,
                 args,
-            } if iri.local_name() == "List" && ctor_name == "cons" => {
+            } if is_core_list_iri(iri) && ctor_name == "cons" => {
                 if args.len() != 2 {
                     return None;
                 }

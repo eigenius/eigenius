@@ -1528,6 +1528,87 @@
         "urn:eigenius:core:is_a": [
           "urn:eigenius:core:InductiveCtor"
         ],
+        "urn:eigenius:core:ctor_name": "Map",
+        "urn:eigenius:core:arg_types": [
+          {
+            "urn:eigenius:core:is_a": [
+              "urn:eigenius:core:InductiveArgType"
+            ],
+            "urn:eigenius:core:arg_name": "func",
+            "urn:eigenius:core:type_name": {
+              "urn:eigenius:core:is_a": [
+                "urn:eigenius:eigentt:Term-ConstRef"
+              ],
+              "urn:eigenius:eigentt:Term-ConstRef-iri": "urn:eigenius:eigentt:Term",
+              "urn:eigenius:eigentt:Term-ConstRef-levels": []
+            }
+          },
+          {
+            "urn:eigenius:core:is_a": [
+              "urn:eigenius:core:InductiveArgType"
+            ],
+            "urn:eigenius:core:arg_name": "collection",
+            "urn:eigenius:core:type_name": {
+              "urn:eigenius:core:is_a": [
+                "urn:eigenius:eigentt:Term-ConstRef"
+              ],
+              "urn:eigenius:eigentt:Term-ConstRef-iri": "urn:eigenius:eigentt:Term",
+              "urn:eigenius:eigentt:Term-ConstRef-levels": []
+            }
+          }
+        ]
+      },
+      {
+        "urn:eigenius:core:is_a": [
+          "urn:eigenius:core:InductiveCtor"
+        ],
+        "urn:eigenius:core:ctor_name": "Reduce",
+        "urn:eigenius:core:arg_types": [
+          {
+            "urn:eigenius:core:is_a": [
+              "urn:eigenius:core:InductiveArgType"
+            ],
+            "urn:eigenius:core:arg_name": "func",
+            "urn:eigenius:core:type_name": {
+              "urn:eigenius:core:is_a": [
+                "urn:eigenius:eigentt:Term-ConstRef"
+              ],
+              "urn:eigenius:eigentt:Term-ConstRef-iri": "urn:eigenius:eigentt:Term",
+              "urn:eigenius:eigentt:Term-ConstRef-levels": []
+            }
+          },
+          {
+            "urn:eigenius:core:is_a": [
+              "urn:eigenius:core:InductiveArgType"
+            ],
+            "urn:eigenius:core:arg_name": "initial",
+            "urn:eigenius:core:type_name": {
+              "urn:eigenius:core:is_a": [
+                "urn:eigenius:eigentt:Term-ConstRef"
+              ],
+              "urn:eigenius:eigentt:Term-ConstRef-iri": "urn:eigenius:eigentt:Term",
+              "urn:eigenius:eigentt:Term-ConstRef-levels": []
+            }
+          },
+          {
+            "urn:eigenius:core:is_a": [
+              "urn:eigenius:core:InductiveArgType"
+            ],
+            "urn:eigenius:core:arg_name": "collection",
+            "urn:eigenius:core:type_name": {
+              "urn:eigenius:core:is_a": [
+                "urn:eigenius:eigentt:Term-ConstRef"
+              ],
+              "urn:eigenius:eigentt:Term-ConstRef-iri": "urn:eigenius:eigentt:Term",
+              "urn:eigenius:eigentt:Term-ConstRef-levels": []
+            }
+          }
+        ]
+      },
+      {
+        "urn:eigenius:core:is_a": [
+          "urn:eigenius:core:InductiveCtor"
+        ],
         "urn:eigenius:core:ctor_name": "UnitVal",
         "urn:eigenius:core:arg_types": []
       },

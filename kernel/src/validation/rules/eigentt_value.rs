@@ -63,7 +63,6 @@
 //! and applications are fully typed.
 
 use super::super::{ValidationError, ValidationRule, Validator};
-use crate::nbe::readback::readback_val;
 use crate::nbe::term::Exp;
 use crate::nbe::val::Val;
 use crate::ontology::iri::Iri;
@@ -368,7 +367,10 @@ fn describe_inhabited(ty: &Val) -> String {
             _ => format!("Sort({n})"),
         },
         other => {
-            let readback = format!("{:?}", readback_val(0, other));
+            let readback = match crate::nbe::readback::try_readback_val(0, other) {
+                Ok(exp) => format!("{exp:?}"),
+                Err(e) => format!("<readback error: {e}>"),
+            };
             let shown: String = readback.chars().take(160).collect();
             format!("a non-universe type (so the value is a term, not a statement): {shown}")
         }

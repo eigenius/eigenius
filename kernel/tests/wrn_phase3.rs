@@ -232,9 +232,19 @@ fn build_phase3_ctx() -> ExecutionContext {
         &statistics,
         "reference",
     );
+    let rational = esl_against(
+        include_str!("../../ontologies/rational/rational.esl"),
+        &reference,
+        "rational",
+    );
+    let logic = esl_against(
+        include_str!("../../ontologies/logic/logic.esl"),
+        &rational,
+        "logic",
+    );
     let bench_core = esl_against(
         include_str!("../../experiments/benchmark/base-ontologies/bench-core.esl"),
-        &reference,
+        &logic,
         "bench-core",
     );
     let harness = esl_against(
@@ -282,11 +292,18 @@ fn build_phase3_ctx() -> ExecutionContext {
         &provenance,
         "wrn-recompute-plans",
     );
+    let verified_reductions = esl_against(
+        include_str!(
+            "../../experiments/publications/wrn-helicase/chain/03a-verified-reductions.esl"
+        ),
+        &recompute_plans,
+        "wrn-verified-reductions",
+    );
     let recompute = esl_against_pending(
         include_str!(
             "../../experiments/publications/wrn-helicase/chain/04-phase1-recompute-conclusions.esl"
         ),
-        &recompute_plans,
+        &verified_reductions,
         "wrn-recompute-conclusions",
         STATS_RECOMPUTED,
     );

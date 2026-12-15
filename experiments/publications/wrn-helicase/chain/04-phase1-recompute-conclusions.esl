@@ -38,10 +38,12 @@
 // stats:lt(mean_diff_of(s), 0) — MSI strictly more WRN-dependent.
 
 namespace core          = "urn:eigenius:core";
+namespace rat           = "urn:eigenius:rational";
 namespace stats         = "urn:eigenius:measurements";
 namespace eigentt       = "urn:eigenius:eigentt";
 namespace onco          = "urn:eigenius:benchmark:onco";
 namespace wrn           = "urn:eigenius:pub:wrn";
+namespace litclaim      = "urn:eigenius:pub:wrn:litclaim";
 namespace justification = "urn:eigenius:justification";
 namespace prov          = "urn:eigenius:prov";
 namespace agent         = "urn:eigenius:prov:agent";
@@ -319,11 +321,20 @@ resource wrn:concl_recq_recomputed : justification:Conclusion {
 
 resource wrn:concl_biomarker_recomputed : justification:Conclusion {
 
-    // `holds(...)` is a VALUE of `eigentt:Judgement`, which this slot declares; its
-    // `term` and `type` arguments are declared `eigentt:Term`, so those are terms.
+    // Two alternatives joined by `sum_l`:
+    //   1. `V+O+D`: exact rational fold over the observed 680-line screened cohort
+    //      (`wrn:thm_biomarker_ppv_sens_verified`: PPV = 27/37 >= 0.70r, sensitivity = 27/27 >= 0.90r)
+    //      lifted by `wrn:bridge_biomarker_verified`;
+    //   2. `O+D`: the statistics institution's `ClassificationAnalysisPlan` over `wrn_dep_sampleset`.
     justification:grounds_judgement =
         holds( eigentt:logic_kernel,
                type_expr(alias
+            V_THM   = "urn:eigenius:pub:wrn:thm_biomarker_ppv_sens_verified",
+            V_OBS   = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+            V_BR    = "urn:eigenius:pub:wrn:bridge_biomarker_verified",
+            V_REC   = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+            V_BND   = wrn:PredominantLineageBiomarkerBounds(wrn:supp1_screened_cohort, 0.70r, 0.90r),
+            v_lane  = app(declared(V_BR, V_BND -> onco:StrongBiomarker("MSI", "WRN_dependency")), app(verified(V_THM, V_REC -> V_BND), observed(V_OBS, V_REC))),
             CLAIM_0 = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv",
             OBSP_0  = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
             cs_0    = app(declared(CLAIM_0, OBSP_0 -> stats:ge(stats:ppv("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.7)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", OBSP_0)),
@@ -340,25 +351,8 @@ resource wrn:concl_biomarker_recomputed : justification:Conclusion {
             bridge_cert = declared(BRIDGE, PPVP -> SENSP -> SB),
             cert1 = app(bridge_cert, cs_0)
         in
-        app(cert1, cs_1)),
-               type_expr(alias
-            CLAIM_0 = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv",
-            OBSP_0  = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
-            cs_0    = app(declared(CLAIM_0, OBSP_0 -> stats:ge(stats:ppv("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.7)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", OBSP_0)),
-            CLAIM_1 = "urn:eigenius:pub:wrn:biomarker_plan_yields_sensitivity",
-            OBSP_1  = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
-            cs_1    = app(declared(CLAIM_1, OBSP_1 -> stats:ge(stats:sensitivity("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.9)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", OBSP_1)),
-            SS      = "urn:eigenius:pub:wrn:wrn_dep_sampleset",
-            BRIDGE  = "urn:eigenius:pub:wrn:bridge_biomarker",
-            R_PPV   = "urn:eigenius:pub:wrn:biomarker_plan:result:ppv",
-            R_SENS  = "urn:eigenius:pub:wrn:biomarker_plan:result:sensitivity",
-            PPVP    = stats:ge(stats:ppv(SS), 0.7),
-            SENSP   = stats:ge(stats:sensitivity(SS), 0.9),
-            SB      = onco:StrongBiomarker("MSI", "WRN_dependency"),
-            bridge_cert = declared(BRIDGE, PPVP -> SENSP -> SB),
-            cert1 = app(bridge_cert, cs_0)
-        in
-        justification:Grounds(
+        sum_l(v_lane, app(cert1, cs_1))),
+               type_expr(justification:Grounds(
                    onco:StrongBiomarker("MSI", "WRN_dependency") )) );
 
 
@@ -683,6 +677,12 @@ resource wrn:concl_biomarker_lineage_recomputed : justification:Conclusion {
             cs0 = app(declared(C_PPV, O_DEP -> PPVP), observed(SS_DEP, O_DEP)),
             cs1 = app(declared(C_SENS, O_DEP -> SENSP), observed(SS_DEP, O_DEP)),
             cs2 = app(declared(C_LIN, O_LIN -> LINP), observed(SS_LIN, O_LIN)),
+            bm_V_THM = "urn:eigenius:pub:wrn:thm_biomarker_ppv_sens_verified",
+            bm_V_OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+            bm_V_BR = "urn:eigenius:pub:wrn:bridge_biomarker_verified",
+            bm_V_REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+            bm_V_BND = wrn:PredominantLineageBiomarkerBounds(wrn:supp1_screened_cohort, 0.70r, 0.90r),
+            bm_v_lane = app(declared(bm_V_BR, bm_V_BND -> onco:StrongBiomarker("MSI", "WRN_dependency")), app(verified(bm_V_THM, bm_V_REC -> bm_V_BND), observed(bm_V_OBS, bm_V_REC))),
             bm_CLAIM_0 = "urn:eigenius:pub:wrn:biomarker_plan_yields_ppv",
             bm_OBSP_0 = core:Asserts("urn:eigenius:pub:wrn:wrn_dep_sampleset"),
             bm_cs_0 = app(declared(bm_CLAIM_0, bm_OBSP_0 -> stats:ge(stats:ppv("urn:eigenius:pub:wrn:wrn_dep_sampleset"), 0.7)), observed("urn:eigenius:pub:wrn:wrn_dep_sampleset", bm_OBSP_0)),
@@ -699,7 +699,7 @@ resource wrn:concl_biomarker_lineage_recomputed : justification:Conclusion {
             bm_bridge_cert = declared(bm_BRIDGE, bm_PPVP -> bm_SENSP -> bm_SB),
             bm_cert1 = app(bm_bridge_cert, bm_cs_0)
         in
-        app(app(declared(BR, onco:StrongBiomarker("MSI", "WRN_dependency") -> LINP -> LB), app(bm_cert1, bm_cs_1)), cs2)),
+        app(app(declared(BR, onco:StrongBiomarker("MSI", "WRN_dependency") -> LINP -> LB), sum_l(bm_v_lane, app(bm_cert1, bm_cs_1))), cs2)),
                type_expr(justification:Grounds(
                    onco:LineageDelineationImprovesBiomarker("MSI_predominant", "WRN_dependency") )) );
 }
@@ -757,4 +757,137 @@ resource wrn:concl_mmr_clonogenic_recomputed : justification:Conclusion {
         app(app(app(app(declared(BR, onco:MMRRestorationRestoresRepair("HCT116", "Ch3plus5") -> K -> S -> O -> CR), app(declared(h_BRIDGE, h_STAT -> h_MR), h_cs )), cs0), cs1), cs2)),
                type_expr(justification:Grounds(
                    onco:ClonogenicRestorationPartiallyRescues("dMMR", "WRN") )) );
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Verified, V+D, and V+O formal-proof conclusions (citing 03a-verified-reductions.esl)
+// ════════════════════════════════════════════════════════════════════
+
+// ─── Pure Verified (`V`): zero residual dependency difference if equal means (ED Fig 9a, #392).
+resource wrn:concl_full_explanation_zero_residual : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(verified(
+                   "urn:eigenius:pub:wrn:thm_full_explanation_zero_residual",
+                   wrn:ZeroResidualIfEqualMeans)),
+               type_expr(justification:Grounds(
+                   wrn:ZeroResidualIfEqualMeans )) );
+}
+
+// ─── Pure Verified (`V`, V-STRUCT): WRN exonuclease [38,236] and helicase [500,859] disjoint & E84A != K577M.
+resource wrn:concl_wrn_catalytic_disjoint : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(verified(
+                   "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
+                   wrn:CatalyticDomainsDisjoint("WRN"))),
+               type_expr(justification:Grounds(
+                   wrn:CatalyticDomainsDisjoint("WRN") )) );
+}
+
+// ─── Verified + Declared (`V+D`, L-SEPARABLE): V-STRUCT paired with Swanson 2004 [14] (#143, #144, #550).
+resource wrn:concl_wrn_separable_mutants : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            PAIR = "urn:eigenius:pub:wrn:thm_pair_separable_dissection",
+            DISJ = "urn:eigenius:pub:wrn:thm_wrn_domains_disjoint",
+            LIT  = "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
+            CD   = wrn:CatalyticDomainsDisjoint("WRN"),
+            WS   = litclaim:WRNActivitiesSeparable("WRN"),
+            SMD  = wrn:SeparableMutantDissection("WRN")
+        in
+        app(app(verified(PAIR, CD -> WS -> SMD), verified(DISJ, CD)), declared(LIT, WS))),
+               type_expr(justification:Grounds(
+                   wrn:SeparableMutantDissection("WRN") )) );
+}
+
+// ─── Verified + Observed (`V+O`, V-COHORT): 51 unique MSI and 541 unique MSS screened cell lines (#47).
+resource wrn:concl_obs_screened_counts : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            THM = "urn:eigenius:pub:wrn:thm_screened_msi_mss_counts",
+            OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+            REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+            RES = wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r)
+        in
+        app(verified(THM, REC -> RES), observed(OBS, REC))),
+               type_expr(justification:Grounds(
+                   wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r) )) );
+}
+
+// ─── Verified + Observed (`V+O`): 3 indeterminate lines excluded from 51 + 541 = 592 (#48).
+resource wrn:concl_obs_indeterminate_excluded : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            THM = "urn:eigenius:pub:wrn:thm_indeterminate_excluded",
+            OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+            REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+            RES = wrn:IndeterminateExcludedFromTotals(wrn:supp1_screened_cohort, 3r, 592r)
+        in
+        app(verified(THM, REC -> RES), observed(OBS, REC))),
+               type_expr(justification:Grounds(
+                   wrn:IndeterminateExcludedFromTotals(wrn:supp1_screened_cohort, 3r, 592r) )) );
+}
+
+// ─── Verified + Observed (`V+O`): 14 rare-lineage screened MSI cell lines (#85).
+resource wrn:concl_obs_rare_msi_count : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            THM = "urn:eigenius:pub:wrn:thm_rare_msi_count",
+            OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+            REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+            RES = wrn:RareMsiCohortCount(wrn:supp1_screened_cohort, 14r)
+        in
+        app(verified(THM, REC -> RES), observed(OBS, REC))),
+               type_expr(justification:Grounds(
+                   wrn:RareMsiCohortCount(wrn:supp1_screened_cohort, 14r) )) );
+}
+
+// ─── Verified + Observed (`V+O`): 6 leukemia, 2 prostate, and 6 singleton rare MSI lineages (#86).
+resource wrn:concl_obs_rare_msi_partition : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            THM = "urn:eigenius:pub:wrn:thm_rare_msi_partition",
+            OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+            REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+            RES = wrn:RareMsiLineagePartition(wrn:supp1_screened_cohort, 6r, 2r, 6r)
+        in
+        app(verified(THM, REC -> RES), observed(OBS, REC))),
+               type_expr(justification:Grounds(
+                   wrn:RareMsiLineagePartition(wrn:supp1_screened_cohort, 6r, 2r, 6r) )) );
+}
+
+// ─── Verified + Observed (`V+O`): 14 / 14 rare-lineage MSI lines carry MMR_loss = "1" (#90).
+resource wrn:concl_obs_rare_msi_mmr_loss : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            THM = "urn:eigenius:pub:wrn:thm_rare_msi_mmr_loss",
+            OBS = "urn:eigenius:pub:wrn:obs_supp1_screened_cohort",
+            REC = wrn:RecordedScreenedCohort(wrn:supp1_screened_cohort),
+            RES = wrn:AllRareMsiHaveMmrLoss(wrn:supp1_screened_cohort, 14r)
+        in
+        app(verified(THM, REC -> RES), observed(OBS, REC))),
+               type_expr(justification:Grounds(
+                   wrn:AllRareMsiHaveMmrLoss(wrn:supp1_screened_cohort, 14r) )) );
+}
+
+// ─── Verified + Observed (`V+O`): Fig 2d xenograft arm counts 5 (4 at d15-18), 5, 4, 4 (#694).
+resource wrn:concl_obs_xenograft_arm_counts : justification:Conclusion {
+    justification:grounds_judgement =
+        holds( eigentt:logic_kernel,
+               type_expr(alias
+            THM = "urn:eigenius:pub:wrn:thm_xenograft_arm_counts",
+            OBS = "urn:eigenius:pub:wrn:obs_fig2d_xenograft_cohort",
+            REC = wrn:RecordedXenograftCohort(wrn:fig2d_xenograft_cohort),
+            RES = wrn:XenograftArmCounts(wrn:fig2d_xenograft_cohort, 5r, 4r, 5r, 4r, 4r)
+        in
+        app(verified(THM, REC -> RES), observed(OBS, REC))),
+               type_expr(justification:Grounds(
+                   wrn:XenograftArmCounts(wrn:fig2d_xenograft_cohort, 5r, 4r, 5r, 4r, 4r) )) );
 }

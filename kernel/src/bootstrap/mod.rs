@@ -348,6 +348,14 @@ const BOOTSTRAP_CHAIN: &[BootstrapOntology] = &[
         source: include_str!("../../../ontologies/justification/justification.esl"),
         format: OntologyFormat::Esl,
     },
+    // rational — exact closed rational arithmetic, decidable literal comparisons, and boolean
+    // combinators reduced in `kernel/src/nbe/rat_ext.rs`. Loaded immediately before `units`,
+    // which shares the `core:rational` carrier.
+    BootstrapOntology {
+        name: "rational",
+        source: include_str!("../../../ontologies/rational/rational.esl"),
+        format: OntologyFormat::Esl,
+    },
     // statistics (D52 Phase 5) — measurement-statistics ontology (claim schema,
     // SampleSet sum-types, the seven smart-constructor macros, analysis-plan
     // classes, the §7 stance markers + QueryClasses). Above reasoning so the

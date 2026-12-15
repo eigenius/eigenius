@@ -26,6 +26,7 @@ pub mod env_global;
 pub mod eval;
 pub mod level;
 pub mod positivity;
+pub(crate) mod rat_ext;
 pub mod readback;
 pub mod recursor;
 pub mod subst;

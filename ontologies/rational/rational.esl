@@ -1,0 +1,70 @@
+// Copyright 2026 The Eigenius Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Exact rational arithmetic, decidable literal comparisons, and boolean combinators — D94 follow-on.
+//
+// Declared as ordinary ESL axioms and reduced on closed literal spines by `kernel/src/nbe/rat_ext.rs`,
+// following `nanoda`'s `try_reduce_nat` and D93's `units:mul` / `units:pow` (`kernel/src/nbe/unit_ext.rs`):
+//
+//   - No new `Exp` term forms for arithmetic; operators are recognised by IRI in `Val::app_impl`
+//     only when declared on the chain.
+//   - Every rational result is constructed through `numeric::Rational::new`, enforcing the 4096-bit
+//     `MAX_BITS` width bound before and after GCD reduction so no term can request unbounded work.
+//   - `rat:div(x, 0r)` stays neutral rather than manufacturing a value.
+//   - Decidable inequalities (`rat:Lt`, `rat:Le`) unfold to propositional equality on `core:boolean`,
+//     so true closed bounds check by `eigentt:refl(true)` and false bounds refute by
+//     `eigentt:apart(core:boolean, false, true)`.
+//
+// Loaded in `BOOTSTRAP_CHAIN` immediately before `ontologies/units/units.esl`.
+
+namespace core    = "urn:eigenius:core";
+namespace eigentt = "urn:eigenius:eigentt";
+namespace rat     = "urn:eigenius:rational";
+
+// ── Exact rational arithmetic ────────────────────────────────────────────────────────────────────
+
+axiom rat:add    : core:rational -> core:rational -> core:rational
+axiom rat:sub    : core:rational -> core:rational -> core:rational
+axiom rat:mul    : core:rational -> core:rational -> core:rational
+axiom rat:div    : core:rational -> core:rational -> core:rational
+axiom rat:neg    : core:rational -> core:rational
+axiom rat:abs    : core:rational -> core:rational
+axiom rat:of_int : core:integer -> core:rational
+
+// ── Decidable literal comparisons ────────────────────────────────────────────────────────────────
+
+axiom rat:eq_b     : core:rational -> core:rational -> core:boolean
+axiom rat:lt_b     : core:rational -> core:rational -> core:boolean
+axiom rat:le_b     : core:rational -> core:rational -> core:boolean
+
+axiom rat:int_eq_b : core:integer -> core:integer -> core:boolean
+axiom rat:int_lt_b : core:integer -> core:integer -> core:boolean
+axiom rat:int_le_b : core:integer -> core:integer -> core:boolean
+
+axiom rat:str_eq_b : core:string -> core:string -> core:boolean
+
+// ── Boolean combinators & conditional ────────────────────────────────────────────────────────────
+
+axiom rat:bool_and : core:boolean -> core:boolean -> core:boolean
+axiom rat:bool_or  : core:boolean -> core:boolean -> core:boolean
+axiom rat:bool_not : core:boolean -> core:boolean
+axiom rat:ite      : forall (A : Set) => core:boolean -> A -> A -> A
+
+// ── Propositional rational order ─────────────────────────────────────────────────────────────────
+
+def rat:Lt(x : core:rational, y : core:rational) : Prop =
+    eigentt:Eq(core:boolean, rat:lt_b(x, y), true);
+
+def rat:Le(x : core:rational, y : core:rational) : Prop =
+    eigentt:Eq(core:boolean, rat:le_b(x, y), true);

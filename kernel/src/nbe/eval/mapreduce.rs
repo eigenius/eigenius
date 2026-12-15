@@ -49,7 +49,7 @@ pub(super) fn eval_map_impl<T: Tracer>(
                 ))),
             }
         }
-        Val::InductiveVal { ref iri, .. } if iri.local_name() == "List" => {
+        Val::InductiveVal { ref iri, .. } if crate::nbe::val::is_core_list_iri(iri) => {
             match crate::nbe::val::inductive_list_to_vec(&coll) {
                 Some(items) => map_items(items),
                 None => Err(EvalError::InvalidCaseTarget(format!(
@@ -105,7 +105,7 @@ pub(super) fn eval_reduce_impl<T: Tracer>(
                 ))),
             }
         }
-        Val::InductiveVal { ref iri, .. } if iri.local_name() == "List" => {
+        Val::InductiveVal { ref iri, .. } if crate::nbe::val::is_core_list_iri(iri) => {
             match crate::nbe::val::inductive_list_to_vec(&coll) {
                 Some(items) => fold_items(acc, items),
                 None => Err(EvalError::InvalidCaseTarget(format!(

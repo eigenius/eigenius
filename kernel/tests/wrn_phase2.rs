@@ -241,9 +241,19 @@ fn phase2_stack() -> Arc<Layer> {
         &statistics,
         "reference",
     );
+    let rational = esl_against(
+        include_str!("../../ontologies/rational/rational.esl"),
+        &reference,
+        "rational",
+    );
+    let logic = esl_against(
+        include_str!("../../ontologies/logic/logic.esl"),
+        &rational,
+        "logic",
+    );
     let bench_core = esl_against(
         include_str!("../../experiments/benchmark/base-ontologies/bench-core.esl"),
-        &reference,
+        &logic,
         "bench-core",
     );
     let harness = esl_against(
@@ -292,11 +302,18 @@ fn phase2_stack() -> Arc<Layer> {
         &provenance,
         "wrn-recompute-plans",
     );
+    let verified_reductions = esl_against(
+        include_str!(
+            "../../experiments/publications/wrn-helicase/chain/03a-verified-reductions.esl"
+        ),
+        &recompute_plans,
+        "wrn-verified-reductions",
+    );
     let recompute = esl_against_pending(
         include_str!(
             "../../experiments/publications/wrn-helicase/chain/04-phase1-recompute-conclusions.esl"
         ),
-        &recompute_plans,
+        &verified_reductions,
         "wrn-recompute-conclusions",
         STATS_RECOMPUTED,
     );
@@ -407,4 +424,38 @@ fn wrn_conclusions_project_their_alternatives() {
         .filter(|leaf| alternatives[1].contains(leaf))
         .collect();
     assert!(shared.is_empty(), "shared leaves: {shared:?}");
+
+    // V, V+O, V+D, and V+O+D projections from `03a-verified-reductions.esl`:
+    //   - `V`     : `concl_wrn_catalytic_disjoint` & `concl_full_explanation_zero_residual`
+    //   - `V+O`   : `concl_obs_screened_counts` (51 MSI / 541 MSS fold over 680-line cohort)
+    //   - `V+D`   : `concl_wrn_separable_mutants` (V-STRUCT paired with Swanson 2004 [14])
+    //   - `V+O+D` : `concl_helicase_required` & `concl_biomarker_recomputed`
+    let v_struct = grounds_term(&head, &wrn("concl_wrn_catalytic_disjoint"));
+    assert!(is_fully_verified(&v_struct).expect("projects"));
+    assert_eq!(leaves_of(&v_struct, Ground::Verified).unwrap().len(), 1);
+
+    let v_zero = grounds_term(&head, &wrn("concl_full_explanation_zero_residual"));
+    assert!(is_fully_verified(&v_zero).expect("projects"));
+
+    let vo_cohort = grounds_term(&head, &wrn("concl_obs_screened_counts"));
+    assert!(!is_fully_verified(&vo_cohort).expect("projects"));
+    assert_eq!(leaves_of(&vo_cohort, Ground::Verified).unwrap().len(), 1);
+    assert_eq!(leaves_of(&vo_cohort, Ground::Observed).unwrap().len(), 1);
+    assert!(leaves_of(&vo_cohort, Ground::Declared).unwrap().is_empty());
+
+    let vd_sep = grounds_term(&head, &wrn("concl_wrn_separable_mutants"));
+    assert_eq!(leaves_of(&vd_sep, Ground::Verified).unwrap().len(), 2);
+    assert!(leaves_of(&vd_sep, Ground::Observed).unwrap().is_empty());
+    assert_eq!(leaves_of(&vd_sep, Ground::Declared).unwrap().len(), 1);
+
+    let vod_hel = grounds_term(&head, &wrn("concl_helicase_required"));
+    assert_eq!(leaves_of(&vod_hel, Ground::Verified).unwrap().len(), 2);
+    assert!(!leaves_of(&vod_hel, Ground::Observed).unwrap().is_empty());
+    assert!(!leaves_of(&vod_hel, Ground::Declared).unwrap().is_empty());
+
+    let vod_bm = grounds_term(&head, &wrn("concl_biomarker_recomputed"));
+    assert_eq!(support(&vod_bm).unwrap().len(), 2);
+    assert_eq!(leaves_of(&vod_bm, Ground::Verified).unwrap().len(), 1);
+    assert_eq!(leaves_of(&vod_bm, Ground::Observed).unwrap().len(), 2);
+    assert_eq!(leaves_of(&vod_bm, Ground::Declared).unwrap().len(), 4);
 }

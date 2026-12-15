@@ -137,8 +137,9 @@ echo
 #   - 05-phase1-discovery LAST — it stacks ON TOP and its conclusions inline
 #     the recomputed conclusions' terms, so their witnesses must already be
 #     ancestors.
-echo "--- Step 2: Load WRN recompute (plans -> conclusions) + narrative on top ---"
+echo "--- Step 2: Load WRN recompute (plans -> verified reductions -> conclusions) + narrative on top ---"
 eig load "$WRN/chain/03-phase1-recompute-plans.esl"
+eig load "$WRN/chain/03a-verified-reductions.esl"
 eig load "$WRN/chain/04-phase1-recompute-conclusions.esl"
 eig load "$WRN/chain/05-phase1-discovery.esl"
 echo

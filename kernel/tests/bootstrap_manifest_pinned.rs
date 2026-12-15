@@ -248,7 +248,7 @@ use eigenius_kernel::bootstrap::current_manifest;
 
 /// The manifest as committed. Update it in the SAME commit as any bootstrap ontology edit — see the
 /// panic message for the rest of the follow-through.
-const EXPECTED: &str = "core:b9aa02f22070ee620d72c3051fda35b8dc9874332a9daa98f2fb3063b4893388
+const EXPECTED: &str = "core:fb2c8ace1112cf1130363c338acd587cfd8fe92d76fd4e76891cb53765c89473
 program:5f0b7ae09e911c313a76f738e54879d11d7b5fb9a12c914e8b58c70dd8e5c65d
 program-traces:68222882e5712216a69560074681f4072356c75060192bc9dab09bcb503119bd
 prov:8f139b7b18b815329e987ad70b311149ad9693f8d1c7836a0c6a49820f175f88
@@ -259,6 +259,7 @@ formulas:f7b3e06c4d26eb9fd41e3674051cc32d2277dd55a83aa6a31808e61f6d70a023
 lean-runtime-classes:d0368fbeab60fc209aba97a41cf4ff57c25d35e954638bff26a0ffb8a0ce72cc
 lean-institution:3a4cd1b1a75a5032fda484dea529bcf79678ec4d4fd060e13c6ef00d782e5fc2
 justification:0fcd229f8640b47dc4c93751cc76f97f327da71999bbaead34ea86bceee261f9
+rational:f2bac0a26c2d504c71b658304d90c0430524a2a12307300ed70266f30812e669
 units:869e4f76ba82b06c51ac824036767575152f976e5d1c7308848d595121b67ef6
 statistics:8c955279b691648a948061c47cd8ff2ada4c9edd9a05c756b373a5aa83c3b466
 notebook:0ad4665c915db5a156dbeed1fada61175fe193a0a367dbd6360fa59ebad27997

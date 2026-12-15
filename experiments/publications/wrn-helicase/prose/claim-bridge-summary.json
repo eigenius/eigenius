@@ -18,11 +18,11 @@
     "dd_gdsc_pcr": 3,
     "ddr_signaling_recomputed": 15,
     "dsb_gh2ax_recomputed": 81,
-    "exo_dispensable_recomputed": 11,
+    "exo_dispensable_recomputed": 3,
     "gsea_rnaseq": 17,
     "h1_msi_vulnerability": 14,
     "hcr_recomputed": 11,
-    "helicase_required": 6,
+    "helicase_required": 5,
     "invivo_seed_control": 3,
     "invivo_xenograft_lme4": 43,
     "lineage_dep_recomputed": 2,
@@ -31,7 +31,7 @@
     "main_synthesis": 11,
     "mmr_clonogenic_recomputed": 7,
     "mmr_restoration_recomputed": 35,
-    "msi_classification_and_omics": 32,
+    "msi_classification_and_omics": 30,
     "not_telomere_fish": 37,
     "ontarget_rescue_wt": 41,
     "p53_activation_and_gsea": 42,
@@ -42,13 +42,16 @@
     "refine_common_recomputed": 3,
     "refine_recomputed": 6,
     "rpl22l1_paralog_hit": 2,
+    "screened_cohort_counts": 2,
     "val_recomputed": 73,
-    "wrn_selective_recomputed": 10
+    "wrn_catalytic_disjoint": 2,
+    "wrn_selective_recomputed": 10,
+    "wrn_separable_mutants": 7
   },
   "ground_counts": {
-    "authors": 606,
-    "chain": 59,
-    "citation": 7
+    "authors": 605,
+    "chain": 63,
+    "citation": 4
   },
   "threads": {
     "lit_synthetic_lethality": {
@@ -93,6 +96,12 @@
       "chain_anchor": "urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
       "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")"
     },
+    "screened_cohort_counts": {
+      "label": "Kernel-verified fold (`eigentt:reduce`) over observed 680-line screened cohort in Supplementary Table 1: 51 unique MSI & 541 unique MSS cell lines (3 indeterminate excluded)",
+      "tier": "verified_cohort_reduction",
+      "chain_anchor": "urn:eigenius:pub:wrn:concl_obs_screened_counts",
+      "premise": "wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r)"
+    },
     "wrn_selective_recomputed": {
       "label": "WRN selectively essential in MSI on any of four grounds: kernel-recomputed Wilcoxon in MSI-predominant lineages (ED Fig 2a, n = 37 vs 91); two-screen limma discovery rule (Fig 1c); two-screen limma under GDSC PCR MSI calls (ED Fig 1b); kernel-recomputed Wilcoxons under GDSC PCR MSI calls",
       "tier": "kernel_recomputed_statistics",
@@ -106,7 +115,7 @@
       "premise": "onco:OnlyMSISelectiveInFamily(\"WRN\", \"RecQ_helicases\")"
     },
     "biomarker_recomputed": {
-      "label": "Kernel-recomputed MSI biomarker PPV >= 0.7 & sensitivity >= 0.9 classifier (ED Fig 1d-e, n = 37 vs 91)",
+      "label": "MSI strong biomarker (ED Fig 1d-e, n = 37 vs 91) on either ground: verified exact-rational cohort fold (PPV = 27/37 >= 0.70r & sensitivity = 27/27 >= 0.90r) or kernel-recomputed ClassificationAnalysisPlan",
       "tier": "kernel_recomputed_statistics",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_biomarker_recomputed",
       "premise": "onco:StrongBiomarker(\"MSI\", \"WRN_dependency\")"
@@ -153,14 +162,26 @@
       "chain_anchor": "urn:eigenius:pub:wrn:concl_ontarget",
       "premise": "onco:OnTarget(\"WRN\", \"MSI_viability\")"
     },
+    "wrn_catalytic_disjoint": {
+      "label": "Kernel-verified WRN catalytic domain disjointness & allele apartness: E84A (aa 84 in exonuclease [38, 236]) != K577M (aa 577 in helicase [500, 859]), 236 < 500",
+      "tier": "verified_formal_proof",
+      "chain_anchor": "urn:eigenius:pub:wrn:concl_wrn_catalytic_disjoint",
+      "premise": "wrn:CatalyticDomainsDisjoint(\"WRN\")"
+    },
+    "wrn_separable_mutants": {
+      "label": "Verified WRN exonuclease/helicase domain disjointness (V-STRUCT) paired with Swanson et al. 2004 [14] biochemical separability of E84A and K577M",
+      "tier": "verified_plus_literature_warrant",
+      "chain_anchor": "urn:eigenius:pub:wrn:concl_wrn_separable_mutants",
+      "premise": "wrn:SeparableMutantDissection(\"WRN\")"
+    },
     "exo_dispensable_recomputed": {
-      "label": "Kernel-recomputed exonuclease-dead E84A WRN cDNA rescue (Fig 2c, P = 3.4e-6) + Swanson 2004 [14] + the on-target wild-type rescue",
+      "label": "Kernel-recomputed exonuclease-dead E84A WRN cDNA rescue (Fig 2c, P = 3.4e-6) + verified/Swanson [14] separable-mutant dissection + the on-target wild-type rescue",
       "tier": "kernel_recomputed_statistics",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_exo_dispensable",
       "premise": "onco:DispensableActivity(\"WRN\", \"exonuclease\")"
     },
     "helicase_required": {
-      "label": "Declared helicase-dead K577M non-rescue readout (Fig 2c) + Swanson 2004 [14] structure-function deduction + the on-target wild-type rescue",
+      "label": "Declared helicase-dead K577M non-rescue readout (Fig 2c) + verified/Swanson [14] separable-mutant dissection + the on-target wild-type rescue",
       "tier": "experimental_design_deduction",
       "chain_anchor": "urn:eigenius:pub:wrn:concl_helicase_required",
       "premise": "onco:RequiresActivity(\"WRN\", \"helicase\")"
@@ -1736,17 +1757,17 @@
       "conclusion_curie": "wrn_bridge:concl_claim_47",
       "unit_curie": "wdoc:u0018",
       "locator": "#body.p1.s4",
-      "thread_id": "msi_classification_and_omics",
+      "thread_id": "screened_cohort_counts",
       "ground_kind": "chain",
       "readouts": [
         {
           "curie": "wrn_bridge:readout_claim_47",
-          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "premise": "wrn:ScreenedCohortCounts(wrn:supp1_screened_cohort, 51r, 541r)",
           "results": [
             {
-              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
-              "whole": false,
-              "kind": "observed"
+              "curie": "wrn:concl_obs_screened_counts",
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -1759,17 +1780,17 @@
       "conclusion_curie": "wrn_bridge:concl_claim_48",
       "unit_curie": "wdoc:u0018",
       "locator": "#body.p1.s4",
-      "thread_id": "msi_classification_and_omics",
+      "thread_id": "screened_cohort_counts",
       "ground_kind": "chain",
       "readouts": [
         {
           "curie": "wrn_bridge:readout_claim_48",
-          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "premise": "wrn:IndeterminateExcludedFromTotals(wrn:supp1_screened_cohort, 3r, 592r)",
           "results": [
             {
-              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
-              "whole": false,
-              "kind": "observed"
+              "curie": "wrn:concl_obs_indeterminate_excluded",
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2317,12 +2338,12 @@
       "readouts": [
         {
           "curie": "wrn_bridge:readout_claim_85",
-          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "premise": "wrn:RareMsiCohortCount(wrn:supp1_screened_cohort, 14r)",
           "results": [
             {
-              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
-              "whole": false,
-              "kind": "observed"
+              "curie": "wrn:concl_obs_rare_msi_count",
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2340,12 +2361,12 @@
       "readouts": [
         {
           "curie": "wrn_bridge:readout_claim_86",
-          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "premise": "wrn:RareMsiLineagePartition(wrn:supp1_screened_cohort, 6r, 2r, 6r)",
           "results": [
             {
-              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
-              "whole": false,
-              "kind": "observed"
+              "curie": "wrn:concl_obs_rare_msi_partition",
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -2412,12 +2433,12 @@
       "readouts": [
         {
           "curie": "wrn_bridge:readout_claim_90",
-          "premise": "core:Asserts(\"urn:eigenius:ingest:file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2\")",
+          "premise": "wrn:AllRareMsiHaveMmrLoss(wrn:supp1_screened_cohort, 14r)",
           "results": [
             {
-              "curie": "file:eebd460257982a98cf6ce9f14e189ae0c4398a686f4181bc037c5591e87243f2",
-              "whole": false,
-              "kind": "observed"
+              "curie": "wrn:concl_obs_rare_msi_mmr_loss",
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }
@@ -3178,7 +3199,7 @@
       "conclusion_curie": "wrn_bridge:concl_claim_141",
       "unit_curie": "wdoc:u0083",
       "locator": "#body.p5.s1",
-      "thread_id": "exo_dispensable_recomputed",
+      "thread_id": "wrn_catalytic_disjoint",
       "ground_kind": "citation",
       "citing_curie": "wrn_bridge:citing_claim_141",
       "tier": "literature_warrant",
@@ -3192,7 +3213,7 @@
       "conclusion_curie": "wrn_bridge:concl_claim_142",
       "unit_curie": "wdoc:u0083",
       "locator": "#body.p5.s1",
-      "thread_id": "exo_dispensable_recomputed",
+      "thread_id": "wrn_catalytic_disjoint",
       "ground_kind": "authors",
       "reading_curie": "wrn_bridge:reading_claim_142",
       "tier": "authors_statement",
@@ -3205,13 +3226,22 @@
       "conclusion_curie": "wrn_bridge:concl_claim_143",
       "unit_curie": "wdoc:u0084",
       "locator": "#body.p5.s2",
-      "thread_id": "exo_dispensable_recomputed",
-      "ground_kind": "citation",
-      "citing_curie": "wrn_bridge:citing_claim_143",
-      "tier": "literature_warrant",
-      "chain_anchor": "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-      "premise": "litclaim:WRNActivitiesSeparable(\"WRN\")",
-      "reference_label": "14"
+      "thread_id": "wrn_separable_mutants",
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_143",
+          "premise": "wrn:SeparableMutantDissection(\"WRN\")",
+          "results": [
+            {
+              "curie": "wrn:concl_wrn_separable_mutants",
+              "whole": true,
+              "kind": "conclusion"
+            }
+          ]
+        }
+      ],
+      "premise": null
     },
     {
       "cnl_ordinal": 144,
@@ -3219,13 +3249,22 @@
       "conclusion_curie": "wrn_bridge:concl_claim_144",
       "unit_curie": "wdoc:u0084",
       "locator": "#body.p5.s2",
-      "thread_id": "helicase_required",
-      "ground_kind": "citation",
-      "citing_curie": "wrn_bridge:citing_claim_144",
-      "tier": "literature_warrant",
-      "chain_anchor": "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-      "premise": "litclaim:WRNActivitiesSeparable(\"WRN\")",
-      "reference_label": "14"
+      "thread_id": "wrn_separable_mutants",
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_144",
+          "premise": "wrn:SeparableMutantDissection(\"WRN\")",
+          "results": [
+            {
+              "curie": "wrn:concl_wrn_separable_mutants",
+              "whole": true,
+              "kind": "conclusion"
+            }
+          ]
+        }
+      ],
+      "premise": null
     },
     {
       "cnl_ordinal": 145,
@@ -6489,10 +6528,20 @@
       "unit_curie": "wdoc:u0252",
       "locator": "#ed-fig9.p1.s1",
       "thread_id": "paralog_recomputed",
-      "ground_kind": "authors",
-      "reading_curie": "wrn_bridge:reading_claim_392",
-      "tier": "authors_statement",
-      "chain_anchor": null,
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_392",
+          "premise": "wrn:ZeroResidualIfEqualMeans",
+          "results": [
+            {
+              "curie": "wrn:concl_full_explanation_zero_residual",
+              "whole": true,
+              "kind": "conclusion"
+            }
+          ]
+        }
+      ],
       "premise": null
     },
     {
@@ -8342,7 +8391,7 @@
       "conclusion_curie": "wrn_bridge:concl_claim_548",
       "unit_curie": "wdoc:u0369",
       "locator": "#methods/generation-of-ectopic-wrn-cdna-expressing-cell-l.p0.s0",
-      "thread_id": "exo_dispensable_recomputed",
+      "thread_id": "wrn_separable_mutants",
       "ground_kind": "authors",
       "reading_curie": "wrn_bridge:reading_claim_548",
       "tier": "authors_statement",
@@ -8355,7 +8404,7 @@
       "conclusion_curie": "wrn_bridge:concl_claim_549",
       "unit_curie": "wdoc:u0369",
       "locator": "#methods/generation-of-ectopic-wrn-cdna-expressing-cell-l.p0.s0",
-      "thread_id": "exo_dispensable_recomputed",
+      "thread_id": "wrn_separable_mutants",
       "ground_kind": "authors",
       "reading_curie": "wrn_bridge:reading_claim_549",
       "tier": "authors_statement",
@@ -8368,13 +8417,22 @@
       "conclusion_curie": "wrn_bridge:concl_claim_550",
       "unit_curie": "wdoc:u0370",
       "locator": "#methods/generation-of-ectopic-wrn-cdna-expressing-cell-l.p0.s1",
-      "thread_id": "exo_dispensable_recomputed",
-      "ground_kind": "citation",
-      "citing_curie": "wrn_bridge:citing_claim_550",
-      "tier": "literature_warrant",
-      "chain_anchor": "urn:eigenius:pub:wrn:lit:lit_wrn_separable",
-      "premise": "litclaim:WRNActivitiesSeparable(\"WRN\")",
-      "reference_label": "14"
+      "thread_id": "wrn_separable_mutants",
+      "ground_kind": "chain",
+      "readouts": [
+        {
+          "curie": "wrn_bridge:readout_claim_550",
+          "premise": "wrn:SeparableMutantDissection(\"WRN\")",
+          "results": [
+            {
+              "curie": "wrn:concl_wrn_separable_mutants",
+              "whole": true,
+              "kind": "conclusion"
+            }
+          ]
+        }
+      ],
+      "premise": null
     },
     {
       "cnl_ordinal": 551,
@@ -8382,7 +8440,7 @@
       "conclusion_curie": "wrn_bridge:concl_claim_551",
       "unit_curie": "wdoc:u0371",
       "locator": "#methods/generation-of-ectopic-wrn-cdna-expressing-cell-l.p0.s2",
-      "thread_id": "exo_dispensable_recomputed",
+      "thread_id": "wrn_separable_mutants",
       "ground_kind": "authors",
       "reading_curie": "wrn_bridge:reading_claim_551",
       "tier": "authors_statement",
@@ -8395,7 +8453,7 @@
       "conclusion_curie": "wrn_bridge:concl_claim_553",
       "unit_curie": "wdoc:u0373",
       "locator": "#methods/generation-of-ectopic-wrn-cdna-expressing-cell-l.p0.s4",
-      "thread_id": "exo_dispensable_recomputed",
+      "thread_id": "wrn_separable_mutants",
       "ground_kind": "authors",
       "reading_curie": "wrn_bridge:reading_claim_553",
       "tier": "authors_statement",
@@ -10116,12 +10174,12 @@
       "readouts": [
         {
           "curie": "wrn_bridge:readout_claim_694",
-          "premise": "core:Asserts(\"urn:eigenius:ingest:file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e\")",
+          "premise": "wrn:XenograftArmCounts(wrn:fig2d_xenograft_cohort, 5r, 4r, 5r, 4r, 4r)",
           "results": [
             {
-              "curie": "file:e9c006d12398d87a36801d4d2ecee56a9932c3536d3ba780f1bb6234a560c89e",
-              "whole": false,
-              "kind": "observed"
+              "curie": "wrn:concl_obs_xenograft_arm_counts",
+              "whole": true,
+              "kind": "conclusion"
             }
           ]
         }

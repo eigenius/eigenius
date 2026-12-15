@@ -114,9 +114,9 @@ fn pat_proj(patt: &Patt, name: &str, val: &Val) -> Result<Val, String> {
 /// Type environment: maps names to their types.
 pub type Gamma = Vec<(Name, Val)>;
 
-/// Look up a name in the type environment.
+/// Look up a name in the type environment (innermost binding wins, matching [`Rho::get`]).
 pub fn lookup_gamma(gamma: &Gamma, name: &str) -> Result<Val, String> {
-    for (n, t) in gamma {
+    for (n, t) in gamma.iter().rev() {
         if n == name {
             return Ok(t.clone());
         }

@@ -114,14 +114,19 @@ fn collect_free(e: &Exp, bound: &mut BTreeSet<String>, out: &mut BTreeSet<String
             collect_free(d, bound, out);
             under(p, b, bound, out);
         }
-        Exp::App(a, b) | Exp::Ann(a, b) | Exp::Arrow(a, b) | Exp::Times(a, b) | Exp::Pair(a, b) => {
+        Exp::App(a, b)
+        | Exp::Ann(a, b)
+        | Exp::Arrow(a, b)
+        | Exp::Times(a, b)
+        | Exp::Pair(a, b)
+        | Exp::Map(a, b) => {
             collect_free(a, bound, out);
             collect_free(b, bound, out);
         }
         Exp::Fst(a) | Exp::Snd(a) | Exp::Refl(a) | Exp::PropAccess(a, _) => {
             collect_free(a, bound, out)
         }
-        Exp::Id(a, b, c) | Exp::Apart(a, b, c) => {
+        Exp::Id(a, b, c) | Exp::Apart(a, b, c) | Exp::Reduce(a, b, c) => {
             for x in [a, b, c] {
                 collect_free(x, bound, out);
             }
@@ -148,6 +153,25 @@ pub fn subst(body: &Exp, var: &str, arg: &Exp) -> Result<Exp, SubstError> {
     subst_inner(body, var, arg, &free_vars(arg))
 }
 
+fn fresh_binder_name(
+    base: &str,
+    var: &str,
+    arg_free: &BTreeSet<String>,
+    sub_free: &BTreeSet<String>,
+) -> String {
+    let mut k = 0usize;
+    loop {
+        let candidate = format!("{base}_{k}");
+        if candidate != var
+            && !arg_free.contains(candidate.as_str())
+            && !sub_free.contains(candidate.as_str())
+        {
+            return candidate;
+        }
+        k += 1;
+    }
+}
+
 fn subst_inner(
     body: &Exp,
     var: &str,
@@ -155,29 +179,49 @@ fn subst_inner(
     arg_free: &BTreeSet<String>,
 ) -> Result<Exp, SubstError> {
     let go = |e: &Exp| subst_inner(e, var, arg, arg_free);
-    // A binder either shadows `var` — in which case the body below is untouched — or must not
-    // capture one of the argument's free variables.
-    let under = |p: &Patt, sub: &Exp| -> Result<Exp, SubstError> {
+    // A binder either shadows `var` — in which case the body below is untouched — or, if `n`
+    // collides with a free variable of `arg` while `var` occurs free in `sub`, is deterministically
+    // alpha-renamed (`n_0`, `n_1`, …) before substituting `var -> arg`. `alpha_canonicalize_proposition`
+    // rewrites all binder names to `_b<depth>`, so witness keys remain alpha-invariant while
+    // multi-parameter definitions applied to swapped binder variables (`rat:Lt(y, x)`) succeed.
+    let under = |p: &Patt, sub: &Exp| -> Result<(Patt, Exp), SubstError> {
         if let Patt::Var(n) = p {
             if n.as_str() == var {
-                return Ok(sub.clone());
+                return Ok((p.clone(), sub.clone()));
             }
             if arg_free.contains(n.as_str()) {
-                return Err(SubstError::Capture {
-                    binder: n.to_string(),
-                    variable: n.to_string(),
-                });
+                let sub_free = free_vars(sub);
+                if !sub_free.contains(var) {
+                    return Ok((p.clone(), sub.clone()));
+                }
+                let fresh = fresh_binder_name(n.as_str(), var, arg_free, &sub_free);
+                let fresh_exp = Exp::Var(fresh.clone());
+                let fresh_free = BTreeSet::from([fresh.clone()]);
+                let renamed = subst_inner(sub, n.as_str(), &fresh_exp, &fresh_free)?;
+                let out = subst_inner(&renamed, var, arg, arg_free)?;
+                return Ok((Patt::Var(fresh), out));
             }
         }
-        subst_inner(sub, var, arg, arg_free)
+        Ok((p.clone(), subst_inner(sub, var, arg, arg_free)?))
     };
     Ok(match body {
         Exp::Var(n) if n.as_str() == var => arg.clone(),
         Exp::Var(_) => body.clone(),
 
-        Exp::Lam(p, b) => Exp::Lam(p.clone(), Box::new(under(p, b)?)),
-        Exp::Pi(p, d, b) => Exp::Pi(p.clone(), Box::new(go(d)?), Box::new(under(p, b)?)),
-        Exp::Sig(p, d, b) => Exp::Sig(p.clone(), Box::new(go(d)?), Box::new(under(p, b)?)),
+        Exp::Lam(p, b) => {
+            let (p2, b2) = under(p, b)?;
+            Exp::Lam(p2, Box::new(b2))
+        }
+        Exp::Pi(p, d, b) => {
+            let d2 = go(d)?;
+            let (p2, b2) = under(p, b)?;
+            Exp::Pi(p2, Box::new(d2), Box::new(b2))
+        }
+        Exp::Sig(p, d, b) => {
+            let d2 = go(d)?;
+            let (p2, b2) = under(p, b)?;
+            Exp::Sig(p2, Box::new(d2), Box::new(b2))
+        }
 
         Exp::App(a, b) => Exp::App(Box::new(go(a)?), Box::new(go(b)?)),
         Exp::Ann(a, b) => Exp::Ann(Box::new(go(a)?), Box::new(go(b)?)),
@@ -193,6 +237,8 @@ fn subst_inner(
         // None binds a variable: `IdJ`'s motive and method are themselves terms (lambdas).
         Exp::Apart(a, b, c) => Exp::Apart(Box::new(go(a)?), Box::new(go(b)?), Box::new(go(c)?)),
         Exp::PropAccess(a, prop) => Exp::PropAccess(Box::new(go(a)?), prop.clone()),
+        Exp::Map(f, c) => Exp::Map(Box::new(go(f)?), Box::new(go(c)?)),
+        Exp::Reduce(f, i, c) => Exp::Reduce(Box::new(go(f)?), Box::new(go(i)?), Box::new(go(c)?)),
         Exp::IdJ(six) => Exp::IdJ(Box::new([
             go(&six[0])?,
             go(&six[1])?,
@@ -336,28 +382,45 @@ mod tests {
         assert_eq!(*inner, cls(WRN));
     }
 
-    /// Capture is refused, not silently performed and not silently declined.
+    /// Capture is avoided deterministically by freshening colliding binders (`y` -> `y_0`).
     #[test]
-    fn capture_is_an_error() {
+    fn capture_is_avoided_by_deterministic_freshening() {
         let body = Exp::Sig(
             Patt::Var("y".into()),
             Box::new(Exp::sort(1)),
-            Box::new(v("x")),
+            Box::new(Exp::Pair(Box::new(v("x")), Box::new(v("y")))),
         );
-        let err = subst(&body, "x", &v("y")).expect_err("y would be captured");
-        assert!(matches!(err, SubstError::Capture { .. }), "{err}");
+        let out = subst(&body, "x", &v("y")).expect("freshening avoids capture");
+        assert_eq!(
+            out,
+            Exp::Sig(
+                Patt::Var("y_0".into()),
+                Box::new(Exp::sort(1)),
+                Box::new(Exp::Pair(Box::new(v("y")), Box::new(v("y_0")))),
+            )
+        );
     }
 
     /// The refusal that makes this safe: a variant outside the fragment errors rather than passing
     /// through unsubstituted. A silent pass-through would produce a wrong hash that looks right.
     #[test]
     fn a_variant_outside_the_fragment_is_refused() {
-        // Used `Exp::Observe` until codata was removed. The SUBJECT of this test is the
-        // refusal, not the variant, so it is re-pointed at another out-of-fragment form rather
-        // than deleted with its example.
-        let body = Exp::Map(Box::new(v("x")), Box::new(v("x")));
-        let err = subst(&body, "x", &cls(WRN)).expect_err("Map is outside the fragment");
-        assert_eq!(err, SubstError::OutsideFragment("Map"));
+        // Used `Exp::Observe` until codata was removed, then `Exp::Map` until `Map`/`Reduce`
+        // joined the D47 codec fragment. The SUBJECT of this test is the refusal, not the variant,
+        // so it is re-pointed at `Exp::Con` (an out-of-fragment untyped sum constructor).
+        let body = Exp::Con("tag".into(), Box::new(v("x")));
+        let err = subst(&body, "x", &cls(WRN)).expect_err("Con is outside the fragment");
+        assert_eq!(err, SubstError::OutsideFragment("Con"));
+    }
+
+    #[test]
+    fn substitutes_into_map_and_reduce() {
+        let body = Exp::Reduce(Box::new(v("f")), Box::new(v("z")), Box::new(v("x")));
+        let out = subst(&body, "x", &cls(WRN)).unwrap();
+        assert_eq!(
+            out,
+            Exp::Reduce(Box::new(v("f")), Box::new(v("z")), Box::new(cls(WRN)))
+        );
     }
 
     #[test]

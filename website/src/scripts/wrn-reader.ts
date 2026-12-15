@@ -119,8 +119,8 @@ interface WarrantAtom {
   desc: string;
   /** How the grounds term cites this leaf. */
   ground: GroundAtom;
-  /** A declared leaf is a rule (a function the term applies) or a bare premise. */
-  kind: "rule" | "premise" | "data";
+  /** A verified leaf is a machine-checked proof; a declared leaf is a rule or a bare premise. */
+  kind: "proof" | "rule" | "premise" | "data";
 }
 
 /** One alternative of a node's support: the node stands while every switch of some lane is on. */
@@ -255,6 +255,7 @@ interface EslTargetMeta {
   other_nodes: string[];
   exact_node?: boolean;
   samplesets: string[];
+  verified_theorems?: { curie: string; desc: string }[];
   alts: string[][];
   alt_grounds?: GroundAtom[][];
 }
@@ -506,6 +507,16 @@ export async function initWrnReader(): Promise<void> {
   // listed once as well, since the alternatives are their combinations.
   function renderLanes(node: ArgNode, laneValid: Record<string, boolean>): string {
     const row = (w: WarrantAtom): string => {
+      if (w.ground === "verified") {
+        return `
+        <div class="er-warrant-row is-locked" title="Machine-checked formal proof in eigentt:logic_kernel — carries no revocable trust assumption">
+          <div style="min-width:0;">
+            <div style="font-family:var(--er-mono);font-size:0.72rem;font-weight:700;overflow-wrap:anywhere;color:#FFFFFF;"><i class="er-dot er-dot-verified" style="margin-right:5px;"></i>${esc(w.label)} <span style="font-weight:400;color:#6EE7B7;">· verified (logic_kernel proof)</span></div>
+            <div style="font-size:0.68rem;line-height:1.4;color:var(--eigenius-grey-4);">${esc(w.desc)}</div>
+          </div>
+          <span class="er-locked-badge">🔒 PROOF</span>
+        </div>`;
+      }
       const isOn = !state.disabledWarrants.has(w.id);
       const tag = w.ground === "declared" ? `declared (${w.kind})` : w.ground;
       const dotCls = isOn ? w.ground : "unsupported";
@@ -752,6 +763,9 @@ export async function initWrnReader(): Promise<void> {
         <button id="er-btn-welcome" class="er-pill-btn" type="button" title="Open the Epistemic Reader overview guide">
           <span>? Guide</span>
         </button>
+        <a href="/research/papers/wrn-epistemic-reader/" class="er-pill-btn" style="text-decoration:none;" title="Read the Technical Report on how this Epistemic Reader was constructed">
+          <span>Technical Report ↗</span>
+        </a>
         <button id="er-btn-reset-cf" class="er-pill-btn er-hidden" type="button">
           <span id="er-reset-cf-label">Reset Counterfactuals</span>
         </button>
@@ -899,7 +913,10 @@ export async function initWrnReader(): Promise<void> {
               <span title="Exempt (D103) — non-empirical governance, sourcing, or availability statement"><i class="er-dot er-dot-exempt"></i> Exempt</span>
               <span title="Open Cut — unlanded proof obligation"><i class="er-dot er-dot-cut"></i> Open Cut</span>
             </div>
-            <button class="er-welcome-cta" id="er-welcome-start" type="button">Close &amp; Explore →</button>
+            <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
+              <a class="er-pill-btn" href="/research/papers/wrn-epistemic-reader/" style="text-decoration:none;padding:0.42rem 0.85rem;">Technical Report ↗</a>
+              <button class="er-welcome-cta" id="er-welcome-start" type="button">Close &amp; Explore →</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1719,11 +1736,18 @@ export async function initWrnReader(): Promise<void> {
         ]
           .filter(Boolean)
           .join("");
+        const verHtml = (tgt.verified_theorems ?? [])
+          .map(
+            (vt) =>
+              `<div style="font-size:0.68rem;color:#A7F3D0;background:rgba(46,157,93,0.14);border:1px solid rgba(46,157,93,0.38);padding:0.25rem 0.42rem;border-radius:0.28rem;margin-bottom:0.22rem;">🔒 <code>${esc(vt.curie)}</code>${vt.desc ? ` — ${esc(vt.desc)}` : ""}</div>`,
+          )
+          .join("");
         pop.innerHTML = `
           <div class="er-help-pop-title">Chain Conclusion · ${esc(tgt.curie)} <span style="color:${STATUS_HEX[effWar]};">(${esc(STATUS_LABEL[effWar])})</span></div>
           <div style="font-weight:700;color:#FFFFFF;margin-bottom:0.22rem;">${esc(subNote)}</div>
           <div style="font-family:var(--er-mono);font-size:0.68rem;color:#E2E8F0;background:var(--eigenius-navy-1);padding:0.32rem 0.45rem;border-radius:0.3rem;margin-bottom:0.26rem;overflow-wrap:anywhere;">${esc(shortProp)}</div>
-          <div style="font-size:0.7rem;color:${st.broken ? "#FDA4AF" : "#6EE7B7"};font-family:var(--er-mono);">${st.standing}/${st.total} alternative${st.total === 1 ? "" : "s"} stand</div>
+          ${verHtml}
+          <div style="font-size:0.7rem;color:${st.broken ? "#FDA4AF" : "#6EE7B7"};font-family:var(--er-mono);">${tgt.alts.every((a) => a.length === 0) ? "Machine-checked formal proof (0 revocable assumptions)" : `${st.standing}/${st.total} alternative${st.total === 1 ? "" : "s"} stand`}</div>
           ${linksWrap(btns)}
         `;
         positionPopoverNear(pop, el);
@@ -2324,7 +2348,15 @@ export async function initWrnReader(): Promise<void> {
             const terms = readouts.map((r) =>
               r.results.reduce(
                 (acc, x) => {
-                  const fn = x.kind === "observed" ? "observed" : x.whole ? "grounds" : "applied";
+                  const xTgt = bundle.esl_targets?.[x.curie];
+                  const fn =
+                    x.kind === "observed"
+                      ? "observed"
+                      : xTgt?.warrant === "verified"
+                        ? "verified"
+                        : x.whole
+                          ? "grounds"
+                          : "applied";
                   return `app(${acc}, ${fn}(${eslResultTok(x.curie)}))`;
                 },
                 `declared("${eslBridgeTok(r.curie, c.ord, true)}", ...)`,
@@ -2332,9 +2364,19 @@ export async function initWrnReader(): Promise<void> {
             );
             const term = terms.slice(1).reduce((acc, t) => `sum_l(${acc},\n          ${t})`, terms[0] ?? "");
             const onlyObs = readouts.every((r) => r.results.every((x) => x.kind === "observed"));
+            const onlyVer = readouts.every((r) =>
+              r.results.every((x) => bundle.esl_targets?.[x.curie]?.warrant === "verified"),
+            );
+            const onlyVO = readouts.every((r) =>
+              r.results.every((x) => bundle.esl_targets?.[x.curie]?.warrant === "verified_observed"),
+            );
             const headerComment = onlyObs
               ? `// States a direct observation recorded in a SHA-256-pinned dataset on chain.\n// observed(F): recorded dataset F witnessed by prov:ObservationTrace (byte-checked by extract_samplesets.py --check).`
-              : `// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.`;
+              : onlyVer
+                ? `// States a mathematical identity established by a machine-checked formal proof in eigentt:logic_kernel.\n// verified(C): kernel-checked dependent proof judgement (0 revocable trust assumptions).`
+                : onlyVO
+                  ? `// States a cohort reduction verified by eigentt:reduce + eigentt:refl over a SHA-256-pinned observed cohort.\n// grounds(C): app(verified(thm), observed(cohort)) — V+O grounds.`
+                  : `// States ${readouts.length > 1 ? `a result ${readouts.length} analyses each establish` : "results the chain establishes"}.\n// grounds(C): the grounds term of chain conclusion C, inlined with its alternatives.\n// applied(D): plan or program declaration D applied to its recorded inputs.`;
             return `<span class="er-code-comment">${headerComment}</span>\n${decls}\nresource ${eslConclSelfTok(c.concl, c.ord, claimBroken)} : justification:Conclusion {\n  justification:grounds_judgement = holds(\n    eigentt:logic_kernel,\n    type_expr(${term}),\n    type_expr(justification:Grounds(${pClaim}))\n  );\n}`;
           })
           .join("\n\n");
