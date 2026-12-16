@@ -196,6 +196,7 @@ impl Parser {
         candidates: &[Candidate],
         proposer: &dyn Proposer,
     ) -> Option<(Item, ResolutionOutcome)> {
+        let _memo = ChainMemo::new();
         let mut doc_cache = ResolveCache::default();
         let mut sent_cache = BTreeMap::new();
         self.resolve_with_cached(
@@ -586,6 +587,9 @@ impl Parser {
                             // own surfaces, so there is no concept legend to add here.
                             concepts: &[],
                         };
+                        // One memo for the sentence's whole pool of open parses; dropped before the
+                        // lander runs, which may commit.
+                        let _memo = ChainMemo::new();
                         let mut sent_cache = BTreeMap::new();
                         let mut resolved_open = 0usize;
                         for o in &open {

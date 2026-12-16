@@ -6231,3 +6231,95 @@ fn every_reading_carries_a_derivation_over_the_whole_sentence() {
         }
     }
 }
+
+/// The chain-lookup memo is held while a sentence is parsed and while its holes are resolved, and
+/// is gone afterwards. Both callbacks run on the thread doing the kernel work, so each can read
+/// whether a memo is installed there.
+#[test]
+fn chain_lookups_are_memoized_during_parse_and_resolution_only() {
+    use eigenius_kernel::dcg::{Lemmatizer, Pos};
+    use eigenius_kernel::nbe::env_global::GlobalMemoScope;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[derive(Default)]
+    struct Seen {
+        with_memo: AtomicUsize,
+        without: AtomicUsize,
+    }
+    impl Seen {
+        fn record(&self) {
+            let slot = match GlobalMemoScope::entry_count() {
+                Some(_) => &self.with_memo,
+                None => &self.without,
+            };
+            slot.fetch_add(1, Ordering::Relaxed);
+        }
+        fn assert_always_memoized(&self, stage: &str) {
+            assert_eq!(
+                self.without.load(Ordering::Relaxed),
+                0,
+                "{stage} ran without the chain memo"
+            );
+            assert!(
+                self.with_memo.load(Ordering::Relaxed) > 0,
+                "{stage} never called back, so this test observed nothing"
+            );
+        }
+    }
+
+    struct WatchedLemmatizer<'a>(&'a Seen);
+    impl Lemmatizer for WatchedLemmatizer<'_> {
+        fn lemmas(&self, form: &str, pos: Pos) -> Vec<String> {
+            self.0.record();
+            Identity.lemmas(form, pos)
+        }
+    }
+    struct WatchedProposer<'a>(&'a Seen);
+    impl Proposer for WatchedProposer<'_> {
+        fn propose(&self, ctx: &ProposeCtx) -> Proposal {
+            self.0.record();
+            PickBySurface("BRCA1").propose(ctx)
+        }
+    }
+
+    let (_layer, index) = index_over_bootstrap();
+
+    let parsing = Seen::default();
+    let (_closed, open) = index.parse_open("it affects HeLa", &WatchedLemmatizer(&parsing));
+    parsing.assert_always_memoized("parsing");
+    assert_eq!(open.len(), 1, "one open parse");
+
+    let candidates = [Candidate::Individual {
+        iri: Iri::parse("urn:eigenius:lexicon:brca1").unwrap(),
+        surface: "BRCA1".into(),
+    }];
+    let resolving = Seen::default();
+    index
+        .resolve_with(
+            &open[0],
+            &solo_ctx("it affects HeLa"),
+            &candidates,
+            &WatchedProposer(&resolving),
+        )
+        .expect("the proposed antecedent passes the re-gate");
+    resolving.assert_always_memoized("resolve_with");
+
+    let doc = ["HeLa affects BRCA1", "it affects HeLa"];
+    let resolving = Seen::default();
+    index.resolve_document(&DiscourseRun {
+        document: &doc.join(" "),
+        sentences: &doc,
+        lemmatizer: &Identity,
+        proposer: &WatchedProposer(&resolving),
+        ranker: None,
+        lander: None,
+        scope: None,
+    });
+    resolving.assert_always_memoized("resolve_document");
+
+    assert_eq!(
+        GlobalMemoScope::entry_count(),
+        None,
+        "no memo outlives the call that installed it"
+    );
+}

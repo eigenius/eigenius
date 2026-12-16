@@ -66,9 +66,10 @@ use super::quantity::ProseUnits;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::layer::Layer;
+use crate::layer::{Layer, ResolveMemoScope};
 use crate::nbe::check::{check, exp_mentions_var, CheckCtx};
 use crate::nbe::env::Rho;
+use crate::nbe::env_global::GlobalMemoScope;
 use crate::nbe::eval::eval_env;
 use crate::nbe::readback::try_readback_val;
 use crate::nbe::term::{Exp, Patt};
@@ -307,6 +308,31 @@ pub struct Parser {
     /// The context window CHANGES the reranker's answer (and is unproven), so it is opt-in: set it
     /// (with a document) via [`Parser::with_document`], driven by the `--context-window` measurement arm.
     context_sentences: usize,
+}
+
+/// Memoizes the kernel's chain lookups ([`Layer::resolve`] and `Env::lookup`) while held, on the
+/// current thread.
+///
+/// The gate evaluates and type-checks every full-span candidate, and the candidates of one sentence
+/// mention the same few declarations. Without the memo each mention walks the chain and decodes the
+/// declaration again: 173 s of a 221 s parse of the 62-unit WRN page (2026-12-16, wordnet + UMLS +
+/// HPO snapshot), against 15 s of 59 s with it.
+///
+/// Sound because a [`Parser`] reads one immutable `Arc<Layer>` for its whole life. Held for one
+/// sentence, not one document, so the entries are bounded by what one sentence's candidates mention.
+/// The memos are thread-local: each [`Parser::resolve_document`] worker holds its own.
+struct ChainMemo {
+    _resolve: ResolveMemoScope,
+    _globals: GlobalMemoScope,
+}
+
+impl ChainMemo {
+    fn new() -> Self {
+        Self {
+            _resolve: ResolveMemoScope::new(),
+            _globals: GlobalMemoScope::new(),
+        }
+    }
 }
 
 /// Whether a token seeds items of its own, whatever the lexicon holds: a numeral, a quantity, a
@@ -759,6 +785,7 @@ impl Parser {
         // per-rung dedup inside the instrument mean "this rung repeats the previous rung" rather than
         // "this sentence repeats the previous sentence".
         super::chart::boundary::reset_rung_dedup();
+        let _memo = ChainMemo::new();
         // ROUTER (D63 Option A, blueprint §11 3b.3): route to the packed CKY + cube-pruning extractor
         // when packing is enabled, the combinatory-core spike is off, and this sentence is not
         // pied-piping (the one construct the packed forest builds no edge for — `parse_needs_unpacked`).
