@@ -287,6 +287,239 @@ impl SenseRanker for BurySense {
     }
 }
 
+/// A ranker that keeps the given senses of every word that has one and, for a word with none of them,
+/// all its senses.
+struct KeepOnly(&'static [&'static str]);
+impl SenseRanker for KeepOnly {
+    fn rank(
+        &self,
+        _sentence: &str,
+        _context: &str,
+        words: &[WordSenses],
+    ) -> Option<Vec<WordRanking>> {
+        let keep = |w: &WordSenses| {
+            let all = 0..w.candidates.len();
+            let kept: Vec<usize> = all
+                .clone()
+                .filter(|&i| self.0.contains(&w.candidates[i].sense.as_str()))
+                .collect();
+            if kept.is_empty() {
+                all.collect()
+            } else {
+                kept
+            }
+        };
+        Some(
+            words
+                .iter()
+                .map(|w| WordRanking::ordered(keep(w)))
+                .collect(),
+        )
+    }
+}
+
+/// `values` is a form of its own, with the verb, beside the noun's form `value`.
+const TWO_FORMS_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+axiom lexicon:value_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_values_v : lexicon:LexicalEntry {
+    lexicon:form       = "values";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:sg)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:value_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:value.v.00695226";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_value_n : lexicon:LexicalEntry {
+    lexicon:form       = "value";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:Entity, lexicon:num_any) );
+    lexicon:sem        = lexicon:Entity;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:value.n.05856388";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// The ranker judges the word in all its forms. Where it keeps only the noun `value`, the verb under
+/// the form `values` is eliminated too, and a parse that needs the verb comes from the recovery pass.
+#[test]
+fn an_elimination_reaches_every_form_of_the_word() {
+    use eigenius_kernel::dcg::{Lemmatizer, Pos};
+    struct Values;
+    impl Lemmatizer for Values {
+        fn lemmas(&self, surface: &str, _pos: Pos) -> Vec<String> {
+            match surface {
+                "values" => vec!["value".into()],
+                _ => Vec::new(),
+            }
+        }
+    }
+    let recovered = |keep: &'static [&'static str]| {
+        let index = index_with_fixture(TWO_FORMS_FIXTURE)
+            .with_sense_cap(2)
+            .with_sense_ranker(Box::new(KeepOnly(keep)));
+        let (closed, _, trace) = index.parse_scoped_open_traced("HeLa values BRCA1", &Values, None);
+        assert!(!closed.is_empty(), "{keep:?}");
+        trace.recovery_promoted.is_some()
+    };
+    assert!(!recovered(&["wn:value.v.00695226"]));
+    assert!(recovered(&["wn:value.n.05856388"]));
+}
+
+/// Three words that are each a noun and, besides, an adjective, a comparative or an adverb.
+const CROWDED_OUT_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+resource lexicon:e_zadj_n : lexicon:LexicalEntry {
+    lexicon:form       = "zadj";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:CellLine, lexicon:num_any) );
+    lexicon:sem        = lexicon:CellLine;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:zadj.n.00000001";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_zcmp_n : lexicon:LexicalEntry {
+    lexicon:form       = "zcmp";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:CellLine, lexicon:num_any) );
+    lexicon:sem        = lexicon:CellLine;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:zcmp.n.00000002";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_zadv_n : lexicon:LexicalEntry {
+    lexicon:form       = "zadv";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:CellLine, lexicon:num_any) );
+    lexicon:sem        = lexicon:CellLine;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:zadv.n.00000003";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+axiom lexicon:zadj_prop : lexicon:Entity -> Prop
+resource lexicon:e_zadj_a : lexicon:LexicalEntry {
+    lexicon:form       = "zadj";
+    lexicon:cat        = type_expr( lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:adj), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:zadj_prop;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zadj.a.00000004";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+axiom lexicon:zcmp_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_zcmp_a : lexicon:LexicalEntry {
+    lexicon:form       = "zcmp";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:adj), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_pp_than) );
+    lexicon:sem        = lexicon:zcmp_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zcmp.a.00000005";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+axiom lexicon:zadv_mod : (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+resource lexicon:e_zadv_r : lexicon:LexicalEntry {
+    lexicon:form       = "zadv";
+    lexicon:cat        = type_expr( lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
+    lexicon:sem        = lexicon:zadv_mod;
+    lexicon:sem_type   = type_expr( (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zadv.r.00000006";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// The rules that restore a sense the cap crowded out restore none the ranker eliminated: a parse
+/// that needs it comes from the recovery pass.
+#[test]
+fn a_restored_sense_is_one_the_ranker_kept() {
+    let recovered = |text: &str, keep: &'static [&'static str]| {
+        let index = index_with_fixture(CROWDED_OUT_FIXTURE)
+            .with_sense_cap(1)
+            .with_sense_ranker(Box::new(KeepOnly(keep)));
+        let (closed, _, trace) = index.parse_scoped_open_traced(text, &Identity, None);
+        assert!(!closed.is_empty(), "{text} {keep:?}");
+        trace.recovery_promoted.is_some()
+    };
+    let adjective = "HeLa is zadj";
+    assert!(!recovered(
+        adjective,
+        &["wn:zadj.n.00000001", "wn:zadj.a.00000004"]
+    ));
+    assert!(recovered(adjective, &["wn:zadj.n.00000001"]));
+    let comparative = "HeLa is zcmp than BRCA1";
+    assert!(!recovered(
+        comparative,
+        &["wn:zcmp.n.00000002", "wn:zcmp.a.00000005"]
+    ));
+    assert!(recovered(comparative, &["wn:zcmp.n.00000002"]));
+    let adverb = "HeLa affects BRCA1 zadv";
+    assert!(!recovered(
+        adverb,
+        &["wn:zadv.n.00000003", "wn:zadv.r.00000006"]
+    ));
+    assert!(recovered(adverb, &["wn:zadv.n.00000003"]));
+}
+
+/// `replicate`: WordNet has the verb and an adjective, the UMLS the noun.
+const UMLS_NOUN_OF_A_VERB_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+axiom lexicon:replicate_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_replicate_v : lexicon:LexicalEntry {
+    lexicon:form       = "replicate";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:replicate_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:replicate.v.01734502";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+axiom lexicon:replicate_prop : lexicon:Entity -> Prop
+resource lexicon:e_replicate_a : lexicon:LexicalEntry {
+    lexicon:form       = "replicate";
+    lexicon:cat        = type_expr( lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:adj), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:replicate_prop;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:replicate.a.01734503";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_replicate_n : lexicon:LexicalEntry {
+    lexicon:form       = "replicate";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:CellLine, lexicon:num_any) );
+    lexicon:sem        = lexicon:CellLine;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "umls:C1883725";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// A UMLS noun under a surface WordNet has as a verb only is pruned as the verb's shadow, unless the
+/// ranker rejected every sense WordNet has: then the word is the noun.
+#[test]
+fn a_umls_noun_stands_where_the_ranker_rejects_wordnet() {
+    let reads_the_noun = |keep: &'static [&'static str]| {
+        index_with_fixture(UMLS_NOUN_OF_A_VERB_FIXTURE)
+            .with_sense_cap(2)
+            .with_sense_ranker(Box::new(KeepOnly(keep)))
+            .parse("every replicate affects HeLa", &Identity)
+            .iter()
+            .any(|it| pretty_term(it.sem()).contains("CellLine"))
+    };
+    assert!(!reads_the_noun(&["wn:replicate.v.01734502"]));
+    assert!(!reads_the_noun(&[
+        "wn:replicate.a.01734503",
+        "umls:C1883725"
+    ]));
+    assert!(reads_the_noun(&["umls:C1883725"]));
+}
+
 /// A layer where the form `zib` has **17 senses**: ONE parsing sense (a singular `CellLine`, the only
 /// one that agrees with the 3sg verb `affects`) at static rank 0, and 16 non-parsing distractors
 /// (plural `Gene`, failing number agreement) at ranks 1–16. A reranker that buries the parsing sense

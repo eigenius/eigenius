@@ -50,6 +50,38 @@ struct SpanSurface<'a> {
 }
 
 impl Parser {
+    /// Whether the contextual ranker kept a sense, among those `of_kind`, of any of a word's
+    /// `candidates` forms. A word it was not asked about (one sense), or kept nothing for, has no
+    /// ranking to apply.
+    fn ranker_kept_a_sense(
+        &self,
+        candidates: &BTreeSet<String>,
+        scope: Option<&[Iri]>,
+        of_kind: impl Fn(&LexEntry) -> bool,
+        ranks: &BTreeMap<String, u32>,
+    ) -> bool {
+        candidates.iter().any(|c| {
+            self.scoped(self.lex.entries_for(c), scope)
+                .iter()
+                .any(|e| of_kind(e) && is_ranked(e, ranks))
+        })
+    }
+
+    /// The entries of the form `c` that the ranker did not eliminate. What a rule restores after the
+    /// sense cap crowded it out comes from here, so that no rule undoes an elimination.
+    fn entries_not_eliminated(
+        &self,
+        c: &str,
+        scope: Option<&[Iri]>,
+        ranked: Option<&BTreeMap<String, u32>>,
+    ) -> Vec<LexEntry> {
+        let mut entries = self.scoped(self.lex.entries_for(c), scope);
+        if let Some(r) = ranked {
+            entries.retain(|e| !is_eliminated(e, r));
+        }
+        entries
+    }
+
     /// The lexical items for one token span's surface: the raw surface plus every
     /// lemma the [`Lemmatizer`] yields across all parts of speech (so an inflected
     /// or collocated form resolves to its base entries). Candidate strings are
@@ -225,8 +257,25 @@ impl Parser {
                 .is_some_and(|s| crate::dcg::parse_verb_sense_key(s).is_some())
                 && is_past_participle_cat(e.item.cat())
         });
+        // The senses the ranker kept for this WORD, or `None` where it kept none or did not rank it.
+        let ranked = ranks.filter(|r| self.ranker_kept_a_sense(&candidates, scope, |_| true, r));
+        // The prune takes WordNet's word for what the surface is. Where the ranker rejected every
+        // sense WordNet has of it, the word is UMLS's noun (`across biological replicates`, a verb to
+        // WordNet). An adjective it kept (`Extended Data Figure`) is still WordNet's word.
+        let ranker_rejects_wordnet = ranked.is_some_and(|r| {
+            !self.ranker_kept_a_sense(
+                &candidates,
+                scope,
+                |e| {
+                    let sense = e.sense.as_deref();
+                    is_verb_sense(sense) || sense.is_some_and(|s| s.starts_with("wn:"))
+                },
+                r,
+            )
+        });
         let surface_is_verb_without_wn_noun = !surface_all_caps
             && !candidates_have_wn_noun
+            && !ranker_rejects_wordnet
             && (candidates_have_wn_verb || surface_is_participle_of_added_verb);
         let has_imported_entry = !has_closed(&s_lc)
             && candidates
@@ -397,6 +446,16 @@ impl Parser {
                 // ONE word from flooding every OTHER word with that ranker's rejects (the `gene`
                 // /`C5849123` bug); its cost — a wrong elimination has no in-Pass-1 recovery — is
                 // paid by `recovery_ranks` (D69 §7g), not by loosening the cut here.
+                //
+                // The ranker judges the WORD, and a word can have several forms: `values` is an entry
+                // of its own (verbs, a plural noun) beside `value`. A form none of whose senses it kept
+                // was eliminated with the rest; capping that form alone would find nothing ranked in
+                // it and fall back to static frequency.
+                if let Some(r) = ranked {
+                    if !entries.iter().any(|e| is_ranked(e, r)) {
+                        entries.retain(|e| !is_eliminated(e, r));
+                    }
+                }
                 apply_sense_cap(&mut entries, ranks, cap);
             }
             // **Collapse entries that denote the SAME concept — AFTER the cap** (D63 cross-lexicon
@@ -482,6 +541,7 @@ impl Parser {
             lemmatizer,
             scope,
             has_imported_entry,
+            ranked,
             &mut out,
         );
         // Bare-nominal shift (core-en `bnp` + the kind-subject reading, D63 §8.5 Slice 3c): a
@@ -665,6 +725,7 @@ impl Parser {
         lemmatizer: &dyn Lemmatizer,
         scope: Option<&[Iri]>,
         has_imported_entry: bool,
+        ranked: Option<&BTreeMap<String, u32>>,
         out: &mut Vec<Item>,
     ) {
         let SpanSurface {
@@ -1823,13 +1884,13 @@ impl Parser {
                     continue;
                 }
                 let verbs: Vec<LexEntry> = self
-                    .scoped(self.lex.entries_for(c), scope)
+                    .entries_not_eliminated(c, scope, ranked)
                     .into_iter()
                     .filter(|e| is_verb_sense(e.sense.as_deref()))
                     .collect();
                 if let Some(best_sense) = verbs
                     .iter()
-                    .min_by_key(|e| e.item.cost().sense_rank)
+                    .min_by_key(|e| sense_cap_key(e, ranked))
                     .and_then(|e| e.sense.clone())
                 {
                     for e in verbs {
@@ -2190,12 +2251,16 @@ impl Parser {
         // Systematic adjective / modifier completion:
         // (1) Per-POS adjective sense preservation: if `s_lc` has a lexical `is_adjective_cat` entry in
         //     `self.lex` that was crowded out of `out` by nominal senses (`pathogenic`, `benign`,
-        //     `ambiguous`, `harmless`, `silent`, `neutral`, `deleterious`), restore the first adjective
-        //     entry and its `cat_measure` sibling.
+        //     `ambiguous`, `harmless`, `silent`, `neutral`, `deleterious`), restore the top adjective
+        //     sense and its `cat_measure` sibling.
         if !out.iter().any(|it| is_adjective_cat(it.cat())) {
             for c in &cands {
-                let lex_entries = self.scoped(self.lex.entries_for(c), scope);
-                if let Some(adj_e) = lex_entries.iter().find(|e| is_adjective_cat(e.item.cat())) {
+                let lex_entries = self.entries_not_eliminated(c, scope, ranked);
+                if let Some(adj_e) = lex_entries
+                    .iter()
+                    .filter(|e| is_adjective_cat(e.item.cat()))
+                    .min_by_key(|e| sense_cap_key(e, ranked))
+                {
                     let adj_sense = adj_e.sense.clone();
                     for e in lex_entries {
                         if e.sense == adj_sense
@@ -2220,8 +2285,12 @@ impl Parser {
         };
         if !out.iter().any(|it| is_cmp_adj(it.cat())) {
             for c in &cands {
-                let lex_entries = self.scoped(self.lex.entries_for(c), scope);
-                if let Some(cmp_e) = lex_entries.iter().find(|e| is_cmp_adj(e.item.cat())) {
+                let lex_entries = self.entries_not_eliminated(c, scope, ranked);
+                if let Some(cmp_e) = lex_entries
+                    .iter()
+                    .filter(|e| is_cmp_adj(e.item.cat()))
+                    .min_by_key(|e| sense_cap_key(e, ranked))
+                {
                     out.push(cmp_e.item.clone());
                     break;
                 }
@@ -2272,16 +2341,17 @@ impl Parser {
         }
         // (1b) Per-POS adverb sense preservation: if `s_lc` has a WordNet adverb (`r`) sense in
         //      `self.lex` that was crowded out of `out` by nominal/verbal/adjectival senses
-        //      (`deep`, `well`, `right`, `just`, `even`, `only`), restore the first adverb sense.
+        //      (`deep`, `well`, `right`, `just`, `even`, `only`), restore the top adverb sense.
         if !out
             .iter()
             .any(|it| !super::super::category::nonfinite_bwd_adverb_cats(it.cat()).is_empty())
         {
             for c in &cands {
-                let lex_entries = self.scoped(self.lex.entries_for(c), scope);
+                let lex_entries = self.entries_not_eliminated(c, scope, ranked);
                 if let Some(adv_e) = lex_entries
                     .iter()
-                    .find(|e| is_wordnet_sense_of_pos(e.sense.as_deref(), "r"))
+                    .filter(|e| is_wordnet_sense_of_pos(e.sense.as_deref(), "r"))
+                    .min_by_key(|e| sense_cap_key(e, ranked))
                 {
                     let adv_sense = adv_e.sense.clone();
                     for e in lex_entries {
@@ -5293,6 +5363,22 @@ pub(super) fn sense_cap_key(
         .as_ref()
         .and_then(|s| ranks.and_then(|m| m.get(s).copied()));
     (ctx.is_none(), ctx.unwrap_or(0), e.item.cost().sense_rank)
+}
+
+/// Whether the contextual ranker kept this entry's sense.
+fn is_ranked(e: &LexEntry, ranks: &BTreeMap<String, u32>) -> bool {
+    e.sense.as_deref().is_some_and(|s| ranks.contains_key(s))
+}
+
+/// Whether the contextual ranker, having judged this entry's word, left its sense out. The closed
+/// class and the entries without a sense of their own are not the ranker's to eliminate.
+fn is_eliminated(e: &LexEntry, ranks: &BTreeMap<String, u32>) -> bool {
+    !is_ranked(e, ranks)
+        && !matches!(
+            e.sense.as_deref(),
+            None | Some("unit:postmod" | "supp:open")
+        )
+        && !is_closed_class_entry(e)
 }
 
 /// Instantiate a common noun's underspecified `num_any` with the surface number.
