@@ -3709,7 +3709,7 @@ impl Parser {
     /// fronted participials + leaf forward type-raising, optionally per-cell beamed. Returns the
     /// `n × n` chart (only leaf spans `[i,j]` populated) and the accumulated beam-drop count.
     /// Behaviour-identical to the inline seeding it replaces — the packed path calls it with
-    /// `beam = None` (packing bounds via k-best, not a beam).
+    /// `beam = None` (packing bounds the chart, not a beam).
     /// Drop a preposition's VP-adjunct reading at position `p` when the ADJECTIVE head immediately to
     /// its left (`[p-1]`) subcategorizes for exactly that preposition (`X / cat_pp_arg(prep_P)`, X a
     /// `cat_measure` or `S[adj]\NP`) and the surface at `p` offers the matching `cat_pp_arg(prep_P)`

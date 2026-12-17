@@ -755,7 +755,7 @@ impl Parser {
                     unsafe extern "C" {
                         fn malloc_trim(pad: usize) -> std::ffi::c_int;
                     }
-                    // Release freed kbest/chart heap pages back to the OS between batches.
+                    // Release freed chart heap pages back to the OS between batches.
                     unsafe {
                         let _ = malloc_trim(0);
                     }

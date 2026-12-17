@@ -25,10 +25,10 @@
 //! the `protected_split` vector).
 //!
 //! **Caveat — reps, not readings.** A packed node stores one *representative* item; the differing
-//! sems are materialised lazily at k-best. So the tree shows the derivation SKELETON and the rep's
+//! sems are materialised by [`super::extract`]. So the tree shows the derivation SKELETON and the rep's
 //! sem, not every reading the node packs. That is exactly right for structural questions ("which
-//! split builds this constituent, and is it protected"); it is not a substitute for k-best when the
-//! question is about a specific materialised sem.
+//! split builds this constituent, and is it protected"); it is not a substitute for the extracted
+//! readings when the question is about a specific materialised sem.
 //!
 //! ## `EIGENIUS_TRACE_FOREST` grammar
 //!

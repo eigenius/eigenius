@@ -18,8 +18,8 @@
 //! decided **once per node-pair** (via `apply` on representative items — sound because a `Sig` captures
 //! everything a decision consults; see the invariant on [`node_sig`]), recorded as an [`Edge::Combine`]
 //! hyperedge; the token-keyed rules are [`Edge::Binary`] edges and the composed-cell shifts
-//! [`Edge::Unary`] edges. The differing semantics are materialised **lazily** at k-best extraction (the
-//! cube-pruning extractor, [`super::super::parse::Parser::kbest`]).
+//! [`Edge::Unary`] edges. The differing semantics are materialised **lazily**, by
+//! [`super::extract::Extractor`].
 //!
 //! The token-keyed constructs (coordination, relatives, appositives, `but not`, the reciprocal) are all
 //! packed: WHERE each fires comes from the shared registry `Parser::binary_sites`, which the
@@ -29,15 +29,16 @@
 
 use std::collections::BTreeMap;
 
+use super::super::rules::combinators::{noun_refinement, NounRefinement};
 use super::super::rules::registry::{BinRule, UnaryKind};
 
-use super::super::item::{Combinator, Cost, Item};
+use super::super::item::{Combinator, Item};
 use super::super::pretty::unspine;
 use crate::nbe::term::Exp;
 
-/// A packing **signature**: a category key, the Eisner normal-form provenance, and the two derivation
-/// properties a rule decision consults (`is_coord` and `is_designation`, below). Two items share a node
-/// iff they share a `Sig` — the equivalence class that behaves identically under all future combination.
+/// A packing **signature**: a category key, the Eisner normal-form provenance, and the properties a
+/// rule decision consults that the key erases. Two items share a node iff they share a `Sig` — the
+/// equivalence class that behaves identically under all future combination.
 ///
 /// For **index-independent** categories the key is the type-index-erased [`cat_shape`] (the coarse key
 /// that collapses the sense-product — the packing win). For categories whose combinability is
@@ -45,7 +46,16 @@ use crate::nbe::term::Exp;
 /// [`super::super::category::cat_has_selectional_slot`]) the key keeps the indices ([`cat_key`], prefixed
 /// `sel:`), so e.g. two object type-raised GQs of different classes never share a node — the small
 /// unpacked residue of per-cell packing (D63 §11 3d).
-pub(crate) type Sig = (String, Combinator, bool, bool);
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Sig {
+    key: String,
+    prov: Combinator,
+    /// The sem is a completed coordination.
+    coordination: bool,
+    /// The category is a noun refined by a naming.
+    designation: bool,
+    refinement: NounRefinement,
+}
 
 /// **The packing invariant**: a `Sig` must capture EVERY property a future combination decision can
 /// consult. Two items sharing a `Sig` are decided identically, which is what licenses the packed CKY
@@ -67,7 +77,7 @@ pub(crate) type Sig = (String, Combinator, bool, bool);
 /// that every *other* item in the node needed — silently, and only on sentences that put both kinds of
 /// sem in one cell.
 ///
-/// **`is_designation` is the second such bit** (2026-07-26). The `DefiniteDesignation` shift
+/// **`designation` is the second such property** (2026-07-26). The `DefiniteDesignation` shift
 /// ([`super::super::rules::constructions::definite_designation`]) fires on a noun whose Σ-restrictor is
 /// a NAMING, `cat_n(Σx:C. named(x, d), num)` — a property of the type INDEX, which `cat_shape` erases
 /// by design. So `gene MSH2` (naming-refined) and `gene MSH2` read as a compound (`compound_kind`-
@@ -76,6 +86,17 @@ pub(crate) type Sig = (String, Combinator, bool, bool);
 /// vs unpacked on the same index: `Project Achilles affects cells.` → 0 readings packed / 4 unpacked;
 /// `WRN affects project Achilles.` → 0 apposition readings packed / 8 unpacked. Carrying the bit
 /// restores the exactness the invariant above demands.
+///
+/// **`refinement` is the third** (2026-12-16). The compound and postmodifier rules refuse a noun by how
+/// it is already refined ([`NounRefinement`]), again a property of the erased type index. A node that
+/// mixed refinements was decided on its representative: one that was refused cost the others their
+/// edge, and one that was accepted left extraction to try every structure the rule refuses.
+///
+/// **Two decisions are still taken on more than the signature holds.** How a modifier refines the noun
+/// it attaches to depends on the modifier's own sem, which its signature does not describe, so a
+/// node's nouns can differ in refinement from its representative. And a functor with a concrete slot
+/// (`cat_np(Gene)`) reads the argument's class: a word with a cell-line and a gene sense is one node,
+/// decided on the cheaper sense. No entry the WRN page uses has such a slot.
 pub(crate) fn node_sig(it: &Item) -> Sig {
     let mut key = if super::super::category::cat_has_selectional_slot(it.cat()) {
         format!("sel:{}", cat_key(it.cat()))
@@ -92,12 +113,19 @@ pub(crate) fn node_sig(it: &Item) -> Sig {
             _ => {}
         }
     }
-    (
+    Sig {
         key,
-        it.prov(),
-        super::super::rules::constructions::sem_is_coordination(it.sem()),
-        super::super::rules::constructions::definite_designation(it.cat()).is_some(),
-    )
+        prov: it.prov(),
+        coordination: super::super::rules::constructions::sem_is_coordination(it.sem()),
+        designation: super::super::rules::constructions::definite_designation(it.cat()).is_some(),
+        refinement: noun_refinement(it.cat()),
+    }
+}
+
+/// The part of a [`Sig`] that no item's sense can change: the index-erased [`cat_shape`] and the
+/// provenance. Tells a unary shift's results apart by the node each belongs to.
+pub(crate) fn node_shape(it: &Item) -> (String, Combinator) {
+    (cat_shape(it.cat()), it.prov())
 }
 
 /// Index of a [`PNode`] in [`Forest::nodes`].
@@ -190,34 +218,6 @@ impl Forest {
     /// Append a derivation to a node.
     pub fn push_edge(&mut self, id: NodeId, edge: Edge) {
         self.nodes[id].edges.push(edge);
-    }
-}
-
-/// A cube-pruning candidate (Huang & Chiang 2005): the `(li, ri)` grid coordinate into a
-/// combination's two cost-sorted child k-best lists, keyed by the combined child cost. Ordered so a
-/// `BinaryHeap` (max-heap) pops the LOWEST `(cost, li, ri)` first — the `(li, ri)` tie-break makes
-/// extraction byte-deterministic across runs (both child lists are deterministically sorted).
-pub(crate) struct CubeCandidate {
-    pub cost: Cost,
-    pub li: usize,
-    pub ri: usize,
-}
-
-impl PartialEq for CubeCandidate {
-    fn eq(&self, o: &Self) -> bool {
-        (self.cost, self.li, self.ri) == (o.cost, o.li, o.ri)
-    }
-}
-impl Eq for CubeCandidate {}
-impl Ord for CubeCandidate {
-    fn cmp(&self, o: &Self) -> std::cmp::Ordering {
-        // Invert: `BinaryHeap` is a max-heap, so the smallest key pops first.
-        (o.cost, o.li, o.ri).cmp(&(self.cost, self.li, self.ri))
-    }
-}
-impl PartialOrd for CubeCandidate {
-    fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(o))
     }
 }
 
@@ -375,6 +375,7 @@ pub(crate) fn cat_key(e: &Exp) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dcg::item::Cost;
     use crate::nbe::term::{list_decl, Exp};
     use crate::ontology::iri::Iri;
     use std::sync::Arc;
@@ -450,54 +451,49 @@ mod tests {
             "a coordination sem and a plain sem at the SAME cat_shape must NOT share a node — \
              `Coordinate` / `ButNot` decide on this predicate, so it belongs in the Sig"
         );
-        // The bit is the only difference: category key, provenance and the designation bit are identical.
-        let (kp, pp, cp, dp) = node_sig(&plain);
-        let (kc, pc, cc, dc) = node_sig(&conjoined);
+        let (plain, conjoined) = (node_sig(&plain), node_sig(&conjoined));
+        assert!(
+            !plain.coordination && conjoined.coordination,
+            "the coordination bit must track the sem"
+        );
         assert_eq!(
-            (kp, pp, dp),
-            (kc, pc, dc),
+            Sig {
+                coordination: true,
+                ..plain
+            },
+            conjoined,
             "only the coordination bit should differ"
         );
-        assert!(!cp && cc, "the coordination bit must track the sem");
+    }
+
+    /// `cat_n(Σx:Gene. restr(x, msh2), sg)`.
+    fn refined(restr_axiom: &str) -> Item {
+        let x = "G#0";
+        let restr = Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(Exp::EigonAxiom(Iri::parse(restr_axiom).unwrap())),
+                Arc::new(Exp::Var(x.into())),
+            )),
+            Arc::new(Exp::EigonAxiom(
+                Iri::parse("urn:eigenius:lexicon:msh2").unwrap(),
+            )),
+        );
+        let ty = Exp::Sig(
+            crate::nbe::term::Patt::Var(x.into()),
+            Arc::new(cls("urn:eigenius:lexicon:Gene")),
+            Arc::new(restr),
+        );
+        leaf(ctor("cat_n", vec![ty, ctor("sg", vec![])]))
     }
 
     /// The packing invariant again, for the SECOND sem/index-derived bit. `DefiniteDesignation` fires on
     /// a naming-refined noun, and `cat_shape` erases the type index that distinguishes one from a
-    /// compound-refined noun at the same shape — so without `is_designation` in the `Sig` the two pack
+    /// compound-refined noun at the same shape — so without `designation` in the `Sig` the two pack
     /// together and the shift is decided once, on whichever is the representative. That silently cost
     /// every bare classifier+designator its NP: `Project Achilles affects cells.` read 0 packed against
     /// 4 unpacked.
     #[test]
     fn node_sig_separates_a_naming_refined_noun_from_a_compound_refined_one() {
-        let x = "G#0";
-        let refined = |restr_axiom: &str| {
-            let restr = Exp::App(
-                Arc::new(Exp::App(
-                    Arc::new(Exp::EigonAxiom(Iri::parse(restr_axiom).unwrap())),
-                    Arc::new(Exp::Var(x.into())),
-                )),
-                Arc::new(Exp::EigonAxiom(
-                    Iri::parse("urn:eigenius:lexicon:msh2").unwrap(),
-                )),
-            );
-            let sig_ty = Exp::Sig(
-                crate::nbe::term::Patt::Var(x.into()),
-                Arc::new(cls("urn:eigenius:lexicon:Gene")),
-                Arc::new(restr),
-            );
-            leaf(Exp::InductiveCtor(
-                crate::nbe::term::list_decl().iri.clone(),
-                "cat_n".into(),
-                vec![
-                    sig_ty,
-                    Exp::InductiveCtor(
-                        crate::nbe::term::list_decl().iri.clone(),
-                        "sg".into(),
-                        vec![],
-                    ),
-                ],
-            ))
-        };
         let named = refined("urn:eigenius:ontology:named");
         let compound = refined("urn:eigenius:ontology:compound_kind");
         assert_eq!(
@@ -510,6 +506,23 @@ mod tests {
             node_sig(&compound),
             "a naming-refined noun and a compound-refined one must NOT share a node — \
              `DefiniteDesignation` decides on that index property"
+        );
+    }
+
+    /// And for the refinement a [`Guard`](super::super::super::rules::combinators) reads: a compound
+    /// refuses a compound-refined head and a postmodified modifier, and takes the other of each. One
+    /// node for both is decided on its representative, so either the edge the other needs is missing
+    /// or extraction goes through every structure the rule refuses.
+    #[test]
+    fn node_sig_separates_nouns_by_the_refinement_a_guard_reads() {
+        let compound = refined("urn:eigenius:ontology:compound_kind");
+        let postmodified = refined("urn:eigenius:ontology:prep_in");
+        assert_eq!(cat_shape(compound.cat()), cat_shape(postmodified.cat()));
+        assert_ne!(node_sig(&compound), node_sig(&postmodified));
+        assert_eq!(
+            node_sig(&compound),
+            node_sig(&refined("urn:eigenius:ontology:compound")),
+            "both are compounds to every guard"
         );
     }
 
@@ -567,25 +580,5 @@ mod tests {
         assert_ne!(node_sig(&entity), node_sig(&pname));
         assert_ne!(node_sig(&entity), node_sig(&gene));
         assert_ne!(node_sig(&pname), node_sig(&gene));
-    }
-
-    #[test]
-    fn cube_candidate_pops_lowest_cost_then_grid_order() {
-        use std::collections::BinaryHeap;
-        let c = |lo: u32, li: usize, ri: usize| CubeCandidate {
-            cost: Cost::from_sense_rank(lo),
-            li,
-            ri,
-        };
-        let mut h: BinaryHeap<CubeCandidate> = BinaryHeap::new();
-        h.push(c(5, 0, 0));
-        h.push(c(2, 1, 0));
-        h.push(c(2, 0, 1)); // same cost as (1,0) → (li,ri) tie-break: (0,1) < (1,0)
-        let p1 = h.pop().unwrap();
-        assert_eq!((p1.cost.sense_rank, p1.li, p1.ri), (2, 0, 1));
-        let p2 = h.pop().unwrap();
-        assert_eq!((p2.cost.sense_rank, p2.li, p2.ri), (2, 1, 0));
-        let p3 = h.pop().unwrap();
-        assert_eq!(p3.cost.sense_rank, 5);
     }
 }

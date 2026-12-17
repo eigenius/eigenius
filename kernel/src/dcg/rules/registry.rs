@@ -20,12 +20,12 @@
 //!   turns the same sites into `Edge::Binary` hyperedges over NODES.
 //! - [`Parser::apply_bin_rule`] BUILDS the result for one (left, right) item-pair — used by the
 //!   unpacked path per item-pair, and by the packed path twice: on representatives to decide an edge,
-//!   and again per item-pair in the cube extractor to materialise it.
+//!   and again per item-pair in the extractor to materialise it.
 //!
 //! Before this existed the span arithmetic was written once per driver, and "mirrors the unpacked rule
 //! exactly" was a comment rather than a property of the code. Each rule's DECISION is a function of the
-//! packing signature (`super::super::chart::forest::Sig` — category, ENF provenance, and the coordination-sem
-//! bit), which is what makes deciding on a representative sound.
+//! packing signature (`super::super::chart::forest::Sig`), which is what makes deciding on a
+//! representative sound.
 //!
 //! NOT here: **pied-piping**, a QUATERNARY rule (noun + subject + VP + a preposition it reaches out of
 //! the lexicon for) that the packed forest has no edge shape for. It stays inline on the unpacked path
@@ -139,10 +139,10 @@ impl Grammar {
 
     /// Materialise a token-keyed [`BinRule`] for one (left, right) item-pair — the
     /// single builder BOTH chart paths use (the unpacked CKY calls it per item-pair; the packed path
-    /// calls it on representatives to decide an edge, and again per item-pair in `cube` to
+    /// calls it on representatives to decide an edge, and again per item-pair at extraction to
     /// materialise). The DECISION (whether it returns `Some`) is a function of the packing
-    /// [`super::super::chart::forest::Sig`] — categories, ENF provenance, and the coordination-sem bit — so it is
-    /// consistent across every item of a packed node; the sem is built here per pair.
+    /// [`super::super::chart::forest::Sig`], so it is consistent across every item of a packed node; the
+    /// sem is built here per pair.
     pub(crate) fn apply_bin_rule(&self, rule: BinRule, l: &Item, r: &Item) -> Option<Item> {
         // Interpreter over the rule table (Phase 2c): dispatch to the matched rule's `build`. The
         // `BinRule` tag carries per-firing data (the coordination connective), so it is looked up by
@@ -970,7 +970,7 @@ pub(crate) enum UnaryKind {
 /// A **composed-cell unary shift** (Phase 2c/2d): its [`UnaryKind`] tag and how it applies to one
 /// cell item. The ordered table [`unary_shifts`] is the single source of truth all three shift sites
 /// consume — the unpacked CKY (extends the cell), the packed forest builder (adds `Edge::Unary`), and
-/// `materialize_unary` (re-applies per item at extraction) — replacing the former triplicated
+/// the extractor (re-applies per item) — replacing the former triplicated
 /// orchestration. `AbsorbComma` is NOT here: it is a sentence-initial cross-cell special case both
 /// drivers keep inline.
 pub(crate) struct UnaryShift {

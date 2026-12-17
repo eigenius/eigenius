@@ -427,11 +427,10 @@ non-survivor prints `[pruned]`). This matters enormously: on the reference page 
 first; ranking survivors drops it out of the top 15 entirely. **Never size a lever from raw counts** —
 an earlier analysis did exactly that and produced a wholly spurious root cause.
 
-*STRUCTURE sites are RAW and rank NOTHING.* `kbest` records no per-reading derivation (items carry no
-provenance and it truncates per node), so bracketings cannot be intersected. `compound` branching in
-47/62 units is an upper bound, **not** evidence that residual multiplicity is structural — §6 measures
-the extracted readings as sense-dominated, and the two count different populations. Making this half
-rankable requires threading derivation ids through `kbest`/`cube`/`materialize_unary`.
+*STRUCTURE sites are RAW and rank NOTHING.* Attribution does not intersect bracketings with the readings
+that survived. `compound` branching in 47/62 units is an upper bound, **not** evidence that residual
+multiplicity is structural — §6 measures the extracted readings as sense-dominated, and the two count different populations. Making this half
+rankable means reading the bracketings off the surviving readings' derivations (`Item::derivation`).
 
 Sense labels resolve through the layer chain — `C0018905 "Hemagglutination test" [T059]` — since the
 importer emits each concept as `class umlscui:<CUI> : umlssty:<TUI>` with a `description`. No

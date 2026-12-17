@@ -1332,13 +1332,7 @@ impl Guard {
             // postmodifier cannot sit between a modifier and its head), so it does not care whether the
             // modifier is a bare noun or a full NP. Inspecting only `cat_n` made this silently inert on
             // `named_compound`, whose left operand is a `cat_np` — found by `grammar_rule_guard_matrix`.
-            Guard::NotPpRefined(op) => {
-                let cat = &op.pick(left, right).cat;
-                match is_ctor(cat, "cat_n").or_else(|| is_ctor(cat, "cat_np")) {
-                    Some([ty, _num]) => !super::constructions::is_pp_refined(ty),
-                    _ => true,
-                }
-            }
+            Guard::NotPpRefined(op) => !is_pp_refined_noun(&op.pick(left, right).cat),
         }
     }
 }
@@ -3993,6 +3987,37 @@ fn refine_conjoin(
         Combinator::Compound,
         Cost::ZERO,
     )
+}
+
+/// How a noun is refined, as far as a [`Guard`] can tell. A noun's refinement lives in its type index,
+/// which the packing key erases, so the packing signature carries this instead
+/// ([`super::super::chart::forest::Sig`]): a compound refuses some of these nouns and takes others, and
+/// a node must not hold both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct NounRefinement {
+    compound: bool,
+    adjective: bool,
+    superlative: bool,
+    pp: bool,
+}
+
+/// The [`NounRefinement`] of `cat`; nothing is set for a category that is not a refined noun.
+pub(crate) fn noun_refinement(cat: &Exp) -> NounRefinement {
+    NounRefinement {
+        compound: is_compound_refined(cat),
+        adjective: is_adjective_refined(cat),
+        superlative: is_superlative_refined(cat),
+        pp: is_pp_refined_noun(cat),
+    }
+}
+
+/// Whether `cat` is a noun or noun phrase whose type index is postmodified
+/// ([`super::constructions::is_pp_refined`]).
+fn is_pp_refined_noun(cat: &Exp) -> bool {
+    match is_ctor(cat, "cat_n").or_else(|| is_ctor(cat, "cat_np")) {
+        Some([ty, _num]) => super::constructions::is_pp_refined(ty),
+        _ => false,
+    }
 }
 
 /// Whether `cat` is an already-compound-refined common noun — `cat_n(Σ. body, _)` whose

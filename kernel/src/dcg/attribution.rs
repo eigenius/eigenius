@@ -169,9 +169,9 @@ fn format_rollup(map: &BTreeMap<String, Vec<Row>>) -> String {
         let mut out = format!(
             "=== PAGE ATTRIBUTION ROLL-UP ({n_units} units) ===\n\
              excess = Σ(factor−1). SENSE counts only senses that SURVIVED into a reading, so it ranks\n\
-             levers. STRUCTURE is RAW forest branching (kbest records no per-reading derivation, so it\n\
-             cannot be intersected) — it is an upper bound and ranks NOTHING; do not size a grammar\n\
-             change from it.\n"
+             levers. STRUCTURE is RAW forest branching (not intersected with the surviving\n\
+             readings) — it is an upper bound and ranks NOTHING; do not size a grammar change from\n\
+             it.\n"
         );
         out.push_str("SENSE levers (surviving senses, by surface form) — units · excess · max×:\n");
         out.push_str(&render_ranked(&sense, 15));

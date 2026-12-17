@@ -24,6 +24,7 @@
 
 pub(crate) mod attribute;
 pub(crate) mod boundary;
+pub(crate) mod extract;
 pub(crate) mod forest;
 pub(crate) mod packed;
 pub(crate) mod trace;

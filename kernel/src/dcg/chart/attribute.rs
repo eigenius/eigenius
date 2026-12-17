@@ -53,8 +53,8 @@ pub(crate) struct Site {
     pub factor: usize,
     /// How many of those alternatives actually occur in a SURVIVING reading. For a sense site this is
     /// the real multiplicity (the felicity intersection); for a structure site it is `factor`, because
-    /// intersecting bracketings needs per-reading derivations that `kbest` does not record — so a
-    /// structure `factor` must NOT be read as an impact ranking.
+    /// bracketings are not intersected with the surviving readings — so a structure `factor` must NOT
+    /// be read as an impact ranking.
     pub felicitous: usize,
     /// Subtree reading count — a coarse impact proxy for ranking (see the note's limitation (a)).
     pub inside: u64,
@@ -75,7 +75,7 @@ pub(crate) struct UnitAttribution {
 
 impl Forest {
     /// Inside reading count of a node (memoised): OR = Σ over edges, AND = ∏ over an edge's children.
-    /// Same recursion `kbest` enumerates; here we only COUNT. `on_stack` breaks a `Unary` same-cell
+    /// Same recursion [`super::extract`] enumerates; here we only COUNT. `on_stack` breaks a `Unary` same-cell
     /// cycle (treated as 1) so the walk always terminates.
     fn inside_count(
         &self,
@@ -251,8 +251,8 @@ impl UnitAttribution {
         let mut out = format!(
             "=== ATTRIBUTION «{sentence}» ({} raw forest paths, pre-felicity) ===\n\
              SENSE sites show surviving/raw senses — surviving is the real multiplicity. STRUCTURE\n\
-             sites are RAW branching only (not intersectable: kbest records no per-reading derivation),\n\
-             so they rank nothing.\n",
+             sites are RAW branching only (not intersected with the surviving readings), so they rank\n\
+             nothing.\n",
             self.readings
         );
         for s in self.sites.iter().take(12) {

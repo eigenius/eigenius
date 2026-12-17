@@ -132,6 +132,10 @@ pub const DEFAULT_FOREST_CAP: usize = 2048;
 /// deeper derivation costs more, so the first thing a prefix drops is the deeply-nested PP
 /// attachment.
 ///
+/// On the packed path the candidates are not all built first: the budget is what
+/// [`Extractor::best`](super::chart::extract::Extractor::best) is asked for, and it takes distinct
+/// sems, one per bracketing before a second of any.
+///
 /// **THE NUMBER IS A STEP, NOT THE DESIGN.** There is no constant at which this stops binding —
 /// candidate count grows with length and coordination density, and at 4096 the page's 24-token unit
 /// ("Project Achilles and project DRIVE identified WRN as…") still offered 5920 distinct candidates.
@@ -269,7 +273,7 @@ pub struct ParseConfig {
     /// re-admit the dropped nouns. Opt-in; default off.
     pos_prune: bool,
     /// **Packed-forest parsing** (D63 blueprint, GH#28 Option A): route a parse to the node-level packed
-    /// CKY + cube-pruning extractor instead of the flat beamed chart. Packing collapses the
+    /// CKY + lazy extractor instead of the flat beamed chart. Packing collapses the
     /// same-`cat_shape` sense-product into one node per signature, so combination is O(1) per node-pair.
     /// **Default ON**: the packed CKY mirrors every construct and is proven equivalent to the unpacked
     /// path (the differential oracle); `with_packing(false)` pins the unpacked baseline.
@@ -430,7 +434,7 @@ impl Parser {
         self
     }
 
-    /// Toggle **packed-forest parsing** ([`Self::packing`]) — node-level packing + cube-pruning
+    /// Toggle **packed-forest parsing** ([`Self::packing`]) — node-level packing + lazy
     /// extraction, gated at parse time on the grammar being index-independent. Builder-style; **default
     /// ON** (§11 3g.2 / B9). Pass `false` to pin the unpacked baseline (the differential oracle, A/B
     /// probes) — otherwise packed is used for every index-independent, construct-free sentence.
@@ -786,7 +790,7 @@ impl Parser {
         // "this sentence repeats the previous sentence".
         super::chart::boundary::reset_rung_dedup();
         let _memo = ChainMemo::new();
-        // ROUTER (D63 Option A, blueprint §11 3b.3): route to the packed CKY + cube-pruning extractor
+        // ROUTER (D63 Option A, blueprint §11 3b.3): route to the packed CKY + lazy extractor
         // when packing is enabled, the combinatory-core spike is off, and this sentence is not
         // pied-piping (the one construct the packed forest builds no edge for — `parse_needs_unpacked`).
         // Concrete selectional slots are packed per-cell now (they key finer via `node_sig`), so the
@@ -868,10 +872,10 @@ impl Parser {
     /// it. So a bad rank costs a re-parse, never a missed parse.
     ///
     /// `initial_beam` is the escalation ladder's beam rung: `self.config.cell_beam` for the unpacked path, and
-    /// **`None` for the packed path** — packing bounds the chart by cube pruning, not a per-cell beam,
-    /// so the beam never participates there and only the sense cap escalates. That single argument is
-    /// the entire difference between the two paths' policies (it was two near-identical functions,
-    /// `widen_packed` / `widen_unpacked`, before Phase 1).
+    /// **`None` for the packed path** — packing bounds the chart, not a per-cell beam, so the beam never
+    /// participates there and only the sense cap escalates. That single argument is the entire
+    /// difference between the two paths' policies (it was two near-identical functions, `widen_packed` /
+    /// `widen_unpacked`, before Phase 1).
     fn parse_widening<F>(
         &self,
         text: &str,

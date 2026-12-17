@@ -134,6 +134,13 @@ is still the wall after the count is controlled — note `Rc<Exp>` is a foundati
 2,048 fully built items per reachable node. On one 30-token sentence that was 666,329 items and
 134 M sem nodes, 844 k of them distinct; sharing took the peak from 19.3 GB to 3.6 GB.
 
+**Extraction status (2026-12-16).** Extraction is lazy (Huang & Chiang 2005, Algorithm 3;
+`kernel/src/dcg/chart/extract.rs`): a node builds an item when a reading above it needs one, and the
+felicity budget is spread over structures at the root instead of at every node. The 30-token sentence
+went from 157 s to 7.6 s and from 3.6 GB to 1.9 GB; the 62 units of the CNL page from 34.8 s to 20.7 s.
+The readings of a unit whose forest fits the budget are the same or more: the packing signature now
+also records how a noun is refined, which recovers readings the packed forest had dropped.
+
 Out of scope unless count-control proves insufficient: A\* / coarse-to-fine multi-pass machinery —
 our exact filter (B) is the simpler sound pruner for a typed grammar.
 

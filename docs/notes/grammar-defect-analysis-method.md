@@ -194,10 +194,12 @@ is never green on a lie.
 ### 5b′. A metric can improve because a BUDGET truncated the evidence
 
 Before blaming a rule for a lost reading, check whether the reading was ever *classified*.
-The parse spends two bounded budgets — `kbest`'s per-node `k` (`DEFAULT_FOREST_CAP`, 256) and
-`CLASSIFY_BUDGET` (256 felicity evals) — and both truncate a **cost-sorted** list. A correct
-reading that costs more than the flat alternatives is dropped, the unit still parses, and no
-coverage metric can see it.
+The parse spends a bounded budget — `CLASSIFY_BUDGET`, the number of felicity evals. Until
+2026-12-16 there was a second, the per-node `k` of the extractor. Both truncated a **cost-sorted**
+list: a correct reading that costs more than the flat alternatives was dropped, the unit still
+parsed, and no coverage metric could see it. The budget now takes the cheapest reading of every
+structure first, so what it drops is sense variants — until a unit has more structures than the
+budget (2048).
 
 Witnessed 2026-07-25. `bnp` gave a bare kind a plain `cat_np`; every kind-argument reading
 then had a second derivation with an identical sem. "We also identified MSI cell lines from
@@ -206,16 +208,17 @@ and the duplicates evicted its nested-PP readings: 4 structural skeletons → 2,
 of six units then looked *encoded* (one reading) when they were merely truncated to one. Part
 of the celebrated `total-skeletons 169 → 150` was this, not junk removal.
 
-The instrument is a **candidate census**: `EIGENIUS_PARSE_DEBUG=1` now prints
-`candidates=N (raw=R distinct-sem=D)`. `R == 256` means a budget bound the result; `D ≪ R`
-means the budget was spent on duplicates. The fix was to spend both budgets on *distinct*
-`(cat, sem)` pairs — deduplication is cost-free correctness, since `subsume_duplicates`
-collapses the same readings after the eval anyway.
+The instrument is a **candidate census**: `EIGENIUS_PARSE_DEBUG=1` prints
+`candidates=N (distinct-skel=S more=B)` per cap attempt. `more=true` means the budget bound the
+result; with `S == N` there were at least as many structures as the budget, so structures may have
+been dropped and not only sense variants. The fix was to spend the budget on *distinct* `(cat, sem)`
+pairs — deduplication is cost-free correctness, since `subsume_duplicates` collapses the same
+readings after the eval anyway.
 
 Two durable lessons:
 
-- **A cap that silently drops output is not a guard, it is a defect.** Both truncations now
-  log what they drop (§8's "no silent caps"). Nine units on the CNL-v3 page still bind
+- **A cap that silently drops output is not a guard, it is a defect.** The truncation now
+  logs that it dropped readings (§8's "no silent caps"). Nine units on the CNL-v3 page still bind
   `CLASSIFY_BUDGET` — visible now instead of invisible.
 - **Suspect the measurement when a metric improves and the glosses do not.** The skeleton
   count fell while five units' glosses stayed wrong. That combination is the signature.

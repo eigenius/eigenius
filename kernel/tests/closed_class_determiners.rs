@@ -440,7 +440,7 @@ fn cell_beam_bounds_a_cell_and_is_a_noop_when_generous() {
     // Lever B (per-cell beam, GH #28). Both senses of `zarg` are valid singular subjects, so
     // "zarg affects HeLa" has TWO full parses unbeamed (affects(HeLa, BRCA1) and affects(HeLa,
     // HeLa)). No `sense_cap` here — the beam is the only lever, acting on the leaf cell.
-    // The cell beam is an UNPACKED-path tuning knob (the packed path bounds by cube pruning instead,
+    // The cell beam is an UNPACKED-path tuning knob (the packed path bounds by packing instead,
     // not the per-cell beam — see `parse_packed`), so pin the unpacked path to exercise it (B9 made
     // packing the default). This is path-specific tuning, not a correctness contract like widen.
     let unbeamed = Parser::build(zarg_layer()).with_packing(false);
@@ -2213,7 +2213,7 @@ fn assert_paths_agree(off: &Parser, on: &Parser, cases: &[(&str, bool)]) {
 
 /// D63 Option A (blueprint §11 3f.1) — the **differential oracle**: on index-independent,
 /// construct-free sentences (where the router actually engages packing), the packed path must produce
-/// the SAME felicitous forests as the unpacked path. Proves the packed forest + cube extractor are
+/// the SAME felicitous forests as the unpacked path. Proves the packed forest + lazy extractor are
 /// equivalent to the flat CKY (and that deferring selectional pruning to felicity is sound: felicity
 /// ⊇ unify). Compares the closed forest as a sorted multiset of normalized sems, plus the open count.
 #[test]

@@ -285,9 +285,9 @@ pub struct CategoryPayload {
 
 /// The **semantic payload** of a parse item — the assembled EigenTT sem. Segregated
 /// from [`CategoryPayload`] so the combination rules cannot branch on it (the
-/// packed-forest soundness invariant). In the eventual lazy design (Harper 1994
-/// "Method 3") this becomes a deferred procedure call materialised on demand; today it
-/// is the eagerly-built term.
+/// packed-forest soundness invariant). The packed path builds one only for an item that
+/// is asked for ([`super::chart::extract`]); Harper (1994) "Method 3" goes further and
+/// defers the term itself.
 #[derive(Clone)]
 pub struct SemanticPayload {
     pub sem: Exp,

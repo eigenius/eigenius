@@ -20,179 +20,20 @@
 //! decision consults) and recorded as a hyperedge. That collapses the sense-product of same-shape items
 //! that makes the flat chart blow up over a dense lexicon.
 //!
-//! `kbest` then materialises the differing SEMANTICS lazily, by cube pruning (Huang & Chiang 2005) over
-//! the children's cost-sorted k-best lists — so the forest is built once but only the low-cost readings
-//! are ever assembled.
+//! [`super::extract`] then materialises the differing SEMANTICS, only for the readings asked for.
 //!
 //! WHERE the token-keyed rules fire, and HOW each pair combines, both come from `super::rules` — the
 //! same registry the flat chart uses, so the two drivers cannot drift apart.
 
 use super::super::category::is_sentence_premod;
-use super::super::derivation::Step;
 use super::super::grammar::Grammar;
 use super::super::item::Item;
 use super::super::preprocess::Token;
 use super::super::rules::combinators::apply;
 use super::super::rules::registry::{unary_shifts, BinRule, UnaryKind};
-use super::derived_combine;
-use super::forest::{self as packed, CubeCandidate, Edge, Forest, NodeId, Sig};
+use super::forest::{self as packed, Edge, Forest, NodeId, Sig};
 
 impl Grammar {
-    /// Lazy k-best extraction from a packed-forest node (D63 §11 3d). Merges the node's edges — `Leaf`
-    /// (the item), `Combine` (cube pruning over the two children's k-best, materialised by `apply` per
-    /// pop in `(cost, li, ri)` order, bounded by `max_pops`), `Unary` (the composed-cell shift applied
-    /// to each child item) — then cost-sorts and keeps `k`. Memoised per node (the forest is a DAG by
-    /// span). **No felicity here** — the felicity pop-filter runs once at the top span, matching the
-    /// unpacked path (which type-checks only the full span).
-    pub(crate) fn kbest(
-        &self,
-        forest: &packed::Forest,
-        node_id: packed::NodeId,
-        k: usize,
-        memo: &mut Vec<Option<Vec<Item>>>,
-    ) -> Vec<Item> {
-        if let Some(cached) = &memo[node_id] {
-            return cached.clone();
-        }
-        memo[node_id] = Some(Vec::new()); // DAG re-entrancy guard (no cycles expected).
-        let span = forest.nodes[node_id].span;
-        let mut cands: Vec<Item> = Vec::new();
-        for e in 0..forest.nodes[node_id].edges.len() {
-            match &forest.nodes[node_id].edges[e] {
-                packed::Edge::Leaf(it) => cands.push(it.clone()),
-                packed::Edge::Combine { left, right } => {
-                    let (l, r) = (*left, *right);
-                    let lk = self.kbest(forest, l, k, memo);
-                    let rk = self.kbest(forest, r, k, memo);
-                    let layer = &self.layer;
-                    let rctx = forest.nodes[node_id].rctx;
-                    self.cube(&lk, &rk, k, &mut cands, |l, r| {
-                        apply(l, r, layer, rctx).map(|it| derived_combine(it, span, &[l, r]))
-                    });
-                }
-                packed::Edge::Binary { left, right, rule } => {
-                    let (l, r, rule) = (*left, *right, *rule);
-                    let lk = self.kbest(forest, l, k, memo);
-                    let rk = self.kbest(forest, r, k, memo);
-                    let step = Step::Binary(Self::bin_rule_name(rule));
-                    self.cube(&lk, &rk, k, &mut cands, |l, r| {
-                        self.apply_bin_rule(rule, l, r)
-                            .map(|it| it.derived(span, step, &[l, r]))
-                    });
-                }
-                packed::Edge::Unary { child, kind } => {
-                    let (child, kind) = (*child, *kind);
-                    let ck = self.kbest(forest, child, k, memo);
-                    for it in &ck {
-                        self.materialize_unary(
-                            it,
-                            kind,
-                            span,
-                            forest.nodes[node_id].rctx,
-                            &mut cands,
-                        );
-                    }
-                }
-            }
-        }
-        cands.sort_by_key(|it| it.cost());
-        // Spend `k` on DISTINCT (category, sem) pairs. A node's edges routinely materialise the same
-        // item twice — after core-en's `bnp` a bare kind reaches an argument slot both as a plain
-        // `cat_np` and as its raised copy, and the two assemble identical sems — and each duplicate
-        // otherwise consumes a k-best slot, evicting a genuinely different reading at the SAME cost
-        // of a cheaper one. Witnessed: "The MSI relationship compared favourably to other strong
-        // biomarkers for vulnerabilities." saturated k=256 with 52 distinct readings and lost its
-        // nested-PP bracketing. Keyed on the category too, not the sem alone: a refined `cat_n`
-        // carries its restrictor INSIDE the category, so two items sharing a sem can still combine
-        // differently upstream. Cost-sorted first, so the survivor is the cheapest derivation.
-        let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-        cands.retain(|it| seen.insert(format!("{:?}|{:?}", it.cat(), it.sem())));
-        // …and spend `k` on distinct STRUCTURES, not on a flat cost prefix. Sense multiplicity
-        // inside a node dwarfs structural multiplicity — "PARP-1 inhibitors are successful in
-        // cancers with deficiencies in homologous recombination." reaches 2048 candidates carrying
-        // 297 structures — so a prefix fills with sense-variants of the cheapest bracketing and the
-        // deeper (correct) nestings never reach the felicity gate at all. Before this, that unit's
-        // skeleton count tracked `k` itself: 256 -> 2, 1024 -> 6, 2048 -> 13. A result that scales
-        // smoothly with an arbitrary constant is the signature of a budget deciding the grammar.
-        // Keyed on the CATEGORY too: a refined `cat_n` carries its restrictor inside the category,
-        // so two items sharing a sem structure can still combine differently upstream.
-        let mut cands = super::super::skeleton::spread_over_keys(cands, |it| {
-            format!(
-                "{}|{}",
-                super::super::skeleton::skeleton_of(it.cat()),
-                super::super::skeleton::skeleton_of(it.sem())
-            )
-        });
-        cands.truncate(k);
-        memo[node_id] = Some(cands.clone());
-        cands
-    }
-
-    /// Cube pruning (Huang & Chiang 2005) over a binary edge: enumerate `combine(lk[li], rk[ri])`
-    /// best-first by combined child cost, pushing the two grid neighbours after each pop, until `k`
-    /// results or the `max_pops` circuit-breaker trips (a dense pocket of non-combining pairs — the
-    /// child lists are already combinability-homogeneous under index-independence, so this rarely
-    /// fires). `combine` is the edge's binary rule (`apply` for `Combine`, `relativize` for
-    /// `Relativize`). Appends materialised items to `out`.
-    fn cube<F: Fn(&Item, &Item) -> Option<Item>>(
-        &self,
-        lk: &[Item],
-        rk: &[Item],
-        k: usize,
-        out: &mut Vec<Item>,
-        combine: F,
-    ) {
-        use std::collections::{BTreeSet, BinaryHeap};
-        if lk.is_empty() || rk.is_empty() {
-            return;
-        }
-        let mut heap: BinaryHeap<CubeCandidate> = BinaryHeap::new();
-        let mut seen: BTreeSet<(usize, usize)> = BTreeSet::new();
-        heap.push(CubeCandidate {
-            cost: lk[0].cost().saturating_add(rk[0].cost()),
-            li: 0,
-            ri: 0,
-        });
-        seen.insert((0, 0));
-        let (mut kept, mut pops) = (0usize, 0usize);
-        let max_pops = k.saturating_mul(10).max(64);
-        while let Some(cc) = heap.pop() {
-            pops += 1;
-            if pops > max_pops {
-                // Circuit-breaker (a dense pocket of non-combining pairs). Never silent — log the
-                // shortfall so a partial cube is visible (D63 §11 3d.3).
-                eprintln!(
-                    "dcg::parse (packed): cube max_pops={max_pops} hit ({kept} kept of a \
-                     {}×{} grid) — extraction may be partial",
-                    lk.len(),
-                    rk.len(),
-                );
-                break;
-            }
-            if let Some(item) = combine(&lk[cc.li], &rk[cc.ri]) {
-                out.push(item);
-                kept += 1;
-                if kept >= k {
-                    break;
-                }
-            }
-            if cc.li + 1 < lk.len() && seen.insert((cc.li + 1, cc.ri)) {
-                heap.push(CubeCandidate {
-                    cost: lk[cc.li + 1].cost().saturating_add(rk[cc.ri].cost()),
-                    li: cc.li + 1,
-                    ri: cc.ri,
-                });
-            }
-            if cc.ri + 1 < rk.len() && seen.insert((cc.li, cc.ri + 1)) {
-                heap.push(CubeCandidate {
-                    cost: lk[cc.li].cost().saturating_add(rk[cc.ri + 1].cost()),
-                    li: cc.li,
-                    ri: cc.ri + 1,
-                });
-            }
-        }
-    }
-
     /// Collect the [`Edge::Binary`] derivations for `rule` over a left span `ls = (i, k)` and a right
     /// span `rs = (k', j)` (both `(start, end)` inclusive cell coordinates), the token-keyed reserved
     /// word(s) between/after them having no node. For each `(left, right)` node-pair whose
@@ -220,45 +61,14 @@ impl Grammar {
         }
     }
 
-    /// Materialise a `Unary` edge for one child item — the composed-cell shift for [`UnaryKind`],
-    /// with span-pure hole re-freshening (`$quant$i_j` / `$anaphor$i_j`). Mirrors the unpacked path's
-    /// per-item shifts ([`Self::seed_leaves`] / the CKY loop). Appends to `out`.
-    fn materialize_unary(
-        &self,
-        it: &Item,
-        kind: UnaryKind,
-        span: (usize, usize),
-        rctx: super::super::rules::RightContext,
-        out: &mut Vec<Item>,
-    ) {
-        // Comma absorption carries the sentence-premodifier through unchanged (it now spans the
-        // trailing comma). The child is already `is_sentence_premod` (checked at forest build), so no
-        // re-check here; the span widens but cat/sem/cost are identical. Every other shift comes from
-        // the shared `unary_shifts()` table (Phase 2d), so materialisation cannot drift from build.
-        match kind {
-            UnaryKind::AbsorbComma => out.push(it.clone().derived(span, Step::AbsorbComma, &[it])),
-            _ => {
-                if let Some(shift) = unary_shifts().iter().find(|s| s.kind == kind) {
-                    let step = Step::Unary(shift.name);
-                    out.extend(
-                        shift
-                            .run(self, it, span, rctx)
-                            .into_iter()
-                            .map(|o| o.derived(span, step, &[it])),
-                    );
-                }
-            }
-        }
-    }
-
     /// Build the **packed shared forest** over a sentence (D63 blueprint §11 3c.3/3c.4). Seeds the
-    /// leaf cells (shared [`Self::seed_leaves`], `beam = None` — packing bounds via k-best), groups
+    /// leaf cells (shared [`Self::seed_leaves`], `beam = None` — extraction bounds the work), groups
     /// each cell's items into [`packed::PNode`]s by [`packed::node_sig`], then runs a
     /// node-level CKY loop: for each adjacent node-pair, `apply` on their REPRESENTATIVE items decides
     /// combinability + the result signature ONCE (the O(1)-per-node-pair win — sound because the
     /// packing router gated on the grammar being index-independent), recorded as an
     /// [`packed::Edge::Combine`] hyperedge. The differing item-pairs are materialised lazily by
-    /// the cube-pruning extractor (3d).
+    /// [`super::extract`].
     ///
     /// After each cell's binary combinations come the **token-keyed sem-reading binary rules** (§11
     /// 3g.3) — relatives, coordination, `but not`, the reciprocal, appositives — as

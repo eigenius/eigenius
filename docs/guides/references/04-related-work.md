@@ -114,7 +114,7 @@ Chiang, David (2007). "Hierarchical Phrase-Based Translation". *Computational Li
 
 [DOI: 10.1162/coli.2007.33.2.201](https://doi.org/10.1162/coli.2007.33.2.201)
 
-> Origin of CUBE PRUNING: merged (recombined) items retain the multiset of antecedent back-pointers; k-best lists of the antecedents form a sorted cube whose cheap corner is enumerated best-first and the rest pruned. The extraction algorithm for our packed forest. ACL J07-2003.
+> Origin of CUBE PRUNING: merged (recombined) items retain the multiset of antecedent back-pointers; k-best lists of the antecedents form a sorted cube whose cheap corner is enumerated best-first and the rest pruned. Our packed forest's extractor until 2026-12, when huang-chiang-2005-kbest replaced it. ACL J07-2003.
 
 ### `clark-curran-2004-supertagging`
 

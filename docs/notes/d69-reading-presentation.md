@@ -682,8 +682,8 @@ parser in the question. Asking whether an analysis is *correct* scored lower wit
 17.0 of 27 structure calls, against 18.5 for *matches what it means*). The parser records how each
 chart entry was built and returns that trace with the reading:
 
-- `dcg::derivation` — a field on `Item`, stamped by the drivers (seeding, packed k-best's cube,
-  `materialize_unary`, the unpacked CKY); each leaf records the sense atoms its tokens contribute.
+- `dcg::derivation` — a field on `Item`, stamped by the drivers (seeding, the packed
+  extractor, the unpacked CKY); each leaf records the sense atoms its tokens contribute.
   The sweep checks every reading of an ambiguous unit carries a well-formed derivation over the
   whole unit (667 of 667).
 - `dcg::analysis` — an analysis brackets the constituents it builds and some other does not, and

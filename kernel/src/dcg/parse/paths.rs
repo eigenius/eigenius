@@ -21,6 +21,8 @@
 //! compiler insisted on: a driver is a pure grammar operation and can be handed to anyone; ORCHESTRATING
 //! one means touching the lexicon and the felicity gate, which is the bridge's job, not the chart's.
 
+use super::super::chart::extract::{Extraction, Extractor};
+use super::super::chart::forest::{Forest, NodeId};
 use super::super::preprocess::join_surfaces;
 use super::*;
 
@@ -44,6 +46,44 @@ fn spread_over_skeletons<T>(candidates: Vec<T>, sem: impl Fn(&T) -> &Exp) -> Vec
     crate::dcg::skeleton::spread_over_keys(candidates, |c| {
         crate::dcg::skeleton::skeleton_of(sem(c))
     })
+}
+
+/// The nodes that span the whole sentence as a finite clause or a wh-question.
+pub(crate) fn clause_roots(forest: &Forest) -> Vec<NodeId> {
+    forest.cells[0][forest.cells.len() - 1]
+        .values()
+        .copied()
+        .filter(|&id| {
+            let c = forest.nodes[id].rep.cat();
+            is_finite_clause(c) || is_ctor(c, "cat_q").is_some()
+        })
+        .collect()
+}
+
+/// Log what an extraction took from a forest. A cut is never silent: it drops readings the grammar DID
+/// derive while the unit still parses, so no coverage metric can see it.
+fn report_extraction(extracted: &Extraction, cap: Option<usize>, text: &str, nodes: usize) {
+    let (readings, structures) = (extracted.items.len(), extracted.structures);
+    if extracted.more {
+        eprintln!(
+            "dcg::parse (packed): CLASSIFY_BUDGET took {readings} reading(s) over {structures} \
+             structure(s) and left others in the forest for {text:?}"
+        );
+    }
+    if extracted.stopped > 0 {
+        eprintln!(
+            "dcg::parse (packed): {} search(es) reached their limit for {text:?} — extraction may \
+             be partial",
+            extracted.stopped
+        );
+    }
+    if std::env::var("EIGENIUS_PARSE_DEBUG").is_ok() {
+        eprintln!(
+            "dcg::parse (packed): cap={cap:?} {text:?} forest nodes={nodes} finite \
+             candidates={readings} (distinct-skel={structures} more={})",
+            extracted.more
+        );
+    }
 }
 
 fn is_bse_verb_cat(cat: &Exp) -> bool {
@@ -116,11 +156,23 @@ fn saturate_imperative_vp(it: &Item) -> Option<Item> {
 }
 
 impl Parser {
+    /// The grammar, the packed forest of `text` with every sense seeded and its [`clause_roots`], for
+    /// tests of the chart.
+    #[cfg(test)]
+    pub(crate) fn forest_of(&self, text: &str) -> (&Grammar, Forest, Vec<NodeId>) {
+        let tokens = self.tokenize(text);
+        let identity = super::super::lemmatizer::Identity;
+        let (leaves, _) = self.seed_leaves(&tokens, &identity, None, None, None, None);
+        let forest = self.grammar.build_forest(&leaves, &tokens, true);
+        let roots = clause_roots(&forest);
+        (&self.grammar, forest, roots)
+    }
+
     /// Packed-forest parse (D63 Option A, blueprint §11 3d): the shared attempt policy
-    /// ([`Self::parse_widening`]) over the packed forest + cube-pruning extractor
-    /// ([`Self::parse_packed_at_cap`]), with **no beam rung** — packing bounds the chart by cube
-    /// pruning, so only the sense cap can drop a needed sense and only the cap escalates. Reached only
-    /// for index-independent, construct-free sentences (the router's guard), so it is equivalent to
+    /// ([`Self::parse_widening`]) over the packed forest + lazy extractor
+    /// ([`Self::parse_packed_at_cap`]), with **no beam rung** — packing bounds the chart, so only the
+    /// sense cap can drop a needed sense and only the cap escalates. Reached only for
+    /// index-independent, construct-free sentences (the router's guard), so it is equivalent to
     /// [`Self::parse_unpacked`] on those (the differential oracle, 3f).
     pub(super) fn parse_packed(
         &self,
@@ -134,8 +186,8 @@ impl Parser {
     }
 
     /// One packed-forest parse at a fixed sense `cap` (the widen-loop body of [`Self::parse_packed`]):
-    /// build the shared forest ([`Self::build_forest`]), extract the top-span k-best via cube pruning
-    /// ([`Self::kbest`]), and apply the felicity pop-filter ([`Self::classify_felicitous`]) — routing
+    /// build the shared forest ([`Self::build_forest`]), extract the top span's readings
+    /// ([`Extractor::best`]), and apply the felicity pop-filter ([`Self::classify_felicitous`]) — routing
     /// each survivor to the closed or open forest, exactly as [`Self::parse_at_cap`] does.
     fn parse_packed_at_cap(
         &self,
@@ -166,17 +218,9 @@ impl Parser {
         let forest = self
             .grammar
             .build_forest(&leaves, &tokens, prefer_multiword);
-        let mut memo: Vec<Option<Vec<Item>>> = vec![None; forest.nodes.len()];
+        let mut extractor = Extractor::new(&self.grammar, &forest);
 
-        // Top-span candidates: finite-clause / wh-question nodes spanning the whole sentence.
-        let top: Vec<super::super::chart::forest::NodeId> = forest.cells[0][n - 1]
-            .values()
-            .copied()
-            .filter(|&id| {
-                let c = forest.nodes[id].rep.cat();
-                is_finite_clause(c) || is_ctor(c, "cat_q").is_some()
-            })
-            .collect();
+        let top = clause_roots(&forest);
 
         // Forest derivation trace (set `EIGENIUS_TRACE_FOREST`, see `chart::trace`): print HOW the
         // forest was built — the hyperedge tree, which cells combine under which rule at which split.
@@ -236,59 +280,23 @@ impl Parser {
             );
         }
 
-        let mut candidates: Vec<Item> = Vec::new();
-        for id in top.iter().copied() {
-            candidates.extend(
-                self.grammar
-                    .kbest(&forest, id, DEFAULT_FOREST_CAP, &mut memo),
-            );
+        // An imperative has no finite clause over the full span: saturate its root verb phrase.
+        let imperative_roots: Vec<NodeId> = if has_initial_imperative_verb(&tokens, &leaves) {
+            forest.cells[0][n - 1]
+                .values()
+                .copied()
+                .filter(|&id| is_imperative_root_vp(forest.nodes[id].rep.cat()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut extracted = extractor.best(&top, CLASSIFY_BUDGET, |it| Some(it.clone()));
+        let tried_imp_fallback = extracted.items.is_empty();
+        if tried_imp_fallback {
+            extracted = extractor.best(&imperative_roots, CLASSIFY_BUDGET, saturate_imperative_vp);
         }
-        let tried_imp_fallback = candidates.is_empty();
-        if tried_imp_fallback && has_initial_imperative_verb(&tokens, &leaves) {
-            for &id in forest.cells[0][n - 1].values() {
-                if is_imperative_root_vp(forest.nodes[id].rep.cat()) {
-                    for it in self
-                        .grammar
-                        .kbest(&forest, id, DEFAULT_FOREST_CAP, &mut memo)
-                    {
-                        if let Some(sat) = saturate_imperative_vp(&it) {
-                            candidates.push(sat);
-                        }
-                    }
-                }
-            }
-        }
-        candidates.sort_by_key(|it| it.cost());
-        let raw_candidates = candidates.len();
-        retain_distinct_sems(&mut candidates, |it| it.sem());
-        let distinct_sems = candidates.len();
-        let mut candidates = spread_over_skeletons(candidates, |it| it.sem());
-        let skels_available = candidates
-            .iter()
-            .map(|it| crate::dcg::skeleton::skeleton_of(it.sem()))
-            .collect::<std::collections::BTreeSet<_>>()
-            .len();
-        candidates.truncate(CLASSIFY_BUDGET);
-        if distinct_sems > candidates.len() {
-            // Never silent: a truncation here drops readings the grammar DID derive, and the unit
-            // still parses, so no coverage metric can see it (§5b false-comfort coverage). After
-            // `spread_over_skeletons` what is dropped is depth WITHIN a bracketing, not a bracketing
-            // — every structure is represented before any structure gets a second reading.
-            eprintln!(
-                "dcg::parse (packed): CLASSIFY_BUDGET dropped {} distinct reading(s) of {distinct_sems} for {text:?}",
-                distinct_sems - candidates.len(),
-            );
-        }
-        if std::env::var("EIGENIUS_PARSE_DEBUG").is_ok() {
-            eprintln!(
-                "dcg::parse (packed): cap={:?} {:?} forest nodes={} finite candidates={} \
-                 (raw={raw_candidates} distinct-sem={distinct_sems} distinct-skel={skels_available})",
-                cap,
-                text,
-                forest.nodes.len(),
-                candidates.len()
-            );
-        }
+        report_extraction(&extracted, cap, text, forest.nodes.len());
+        let candidates = extracted.items;
 
         // Hole context for classification — identical to the unpacked path. Only the referent
         // (`EntityRef`, pronoun/possessor → D64) hole remains; the bare-plural/mass quantification hole
@@ -318,29 +326,10 @@ impl Parser {
                 forest_out.push(c);
             }
         }
-        if forest_out.is_empty()
-            && open.is_empty()
-            && !tried_imp_fallback
-            && has_initial_imperative_verb(&tokens, &leaves)
-        {
-            let mut imp_candidates: Vec<Item> = Vec::new();
-            for &id in forest.cells[0][n - 1].values() {
-                if is_imperative_root_vp(forest.nodes[id].rep.cat()) {
-                    for it in self
-                        .grammar
-                        .kbest(&forest, id, DEFAULT_FOREST_CAP, &mut memo)
-                    {
-                        if let Some(sat) = saturate_imperative_vp(&it) {
-                            imp_candidates.push(sat);
-                        }
-                    }
-                }
-            }
-            imp_candidates.sort_by_key(|it| it.cost());
-            retain_distinct_sems(&mut imp_candidates, |it| it.sem());
-            let mut imp_candidates = spread_over_skeletons(imp_candidates, |it| it.sem());
-            imp_candidates.truncate(CLASSIFY_BUDGET);
-            for it in &imp_candidates {
+        if forest_out.is_empty() && open.is_empty() && !tried_imp_fallback {
+            let extracted =
+                extractor.best(&imperative_roots, CLASSIFY_BUDGET, saturate_imperative_vp);
+            for it in &extracted.items {
                 if types_ok {
                     match self.classify_felicitous(it, &hole_specs) {
                         Some(FelicitousOutcome::Closed(c)) => forest_out.push(c),
