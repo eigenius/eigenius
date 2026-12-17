@@ -111,7 +111,7 @@ fn cls(s: &str) -> Exp {
     Exp::EigonClass(iri(s))
 }
 fn app2(f: Exp, a: Exp, b: Exp) -> Exp {
-    Exp::App(Box::new(Exp::App(Box::new(f), Box::new(a))), Box::new(b))
+    Exp::App(Arc::new(Exp::App(Arc::new(f), Arc::new(a))), Arc::new(b))
 }
 
 /// The real shape the DCG parser produces (what the demo's generated shape rules used to abstract):
@@ -127,8 +127,8 @@ fn app2(f: Exp, a: Exp, b: Exp) -> Exp {
 fn definite_description_parse() -> Exp {
     let inner = Exp::Sig(
         Patt::Var("x0".into()),
-        Box::new(cls("urn:eigenius:demo:cls:activity")),
-        Box::new(app2(
+        Arc::new(cls("urn:eigenius:demo:cls:activity")),
+        Arc::new(app2(
             ax("urn:eigenius:logic:And"),
             app2(
                 ax("urn:eigenius:ontology:compound_kind"),
@@ -139,21 +139,21 @@ fn definite_description_parse() -> Exp {
                 ax("urn:eigenius:ontology:prep_of"),
                 Exp::Var("x0".into()),
                 Exp::App(
-                    Box::new(ax("urn:eigenius:ontology:kind_of")),
-                    Box::new(cls("urn:eigenius:demo:cls:WRN")),
+                    Arc::new(ax("urn:eigenius:ontology:kind_of")),
+                    Arc::new(cls("urn:eigenius:demo:cls:WRN")),
                 ),
             ),
         )),
     );
     app2(
         ax("urn:eigenius:ontology:prep_of"),
-        Exp::Fst(Box::new(Exp::App(
-            Box::new(ax("urn:eigenius:ontology:the")),
-            Box::new(inner),
+        Exp::Fst(Arc::new(Exp::App(
+            Arc::new(ax("urn:eigenius:ontology:the")),
+            Arc::new(inner),
         ))),
         Exp::App(
-            Box::new(ax("urn:eigenius:ontology:kind_of")),
-            Box::new(cls("urn:eigenius:demo:cls:model")),
+            Arc::new(ax("urn:eigenius:ontology:kind_of")),
+            Arc::new(cls("urn:eigenius:demo:cls:model")),
         ),
     )
 }
@@ -230,8 +230,8 @@ fn negation_agrees_and_does_not_collide() {
     let layer = chain_with_parse_vocabulary();
     let plain = definite_description_parse();
     let negated = Exp::Arrow(
-        Box::new(plain.clone()),
-        Box::new(Exp::EigonClass(iri("urn:eigenius:logic:False"))),
+        Arc::new(plain.clone()),
+        Arc::new(Exp::EigonClass(iri("urn:eigenius:logic:False"))),
     );
 
     let plain_stored = encode_type(&plain, codec()).unwrap();
@@ -261,14 +261,14 @@ fn binder_renaming_does_not_change_the_key() {
         match e {
             Exp::Var(n) if n.as_str() == from => Exp::Var(to.to_string()),
             Exp::App(f, a) => {
-                Exp::App(Box::new(rename(f, from, to)), Box::new(rename(a, from, to)))
+                Exp::App(Arc::new(rename(f, from, to)), Arc::new(rename(a, from, to)))
             }
             Exp::Sig(Patt::Var(n), d, b) if n.as_str() == from => Exp::Sig(
                 Patt::Var(to.to_string()),
-                Box::new(rename(d, from, to)),
-                Box::new(rename(b, from, to)),
+                Arc::new(rename(d, from, to)),
+                Arc::new(rename(b, from, to)),
             ),
-            Exp::Fst(a) => Exp::Fst(Box::new(rename(a, from, to))),
+            Exp::Fst(a) => Exp::Fst(Arc::new(rename(a, from, to))),
             other => other.clone(),
         }
     }
@@ -317,17 +317,17 @@ use eigenius_kernel::ontology::well_known as wk;
 fn definition_resource(def_iri: &str, opaque: bool) -> Resource {
     let body = Exp::Lam(
         Patt::Var("g".into()),
-        Box::new(Exp::Lam(
+        Arc::new(Exp::Lam(
             Patt::Var("a".into()),
-            Box::new(app2(
+            Arc::new(app2(
                 ax("urn:eigenius:ontology:prep_of"),
                 Exp::App(
-                    Box::new(ax("urn:eigenius:ontology:kind_of")),
-                    Box::new(Exp::Var("g".into())),
+                    Arc::new(ax("urn:eigenius:ontology:kind_of")),
+                    Arc::new(Exp::Var("g".into())),
                 ),
                 Exp::App(
-                    Box::new(ax("urn:eigenius:ontology:kind_of")),
-                    Box::new(Exp::Var("a".into())),
+                    Arc::new(ax("urn:eigenius:ontology:kind_of")),
+                    Arc::new(Exp::Var("a".into())),
                 ),
             )),
         )),
@@ -361,11 +361,11 @@ fn definition_resource(def_iri: &str, opaque: bool) -> Resource {
         encode_type(
             &Exp::Pi(
                 Patt::Unit,
-                Box::new(Exp::sort(1)),
-                Box::new(Exp::Pi(
+                Arc::new(Exp::sort(1)),
+                Arc::new(Exp::Pi(
                     Patt::Unit,
-                    Box::new(Exp::sort(1)),
-                    Box::new(Exp::sort(0)),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(Exp::sort(0)),
                 )),
             ),
             codec(),
@@ -411,12 +411,12 @@ fn a_transparent_definition_unfolds_at_decode() {
     let expected = app2(
         ax("urn:eigenius:ontology:prep_of"),
         Exp::App(
-            Box::new(ax("urn:eigenius:ontology:kind_of")),
-            Box::new(cls("urn:eigenius:demo:cls:WRN")),
+            Arc::new(ax("urn:eigenius:ontology:kind_of")),
+            Arc::new(cls("urn:eigenius:demo:cls:WRN")),
         ),
         Exp::App(
-            Box::new(ax("urn:eigenius:ontology:kind_of")),
-            Box::new(cls("urn:eigenius:demo:cls:exonuclease")),
+            Arc::new(ax("urn:eigenius:ontology:kind_of")),
+            Arc::new(cls("urn:eigenius:demo:cls:exonuclease")),
         ),
     );
     assert_eq!(decoded, expected, "the definition must unfold to its body");
@@ -472,12 +472,12 @@ fn folded_and_unfolded_uses_hash_the_same() {
         &app2(
             ax("urn:eigenius:ontology:prep_of"),
             Exp::App(
-                Box::new(ax("urn:eigenius:ontology:kind_of")),
-                Box::new(cls("urn:eigenius:demo:cls:WRN")),
+                Arc::new(ax("urn:eigenius:ontology:kind_of")),
+                Arc::new(cls("urn:eigenius:demo:cls:WRN")),
             ),
             Exp::App(
-                Box::new(ax("urn:eigenius:ontology:kind_of")),
-                Box::new(cls("urn:eigenius:demo:cls:exonuclease")),
+                Arc::new(ax("urn:eigenius:ontology:kind_of")),
+                Arc::new(cls("urn:eigenius:demo:cls:exonuclease")),
             ),
         ),
         codec(),
@@ -557,13 +557,13 @@ fn rule24_rejects_a_body_that_is_not_in_normal_form() {
         &app2(
             ax("urn:eigenius:ontology:prep_of"),
             Exp::App(
-                Box::new(
+                Arc::new(
                     eigenius_kernel::program::eigentt_type_mirror::decode_type(
                         &eigenius_kernel::program::eigentt_type_mirror::encode_lam_chain(
                             &[(Patt::Var("z".into()), Exp::sort(1))],
                             &Exp::App(
-                                Box::new(ax("urn:eigenius:ontology:kind_of")),
-                                Box::new(Exp::Var("z".into())),
+                                Arc::new(ax("urn:eigenius:ontology:kind_of")),
+                                Arc::new(Exp::Var("z".into())),
                             ),
                             codec(),
                         )
@@ -572,11 +572,11 @@ fn rule24_rejects_a_body_that_is_not_in_normal_form() {
                     )
                     .unwrap(),
                 ),
-                Box::new(cls("urn:eigenius:demo:cls:WRN")),
+                Arc::new(cls("urn:eigenius:demo:cls:WRN")),
             ),
             Exp::App(
-                Box::new(ax("urn:eigenius:ontology:kind_of")),
-                Box::new(Exp::Var("a".into())),
+                Arc::new(ax("urn:eigenius:ontology:kind_of")),
+                Arc::new(Exp::Var("a".into())),
             ),
         ),
         codec(),
@@ -658,12 +658,12 @@ fn esl_def_compiles_and_unfolds_at_a_use_site() {
     let expected = app2(
         ax("urn:eigenius:ontology:prep_of"),
         Exp::App(
-            Box::new(ax("urn:eigenius:ontology:kind_of")),
-            Box::new(cls("urn:eigenius:demo:cls:WRN")),
+            Arc::new(ax("urn:eigenius:ontology:kind_of")),
+            Arc::new(cls("urn:eigenius:demo:cls:WRN")),
         ),
         Exp::App(
-            Box::new(ax("urn:eigenius:ontology:kind_of")),
-            Box::new(cls("urn:eigenius:demo:cls:exonuclease")),
+            Arc::new(ax("urn:eigenius:ontology:kind_of")),
+            Arc::new(cls("urn:eigenius:demo:cls:exonuclease")),
         ),
     );
     assert_eq!(
@@ -746,12 +746,12 @@ fn nested_definitions_unfold_all_the_way_at_decode() {
     let expected = app2(
         ax("urn:eigenius:ontology:prep_of"),
         Exp::App(
-            Box::new(ax("urn:eigenius:ontology:kind_of")),
-            Box::new(cls("urn:eigenius:demo:cls:WRN")),
+            Arc::new(ax("urn:eigenius:ontology:kind_of")),
+            Arc::new(cls("urn:eigenius:demo:cls:WRN")),
         ),
         Exp::App(
-            Box::new(ax("urn:eigenius:ontology:kind_of")),
-            Box::new(cls("urn:eigenius:demo:cls:exonuclease")),
+            Arc::new(ax("urn:eigenius:ontology:kind_of")),
+            Arc::new(cls("urn:eigenius:demo:cls:exonuclease")),
         ),
     );
     assert_eq!(
@@ -771,8 +771,8 @@ fn a_partial_application_decodes_to_a_beta_normal_lambda() {
     let layer = chain_with_definition(DEF, false);
     // `F(WRN)` — one argument to a two-parameter definition.
     let partial = Exp::App(
-        Box::new(Exp::EigonAxiom(iri(DEF))),
-        Box::new(cls("urn:eigenius:demo:cls:WRN")),
+        Arc::new(Exp::EigonAxiom(iri(DEF))),
+        Arc::new(cls("urn:eigenius:demo:cls:WRN")),
     );
     let decoded = decode_type(&encode_type(&partial, codec()).unwrap(), &layer).expect("decodes");
     match &decoded {

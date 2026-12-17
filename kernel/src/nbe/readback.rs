@@ -23,6 +23,7 @@ use crate::nbe::env::Rho;
 use crate::nbe::eval::EvalError;
 use crate::nbe::term::{Exp, Name, Patt, Summand};
 use crate::nbe::val::{Neut, Val};
+use std::sync::Arc;
 
 /// Readback a value to a normal-form expression — **asserting the value is well-typed**.
 ///
@@ -67,14 +68,14 @@ pub fn try_readback_val(level: usize, val: &Val) -> Result<Exp, EvalError> {
             let gen = gen_val(level);
             Exp::Lam(
                 gen_patt(level),
-                Box::new(try_readback_val(level + 1, &f.apply(gen)?)?),
+                Arc::new(try_readback_val(level + 1, &f.apply(gen)?)?),
             )
         }
         Val::Pair(u, v) => Exp::Pair(
-            Box::new(try_readback_val(level, u)?),
-            Box::new(try_readback_val(level, v)?),
+            Arc::new(try_readback_val(level, u)?),
+            Arc::new(try_readback_val(level, v)?),
         ),
-        Val::Con(c, v) => Exp::Con(c.clone(), Box::new(try_readback_val(level, v)?)),
+        Val::Con(c, v) => Exp::Con(c.clone(), Arc::new(try_readback_val(level, v)?)),
         Val::Unit => Exp::Unit,
         Val::Sort(n) => Exp::Sort(n.clone()),
         Val::Pi(t, g) => {
@@ -93,8 +94,8 @@ pub fn try_readback_val(level: usize, val: &Val) -> Result<Exp, EvalError> {
             };
             Exp::Pi(
                 patt,
-                Box::new(try_readback_val(level, t)?),
-                Box::new(try_readback_val(level + 1, &g.apply(gen)?)?),
+                Arc::new(try_readback_val(level, t)?),
+                Arc::new(try_readback_val(level + 1, &g.apply(gen)?)?),
             )
         }
         Val::Sig(t, g) => {
@@ -106,8 +107,8 @@ pub fn try_readback_val(level: usize, val: &Val) -> Result<Exp, EvalError> {
             };
             Exp::Sig(
                 patt,
-                Box::new(try_readback_val(level, t)?),
-                Box::new(try_readback_val(level + 1, &g.apply(gen)?)?),
+                Arc::new(try_readback_val(level, t)?),
+                Arc::new(try_readback_val(level + 1, &g.apply(gen)?)?),
             )
         }
         Val::One => Exp::One,
@@ -119,7 +120,7 @@ pub fn try_readback_val(level: usize, val: &Val) -> Result<Exp, EvalError> {
         // establishes it), so readback preserves it and `eq_nf`'s syntactic
         // comparison decides record equality with no bespoke conversion arm.
         Val::Refine(carrier, classes) => {
-            Exp::Refine(Box::new(try_readback_val(level, carrier)?), classes.clone())
+            Exp::Refine(Arc::new(try_readback_val(level, carrier)?), classes.clone())
         }
         Val::Record(fields, rho) => {
             let mut out: Vec<(crate::ontology::iri::Iri, Patt, Exp)> = Vec::new();
@@ -136,17 +137,17 @@ pub fn try_readback_val(level: usize, val: &Val) -> Result<Exp, EvalError> {
 
         // Identity type
         Val::Id(a, x, y) => Exp::Id(
-            Box::new(try_readback_val(level, a)?),
-            Box::new(try_readback_val(level, x)?),
-            Box::new(try_readback_val(level, y)?),
+            Arc::new(try_readback_val(level, a)?),
+            Arc::new(try_readback_val(level, x)?),
+            Arc::new(try_readback_val(level, y)?),
         ),
-        Val::Refl(a) => Exp::Refl(Box::new(try_readback_val(level, a)?)),
+        Val::Refl(a) => Exp::Refl(Arc::new(try_readback_val(level, a)?)),
 
         // Template
         Val::TemplateVal(s, refs) => Exp::Template(
             s.clone(),
             refs.iter()
-                .map(|(iri, val)| Ok((iri.clone(), Box::new(try_readback_val(level, val)?))))
+                .map(|(iri, val)| Ok((iri.clone(), Arc::new(try_readback_val(level, val)?))))
                 .collect::<Result<Vec<_>, EvalError>>()?,
         ),
 
@@ -247,26 +248,26 @@ pub fn try_readback_neut(level: usize, neut: &Neut) -> Result<Exp, EvalError> {
         Neut::Meta(id, spine) => {
             let mut acc = Exp::Var(format!("?{}", id.0));
             for v in spine.iter() {
-                acc = Exp::App(Box::new(acc), Box::new(try_readback_val(level, v)?));
+                acc = Exp::App(Arc::new(acc), Arc::new(try_readback_val(level, v)?));
             }
             acc
         }
         Neut::App(k, m) => Exp::App(
-            Box::new(try_readback_neut(level, k)?),
-            Box::new(try_readback_val(level, m)?),
+            Arc::new(try_readback_neut(level, k)?),
+            Arc::new(try_readback_val(level, m)?),
         ),
-        Neut::Fst(k) => Exp::Fst(Box::new(try_readback_neut(level, k)?)),
-        Neut::Snd(k) => Exp::Snd(Box::new(try_readback_neut(level, k)?)),
+        Neut::Fst(k) => Exp::Fst(Arc::new(try_readback_neut(level, k)?)),
+        Neut::Snd(k) => Exp::Snd(Arc::new(try_readback_neut(level, k)?)),
         Neut::NtFun(cases, rho, k) => {
             let fun_exp = try_readback_fun(level, cases, rho)?;
-            Exp::App(Box::new(fun_exp), Box::new(try_readback_neut(level, k)?))
+            Exp::App(Arc::new(fun_exp), Arc::new(try_readback_neut(level, k)?))
         }
         // Eigenius extension
         Neut::EigonAxiom(iri) => Exp::EigonAxiom(iri.clone()),
         Neut::Checked(iri) => Exp::Checked(iri.clone()),
         Neut::IdJ(five, p) => {
             let [a, c, d, x, y] = five.as_ref();
-            Exp::IdJ(Box::new([
+            Exp::IdJ(Arc::new([
                 try_readback_val(level, a)?,
                 try_readback_val(level, c)?,
                 try_readback_val(level, d)?,
@@ -276,23 +277,23 @@ pub fn try_readback_neut(level: usize, neut: &Neut) -> Result<Exp, EvalError> {
             ]))
         }
         Neut::Apart(a, x, y) => Exp::Apart(
-            Box::new(try_readback_val(level, a)?),
-            Box::new(try_readback_val(level, x)?),
-            Box::new(try_readback_val(level, y)?),
+            Arc::new(try_readback_val(level, a)?),
+            Arc::new(try_readback_val(level, x)?),
+            Arc::new(try_readback_val(level, y)?),
         ),
         Neut::PropAccess(k, prop) => {
-            Exp::PropAccess(Box::new(try_readback_neut(level, k)?), prop.clone())
+            Exp::PropAccess(Arc::new(try_readback_neut(level, k)?), prop.clone())
         }
 
         // Map/Reduce (Phase 11a)
         Neut::NtMap(f, k) => Exp::Map(
-            Box::new(try_readback_val(level, f)?),
-            Box::new(try_readback_neut(level, k)?),
+            Arc::new(try_readback_val(level, f)?),
+            Arc::new(try_readback_neut(level, k)?),
         ),
         Neut::NtReduce(f, acc, k) => Exp::Reduce(
-            Box::new(try_readback_val(level, f)?),
-            Box::new(try_readback_val(level, acc)?),
-            Box::new(try_readback_neut(level, k)?),
+            Arc::new(try_readback_val(level, f)?),
+            Arc::new(try_readback_val(level, acc)?),
+            Arc::new(try_readback_neut(level, k)?),
         ),
 
         // Inductive types (Phase 11b, D19)
@@ -303,12 +304,12 @@ pub fn try_readback_neut(level: usize, neut: &Neut) -> Result<Exp, EvalError> {
             major,
         } => Exp::InductiveRec {
             iri: decl.iri.clone(),
-            motive: Box::new(try_readback_val(level, motive)?),
+            motive: Arc::new(try_readback_val(level, motive)?),
             minors: minors
                 .iter()
                 .map(|m| try_readback_val(level, m))
                 .collect::<Result<Vec<_>, EvalError>>()?,
-            major: Box::new(try_readback_neut(level, major)?),
+            major: Arc::new(try_readback_neut(level, major)?),
         },
 
         // Pattern-match blocked on a neutral scrutinee (Phase 11b
@@ -326,7 +327,7 @@ pub fn try_readback_neut(level: usize, neut: &Neut) -> Result<Exp, EvalError> {
             arms,
             env: _,
         } => Exp::Match {
-            scrutinee: Box::new(try_readback_neut(level, scrutinee)?),
+            scrutinee: Arc::new(try_readback_neut(level, scrutinee)?),
             arms: arms.clone(),
         },
     })
@@ -372,7 +373,7 @@ fn try_readback_fun(level: usize, cases: &[(Name, Exp)], rho: &Rho) -> Result<Ex
             .into_iter()
             .map(|(name, body)| crate::nbe::term::Branch {
                 name,
-                body: Exp::Lam(gen_patt(level), Box::new(body)),
+                body: Exp::Lam(gen_patt(level), Arc::new(body)),
             })
             .collect(),
     ))
@@ -528,6 +529,7 @@ mod record_round_trip {
     use crate::nbe::eval::eval;
     use crate::nbe::term::{Exp, Patt};
     use crate::ontology::iri::Iri;
+    use std::sync::Arc;
 
     fn iri(s: &str) -> Iri {
         Iri::parse(s).unwrap()
@@ -540,7 +542,7 @@ mod record_round_trip {
         (
             iri(name),
             Patt::Var(binder.into()),
-            Exp::Times(Box::new(Exp::Var(on.into())), Box::new(Exp::sort(1))),
+            Exp::Times(Arc::new(Exp::Var(on.into())), Arc::new(Exp::sort(1))),
         )
     }
 
@@ -637,6 +639,7 @@ mod refine_semantics {
     use crate::nbe::term::{Exp, Patt};
     use crate::ontology::iri::Iri;
     use std::collections::BTreeSet;
+    use std::sync::Arc;
 
     fn iri(s: &str) -> Iri {
         Iri::parse(s).unwrap()
@@ -662,7 +665,7 @@ mod refine_semantics {
         // D78 §3 reason 2 for the flat form: "0 or more constraints" needs no
         // special case, and there is only one representation of zero.
         let carrier = rec(&["urn:t:a"]);
-        let refined = Exp::Refine(Box::new(carrier.clone()), BTreeSet::new());
+        let refined = Exp::Refine(Arc::new(carrier.clone()), BTreeSet::new());
         assert!(
             eq_nf(0, &v(&refined), &v(&carrier)).is_ok(),
             "Refine(R, {{}}) must be R"
@@ -674,8 +677,8 @@ mod refine_semantics {
         // The measured case: 749 of 894 shipped classes have identical (empty)
         // field sets, so only the names distinguish them (D78 §1.2).
         let carrier = rec(&["urn:t:a"]);
-        let alpha = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:Alpha"]));
-        let beta = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:Beta"]));
+        let alpha = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:Alpha"]));
+        let beta = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:Beta"]));
         assert!(
             eq_nf(0, &v(&alpha), &v(&beta)).is_err(),
             "same carrier, different class — must not be convertible"
@@ -688,15 +691,15 @@ mod refine_semantics {
         // nesting: `Refine(Refine(R,C),D)` and `Refine(Refine(R,D),C)` would be
         // two spellings of one type (D78 §3 reason 1).
         let carrier = rec(&["urn:t:a"]);
-        let cd = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:C", "urn:t:D"]));
-        let dc = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:D", "urn:t:C"]));
+        let cd = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:C", "urn:t:D"]));
+        let dc = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:D", "urn:t:C"]));
         assert!(eq_nf(0, &v(&cd), &v(&dc)).is_ok());
     }
 
     #[test]
     fn forgetting_constraints_is_safe_but_inventing_them_is_not() {
         let carrier = rec(&["urn:t:a"]);
-        let refined = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:C"]));
+        let refined = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:C"]));
         assert!(
             subtype_of(
                 &crate::nbe::env_global::Env::empty(),
@@ -722,8 +725,8 @@ mod refine_semantics {
     #[test]
     fn a_larger_constraint_set_is_a_subtype() {
         let carrier = rec(&["urn:t:a"]);
-        let more = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:C", "urn:t:D"]));
-        let fewer = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:C"]));
+        let more = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:C", "urn:t:D"]));
+        let fewer = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:C"]));
         assert!(
             subtype_of(
                 &crate::nbe::env_global::Env::empty(),
@@ -810,8 +813,8 @@ mod refine_semantics {
         ));
 
         let carrier = rec(&["urn:t:a"]);
-        let both = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:Pup", "urn:t:Dog"]));
-        let just_pup = Exp::Refine(Box::new(carrier), set(&["urn:t:Pup"]));
+        let both = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:Pup", "urn:t:Dog"]));
+        let just_pup = Exp::Refine(Arc::new(carrier), set(&["urn:t:Pup"]));
 
         assert!(
             subtype_of(&env, 0, &v(&both), &v(&just_pup)).is_ok(),
@@ -841,7 +844,7 @@ mod refine_semantics {
         // well-typed composition was rejected
         // (`felicity_filter_accepts_well_typed_composition`).
         let carrier = rec(&["urn:t:a"]);
-        let refined = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:C"]));
+        let refined = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:C"]));
         let as_class = crate::nbe::val::Val::EigonClass(iri("urn:t:C"));
 
         assert!(
@@ -867,7 +870,7 @@ mod refine_semantics {
 
         // The empty carrier is the case that actually broke: 749 of 894 shipped
         // classes have no `requires`.
-        let empty = Exp::Refine(Box::new(Exp::record(vec![]).unwrap()), set(&["urn:t:C"]));
+        let empty = Exp::Refine(Arc::new(Exp::record(vec![]).unwrap()), set(&["urn:t:C"]));
         assert!(
             subtype_of(
                 &crate::nbe::env_global::Env::empty(),
@@ -958,9 +961,9 @@ mod refine_semantics {
         let env = crate::nbe::env_global::Env::of(layer);
 
         let carrier = rec(&["urn:t:a"]);
-        let pup = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:Pup"]));
-        let dog = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:Dog"]));
-        let cat = Exp::Refine(Box::new(carrier.clone()), set(&["urn:t:Cat"]));
+        let pup = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:Pup"]));
+        let dog = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:Dog"]));
+        let cat = Exp::Refine(Arc::new(carrier.clone()), set(&["urn:t:Cat"]));
 
         assert!(
             subtype_of(&env, 0, &v(&pup), &v(&dog)).is_ok(),

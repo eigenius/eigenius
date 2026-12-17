@@ -1191,7 +1191,7 @@ fn clause_adverb(left: &Exp, right: &Exp, vb: &Vb) -> Option<String> {
 fn apply_pred(pred: &Exp, subj: &Exp) -> Exp {
     match pred {
         Exp::Lam(Patt::Var(v), body) => subst_var(body, v, subj),
-        _ => Exp::App(Box::new(pred.clone()), Box::new(subj.clone())),
+        _ => Exp::App(Arc::new(pred.clone()), Arc::new(subj.clone())),
     }
 }
 
@@ -1426,7 +1426,7 @@ fn render_bounds(sem: &Exp) -> Exp {
             return render_bounds(&subst_var(body, q, &Exp::LitString(text)));
         }
     }
-    let go = |x: &Exp| Box::new(render_bounds(x));
+    let go = |x: &Exp| Arc::new(render_bounds(x));
     match sem {
         Exp::App(f, x) => Exp::App(go(f), go(x)),
         Exp::Lam(p, b) => Exp::Lam(p.clone(), go(b)),
@@ -1515,18 +1515,18 @@ fn subst_var(e: &Exp, name: &str, to: &Exp) -> Exp {
     let go = |x: &Exp| subst_var(x, name, to);
     match e {
         Exp::Var(v) if v == name => to.clone(),
-        Exp::App(f, x) => Exp::App(Box::new(go(f)), Box::new(go(x))),
-        Exp::Lam(p, b) => Exp::Lam(p.clone(), Box::new(go(b))),
-        Exp::Pi(p, a, b) => Exp::Pi(p.clone(), Box::new(go(a)), Box::new(go(b))),
-        Exp::Sig(p, a, b) => Exp::Sig(p.clone(), Box::new(go(a)), Box::new(go(b))),
-        Exp::Arrow(a, b) => Exp::Arrow(Box::new(go(a)), Box::new(go(b))),
-        Exp::Times(a, b) => Exp::Times(Box::new(go(a)), Box::new(go(b))),
-        Exp::Fst(x) => Exp::Fst(Box::new(go(x))),
-        Exp::Snd(x) => Exp::Snd(Box::new(go(x))),
-        Exp::Pair(a, b) => Exp::Pair(Box::new(go(a)), Box::new(go(b))),
-        Exp::Ann(x, t) => Exp::Ann(Box::new(go(x)), Box::new(go(t))),
-        Exp::Id(t, a, b) => Exp::Id(Box::new(go(t)), Box::new(go(a)), Box::new(go(b))),
-        Exp::Apart(t, a, b) => Exp::Apart(Box::new(go(t)), Box::new(go(a)), Box::new(go(b))),
+        Exp::App(f, x) => Exp::App(Arc::new(go(f)), Arc::new(go(x))),
+        Exp::Lam(p, b) => Exp::Lam(p.clone(), Arc::new(go(b))),
+        Exp::Pi(p, a, b) => Exp::Pi(p.clone(), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Sig(p, a, b) => Exp::Sig(p.clone(), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Arrow(a, b) => Exp::Arrow(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Times(a, b) => Exp::Times(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Fst(x) => Exp::Fst(Arc::new(go(x))),
+        Exp::Snd(x) => Exp::Snd(Arc::new(go(x))),
+        Exp::Pair(a, b) => Exp::Pair(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Ann(x, t) => Exp::Ann(Arc::new(go(x)), Arc::new(go(t))),
+        Exp::Id(t, a, b) => Exp::Id(Arc::new(go(t)), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Apart(t, a, b) => Exp::Apart(Arc::new(go(t)), Arc::new(go(a)), Arc::new(go(b))),
         Exp::InductiveCtor(d, n, args) => {
             Exp::InductiveCtor(d.clone(), n.clone(), args.iter().map(go).collect())
         }
@@ -2290,16 +2290,16 @@ mod register_tests {
 
     /// `Σ x0 : dom. restr` — the shape a refined noun takes.
     fn sig(dom: Exp, restr: Exp) -> Exp {
-        Exp::Sig(Patt::Var("x0".into()), Box::new(dom), Box::new(restr))
+        Exp::Sig(Patt::Var("x0".into()), Arc::new(dom), Arc::new(restr))
     }
 
     fn app2(axiom: &str, a: Exp, b: Exp) -> Exp {
         Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::EigonAxiom(Iri::parse(axiom).expect("iri"))),
-                Box::new(a),
+            Arc::new(Exp::App(
+                Arc::new(Exp::EigonAxiom(Iri::parse(axiom).expect("iri"))),
+                Arc::new(a),
             )),
-            Box::new(b),
+            Arc::new(b),
         )
     }
 
@@ -2428,8 +2428,8 @@ mod register_tests {
         );
         let app3 = |axiom: &str, a: Exp| {
             Exp::App(
-                Box::new(app2(axiom, a, kelvin.clone())),
-                Box::new(q.clone()),
+                Arc::new(app2(axiom, a, kelvin.clone())),
+                Arc::new(q.clone()),
             )
         };
         let hela = || Exp::EigonAxiom(Iri::parse("urn:eigenius:lexicon:hela").expect("iri"));
@@ -2454,14 +2454,14 @@ mod register_tests {
         let adv4 = |axiom: &str, s: Exp| {
             let pred = Exp::Lam(
                 Patt::Var("z".into()),
-                Box::new(app1("urn:eigenius:ontology:kind_of", Exp::Var("z".into()))),
+                Arc::new(app1("urn:eigenius:ontology:kind_of", Exp::Var("z".into()))),
             );
             Exp::App(
-                Box::new(Exp::App(
-                    Box::new(app2(axiom, kelvin.clone(), q.clone())),
-                    Box::new(pred),
+                Arc::new(Exp::App(
+                    Arc::new(app2(axiom, kelvin.clone(), q.clone())),
+                    Arc::new(pred),
                 )),
-                Box::new(s),
+                Arc::new(s),
             )
         };
         assert_eq!(
@@ -2513,8 +2513,8 @@ mod register_tests {
 
     fn app1(axiom: &str, a: Exp) -> Exp {
         Exp::App(
-            Box::new(Exp::EigonAxiom(Iri::parse(axiom).expect("iri"))),
-            Box::new(a),
+            Arc::new(Exp::EigonAxiom(Iri::parse(axiom).expect("iri"))),
+            Arc::new(a),
         )
     }
 
@@ -2569,7 +2569,7 @@ mod register_tests {
             structure_links(&nested("urn:eigenius:umlscui:C1821973"), &vb),
             vec![for_("biomarkers")]
         );
-        let the_relationship = Exp::Fst(Box::new(app1(
+        let the_relationship = Exp::Fst(Arc::new(app1(
             "urn:eigenius:ontology:the",
             cls("urn:eigenius:wn:n13780719"),
         )));
@@ -2678,7 +2678,7 @@ mod register_tests {
 
     fn and(a: Exp, b: Exp) -> Exp {
         let and = Exp::Const(Iri::parse("urn:eigenius:logic:And").expect("iri"), vec![]);
-        Exp::App(Box::new(Exp::App(Box::new(and), Box::new(a))), Box::new(b))
+        Exp::App(Arc::new(Exp::App(Arc::new(and), Arc::new(a))), Arc::new(b))
     }
 
     /// «We ascertained MSI status with sequencing.»: the verb-adjunct encoding conjoins the PP to
@@ -2716,7 +2716,7 @@ mod register_tests {
         let pred = || {
             Exp::Lam(
                 Patt::Var("z".into()),
-                Box::new(app2(
+                Arc::new(app2(
                     "urn:eigenius:ontology:v00920000_t",
                     status(),
                     Exp::Var("z".into()),
@@ -2725,8 +2725,8 @@ mod register_tests {
         };
         let with = |s: Exp| {
             Exp::App(
-                Box::new(app2("urn:eigenius:ontology:adv_with", sequencing(), pred())),
-                Box::new(s),
+                Arc::new(app2("urn:eigenius:ontology:adv_with", sequencing(), pred())),
+                Arc::new(s),
             )
         };
         let adjunct = and(
@@ -2826,27 +2826,27 @@ mod register_tests {
         );
         let genetic_events = Exp::Sig(
             Patt::Var("y0".into()),
-            Box::new(cls("urn:eigenius:wn:n00029378")),
-            Box::new(app1(
+            Arc::new(cls("urn:eigenius:wn:n00029378")),
+            Arc::new(app1(
                 "urn:eigenius:ontology:a02734544",
                 Exp::Var("y0".into()),
             )),
         );
         let between = Exp::Lam(
             Patt::Var("y".into()),
-            Box::new(app2(
+            Arc::new(app2(
                 "urn:eigenius:ontology:prep_between",
                 Exp::Var("x0".into()),
-                Exp::Fst(Box::new(Exp::Var("y".into()))),
+                Exp::Fst(Arc::new(Exp::Var("y".into()))),
             )),
         );
         let counted = Exp::App(
-            Box::new(app2(
+            Arc::new(app2(
                 "urn:eigenius:ontology:has_count",
                 genetic_events,
                 between,
             )),
-            Box::new(two),
+            Arc::new(two),
         );
         let reading = app2(
             "urn:eigenius:ontology:is_a",
@@ -2927,7 +2927,7 @@ mod register_tests {
 
         // 2. Tautological `False → False` elided in Surface And/Σ, preserved distinctly in Expanded
         let false_c = Exp::Const(Iri::parse("urn:eigenius:logic:False").expect("iri"), vec![]);
-        let triv = Exp::Arrow(Box::new(false_c.clone()), Box::new(false_c));
+        let triv = Exp::Arrow(Arc::new(false_c.clone()), Arc::new(false_c));
         let conj_triv = and(triv.clone(), clause.clone());
         assert_eq!(verbalize(&conj_triv, &surf), "model install WRN");
         assert_ne!(
@@ -2950,9 +2950,9 @@ mod register_tests {
 
         // 4. Propositional equality `Exp::Id` and clause adverb
         let eq_prop = Exp::Id(
-            Box::new(cls("urn:eigenius:lexicon:Entity")),
-            Box::new(cls("urn:eigenius:umlscui:C0388246")),
-            Box::new(Exp::Fst(Box::new(app1(
+            Arc::new(cls("urn:eigenius:lexicon:Entity")),
+            Arc::new(cls("urn:eigenius:umlscui:C0388246")),
+            Arc::new(Exp::Fst(Arc::new(app1(
                 "urn:eigenius:ontology:the",
                 cls("urn:eigenius:wn:n13780719"),
             )))),
@@ -2966,7 +2966,7 @@ mod register_tests {
                 "urn:eigenius:wn:r00024257",
                 Exp::Lam(
                     Patt::Var("z".into()),
-                    Box::new(app2(
+                    Arc::new(app2(
                         "urn:eigenius:ontology:v01569566_t",
                         cls("urn:eigenius:umlscui:C0388246"),
                         Exp::Var("z".into()),
@@ -2983,14 +2983,14 @@ mod register_tests {
         // 5. 2-arg GQ `the(Σ, λx. P(x.1))` renders cleanly in Surface and stays distinct from 1-arg `the` in Expanded
         let the2 = Exp::Lam(
             Patt::Var("P".into()),
-            Box::new(app2(
+            Arc::new(app2(
                 "urn:eigenius:ontology:the",
                 attrib_adj.clone(),
                 Exp::Lam(
                     Patt::Var("y".into()),
-                    Box::new(Exp::App(
-                        Box::new(Exp::Var("P".into())),
-                        Box::new(Exp::Fst(Box::new(Exp::Var("y".into())))),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::Var("P".into())),
+                        Arc::new(Exp::Fst(Arc::new(Exp::Var("y".into())))),
                     )),
                 ),
             )),
@@ -3000,7 +3000,7 @@ mod register_tests {
         assert_ne!(verbalize(&the2, &expd), verbalize(&the1, &expd));
 
         // 6. Propositional conditional `A → B`
-        let cond = Exp::Arrow(Box::new(pred_adj.clone()), Box::new(clause));
+        let cond = Exp::Arrow(Arc::new(pred_adj.clone()), Arc::new(clause));
         assert_eq!(
             verbalize(&cond, &surf),
             "if WRN is essential, then model install WRN"
@@ -3026,8 +3026,8 @@ mod register_tests {
         // 8. Expanded register tells `compound(x, kind_of(C))` apart from `compound_kind(x, C)`
         let kind_mod = Exp::Sig(
             Patt::Var("x".into()),
-            Box::new(cls("urn:eigenius:wn:n13780719")),
-            Box::new(app2(
+            Arc::new(cls("urn:eigenius:wn:n13780719")),
+            Arc::new(app2(
                 "urn:eigenius:ontology:compound_kind",
                 Exp::Var("x".into()),
                 cls("urn:eigenius:umlscui:C0388246"),
@@ -3035,8 +3035,8 @@ mod register_tests {
         );
         let kind_entity_mod = Exp::Sig(
             Patt::Var("x".into()),
-            Box::new(cls("urn:eigenius:wn:n13780719")),
-            Box::new(app2(
+            Arc::new(cls("urn:eigenius:wn:n13780719")),
+            Arc::new(app2(
                 "urn:eigenius:ontology:compound",
                 Exp::Var("x".into()),
                 app1(

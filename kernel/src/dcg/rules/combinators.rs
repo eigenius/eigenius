@@ -601,7 +601,7 @@ pub(crate) fn constrained_sem(
 ) -> Exp {
     let (q, p) = ("__mpc_q", "__mpc_P");
     let args: Vec<String> = (0..arity).map(|i| format!("__mpc_a{i}")).collect();
-    let app = |f: Exp, x: Exp| Exp::App(Box::new(f), Box::new(x));
+    let app = |f: Exp, x: Exp| Exp::App(Arc::new(f), Arc::new(x));
     let mut consumer = f.clone();
     if let Some(u) = unit {
         consumer = app(consumer, u.clone());
@@ -617,19 +617,19 @@ pub(crate) fn constrained_sem(
     );
     let witness = Exp::Pi(
         Patt::Var(q.into()),
-        Box::new(value_ty.clone()),
-        Box::new(Exp::Arrow(
-            Box::new(conjunction),
-            Box::new(Exp::Var(p.into())),
+        Arc::new(value_ty.clone()),
+        Arc::new(Exp::Arrow(
+            Arc::new(conjunction),
+            Arc::new(Exp::Var(p.into())),
         )),
     );
     let exists = Exp::Pi(
         Patt::Var(p.into()),
-        Box::new(Exp::sort(0)),
-        Box::new(Exp::Arrow(Box::new(witness), Box::new(Exp::Var(p.into())))),
+        Arc::new(Exp::sort(0)),
+        Arc::new(Exp::Arrow(Arc::new(witness), Arc::new(Exp::Var(p.into())))),
     );
     args.iter().rev().fold(exists, |body, a| {
-        Exp::Lam(Patt::Var(a.clone()), Box::new(body))
+        Exp::Lam(Patt::Var(a.clone()), Arc::new(body))
     })
 }
 
@@ -639,7 +639,7 @@ pub(crate) fn constrained_sem(
 fn quantified_sem(f: &Exp, unit: Option<&Exp>, quantifier: &Exp, arity: usize) -> Exp {
     let q = "__mpq_q";
     let args: Vec<String> = (0..arity).map(|i| format!("__mpq_a{i}")).collect();
-    let app = |f: Exp, x: Exp| Exp::App(Box::new(f), Box::new(x));
+    let app = |f: Exp, x: Exp| Exp::App(Arc::new(f), Arc::new(x));
     let mut consumer = f.clone();
     if let Some(u) = unit {
         consumer = app(consumer, u.clone());
@@ -650,10 +650,10 @@ fn quantified_sem(f: &Exp, unit: Option<&Exp>, quantifier: &Exp, arity: usize) -
     }
     let body = app(
         quantifier.clone(),
-        Exp::Lam(Patt::Var(q.into()), Box::new(consumer)),
+        Exp::Lam(Patt::Var(q.into()), Arc::new(consumer)),
     );
     args.iter().rev().fold(body, |body, a| {
-        Exp::Lam(Patt::Var(a.clone()), Box::new(body))
+        Exp::Lam(Patt::Var(a.clone()), Arc::new(body))
     })
 }
 
@@ -841,20 +841,20 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
     match recipe {
         SemRecipe::DetRefine { cat, t } => {
             if is_ctor(&cat, "cat_np").is_some() {
-                let sem = Exp::Fst(Box::new(Exp::App(
-                    Box::new(left.sem().clone()),
-                    Box::new(t),
+                let sem = Exp::Fst(Arc::new(Exp::App(
+                    Arc::new(left.sem().clone()),
+                    Arc::new(t),
                 )));
                 return Item::from_parts(cat, sem, Combinator::ForwardApp, Cost::ZERO);
             }
             let (v, z) = ("__refine_v", "__refine_z");
             let inner = Exp::App(
-                Box::new(Exp::App(Box::new(left.sem().clone()), Box::new(t))),
-                Box::new(Exp::Lam(
+                Arc::new(Exp::App(Arc::new(left.sem().clone()), Arc::new(t))),
+                Arc::new(Exp::Lam(
                     Patt::Var(z.into()),
-                    Box::new(Exp::App(
-                        Box::new(Exp::Var(v.into())),
-                        Box::new(Exp::Fst(Box::new(Exp::Var(z.into())))),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::Var(v.into())),
+                        Arc::new(Exp::Fst(Arc::new(Exp::Var(z.into())))),
                     )),
                 )),
             );
@@ -862,11 +862,11 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
                 slash_parts(&cat, "fwd"),
                 Some((_, res, _)) if is_ctor(res, "cat_np").is_some()
             ) {
-                Exp::Fst(Box::new(inner))
+                Exp::Fst(Arc::new(inner))
             } else {
                 inner
             };
-            let sem = Exp::Lam(Patt::Var(v.into()), Box::new(body));
+            let sem = Exp::Lam(Patt::Var(v.into()), Arc::new(body));
             Item::from_parts(cat, sem, Combinator::ForwardApp, Cost::ZERO)
         }
         SemRecipe::DetModify {
@@ -878,8 +878,8 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
             scoped,
             and,
         } => {
-            let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
-            let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Box::new(b));
+            let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
+            let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Arc::new(b));
             let var = |x: &str| Exp::Var(x.into());
             // The modifier's restrictor, `λx. R`, off the refined head `Σx:H. R` its rule builds.
             let refined = builder(&binds, right, &Item::new(head, var(DETMOD_HEAD)), layer);
@@ -906,7 +906,7 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
                 let det = app(left.sem().clone(), refined_ty);
                 let body = if scoped {
                     // `λv. D (k r) (λz. v (Fst z))` — the scope takes the refined type's members.
-                    lam(v, app(det, lam(z, app(var(v), Exp::Fst(Box::new(var(z)))))))
+                    lam(v, app(det, lam(z, app(var(v), Exp::Fst(Arc::new(var(z)))))))
                 } else {
                     det
                 };
@@ -915,7 +915,7 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
             Item::from_parts(cat, sem, Combinator::DetComposed, Cost::ZERO)
         }
         SemRecipe::DetModApply { cat, head, and } => {
-            let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
+            let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
             let r = "__dm_R";
             // `k`: a restrictor ↦ the head's type refined by it, the head's own restrictor first.
             let (class, k) = match head {
@@ -925,16 +925,19 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
                         Vec::new(),
                         vec![(*p).clone(), app(Exp::Var(r.into()), Exp::Var(x.clone()))],
                     );
-                    let sigma = Exp::Sig(Patt::Var(x), base.clone(), Box::new(body));
-                    (*base, Exp::Lam(Patt::Var(r.into()), Box::new(sigma)))
+                    let sigma = Exp::Sig(Patt::Var(x), base.clone(), Arc::new(body));
+                    (
+                        Arc::unwrap_or_clone(base),
+                        Exp::Lam(Patt::Var(r.into()), Arc::new(sigma)),
+                    )
                 }
                 c => {
                     let sigma = Exp::Sig(
                         Patt::Var(COMPOUND_X.into()),
-                        Box::new(c.clone()),
-                        Box::new(app(Exp::Var(r.into()), Exp::Var(COMPOUND_X.into()))),
+                        Arc::new(c.clone()),
+                        Arc::new(app(Exp::Var(r.into()), Exp::Var(COMPOUND_X.into()))),
                     );
-                    (c, Exp::Lam(Patt::Var(r.into()), Box::new(sigma)))
+                    (c, Exp::Lam(Patt::Var(r.into()), Arc::new(sigma)))
                 }
             };
             let sem = app(app(left.sem().clone(), class), k);
@@ -960,12 +963,12 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
                         Combinator::ForwardApp
                     };
                     (
-                        Exp::App(Box::new(left.sem().clone()), Box::new(right.sem().clone())),
+                        Exp::App(Arc::new(left.sem().clone()), Arc::new(right.sem().clone())),
                         prov,
                     )
                 }
                 AppOrder::Bwd => (
-                    Exp::App(Box::new(right.sem().clone()), Box::new(left.sem().clone())),
+                    Exp::App(Arc::new(right.sem().clone()), Arc::new(left.sem().clone())),
                     Combinator::BackwardApp,
                 ),
             };
@@ -998,15 +1001,15 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
         }
         SemRecipe::UnitApply { cat, unit } => {
             let sem = Exp::App(
-                Box::new(Exp::App(Box::new(left.sem().clone()), Box::new(unit))),
-                Box::new(right.sem().clone()),
+                Arc::new(Exp::App(Arc::new(left.sem().clone()), Arc::new(unit))),
+                Arc::new(right.sem().clone()),
             );
             Item::from_parts(cat, sem, Combinator::ForwardApp, Cost::ZERO)
         }
         SemRecipe::UnitApplyBwd { cat, unit } => {
             let sem = Exp::App(
-                Box::new(Exp::App(Box::new(right.sem().clone()), Box::new(unit))),
-                Box::new(left.sem().clone()),
+                Arc::new(Exp::App(Arc::new(right.sem().clone()), Arc::new(unit))),
+                Arc::new(left.sem().clone()),
             );
             Item::from_parts(cat, sem, Combinator::BackwardApp, Cost::ZERO)
         }
@@ -1042,11 +1045,11 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
             let z = "__comp_z";
             let sem = Exp::Lam(
                 Patt::Var(z.into()),
-                Box::new(Exp::App(
-                    Box::new(left.sem().clone()),
-                    Box::new(Exp::App(
-                        Box::new(right.sem().clone()),
-                        Box::new(Exp::Var(z.into())),
+                Arc::new(Exp::App(
+                    Arc::new(left.sem().clone()),
+                    Arc::new(Exp::App(
+                        Arc::new(right.sem().clone()),
+                        Arc::new(Exp::Var(z.into())),
                     )),
                 )),
             );
@@ -1651,7 +1654,7 @@ pub(crate) fn mod_lifts(it: &Item) -> Vec<Item> {
     if is_ctor(it.cat(), "cat_factor").is_some() {
         if let Ok(rel) = Iri::parse("urn:eigenius:ontology:has_quantity") {
             let x = "FAC#x";
-            let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
+            let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
             let body = app(
                 app(
                     app(Exp::EigonAxiom(rel), Exp::Var(x.to_string())),
@@ -1661,7 +1664,7 @@ pub(crate) fn mod_lifts(it: &Item) -> Vec<Item> {
             );
             return vec![Item::from_parts(
                 cat_mod_cat(),
-                Exp::Lam(Patt::Var(x.to_string()), Box::new(body)),
+                Exp::Lam(Patt::Var(x.to_string()), Arc::new(body)),
                 Combinator::Other,
                 it.cost(),
             )];
@@ -1722,17 +1725,17 @@ pub(crate) fn det_premod_lifts(it: &Item) -> Vec<Item> {
     let (t, v) = ("__dm_T", "__dm_V");
     let raised_kind = Exp::Lam(
         Patt::Var(v.into()),
-        Box::new(Exp::App(
-            Box::new(Exp::Var(v.into())),
-            Box::new(super::super::category::kind_of(Exp::Var(t.into()))),
+        Arc::new(Exp::App(
+            Arc::new(Exp::Var(v.into())),
+            Arc::new(super::super::category::kind_of(Exp::Var(t.into()))),
         )),
     );
     let sem = Exp::Lam(
         Patt::Var(t.into()),
-        Box::new(Exp::App(Box::new(it.sem().clone()), Box::new(raised_kind))),
+        Arc::new(Exp::App(Arc::new(it.sem().clone()), Arc::new(raised_kind))),
     );
     lifted(
-        vec![num, Exp::Lam(Patt::Var(t.into()), Box::new(result.clone()))],
+        vec![num, Exp::Lam(Patt::Var(t.into()), Arc::new(result.clone()))],
         sem,
     )
 }
@@ -1784,8 +1787,8 @@ pub(crate) fn front_adjunct_lifts(it: &Item, layer: &Arc<Layer>) -> Vec<Item> {
             ],
         );
         let cat = ctor("fwd", vec![m_all, gq.clone(), gq]);
-        let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
-        let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Box::new(b));
+        let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
+        let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Arc::new(b));
         let (q, v, x) = ("__fr_Q", "__fr_V", "__fr_x");
         // `λQ.λV. Q(λx. P(V)(x))` — the scope is a λ so it types at the subject's `T → Prop`.
         let sem = lam(
@@ -1904,7 +1907,7 @@ pub(crate) fn short_passive_participial_lifts(
     let Some(vp) = short_passive_participial_cat(it.cat()) else {
         return Vec::new();
     };
-    let sem = Exp::App(Box::new(passive_sem.clone()), Box::new(it.sem().clone()));
+    let sem = Exp::App(Arc::new(passive_sem.clone()), Arc::new(it.sem().clone()));
     // The VP itself, so a VP-adjunct (an adverb, a PP) can attach before the span is shifted.
     let mut out = vec![Item::from_parts(
         vp.clone(),
@@ -2041,8 +2044,8 @@ pub(crate) fn adv_initial_lifts(it: &Item, adv_initial_sem: &Exp) -> Vec<Item> {
         return Vec::new();
     };
     let sem = Exp::App(
-        Box::new(adv_initial_sem.clone()),
-        Box::new(it.sem().clone()),
+        Arc::new(adv_initial_sem.clone()),
+        Arc::new(it.sem().clone()),
     );
     vec![Item::from_parts(
         cat,
@@ -2192,22 +2195,22 @@ pub(crate) fn participial_restrictor(cat: &Exp, tv: &Exp) -> Option<Exp> {
     let (x, a, c) = ("__part_x", "__part_a", "__part_C");
     // TV(x, a) — object-first: the patient x (the modified noun) then the agent a.
     let tv_xa = Exp::App(
-        Box::new(Exp::App(Box::new(tv.clone()), Box::new(Exp::Var(x.into())))),
-        Box::new(Exp::Var(a.into())),
+        Arc::new(Exp::App(Arc::new(tv.clone()), Arc::new(Exp::Var(x.into())))),
+        Arc::new(Exp::Var(a.into())),
     );
     // ∀a:Entity. TV(x,a) → C
     let inner = Exp::Pi(
         Patt::Var(a.into()),
-        Box::new(entity),
-        Box::new(Exp::Arrow(Box::new(tv_xa), Box::new(Exp::Var(c.into())))),
+        Arc::new(entity),
+        Arc::new(Exp::Arrow(Arc::new(tv_xa), Arc::new(Exp::Var(c.into())))),
     );
     // ∀C:Prop. (∀a. …) → C   [= ∃a. TV(x,a)]
     let exists = Exp::Pi(
         Patt::Var(c.into()),
-        Box::new(Exp::sort(0)),
-        Box::new(Exp::Arrow(Box::new(inner), Box::new(Exp::Var(c.into())))),
+        Arc::new(Exp::sort(0)),
+        Arc::new(Exp::Arrow(Arc::new(inner), Arc::new(Exp::Var(c.into())))),
     );
-    Some(Exp::Lam(Patt::Var(x.into()), Box::new(exists)))
+    Some(Exp::Lam(Patt::Var(x.into()), Arc::new(exists)))
 }
 
 /// Apply a `cat_mod` modifier to a head noun: `cat_mod(restr) + cat_n(C, num) →
@@ -2218,7 +2221,7 @@ pub(crate) fn participial_restrictor(cat: &Exp, tv: &Exp) -> Option<Exp> {
 fn refine_mod_apply(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<Layer>) -> Item {
     let (decl, c, noun_num) = noun_parts(right, binds);
     refine_conjoin(&decl, &c, &noun_num, layer, |x| {
-        Exp::App(Box::new(left.sem().clone()), Box::new(Exp::Var(x.into())))
+        Exp::App(Arc::new(left.sem().clone()), Arc::new(Exp::Var(x.into())))
     })
 }
 
@@ -2249,7 +2252,7 @@ fn refine_sup_apply_post(binds: &CatSubst, left: &Item, right: &Item, layer: &Ar
 fn sup_refine(binds: &CatSubst, noun: &Item, mu: &Exp, layer: &Arc<Layer>) -> Item {
     let (decl, c, noun_num) = noun_parts(noun, binds);
     let mu = mu.clone();
-    let scale = |e: Exp| Exp::App(Box::new(mu.clone()), Box::new(e));
+    let scale = |e: Exp| Exp::App(Arc::new(mu.clone()), Arc::new(e));
     refine_conjoin(&decl, &c, &noun_num, layer, |x| {
         // forall (y : C). ge(mu(x), mu(y)) — x is maximal on the adjective's scale among C.
         //
@@ -2263,21 +2266,21 @@ fn sup_refine(binds: &CatSubst, noun: &Item, mu: &Exp, layer: &Arc<Layer>) -> It
         // applies an `Entity -> Prop` restrictor to `x`.)
         let y = SUPERLATIVE_Y;
         let y_scaled = match &c {
-            Exp::Sig(_, _, _) => Exp::Fst(Box::new(Exp::Var(y.into()))),
+            Exp::Sig(_, _, _) => Exp::Fst(Arc::new(Exp::Var(y.into()))),
             _ => Exp::Var(y.into()),
         };
         Exp::Pi(
             Patt::Var(y.into()),
-            Box::new(c.clone()),
-            Box::new(Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::EigonAxiom(
+            Arc::new(c.clone()),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(
+                    Arc::new(Exp::EigonAxiom(
                         crate::ontology::iri::Iri::parse("urn:eigenius:measurements:ge")
                             .expect("static ge IRI"),
                     )),
-                    Box::new(scale(Exp::Var(x.into()))),
+                    Arc::new(scale(Exp::Var(x.into()))),
                 )),
-                Box::new(scale(y_scaled)),
+                Arc::new(scale(y_scaled)),
             )),
         )
     })
@@ -2326,7 +2329,7 @@ fn refine_sup_partitive(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc
         .clone();
     let group = right.sem().clone();
     let mu = left.sem().clone();
-    let scale = |e: Exp| Exp::App(Box::new(mu.clone()), Box::new(e));
+    let scale = |e: Exp| Exp::App(Arc::new(mu.clone()), Arc::new(e));
     // `sg` on the GROUP's own feature declaration. A category ctor can be built on `list_decl`
     // (`match_cat` compares the ctor NAME), but a FEATURE goes through `feat_meets`, which is
     // structural equality on the whole `InductiveCtor` — IRI included. A hand-built `sg` on the
@@ -2337,28 +2340,28 @@ fn refine_sup_partitive(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc
     };
     refine_conjoin(&decl, &t, &sg, layer, |x| {
         let ge = Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::EigonAxiom(
+            Arc::new(Exp::App(
+                Arc::new(Exp::EigonAxiom(
                     crate::ontology::iri::Iri::parse("urn:eigenius:measurements:ge")
                         .expect("static ge IRI"),
                 )),
-                Box::new(scale(Exp::Var(x.into()))),
+                Arc::new(scale(Exp::Var(x.into()))),
             )),
-            Box::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
+            Arc::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
         );
-        let every = Exp::Lam(Patt::Var(SUPERLATIVE_Y.into()), Box::new(ge));
+        let every = Exp::Lam(Patt::Var(SUPERLATIVE_Y.into()), Arc::new(ge));
         Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::EigonAxiom(
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(
+                    Arc::new(Exp::EigonAxiom(
                         crate::ontology::iri::Iri::parse("urn:eigenius:ontology:has_proportion")
                             .expect("static has_proportion IRI"),
                     )),
-                    Box::new(group.clone()),
+                    Arc::new(group.clone()),
                 )),
-                Box::new(every),
+                Arc::new(every),
             )),
-            Box::new(whole_proportion()),
+            Arc::new(whole_proportion()),
         )
     })
 }
@@ -2369,7 +2372,7 @@ fn refine_sup_partitive(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc
 fn whole_proportion() -> Exp {
     let quantity = crate::ontology::well_known::iri(crate::units::convert::QUANTITY);
     Exp::Ann(
-        Box::new(Exp::InductiveCtor(
+        Arc::new(Exp::InductiveCtor(
             quantity.clone(),
             "mk_quantity".into(),
             vec![
@@ -2379,7 +2382,7 @@ fn whole_proportion() -> Exp {
                 Exp::LitInt(0),
             ],
         )),
-        Box::new(Exp::const_applied(
+        Arc::new(Exp::const_applied(
             quantity,
             Vec::new(),
             vec![Exp::LitUnit(crate::units::Unit::dimensionless())],
@@ -2426,11 +2429,11 @@ fn refine_inf_rel_tv(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<La
     );
     refine_conjoin(&decl, &c, &noun_num, layer, |x| {
         Exp::App(
-            Box::new(Exp::App(
-                Box::new(right.sem().clone()),
-                Box::new(Exp::Var(x.into())),
+            Arc::new(Exp::App(
+                Arc::new(right.sem().clone()),
+                Arc::new(Exp::Var(x.into())),
             )),
-            Box::new(spk.clone()),
+            Arc::new(spk.clone()),
         )
     })
 }
@@ -2447,7 +2450,7 @@ fn refine_kind_compound(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc
 fn refine_pp_mod(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<Layer>) -> Item {
     let (decl, c, noun_num) = noun_parts(left, binds);
     refine_conjoin(&decl, &c, &noun_num, layer, |x| {
-        Exp::App(Box::new(right.sem().clone()), Box::new(Exp::Var(x.into())))
+        Exp::App(Arc::new(right.sem().clone()), Arc::new(Exp::Var(x.into())))
     })
 }
 
@@ -3082,11 +3085,11 @@ fn build_qualified_name(_binds: &CatSubst, left: &Item, right: &Item, layer: &Ar
             crate::ontology::iri::Iri::parse("urn:eigenius:logic:And").expect("static And IRI")
         });
     let restr = Exp::const_applied(and, Vec::new(), vec![named_p, comp_p]);
-    let sigma = Exp::Sig(Patt::Var(x.into()), Box::new(ent_cls), Box::new(restr));
+    let sigma = Exp::Sig(Patt::Var(x.into()), Arc::new(ent_cls), Arc::new(restr));
     let the = Exp::EigonAxiom(
         crate::ontology::iri::Iri::parse("urn:eigenius:ontology:the").expect("static the IRI"),
     );
-    let sem = Exp::Fst(Box::new(Exp::App(Box::new(the), Box::new(sigma))));
+    let sem = Exp::Fst(Arc::new(Exp::App(Arc::new(the), Arc::new(sigma))));
     Item::from_parts(cat, sem, Combinator::DerivedIndividual, Cost::ZERO)
 }
 
@@ -3104,17 +3107,17 @@ fn gq_prep_ppmod(_binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Laye
     let (x, y) = ("__pobj_x", "__pobj_y");
     let inner = Exp::Lam(
         Patt::Var(y.into()),
-        Box::new(Exp::App(
-            Box::new(Exp::App(
-                Box::new(left.sem().clone()),
-                Box::new(Exp::Var(y.into())),
+        Arc::new(Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(left.sem().clone()),
+                Arc::new(Exp::Var(y.into())),
             )),
-            Box::new(Exp::Var(x.into())),
+            Arc::new(Exp::Var(x.into())),
         )),
     );
     let sem = Exp::Lam(
         Patt::Var(x.into()),
-        Box::new(Exp::App(Box::new(right.sem().clone()), Box::new(inner))),
+        Arc::new(Exp::App(Arc::new(right.sem().clone()), Arc::new(inner))),
     );
     Item::from_parts(gq_pp_res(left), sem, Combinator::Other, Cost::ZERO)
 }
@@ -3133,24 +3136,24 @@ fn gq_prep_passive_agent(
     let (agent, tv, p) = ("__agt_x", "__agt_TV", "__agt_p");
     // by(agent)(TV)(p) : Prop
     let by_applied = Exp::App(
-        Box::new(Exp::App(
-            Box::new(Exp::App(
-                Box::new(left.sem().clone()),
-                Box::new(Exp::Var(agent.into())),
+        Arc::new(Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(left.sem().clone()),
+                Arc::new(Exp::Var(agent.into())),
             )),
-            Box::new(Exp::Var(tv.into())),
+            Arc::new(Exp::Var(tv.into())),
         )),
-        Box::new(Exp::Var(p.into())),
+        Arc::new(Exp::Var(p.into())),
     );
     // Q(λagent. by(agent)(TV)(p)) : Prop
     let scoped = Exp::App(
-        Box::new(right.sem().clone()),
-        Box::new(Exp::Lam(Patt::Var(agent.into()), Box::new(by_applied))),
+        Arc::new(right.sem().clone()),
+        Arc::new(Exp::Lam(Patt::Var(agent.into()), Arc::new(by_applied))),
     );
     // λTV. λp. Q(…) — `by`'s passive-VP result sem.
     let sem = Exp::Lam(
         Patt::Var(tv.into()),
-        Box::new(Exp::Lam(Patt::Var(p.into()), Box::new(scoped))),
+        Arc::new(Exp::Lam(Patt::Var(p.into()), Arc::new(scoped))),
     );
     Item::from_parts(gq_pp_res(left), sem, Combinator::Other, Cost::ZERO)
 }
@@ -3162,22 +3165,22 @@ fn gq_prep_passive_agent(
 fn gq_prep_vpadjunct(_binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Layer>) -> Item {
     let (x, v, s) = ("__pobj_x", "__pobj_V", "__pobj_s");
     let applied = Exp::App(
-        Box::new(Exp::App(
-            Box::new(Exp::App(
-                Box::new(left.sem().clone()),
-                Box::new(Exp::Var(x.into())),
+        Arc::new(Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(left.sem().clone()),
+                Arc::new(Exp::Var(x.into())),
             )),
-            Box::new(Exp::Var(v.into())),
+            Arc::new(Exp::Var(v.into())),
         )),
-        Box::new(Exp::Var(s.into())),
+        Arc::new(Exp::Var(s.into())),
     );
     let scoped = Exp::App(
-        Box::new(right.sem().clone()),
-        Box::new(Exp::Lam(Patt::Var(x.into()), Box::new(applied))),
+        Arc::new(right.sem().clone()),
+        Arc::new(Exp::Lam(Patt::Var(x.into()), Arc::new(applied))),
     );
     let sem = Exp::Lam(
         Patt::Var(v.into()),
-        Box::new(Exp::Lam(Patt::Var(s.into()), Box::new(scoped))),
+        Arc::new(Exp::Lam(Patt::Var(s.into()), Arc::new(scoped))),
     );
     Item::from_parts(gq_pp_res(left), sem, Combinator::ForwardApp, Cost::ZERO)
 }
@@ -3185,7 +3188,7 @@ fn gq_prep_vpadjunct(_binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<
 /// GQ-as-prep-object, argument marker: `Q(prep_sem)` — the raised GQ applied to the transparent
 /// marker; result category `cat_pp_arg`.
 fn gq_prep_argmarker(_binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Layer>) -> Item {
-    let sem = Exp::App(Box::new(right.sem().clone()), Box::new(left.sem().clone()));
+    let sem = Exp::App(Arc::new(right.sem().clone()), Arc::new(left.sem().clone()));
     Item::from_parts(gq_pp_res(left), sem, Combinator::Other, Cost::ZERO)
 }
 
@@ -3200,12 +3203,12 @@ fn ger_prep_apply(binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Laye
         .clone();
     let s_var = "__ger_s";
     let body = Exp::App(
-        Box::new(right.sem().clone()),
-        Box::new(Exp::Var(s_var.into())),
+        Arc::new(right.sem().clone()),
+        Arc::new(Exp::Var(s_var.into())),
     );
-    let sig = Exp::Sig(Patt::Var(s_var.into()), Box::new(subj_ty), Box::new(body));
+    let sig = Exp::Sig(Patt::Var(s_var.into()), Arc::new(subj_ty), Arc::new(body));
     let ger_entity = super::super::category::kind_of(sig);
-    let sem = Exp::App(Box::new(left.sem().clone()), Box::new(ger_entity));
+    let sem = Exp::App(Arc::new(left.sem().clone()), Arc::new(ger_entity));
     Item::from_parts(gq_pp_res(left), sem, Combinator::ForwardApp, Cost::ZERO)
 }
 
@@ -3218,10 +3221,10 @@ fn ger_prep_by_vpadjunct(binds: &CatSubst, left: &Item, right: &Item, layer: &Ar
         .clone();
     let s_var = "__ger_s";
     let body = Exp::App(
-        Box::new(right.sem().clone()),
-        Box::new(Exp::Var(s_var.into())),
+        Arc::new(right.sem().clone()),
+        Arc::new(Exp::Var(s_var.into())),
     );
-    let sig = Exp::Sig(Patt::Var(s_var.into()), Box::new(subj_ty), Box::new(body));
+    let sig = Exp::Sig(Patt::Var(s_var.into()), Arc::new(subj_ty), Arc::new(body));
     let ger_entity = super::super::category::kind_of(sig);
 
     let (m_all, _res, np_any) =
@@ -3255,12 +3258,12 @@ fn ger_prep_by_vpadjunct(binds: &CatSubst, left: &Item, right: &Item, layer: &Ar
             crate::ontology::iri::Iri::parse("urn:eigenius:logic:And").expect("static And IRI")
         });
     let (v, s) = ("__by_ger_V", "__by_ger_s");
-    let v_s = Exp::App(Box::new(Exp::Var(v.into())), Box::new(Exp::Var(s.into())));
+    let v_s = Exp::App(Arc::new(Exp::Var(v.into())), Arc::new(Exp::Var(s.into())));
     let prep_by_s = app2("urn:eigenius:ontology:prep_by", s, ger_entity);
     let conj = Exp::const_applied(and, Vec::new(), vec![v_s, prep_by_s]);
     let sem = Exp::Lam(
         Patt::Var(v.into()),
-        Box::new(Exp::Lam(Patt::Var(s.into()), Box::new(conj))),
+        Arc::new(Exp::Lam(Patt::Var(s.into()), Arc::new(conj))),
     );
     Item::from_parts(vpadj_cat, sem, Combinator::ForwardApp, Cost::ZERO)
 }
@@ -3309,10 +3312,10 @@ fn build_pred_infinitive(_binds: &CatSubst, left: &Item, right: &Item, layer: &A
             crate::ontology::iri::Iri::parse("urn:eigenius:logic:And").expect("static And IRI")
         });
     let x = "__pred_inf_x";
-    let l_app = Exp::App(Box::new(left.sem().clone()), Box::new(Exp::Var(x.into())));
-    let r_app = Exp::App(Box::new(right.sem().clone()), Box::new(Exp::Var(x.into())));
+    let l_app = Exp::App(Arc::new(left.sem().clone()), Arc::new(Exp::Var(x.into())));
+    let r_app = Exp::App(Arc::new(right.sem().clone()), Arc::new(Exp::Var(x.into())));
     let body = Exp::const_applied(and, Vec::new(), vec![l_app, r_app]);
-    let sem = Exp::Lam(Patt::Var(x.into()), Box::new(body));
+    let sem = Exp::Lam(Patt::Var(x.into()), Arc::new(body));
     Item::from_parts(
         as_pred_vp_cat(left.cat()),
         sem,
@@ -3334,11 +3337,11 @@ fn build_name_numeral(binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<
             .expect("valid the_count iri"),
     );
     let raw_sem = Exp::App(
-        Box::new(Exp::App(Box::new(the_count), Box::new(sortal.clone()))),
-        Box::new(right.sem().clone()),
+        Arc::new(Exp::App(Arc::new(the_count), Arc::new(sortal.clone()))),
+        Arc::new(right.sem().clone()),
     );
     let sem = if matches!(sortal, Exp::Sig(..)) {
-        Exp::Fst(Box::new(raw_sem))
+        Exp::Fst(Arc::new(raw_sem))
     } else {
         raw_sem
     };
@@ -3364,12 +3367,12 @@ fn as_adj_apply(binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Layer>
         .clone();
     let s_var = "__as_adj_s";
     let body = Exp::App(
-        Box::new(right.sem().clone()),
-        Box::new(Exp::Var(s_var.into())),
+        Arc::new(right.sem().clone()),
+        Arc::new(Exp::Var(s_var.into())),
     );
-    let sig = Exp::Sig(Patt::Var(s_var.into()), Box::new(subj_ty), Box::new(body));
+    let sig = Exp::Sig(Patt::Var(s_var.into()), Arc::new(subj_ty), Arc::new(body));
     let adj_entity = super::super::category::kind_of(sig);
-    let sem = Exp::App(Box::new(left.sem().clone()), Box::new(adj_entity));
+    let sem = Exp::App(Arc::new(left.sem().clone()), Arc::new(adj_entity));
     Item::from_parts(gq_pp_res(left), sem, Combinator::ForwardApp, Cost::ZERO)
 }
 
@@ -3377,7 +3380,7 @@ fn as_adj_apply(binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Layer>
 /// (`That is for the canonical transcript.`, `is in a male`): apply the copula functor directly to
 /// the `cat_pp` predicate (`Entity -> Prop`).
 fn build_copula_pp(_binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Layer>) -> Item {
-    let sem = Exp::App(Box::new(left.sem().clone()), Box::new(right.sem().clone()));
+    let sem = Exp::App(Arc::new(left.sem().clone()), Arc::new(right.sem().clone()));
     Item::from_parts(gq_pp_res(left), sem, Combinator::ForwardApp, Cost::ZERO)
 }
 
@@ -3386,9 +3389,9 @@ fn build_copula_pp(_binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<La
 fn build_copula_cp(_binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Layer>) -> Item {
     let pred = Exp::Lam(
         Patt::Var("__cp_pred_x".into()),
-        Box::new(right.sem().clone()),
+        Arc::new(right.sem().clone()),
     );
-    let sem = Exp::App(Box::new(left.sem().clone()), Box::new(pred));
+    let sem = Exp::App(Arc::new(left.sem().clone()), Arc::new(pred));
     Item::from_parts(gq_pp_res(left), sem, Combinator::ForwardApp, Cost::ZERO)
 }
 
@@ -3400,10 +3403,10 @@ fn build_noun_adj_pred(_binds: &CatSubst, left: &Item, right: &Item, layer: &Arc
             crate::ontology::iri::Iri::parse("urn:eigenius:logic:And").expect("static And IRI")
         });
     let x = "__n_adj_x";
-    let r_app = Exp::App(Box::new(right.sem().clone()), Box::new(Exp::Var(x.into())));
+    let r_app = Exp::App(Arc::new(right.sem().clone()), Arc::new(Exp::Var(x.into())));
     let l_app = app2("urn:eigenius:ontology:compound_kind", x, left.sem().clone());
     let body = Exp::const_applied(and, Vec::new(), vec![r_app, l_app]);
-    let sem = Exp::Lam(Patt::Var(x.into()), Box::new(body));
+    let sem = Exp::Lam(Patt::Var(x.into()), Arc::new(body));
     Item::from_parts(
         as_pred_vp_cat(right.cat()),
         sem,
@@ -3421,20 +3424,20 @@ fn build_ger_tv_adj(_binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<La
         });
     let (obj, subj) = ("__tv_adj_o", "__tv_adj_s");
     let l_app = Exp::App(
-        Box::new(Exp::App(
-            Box::new(left.sem().clone()),
-            Box::new(Exp::Var(obj.into())),
+        Arc::new(Exp::App(
+            Arc::new(left.sem().clone()),
+            Arc::new(Exp::Var(obj.into())),
         )),
-        Box::new(Exp::Var(subj.into())),
+        Arc::new(Exp::Var(subj.into())),
     );
     let r_app = Exp::App(
-        Box::new(right.sem().clone()),
-        Box::new(Exp::Var(obj.into())),
+        Arc::new(right.sem().clone()),
+        Arc::new(Exp::Var(obj.into())),
     );
     let body = Exp::const_applied(and, Vec::new(), vec![l_app, r_app]);
     let sem = Exp::Lam(
         Patt::Var(obj.into()),
-        Box::new(Exp::Lam(Patt::Var(subj.into()), Box::new(body))),
+        Arc::new(Exp::Lam(Patt::Var(subj.into()), Arc::new(body))),
     );
     Item::from_parts(left.cat().clone(), sem, Combinator::BackwardApp, Cost::ZERO)
 }
@@ -3449,9 +3452,9 @@ fn build_vp_functor_bwd_adv(
     _layer: &Arc<Layer>,
 ) -> Item {
     let z = "__vf_adv_z";
-    let l_z = Exp::App(Box::new(left.sem().clone()), Box::new(Exp::Var(z.into())));
-    let body = Exp::App(Box::new(right.sem().clone()), Box::new(l_z));
-    let sem = Exp::Lam(Patt::Var(z.into()), Box::new(body));
+    let l_z = Exp::App(Arc::new(left.sem().clone()), Arc::new(Exp::Var(z.into())));
+    let body = Exp::App(Arc::new(right.sem().clone()), Arc::new(l_z));
+    let sem = Exp::Lam(Patt::Var(z.into()), Arc::new(body));
     Item::from_parts(left.cat().clone(), sem, Combinator::BackwardApp, Cost::ZERO)
 }
 
@@ -3464,7 +3467,7 @@ fn build_obj_gap_clause_vpadjunct(
     right: &Item,
     _layer: &Arc<Layer>,
 ) -> Item {
-    let sem = Exp::App(Box::new(right.sem().clone()), Box::new(left.sem().clone()));
+    let sem = Exp::App(Arc::new(right.sem().clone()), Arc::new(left.sem().clone()));
     Item::from_parts(left.cat().clone(), sem, Combinator::ForwardComp, Cost::ZERO)
 }
 
@@ -3482,10 +3485,10 @@ fn build_tv_num_obj(binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<La
             .expect("valid the_count iri"),
     );
     let num_ent = Exp::App(
-        Box::new(Exp::App(Box::new(the_count), Box::new(obj_ty))),
-        Box::new(right.sem().clone()),
+        Arc::new(Exp::App(Arc::new(the_count), Arc::new(obj_ty))),
+        Arc::new(right.sem().clone()),
     );
-    let sem = Exp::App(Box::new(left.sem().clone()), Box::new(num_ent));
+    let sem = Exp::App(Arc::new(left.sem().clone()), Arc::new(num_ent));
     Item::from_parts(gq_pp_res(left), sem, Combinator::ForwardApp, Cost::ZERO)
 }
 
@@ -3497,9 +3500,9 @@ fn build_adj_cp_comp(_binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<L
             crate::ontology::iri::Iri::parse("urn:eigenius:logic:And").expect("static And IRI")
         });
     let x = "__adj_cp_x";
-    let l_app = Exp::App(Box::new(left.sem().clone()), Box::new(Exp::Var(x.into())));
+    let l_app = Exp::App(Arc::new(left.sem().clone()), Arc::new(Exp::Var(x.into())));
     let body = Exp::const_applied(and, Vec::new(), vec![l_app, right.sem().clone()]);
-    let sem = Exp::Lam(Patt::Var(x.into()), Box::new(body));
+    let sem = Exp::Lam(Patt::Var(x.into()), Arc::new(body));
     Item::from_parts(
         as_pred_vp_cat(left.cat()),
         sem,
@@ -3517,14 +3520,14 @@ fn build_tv_cp_comp(_binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<La
         });
     let s = "__tv_cp_s";
     let l_app = Exp::App(
-        Box::new(Exp::App(
-            Box::new(left.sem().clone()),
-            Box::new(Exp::Var(s.into())),
+        Arc::new(Exp::App(
+            Arc::new(left.sem().clone()),
+            Arc::new(Exp::Var(s.into())),
         )),
-        Box::new(Exp::Var(s.into())),
+        Arc::new(Exp::Var(s.into())),
     );
     let body = Exp::const_applied(and, Vec::new(), vec![l_app, right.sem().clone()]);
-    let sem = Exp::Lam(Patt::Var(s.into()), Box::new(body));
+    let sem = Exp::Lam(Patt::Var(s.into()), Arc::new(body));
     Item::from_parts(gq_pp_res(left), sem, Combinator::ForwardApp, Cost::ZERO)
 }
 
@@ -3570,8 +3573,8 @@ fn apply_group(
                 if num_agrees && group_member_fits(slot, c, layer) {
                     let o_var = "__grp_ext_o";
                     let vp_sem = Exp::App(
-                        Box::new(right.sem().clone()),
-                        Box::new(Exp::Var(o_var.into())),
+                        Arc::new(right.sem().clone()),
+                        Arc::new(Exp::Var(o_var.into())),
                     );
                     if let Some(dist_body) =
                         distribute(left.cat(), left.sem(), &vp_sem, layer, rctx)
@@ -3582,7 +3585,7 @@ fn apply_group(
                                 "fwd".into(),
                                 vec![m_tv.clone(), result.clone(), obj_slot.clone()],
                             );
-                            let sem = Exp::Lam(Patt::Var(o_var.into()), Box::new(dist_body));
+                            let sem = Exp::Lam(Patt::Var(o_var.into()), Arc::new(dist_body));
                             return Some(Item::from_parts(
                                 res_cat,
                                 sem,
@@ -3650,9 +3653,9 @@ pub fn apply_core(
     let compose_sem = |f: &Exp, g: &Exp| {
         Exp::Lam(
             Patt::Var(z.into()),
-            Box::new(Exp::App(
-                Box::new(f.clone()),
-                Box::new(Exp::App(Box::new(g.clone()), Box::new(Exp::Var(z.into())))),
+            Arc::new(Exp::App(
+                Arc::new(f.clone()),
+                Arc::new(Exp::App(Arc::new(g.clone()), Arc::new(Exp::Var(z.into())))),
             )),
         )
     };
@@ -3742,8 +3745,8 @@ fn app2(axiom_iri: &str, arg0: &str, arg1: Exp) -> Exp {
         crate::ontology::iri::Iri::parse(axiom_iri).expect("valid modifier axiom iri"),
     );
     Exp::App(
-        Box::new(Exp::App(Box::new(r), Box::new(Exp::Var(arg0.into())))),
-        Box::new(arg1),
+        Arc::new(Exp::App(Arc::new(r), Arc::new(Exp::Var(arg0.into())))),
+        Arc::new(arg1),
     )
 }
 
@@ -3835,7 +3838,7 @@ fn beta_normalize(e: &Exp) -> Exp {
             Exp::Var(n) if n.as_str() == name => arg.clone(),
             Exp::Lam(p, b) => Exp::Lam(
                 p.clone(),
-                Box::new(if rebinds(p) {
+                Arc::new(if rebinds(p) {
                     (**b).clone()
                 } else {
                     subst(b, name, arg)
@@ -3843,8 +3846,8 @@ fn beta_normalize(e: &Exp) -> Exp {
             ),
             Exp::Pi(p, a, b) => Exp::Pi(
                 p.clone(),
-                Box::new(subst(a, name, arg)),
-                Box::new(if rebinds(p) {
+                Arc::new(subst(a, name, arg)),
+                Arc::new(if rebinds(p) {
                     (**b).clone()
                 } else {
                     subst(b, name, arg)
@@ -3852,29 +3855,29 @@ fn beta_normalize(e: &Exp) -> Exp {
             ),
             Exp::Sig(p, a, b) => Exp::Sig(
                 p.clone(),
-                Box::new(subst(a, name, arg)),
-                Box::new(if rebinds(p) {
+                Arc::new(subst(a, name, arg)),
+                Arc::new(if rebinds(p) {
                     (**b).clone()
                 } else {
                     subst(b, name, arg)
                 }),
             ),
             Exp::App(f, a) => {
-                Exp::App(Box::new(subst(f, name, arg)), Box::new(subst(a, name, arg)))
+                Exp::App(Arc::new(subst(f, name, arg)), Arc::new(subst(a, name, arg)))
             }
-            Exp::Con(n, b) => Exp::Con(n.clone(), Box::new(subst(b, name, arg))),
+            Exp::Con(n, b) => Exp::Con(n.clone(), Arc::new(subst(b, name, arg))),
             Exp::Arrow(a, b) => {
-                Exp::Arrow(Box::new(subst(a, name, arg)), Box::new(subst(b, name, arg)))
+                Exp::Arrow(Arc::new(subst(a, name, arg)), Arc::new(subst(b, name, arg)))
             }
             Exp::Times(a, b) => {
-                Exp::Times(Box::new(subst(a, name, arg)), Box::new(subst(b, name, arg)))
+                Exp::Times(Arc::new(subst(a, name, arg)), Arc::new(subst(b, name, arg)))
             }
             Exp::Pair(a, b) => {
-                Exp::Pair(Box::new(subst(a, name, arg)), Box::new(subst(b, name, arg)))
+                Exp::Pair(Arc::new(subst(a, name, arg)), Arc::new(subst(b, name, arg)))
             }
-            Exp::Fst(a) => Exp::Fst(Box::new(subst(a, name, arg))),
-            Exp::Snd(a) => Exp::Snd(Box::new(subst(a, name, arg))),
-            Exp::Ann(a, t) => Exp::Ann(Box::new(subst(a, name, arg)), t.clone()),
+            Exp::Fst(a) => Exp::Fst(Arc::new(subst(a, name, arg))),
+            Exp::Snd(a) => Exp::Snd(Arc::new(subst(a, name, arg))),
+            Exp::Ann(a, t) => Exp::Ann(Arc::new(subst(a, name, arg)), t.clone()),
             Exp::InductiveCtor(d, n, args) => Exp::InductiveCtor(
                 d.clone(),
                 n.clone(),
@@ -3895,25 +3898,25 @@ fn beta_normalize(e: &Exp) -> Exp {
                     return beta_normalize(&subst(body, n.as_str(), &a));
                 }
             }
-            Exp::App(Box::new(f), Box::new(a))
+            Exp::App(Arc::new(f), Arc::new(a))
         }
-        Exp::Lam(p, b) => Exp::Lam(p.clone(), Box::new(beta_normalize(b))),
-        Exp::Con(n, b) => Exp::Con(n.clone(), Box::new(beta_normalize(b))),
+        Exp::Lam(p, b) => Exp::Lam(p.clone(), Arc::new(beta_normalize(b))),
+        Exp::Con(n, b) => Exp::Con(n.clone(), Arc::new(beta_normalize(b))),
         Exp::Pi(p, a, b) => Exp::Pi(
             p.clone(),
-            Box::new(beta_normalize(a)),
-            Box::new(beta_normalize(b)),
+            Arc::new(beta_normalize(a)),
+            Arc::new(beta_normalize(b)),
         ),
         Exp::Sig(p, a, b) => Exp::Sig(
             p.clone(),
-            Box::new(beta_normalize(a)),
-            Box::new(beta_normalize(b)),
+            Arc::new(beta_normalize(a)),
+            Arc::new(beta_normalize(b)),
         ),
-        Exp::Arrow(a, b) => Exp::Arrow(Box::new(beta_normalize(a)), Box::new(beta_normalize(b))),
-        Exp::Times(a, b) => Exp::Times(Box::new(beta_normalize(a)), Box::new(beta_normalize(b))),
-        Exp::Pair(a, b) => Exp::Pair(Box::new(beta_normalize(a)), Box::new(beta_normalize(b))),
-        Exp::Fst(a) => Exp::Fst(Box::new(beta_normalize(a))),
-        Exp::Snd(a) => Exp::Snd(Box::new(beta_normalize(a))),
+        Exp::Arrow(a, b) => Exp::Arrow(Arc::new(beta_normalize(a)), Arc::new(beta_normalize(b))),
+        Exp::Times(a, b) => Exp::Times(Arc::new(beta_normalize(a)), Arc::new(beta_normalize(b))),
+        Exp::Pair(a, b) => Exp::Pair(Arc::new(beta_normalize(a)), Arc::new(beta_normalize(b))),
+        Exp::Fst(a) => Exp::Fst(Arc::new(beta_normalize(a))),
+        Exp::Snd(a) => Exp::Snd(Arc::new(beta_normalize(a))),
         Exp::InductiveCtor(d, n, args) => Exp::InductiveCtor(
             d.clone(),
             n.clone(),
@@ -3971,13 +3974,13 @@ fn refine_conjoin(
             Exp::Sig(
                 Patt::Var(bx.clone()),
                 base.clone(),
-                Box::new(conjoin_canonical(&and, p_body, mk_restr(bx))),
+                Arc::new(conjoin_canonical(&and, p_body, mk_restr(bx))),
             )
         }
         _ => Exp::Sig(
             Patt::Var(COMPOUND_X.into()),
-            Box::new(c.clone()),
-            Box::new(mk_restr(COMPOUND_X)),
+            Arc::new(c.clone()),
+            Arc::new(mk_restr(COMPOUND_X)),
         ),
     };
     Item::from_parts(
@@ -4215,7 +4218,7 @@ fn cat_arity(c: &Exp) -> Option<usize> {
     let mut t = super::super::category::denote_cat(c).ok()?;
     let mut n = 0;
     while let Exp::Arrow(_, cod) | Exp::Pi(_, _, cod) = t {
-        t = *cod;
+        t = Arc::unwrap_or_clone(cod);
         n += 1;
     }
     Some(n)
@@ -4400,54 +4403,54 @@ mod dispatch_tests {
         let prep = ax("urn:eigenius:ontology:prep_to");
         // prep_to(x, obj)
         let reduced = Exp::App(
-            Box::new(Exp::App(
-                Box::new(prep.clone()),
-                Box::new(Exp::Var(x.into())),
+            Arc::new(Exp::App(
+                Arc::new(prep.clone()),
+                Arc::new(Exp::Var(x.into())),
             )),
-            Box::new(obj.clone()),
+            Arc::new(obj.clone()),
         );
         // (λy. λz. prep_to(z, y)) obj x   — the direct route, un-reduced
         let direct = Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::Lam(
+            Arc::new(Exp::App(
+                Arc::new(Exp::Lam(
                     Patt::Var("y".into()),
-                    Box::new(Exp::Lam(
+                    Arc::new(Exp::Lam(
                         Patt::Var("z".into()),
-                        Box::new(Exp::App(
-                            Box::new(Exp::App(
-                                Box::new(prep.clone()),
-                                Box::new(Exp::Var("z".into())),
+                        Arc::new(Exp::App(
+                            Arc::new(Exp::App(
+                                Arc::new(prep.clone()),
+                                Arc::new(Exp::Var("z".into())),
                             )),
-                            Box::new(Exp::Var("y".into())),
+                            Arc::new(Exp::Var("y".into())),
                         )),
                     )),
                 )),
-                Box::new(obj.clone()),
+                Arc::new(obj.clone()),
             )),
-            Box::new(Exp::Var(x.into())),
+            Arc::new(Exp::Var(x.into())),
         );
         // (λV. V(obj)) (λw. λz. prep_to(z, w)) x   — the type-raised-object route
         let raised = Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::Lam(
+            Arc::new(Exp::App(
+                Arc::new(Exp::Lam(
                     Patt::Var("V".into()),
-                    Box::new(Exp::App(
-                        Box::new(Exp::Var("V".into())),
-                        Box::new(obj.clone()),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::Var("V".into())),
+                        Arc::new(obj.clone()),
                     )),
                 )),
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Var("w".into()),
-                    Box::new(Exp::Lam(
+                    Arc::new(Exp::Lam(
                         Patt::Var("z".into()),
-                        Box::new(Exp::App(
-                            Box::new(Exp::App(Box::new(prep), Box::new(Exp::Var("z".into())))),
-                            Box::new(Exp::Var("w".into())),
+                        Arc::new(Exp::App(
+                            Arc::new(Exp::App(Arc::new(prep), Arc::new(Exp::Var("z".into())))),
+                            Arc::new(Exp::Var("w".into())),
                         )),
                     )),
                 )),
             )),
-            Box::new(Exp::Var(x.into())),
+            Arc::new(Exp::Var(x.into())),
         );
 
         let k = restrictor_key(&reduced);
@@ -4478,17 +4481,17 @@ mod dispatch_tests {
     #[test]
     fn beta_normalize_refuses_to_capture() {
         let risky = Exp::App(
-            Box::new(Exp::Lam(
+            Arc::new(Exp::Lam(
                 Patt::Var("f".into()),
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Var("a".into()),
-                    Box::new(Exp::App(
-                        Box::new(Exp::Var("f".into())),
-                        Box::new(Exp::Var("a".into())),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::Var("f".into())),
+                        Arc::new(Exp::Var("a".into())),
                     )),
                 )),
             )),
-            Box::new(Exp::Var("a".into())),
+            Arc::new(Exp::Var("a".into())),
         );
         assert_eq!(
             pretty_term(&beta_normalize(&risky)),
@@ -4515,18 +4518,18 @@ mod dispatch_tests {
     fn sigma_cmp(base: Exp, restr: Exp) -> Exp {
         Exp::Sig(
             Patt::Var(COMPOUND_X.into()),
-            Box::new(base),
-            Box::new(restr),
+            Arc::new(base),
+            Arc::new(restr),
         )
     }
     /// `R(x, m)` — the 6-mod restrictor App-spine (mirrors [`app2`]).
     fn app2_x(axiom: &str, m: Exp) -> Exp {
         Exp::App(
-            Box::new(Exp::App(
-                Box::new(ax(axiom)),
-                Box::new(Exp::Var(COMPOUND_X.into())),
+            Arc::new(Exp::App(
+                Arc::new(ax(axiom)),
+                Arc::new(Exp::Var(COMPOUND_X.into())),
             )),
-            Box::new(m),
+            Arc::new(m),
         )
     }
 
@@ -4559,14 +4562,14 @@ mod dispatch_tests {
         // A gradable-adjective restrictor `gt(deg_X(x), std_X)` (the `specific` / `notable` form).
         let grad = |x: &str| {
             Exp::App(
-                Box::new(Exp::App(
-                    Box::new(ax("urn:eigenius:measurements:gt")),
-                    Box::new(Exp::App(
-                        Box::new(ax("urn:eigenius:wordnet:deg_specific")),
-                        Box::new(Exp::Var(x.into())),
+                Arc::new(Exp::App(
+                    Arc::new(ax("urn:eigenius:measurements:gt")),
+                    Arc::new(Exp::App(
+                        Arc::new(ax("urn:eigenius:wordnet:deg_specific")),
+                        Arc::new(Exp::Var(x.into())),
                     )),
                 )),
-                Box::new(ax("urn:eigenius:wordnet:std_specific")),
+                Arc::new(ax("urn:eigenius:wordnet:std_specific")),
             )
         };
         let adj_cat = n(sigma_cmp(protein.clone(), grad(COMPOUND_X)));
@@ -4612,8 +4615,8 @@ mod dispatch_tests {
             protein.clone(),
             Exp::Pi(
                 crate::nbe::term::Patt::Var("C".into()),
-                Box::new(Exp::sort(0)),
-                Box::new(app2_x(
+                Arc::new(Exp::sort(0)),
+                Arc::new(app2_x(
                     "urn:eigenius:wordnet:v00917772_t",
                     Exp::Var("C".into()),
                 )),
@@ -4740,9 +4743,9 @@ mod dispatch_tests {
         let head = cls("urn:eigenius:lexicon:Protein");
         let pp_sem = Exp::Lam(
             Patt::Var("y".into()),
-            Box::new(Exp::App(
-                Box::new(ax("urn:eigenius:lexicon:in_nucleus")),
-                Box::new(Exp::Var("y".into())),
+            Arc::new(Exp::App(
+                Arc::new(ax("urn:eigenius:lexicon:in_nucleus")),
+                Arc::new(Exp::Var("y".into())),
             )),
         );
         let l = mk_item(n(head.clone()), head.clone());
@@ -4751,7 +4754,7 @@ mod dispatch_tests {
             .expect("[cat_n][cat_pp] → pp modifier");
         let expected = sigma_cmp(
             head,
-            Exp::App(Box::new(pp_sem), Box::new(Exp::Var(COMPOUND_X.into()))),
+            Exp::App(Arc::new(pp_sem), Arc::new(Exp::Var(COMPOUND_X.into()))),
         );
         assert_eq!(got.cat(), &n(expected.clone()));
         assert_eq!(got.sem(), &expected);
@@ -4772,12 +4775,12 @@ mod dispatch_tests {
         let target = cls("urn:eigenius:lexicon:Protein");
         let pred_nominal_sem = Exp::Lam(
             Patt::Var("subj".into()),
-            Box::new(Exp::App(
-                Box::new(Exp::App(
-                    Box::new(ax("urn:eigenius:ontology:is_a")),
-                    Box::new(Exp::Var("subj".into())),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(
+                    Arc::new(ax("urn:eigenius:ontology:is_a")),
+                    Arc::new(Exp::Var("subj".into())),
                 )),
-                Box::new(target.clone()),
+                Arc::new(target.clone()),
             )),
         );
         let pred_cat = ct(
@@ -4808,9 +4811,9 @@ mod dispatch_tests {
         // `Σx:C. ⟦adj⟧(x)` (bound var `COMPOUND_X`).
         let adj_sem = Exp::Lam(
             Patt::Var("z".into()),
-            Box::new(Exp::App(
-                Box::new(ax("urn:eigenius:lexicon:large")),
-                Box::new(Exp::Var("z".into())),
+            Arc::new(Exp::App(
+                Arc::new(ax("urn:eigenius:lexicon:large")),
+                Arc::new(Exp::Var("z".into())),
             )),
         );
         let adj_cat = ct(
@@ -4847,8 +4850,8 @@ mod dispatch_tests {
         let x = COMPOUND_X;
         let expected = Exp::Sig(
             Patt::Var(x.into()),
-            Box::new(head),
-            Box::new(Exp::App(Box::new(adj_sem), Box::new(Exp::Var(x.into())))),
+            Arc::new(head),
+            Arc::new(Exp::App(Arc::new(adj_sem), Arc::new(Exp::Var(x.into())))),
         );
         assert_eq!(got.cat(), &n(expected.clone()));
         assert_eq!(got.sem(), &expected);
@@ -4875,20 +4878,20 @@ mod dispatch_tests {
         let got = apply(&l, &r, &layer(), crate::dcg::rules::RightContext::Other)
             .expect("cat_sup_mod + cat_n -> refined noun");
 
-        let scale = |e: Exp| Exp::App(Box::new(mu.clone()), Box::new(e));
+        let scale = |e: Exp| Exp::App(Arc::new(mu.clone()), Arc::new(e));
         let expected = Exp::Sig(
             Patt::Var(COMPOUND_X.into()),
-            Box::new(head.clone()),
-            Box::new(Exp::Pi(
+            Arc::new(head.clone()),
+            Arc::new(Exp::Pi(
                 Patt::Var(SUPERLATIVE_Y.into()),
-                Box::new(head),
-                Box::new(Exp::App(
-                    Box::new(Exp::App(
+                Arc::new(head),
+                Arc::new(Exp::App(
+                    Arc::new(Exp::App(
                         // `ge`, not `gt`: x is trivially >= itself, so no `y != x` clause is needed.
-                        Box::new(ax("urn:eigenius:measurements:ge")),
-                        Box::new(scale(Exp::Var(COMPOUND_X.into()))),
+                        Arc::new(ax("urn:eigenius:measurements:ge")),
+                        Arc::new(scale(Exp::Var(COMPOUND_X.into()))),
                     )),
-                    Box::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
+                    Arc::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
                 )),
             )),
         );
@@ -4904,16 +4907,16 @@ mod dispatch_tests {
         // "[most useful] [piece of evidence]" — the reading with the class the sentence means.
         let mu = ax("urn:eigenius:lexicon:deg_useful");
         let head = cls("urn:eigenius:lexicon:Piece");
-        let scale = |e: Exp| Exp::App(Box::new(mu.clone()), Box::new(e));
+        let scale = |e: Exp| Exp::App(Arc::new(mu.clone()), Arc::new(e));
         let sup_restr = Exp::Pi(
             Patt::Var(SUPERLATIVE_Y.into()),
-            Box::new(head.clone()),
-            Box::new(Exp::App(
-                Box::new(Exp::App(
-                    Box::new(ax("urn:eigenius:measurements:ge")),
-                    Box::new(scale(Exp::Var(COMPOUND_X.into()))),
+            Arc::new(head.clone()),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(
+                    Arc::new(ax("urn:eigenius:measurements:ge")),
+                    Arc::new(scale(Exp::Var(COMPOUND_X.into()))),
                 )),
-                Box::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
+                Arc::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
             )),
         );
         let sup = sigma_cmp(head.clone(), sup_restr);
@@ -4926,9 +4929,9 @@ mod dispatch_tests {
             ct("cat_pp", vec![]),
             Exp::Lam(
                 Patt::Var("w".into()),
-                Box::new(Exp::App(
-                    Box::new(ax("urn:eigenius:ontology:prep_of")),
-                    Box::new(Exp::Var("w".into())),
+                Arc::new(Exp::App(
+                    Arc::new(ax("urn:eigenius:ontology:prep_of")),
+                    Arc::new(Exp::Var("w".into())),
                 )),
             ),
         );
@@ -4947,8 +4950,8 @@ mod dispatch_tests {
         // CONTROL: an ordinary gradable-adjective refinement still does — both of ITS bracketings
         // flatten to the same Sigma, so there is nothing to collapse.
         let adj_restr = Exp::App(
-            Box::new(ax("urn:eigenius:measurements:gt")),
-            Box::new(scale(Exp::Var(COMPOUND_X.into()))),
+            Arc::new(ax("urn:eigenius:measurements:gt")),
+            Arc::new(scale(Exp::Var(COMPOUND_X.into()))),
         );
         let adj = sigma_cmp(head, adj_restr);
         assert!(!is_superlative_refined(&n(adj.clone())));
@@ -4984,39 +4987,39 @@ mod dispatch_tests {
         let mu = ax("urn:eigenius:lexicon:deg_dangerous");
         let trap = cls("urn:eigenius:lexicon:Trap");
         let group = Exp::App(
-            Box::new(ax("urn:eigenius:ontology:the")),
-            Box::new(trap.clone()),
+            Arc::new(ax("urn:eigenius:ontology:the")),
+            Arc::new(trap.clone()),
         );
         let l = mk_item(cat_sup_part_cat(), mu.clone());
         let r = mk_item(ct("cat_np", vec![trap.clone(), plural()]), group.clone());
         let got = apply(&l, &r, &layer(), crate::dcg::rules::RightContext::Other)
             .expect("cat_sup_part + cat_np -> the fused-head noun");
 
-        let scale = |e: Exp| Exp::App(Box::new(mu.clone()), Box::new(e));
+        let scale = |e: Exp| Exp::App(Arc::new(mu.clone()), Arc::new(e));
         let ge = Exp::App(
-            Box::new(Exp::App(
-                Box::new(ax("urn:eigenius:measurements:ge")),
-                Box::new(scale(Exp::Var(COMPOUND_X.into()))),
+            Arc::new(Exp::App(
+                Arc::new(ax("urn:eigenius:measurements:ge")),
+                Arc::new(scale(Exp::Var(COMPOUND_X.into()))),
             )),
-            Box::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
+            Arc::new(scale(Exp::Var(SUPERLATIVE_Y.into()))),
         );
         let expected = Exp::Sig(
             Patt::Var(COMPOUND_X.into()),
             // The Σ's base is the NP's TYPE: the encoding still says `x` is a trap.
-            Box::new(trap.clone()),
-            Box::new(Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::App(
-                        Box::new(ax("urn:eigenius:ontology:has_proportion")),
+            Arc::new(trap.clone()),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(
+                    Arc::new(Exp::App(
+                        Arc::new(ax("urn:eigenius:ontology:has_proportion")),
                         // The maximality is over the GROUP ENTITY, not over the type — this is the
                         // whole point: quantifying over `Trap` would read the sentence as maximal
                         // among traps in general and discard "of the traps".
-                        Box::new(group),
+                        Arc::new(group),
                     )),
-                    Box::new(Exp::Lam(Patt::Var(SUPERLATIVE_Y.into()), Box::new(ge))),
+                    Arc::new(Exp::Lam(Patt::Var(SUPERLATIVE_Y.into()), Arc::new(ge))),
                 )),
                 // Proportion 1 — `all of`'s own encoding, hence no new axiom.
-                Box::new(whole_proportion()),
+                Arc::new(whole_proportion()),
             )),
         );
         assert_eq!(got.sem(), &expected);
@@ -5078,7 +5081,7 @@ mod dispatch_tests {
         // group entity is built FROM the category's type index, at this one node.
         assert_eq!(
             np.sem(),
-            &Exp::App(Box::new(the_sem()), Box::new(gene.clone())),
+            &Exp::App(Arc::new(the_sem()), Arc::new(gene.clone())),
             "the NP's sem must be `the` over the category's own type index"
         );
         // (c) a rule pattern reads the class off the category — what `name` already does with
@@ -5122,7 +5125,7 @@ mod dispatch_tests {
                 plural(),
                 Exp::Lam(
                     Patt::Var("T".into()),
-                    Box::new(ct("cat_np", vec![Exp::Var("T".into()), plural()])),
+                    Arc::new(ct("cat_np", vec![Exp::Var("T".into()), plural()])),
                 ),
             ],
         )
@@ -5131,9 +5134,9 @@ mod dispatch_tests {
     fn the_sem() -> Exp {
         Exp::Lam(
             Patt::Var("A".into()),
-            Box::new(Exp::App(
-                Box::new(ax("urn:eigenius:ontology:the")),
-                Box::new(Exp::Var("A".into())),
+            Arc::new(Exp::App(
+                Arc::new(ax("urn:eigenius:ontology:the")),
+                Arc::new(Exp::Var("A".into())),
             )),
         )
     }
@@ -5265,9 +5268,9 @@ mod dispatch_tests {
         );
         assert_eq!(
             np_sem,
-            Exp::Fst(Box::new(Exp::App(
-                Box::new(ax("urn:eigenius:ontology:the")),
-                Box::new(sigma),
+            Exp::Fst(Arc::new(Exp::App(
+                Arc::new(ax("urn:eigenius:ontology:the")),
+                Arc::new(sigma),
             ))),
             "a definite individual `the(Σ…).1`, not the kind coercion `kind_of(Σ…)`"
         );
@@ -5379,14 +5382,14 @@ mod dispatch_tests {
         let (x, y) = ("__pobj_x", "__pobj_y");
         let inner = Exp::Lam(
             Patt::Var(y.into()),
-            Box::new(Exp::App(
-                Box::new(Exp::App(Box::new(prep), Box::new(Exp::Var(y.into())))),
-                Box::new(Exp::Var(x.into())),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(Arc::new(prep), Arc::new(Exp::Var(y.into())))),
+                Arc::new(Exp::Var(x.into())),
             )),
         );
         let expected_sem = Exp::Lam(
             Patt::Var(x.into()),
-            Box::new(Exp::App(Box::new(q), Box::new(inner))),
+            Arc::new(Exp::App(Arc::new(q), Arc::new(inner))),
         );
         assert_eq!(
             got.cat(),
@@ -5411,7 +5414,7 @@ mod dispatch_tests {
         let r = raised_gq(q.clone());
         let got = apply(&l, &r, &layer(), crate::dcg::rules::RightContext::Other)
             .expect("[cat_pp_arg/NP][raised GQ] → GQ-prep ArgMarker");
-        let expected_sem = Exp::App(Box::new(q), Box::new(marker));
+        let expected_sem = Exp::App(Arc::new(q), Arc::new(marker));
         assert_eq!(
             got.cat(),
             &pp_arg,
@@ -5437,19 +5440,19 @@ mod dispatch_tests {
             .expect("[VP-adjunct/NP][raised GQ] → GQ-prep VpAdjunct");
         let (x, v, sv) = ("__pobj_x", "__pobj_V", "__pobj_s");
         let applied = Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::App(Box::new(prep), Box::new(Exp::Var(x.into())))),
-                Box::new(Exp::Var(v.into())),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(Arc::new(prep), Arc::new(Exp::Var(x.into())))),
+                Arc::new(Exp::Var(v.into())),
             )),
-            Box::new(Exp::Var(sv.into())),
+            Arc::new(Exp::Var(sv.into())),
         );
         let scoped = Exp::App(
-            Box::new(q),
-            Box::new(Exp::Lam(Patt::Var(x.into()), Box::new(applied))),
+            Arc::new(q),
+            Arc::new(Exp::Lam(Patt::Var(x.into()), Arc::new(applied))),
         );
         let expected_sem = Exp::Lam(
             Patt::Var(v.into()),
-            Box::new(Exp::Lam(Patt::Var(sv.into()), Box::new(scoped))),
+            Arc::new(Exp::Lam(Patt::Var(sv.into()), Arc::new(scoped))),
         );
         assert_eq!(
             got.cat(),
@@ -5483,8 +5486,8 @@ mod dispatch_tests {
         assert_eq!(
             got.sem(),
             &Exp::App(
-                Box::new(ax("urn:eigenius:lexicon:verb")),
-                Box::new(ax("urn:eigenius:lexicon:subj"))
+                Arc::new(ax("urn:eigenius:lexicon:verb")),
+                Arc::new(ax("urn:eigenius:lexicon:subj"))
             )
         );
         assert_eq!(got.prov(), Combinator::ForwardApp);
@@ -5504,8 +5507,8 @@ mod dispatch_tests {
         assert_eq!(
             got.sem(),
             &Exp::App(
-                Box::new(ax("urn:eigenius:lexicon:vp")),
-                Box::new(ax("urn:eigenius:lexicon:subj"))
+                Arc::new(ax("urn:eigenius:lexicon:vp")),
+                Arc::new(ax("urn:eigenius:lexicon:subj"))
             )
         );
         assert_eq!(got.prov(), Combinator::BackwardApp);
@@ -5533,11 +5536,11 @@ mod dispatch_tests {
         let z = "__comp_z";
         let expected = Exp::Lam(
             Patt::Var(z.into()),
-            Box::new(Exp::App(
-                Box::new(ax("urn:eigenius:lexicon:f")),
-                Box::new(Exp::App(
-                    Box::new(ax("urn:eigenius:lexicon:g")),
-                    Box::new(Exp::Var(z.into())),
+            Arc::new(Exp::App(
+                Arc::new(ax("urn:eigenius:lexicon:f")),
+                Arc::new(Exp::App(
+                    Arc::new(ax("urn:eigenius:lexicon:g")),
+                    Arc::new(Exp::Var(z.into())),
                 )),
             )),
         );
@@ -5685,7 +5688,7 @@ mod dispatch_tests {
             "cat_forall",
             vec![
                 ct("num_any", vec![]),
-                Exp::Lam(Patt::Var("T".into()), Box::new(np(Exp::Var("T".into())))),
+                Exp::Lam(Patt::Var("T".into()), Arc::new(np(Exp::Var("T".into())))),
             ],
         );
         let l = mk_item(forall, ax("urn:eigenius:lexicon:det"));
@@ -5703,8 +5706,8 @@ mod dispatch_tests {
         assert_eq!(
             got.sem(),
             &Exp::App(
-                Box::new(ax("urn:eigenius:lexicon:det")),
-                Box::new(ax("urn:eigenius:lexicon:noun"))
+                Arc::new(ax("urn:eigenius:lexicon:det")),
+                Arc::new(ax("urn:eigenius:lexicon:noun"))
             )
         );
         assert_eq!(got.prov(), Combinator::ForwardApp);
@@ -5717,14 +5720,14 @@ mod dispatch_tests {
             "cat_forall",
             vec![
                 ct("num_any", vec![]),
-                Exp::Lam(Patt::Var("T".into()), Box::new(np(Exp::Var("T".into())))),
+                Exp::Lam(Patt::Var("T".into()), Arc::new(np(Exp::Var("T".into())))),
             ],
         );
         let comp = cls("urn:eigenius:lexicon:Gene");
         let sigma = Exp::Sig(
             Patt::Var("x".into()),
-            Box::new(comp.clone()),
-            Box::new(Exp::sort(0)),
+            Arc::new(comp.clone()),
+            Arc::new(Exp::sort(0)),
         );
         let l_np = mk_item(forall_np, ax("urn:eigenius:lexicon:det"));
         let r = mk_item(n(sigma.clone()), ax("urn:eigenius:lexicon:noun"));
@@ -5735,9 +5738,9 @@ mod dispatch_tests {
             &np(comp.clone()),
             "T bound to the component type Gene (not the whole Σ)"
         );
-        let expected_np = Exp::Fst(Box::new(Exp::App(
-            Box::new(ax("urn:eigenius:lexicon:det")),
-            Box::new(sigma.clone()),
+        let expected_np = Exp::Fst(Arc::new(Exp::App(
+            Arc::new(ax("urn:eigenius:lexicon:det")),
+            Arc::new(sigma.clone()),
         )));
         assert_eq!(got_np.sem(), &expected_np);
         assert_eq!(got_np.prov(), Combinator::ForwardApp);
@@ -5751,7 +5754,7 @@ mod dispatch_tests {
             "cat_forall",
             vec![
                 ct("num_any", vec![]),
-                Exp::Lam(Patt::Var("T".into()), Box::new(gq_body)),
+                Exp::Lam(Patt::Var("T".into()), Arc::new(gq_body)),
             ],
         );
         let l_gq = mk_item(forall_gq, ax("urn:eigenius:lexicon:det"));
@@ -5760,16 +5763,16 @@ mod dispatch_tests {
         let (v, z) = ("__refine_v", "__refine_z");
         let expected_gq = Exp::Lam(
             Patt::Var(v.into()),
-            Box::new(Exp::App(
-                Box::new(Exp::App(
-                    Box::new(ax("urn:eigenius:lexicon:det")),
-                    Box::new(sigma),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(
+                    Arc::new(ax("urn:eigenius:lexicon:det")),
+                    Arc::new(sigma),
                 )),
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Var(z.into()),
-                    Box::new(Exp::App(
-                        Box::new(Exp::Var(v.into())),
-                        Box::new(Exp::Fst(Box::new(Exp::Var(z.into())))),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::Var(v.into())),
+                        Arc::new(Exp::Fst(Arc::new(Exp::Var(z.into())))),
                     )),
                 )),
             )),

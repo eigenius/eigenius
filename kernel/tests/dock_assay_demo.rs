@@ -644,7 +644,7 @@ fn run_within_tolerance(predicted: f64, target: f64, tolerance: f64) -> Val {
             wrap_float(tolerance),
         ],
     };
-    let exp = Exp::NativeDecide(constraint, Box::new(Exp::Unit));
+    let exp = Exp::NativeDecide(constraint, Arc::new(Exp::Unit));
 
     eval_ctx(&exp, &Rho::Nil, &ctx).expect("decide eval")
 }

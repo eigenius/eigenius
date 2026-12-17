@@ -138,21 +138,22 @@ mod tests {
     use crate::nbe::eval::{eval, EvalCtx, EvalError};
     use crate::nbe::term::{Exp, Patt};
     use crate::nbe::val::{Clos, Val};
+    use std::sync::Arc;
     // --- Map/Reduce tests (Phase 11a) ---
 
     /// Helper: identity lambda: λx. x
     fn id_lam() -> Exp {
         Exp::Lam(
             Patt::Var("x".to_string()),
-            Box::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("x".to_string())),
         )
     }
 
     #[test]
     fn map_empty_list() -> Result<(), EvalError> {
         let exp = Exp::Map(
-            Box::new(id_lam()),
-            Box::new(Exp::Con("nil".into(), Box::new(Exp::Unit))),
+            Arc::new(id_lam()),
+            Arc::new(Exp::Con("nil".into(), Arc::new(Exp::Unit))),
         );
         let v = eval(&exp, &Rho::Nil)?;
         match v {
@@ -167,7 +168,7 @@ mod tests {
         // Map(λx. x, [Unit, Set]) → [Unit, Set]
         let list = cons_list(vec![Val::Unit, Val::sort(1)]);
         let rho = Rho::Nil.extend(Patt::Var("lst".to_string()), list);
-        let exp = Exp::Map(Box::new(id_lam()), Box::new(Exp::Var("lst".to_string())));
+        let exp = Exp::Map(Arc::new(id_lam()), Arc::new(Exp::Var("lst".to_string())));
         let v = eval(&exp, &rho)?;
         match v {
             Val::List(items) => {
@@ -187,7 +188,7 @@ mod tests {
             Patt::Var("lst".to_string()),
             Val::List(vec![Val::Unit, Val::One]),
         );
-        let exp = Exp::Map(Box::new(id_lam()), Box::new(Exp::Var("lst".to_string())));
+        let exp = Exp::Map(Arc::new(id_lam()), Arc::new(Exp::Var("lst".to_string())));
         let v = eval(&exp, &rho)?;
         match v {
             Val::List(items) => {
@@ -206,7 +207,7 @@ mod tests {
             Patt::Var("n".to_string()),
             Val::Nt(Neut::Gen(0, "n".to_string())),
         );
-        let exp = Exp::Map(Box::new(id_lam()), Box::new(Exp::Var("n".to_string())));
+        let exp = Exp::Map(Arc::new(id_lam()), Arc::new(Exp::Var("n".to_string())));
         let v = eval(&exp, &rho)?;
         assert!(matches!(v, Val::Nt(Neut::NtMap(_, _))));
         Ok(())
@@ -221,15 +222,15 @@ mod tests {
                 Patt::Var("acc".to_string()),
                 Exp::Lam(
                     Patt::Var("x".to_string()),
-                    Box::new(Exp::Var("acc".to_string())),
+                    Arc::new(Exp::Var("acc".to_string())),
                 ),
                 Rho::Nil,
             )),
         );
         let exp = Exp::Reduce(
-            Box::new(Exp::Var("f".to_string())),
-            Box::new(Exp::Unit),
-            Box::new(Exp::Con("nil".into(), Box::new(Exp::Unit))),
+            Arc::new(Exp::Var("f".to_string())),
+            Arc::new(Exp::Unit),
+            Arc::new(Exp::Con("nil".into(), Arc::new(Exp::Unit))),
         );
         let v = eval(&exp, &rho)?;
         assert!(matches!(v, Val::Unit));
@@ -245,7 +246,7 @@ mod tests {
                     Patt::Var("acc".to_string()),
                     Exp::Lam(
                         Patt::Var("x".to_string()),
-                        Box::new(Exp::Var("acc".to_string())),
+                        Arc::new(Exp::Var("acc".to_string())),
                     ),
                     Rho::Nil,
                 )),
@@ -255,9 +256,9 @@ mod tests {
                 Val::Nt(Neut::Gen(0, "n".to_string())),
             );
         let exp = Exp::Reduce(
-            Box::new(Exp::Var("f".to_string())),
-            Box::new(Exp::Unit),
-            Box::new(Exp::Var("n".to_string())),
+            Arc::new(Exp::Var("f".to_string())),
+            Arc::new(Exp::Unit),
+            Arc::new(Exp::Var("n".to_string())),
         );
         let v = eval(&exp, &rho)?;
         assert!(matches!(v, Val::Nt(Neut::NtReduce(_, _, _))));
@@ -309,7 +310,7 @@ mod tests {
         // λacc. λx. acc
         let f = Val::Lam(crate::nbe::val::Clos::new(
             Patt::Var("acc".to_string()),
-            Exp::Lam(Patt::Unit, Box::new(Exp::Var("acc".to_string()))),
+            Exp::Lam(Patt::Unit, Arc::new(Exp::Var("acc".to_string()))),
             Rho::Nil,
         ));
         let result = eval_reduce(f, Val::sort(1), lst, &EvalCtx::pure()).expect("eval_reduce");

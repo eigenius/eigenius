@@ -148,12 +148,12 @@ pub fn derive_minor_type(
     let motive_at_concl_indices = conclusion_indices
         .iter()
         .fold(motive_exp.clone(), |acc, i| {
-            Exp::App(Box::new(acc), Box::new(i.clone()))
+            Exp::App(Arc::new(acc), Arc::new(i.clone()))
         });
 
     // Result type: motive idx_1 ... idx_m (cⱼ args)
     let ctor_app = Exp::InductiveCtor(decl.iri.clone(), ctor.name.clone(), arg_var_exps.clone());
-    let mut body_exp = Exp::App(Box::new(motive_at_concl_indices), Box::new(ctor_app));
+    let mut body_exp = Exp::App(Arc::new(motive_at_concl_indices), Arc::new(ctor_app));
 
     // Wrap one IH binder per recursive argument, in original order
     // (rev iteration so the first recursive arg ends up outermost
@@ -208,19 +208,19 @@ pub fn derive_minor_type(
             .map(|e| (*e).clone())
             .collect();
         let motive_at_arg_indices = arg_idx_exps.iter().fold(motive_exp.clone(), |acc, i| {
-            Exp::App(Box::new(acc), Box::new(i.clone()))
+            Exp::App(Arc::new(acc), Arc::new(i.clone()))
         });
         // `arg b₁ … b_k` — for a direct argument this is just `arg`.
         let applied_arg = binder_names.iter().fold(arg_var, |acc, n| {
-            Exp::App(Box::new(acc), Box::new(Exp::Var(n.clone())))
+            Exp::App(Arc::new(acc), Arc::new(Exp::Var(n.clone())))
         });
-        let mut ih_typ = Exp::App(Box::new(motive_at_arg_indices), Box::new(applied_arg));
+        let mut ih_typ = Exp::App(Arc::new(motive_at_arg_indices), Arc::new(applied_arg));
         // Wrap `Π b₁:B₁ … Π b_k:B_k.` around it, outermost first.
         for ((_, b_typ), name) in shape.binders.iter().zip(binder_names.iter()).rev() {
             ih_typ = Exp::Pi(
                 Patt::Var(name.clone()),
-                Box::new((*b_typ).clone()),
-                Box::new(ih_typ),
+                Arc::new((*b_typ).clone()),
+                Arc::new(ih_typ),
             );
         }
         body_exp = Exp::Pi(
@@ -228,8 +228,8 @@ pub fn derive_minor_type(
             // constructor's argument names, so a constructor argument named `__ih_0` captured
             // them. Same discipline as `gen_val`'s `TC#` and readback's `G#`.
             Patt::Var(format!("IH#{rec_pos}")),
-            Box::new(ih_typ),
-            Box::new(body_exp),
+            Arc::new(ih_typ),
+            Arc::new(body_exp),
         );
     }
 
@@ -241,7 +241,7 @@ pub fn derive_minor_type(
         let binder_patt = Patt::Var(arg_names[i].clone());
         body_exp = match spec {
             MinorArg::Value { typ, .. } => {
-                Exp::Pi(binder_patt, Box::new(typ.clone()), Box::new(body_exp))
+                Exp::Pi(binder_patt, Arc::new(typ.clone()), Arc::new(body_exp))
             }
         };
     }
@@ -312,7 +312,7 @@ mod tests {
                 InductiveCtorDecl {
                     implicit: Vec::new(),
                     name: "succ".to_string(),
-                    typ: Exp::Pi(Patt::Unit, Box::new(nat_ty.clone()), Box::new(nat_ty)),
+                    typ: Exp::Pi(Patt::Unit, Arc::new(nat_ty.clone()), Arc::new(nat_ty)),
                 },
             ],
         })
@@ -378,11 +378,11 @@ mod tests {
                     // (__ih_0 : One) -> D -> D
                     typ: Exp::Pi(
                         Patt::Var("__ih_0".to_string()),
-                        Box::new(Exp::One),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::One),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(d_ty.clone()),
-                            Box::new(d_ty.clone()),
+                            Arc::new(d_ty.clone()),
+                            Arc::new(d_ty.clone()),
                         )),
                     ),
                 },
@@ -393,9 +393,9 @@ mod tests {
         let motive = Val::Lam(Clos::new(
             Patt::Var("x".to_string()),
             Exp::Id(
-                Box::new(d_ty),
-                Box::new(Exp::Var("x".to_string())),
-                Box::new(Exp::Var("x".to_string())),
+                Arc::new(d_ty),
+                Arc::new(Exp::Var("x".to_string())),
+                Arc::new(Exp::Var("x".to_string())),
             ),
             Rho::Nil,
         ));
@@ -420,7 +420,7 @@ mod tests {
         let Exp::Id(_, lhs, _) = body else {
             panic!("motive is `λx. Id(D, x, x)`, so the conclusion is an Id; got {body:?}")
         };
-        let Exp::InductiveCtor(_, ctor, ctor_args) = *lhs else {
+        let Exp::InductiveCtor(_, ctor, ctor_args) = Arc::unwrap_or_clone(lhs) else {
             panic!("the Id's endpoint is the constructor application")
         };
         assert_eq!(ctor, "step");
@@ -499,11 +499,11 @@ mod tests {
                     name: "node".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("l".to_string()),
-                        Box::new(tree_ty.clone()),
-                        Box::new(Exp::Pi(
+                        Arc::new(tree_ty.clone()),
+                        Arc::new(Exp::Pi(
                             Patt::Var("r".to_string()),
-                            Box::new(tree_ty.clone()),
-                            Box::new(tree_ty),
+                            Arc::new(tree_ty.clone()),
+                            Arc::new(tree_ty),
                         )),
                     ),
                 },
@@ -575,8 +575,8 @@ mod tests {
                     name: "nil".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(list_ty.clone()),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(list_ty.clone()),
                     ),
                 },
                 InductiveCtorDecl {
@@ -584,14 +584,14 @@ mod tests {
                     name: "cons".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::Var("A".to_string())),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::Var("A".to_string())),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(list_ty.clone()),
-                                Box::new(list_ty),
+                                Arc::new(list_ty.clone()),
+                                Arc::new(list_ty),
                             )),
                         )),
                     ),
@@ -630,8 +630,8 @@ mod tests {
                 name: "nil".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(list_ty),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(list_ty),
                 ),
             }],
         });
@@ -706,8 +706,8 @@ mod tests {
                     name: "nil".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(vec_a_unit.clone()),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(vec_a_unit.clone()),
                     ),
                 },
                 InductiveCtorDecl {
@@ -715,17 +715,17 @@ mod tests {
                     name: "cons".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::One),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::One),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(Exp::Var("A".to_string())),
-                                Box::new(Exp::Pi(
+                                Arc::new(Exp::Var("A".to_string())),
+                                Arc::new(Exp::Pi(
                                     Patt::Unit,
-                                    Box::new(vec_a_unit.clone()),
-                                    Box::new(vec_a_unit),
+                                    Arc::new(vec_a_unit.clone()),
+                                    Arc::new(vec_a_unit),
                                 )),
                             )),
                         )),
@@ -741,7 +741,7 @@ mod tests {
     fn vec_motive() -> Val {
         Val::Lam(Clos::new(
             Patt::Unit,
-            Exp::Lam(Patt::Unit, Box::new(Exp::sort(1))),
+            Exp::Lam(Patt::Unit, Arc::new(Exp::sort(1))),
             Rho::Nil,
         ))
     }

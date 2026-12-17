@@ -513,7 +513,7 @@ mod tests {
         // The codomain `Prop` is in `Sort(1)` (the universe-of-types), not
         // in `Sort(0)` itself, so this Pi lands in `Sort(1)`, not in Prop —
         // confirming the impredicative rule fires only on Prop-codomain.
-        let pi = Exp::Pi(Patt::Unit, Box::new(Exp::One), Box::new(Exp::sort(0)));
+        let pi = Exp::Pi(Patt::Unit, Arc::new(Exp::One), Arc::new(Exp::sort(0)));
         check(&mut ctx(), &pi, &Val::sort(1)).unwrap();
     }
 
@@ -525,13 +525,13 @@ mod tests {
         // Inner Pi's codomain is `Var("P")` which has inferred type `Sort(0)`.
         let inner = Exp::Pi(
             Patt::Unit,
-            Box::new(Exp::Var("P".to_string())),
-            Box::new(Exp::Var("P".to_string())),
+            Arc::new(Exp::Var("P".to_string())),
+            Arc::new(Exp::Var("P".to_string())),
         );
         let outer = Exp::Pi(
             Patt::Var("P".to_string()),
-            Box::new(Exp::sort(0)),
-            Box::new(inner),
+            Arc::new(Exp::sort(0)),
+            Arc::new(inner),
         );
         // The whole thing lives in Prop — that's the impredicative rule.
         check(&mut ctx(), &outer, &Val::sort(0)).unwrap();
@@ -555,16 +555,16 @@ mod tests {
         // ∀ X : Set. … keeps it in Prop (impredicative on the outer too).
         let false_prop = Exp::Pi(
             Patt::Var("P".to_string()),
-            Box::new(Exp::sort(0)),
-            Box::new(Exp::Var("P".to_string())),
+            Arc::new(Exp::sort(0)),
+            Arc::new(Exp::Var("P".to_string())),
         );
         // First check inner is itself in Prop.
         check(&mut ctx(), &false_prop, &Val::sort(0)).unwrap();
         // Then wrap with `∀ (X : Set). False` — also in Prop.
         let outer = Exp::Pi(
             Patt::Var("X".to_string()),
-            Box::new(Exp::sort(1)),
-            Box::new(false_prop),
+            Arc::new(Exp::sort(1)),
+            Arc::new(false_prop),
         );
         check(&mut ctx(), &outer, &Val::sort(0)).unwrap();
     }
@@ -576,8 +576,8 @@ mod tests {
         // Mixed → should be rejected when checked against Sort(0).
         let mixed = Exp::Sig(
             Patt::Var("P".to_string()),
-            Box::new(Exp::sort(0)),
-            Box::new(Exp::One),
+            Arc::new(Exp::sort(0)),
+            Arc::new(Exp::One),
         );
         assert!(
             check(&mut ctx(), &mixed, &Val::sort(0)).is_err(),
@@ -594,15 +594,15 @@ mod tests {
         // cannot use it directly as a Sigma component.
         let false_p = Exp::Pi(
             Patt::Var("P".to_string()),
-            Box::new(Exp::sort(0)),
-            Box::new(Exp::Var("P".to_string())),
+            Arc::new(Exp::sort(0)),
+            Arc::new(Exp::Var("P".to_string())),
         );
         let false_q = Exp::Pi(
             Patt::Var("Q".to_string()),
-            Box::new(Exp::sort(0)),
-            Box::new(Exp::Var("Q".to_string())),
+            Arc::new(Exp::sort(0)),
+            Arc::new(Exp::Var("Q".to_string())),
         );
-        let sig = Exp::Sig(Patt::Unit, Box::new(false_p), Box::new(false_q));
+        let sig = Exp::Sig(Patt::Unit, Arc::new(false_p), Arc::new(false_q));
         check(&mut ctx(), &sig, &Val::sort(0)).unwrap();
     }
 
@@ -711,8 +711,8 @@ mod tests {
         // `Exp::Pi(P, Sort(0), Var(P))`, infer sort, get Sort(0).
         let false_prop_exp = Exp::Pi(
             Patt::Var("P".to_string()),
-            Box::new(Exp::sort(0)),
-            Box::new(Exp::Var("P".to_string())),
+            Arc::new(Exp::sort(0)),
+            Arc::new(Exp::Var("P".to_string())),
         );
         let typ = ctx().eval(&false_prop_exp, &Rho::Nil).expect("eval Pi");
         // Sanity: this is a Val::Pi, not a fast-path shape.
@@ -727,8 +727,8 @@ mod tests {
         // The inference path must REJECT proof irrelevance here.
         let pi_exp = Exp::Pi(
             Patt::Var("X".to_string()),
-            Box::new(Exp::sort(1)),
-            Box::new(Exp::Var("X".to_string())),
+            Arc::new(Exp::sort(1)),
+            Arc::new(Exp::Var("X".to_string())),
         );
         let typ = ctx().eval(&pi_exp, &Rho::Nil).expect("eval Pi");
         assert!(matches!(typ, Val::Pi(_, _)));

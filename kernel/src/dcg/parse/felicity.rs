@@ -183,11 +183,11 @@ impl Parser {
         let mut abstracted = nf;
         let mut pi_ty = expected;
         for info in infos.iter().rev() {
-            abstracted = Exp::Lam(Patt::Var(info.var.clone()), Box::new(abstracted));
+            abstracted = Exp::Lam(Patt::Var(info.var.clone()), Arc::new(abstracted));
             pi_ty = Exp::Pi(
                 Patt::Var(info.var.clone()),
-                Box::new(info.ty.clone()),
-                Box::new(pi_ty),
+                Arc::new(info.ty.clone()),
+                Arc::new(pi_ty),
             );
         }
         let pi_val = eval_env(&pi_ty, &Rho::Nil, &env).ok()?;

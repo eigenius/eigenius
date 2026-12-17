@@ -284,11 +284,11 @@ pub fn apply_witness_resolution(
         Exp::const_applied(option_decl().iri.clone(), Vec::new(), vec![a_exp.clone()]);
     let expected_exp = Exp::Pi(
         Patt::Unit,
-        Box::new(a_exp.clone()),
-        Box::new(Exp::Pi(
+        Arc::new(a_exp.clone()),
+        Arc::new(Exp::Pi(
             Patt::Unit,
-            Box::new(a_exp.clone()),
-            Box::new(Exp::Pi(Patt::Unit, Box::new(option_a_exp), Box::new(a_exp))),
+            Arc::new(a_exp.clone()),
+            Arc::new(Exp::Pi(Patt::Unit, Arc::new(option_a_exp), Arc::new(a_exp))),
         )),
     );
     let mut check_ctx = CheckCtx::with_layer(Rho::Nil, Vec::new(), Arc::clone(&layer));

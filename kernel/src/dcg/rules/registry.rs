@@ -31,6 +31,7 @@
 //! the lexicon for) that the packed forest has no edge shape for. It stays inline on the unpacked path
 //! and the router (`parse_needs_unpacked`) diverts sentences containing it.
 use crate::nbe::term::{Exp, Patt};
+use std::sync::Arc;
 
 use super::super::category::*;
 use super::super::grammar::Grammar;
@@ -83,15 +84,15 @@ impl Grammar {
         let (tv, sj) = ("__appos_tv", "__appos_s");
         let r = ante.sem().clone();
         let tv_r_s = Exp::App(
-            Box::new(Exp::App(Box::new(Exp::Var(tv.into())), Box::new(r.clone()))),
-            Box::new(Exp::Var(sj.into())),
+            Arc::new(Exp::App(Arc::new(Exp::Var(tv.into())), Arc::new(r.clone()))),
+            Arc::new(Exp::Var(sj.into())),
         );
-        let body_r = Exp::App(Box::new(body.sem().clone()), Box::new(r));
+        let body_r = Exp::App(Arc::new(body.sem().clone()), Arc::new(r));
         let sem = Exp::Lam(
             Patt::Var(tv.into()),
-            Box::new(Exp::Lam(
+            Arc::new(Exp::Lam(
                 Patt::Var(sj.into()),
-                Box::new(Exp::const_applied(and, Vec::new(), vec![tv_r_s, body_r])),
+                Arc::new(Exp::const_applied(and, Vec::new(), vec![tv_r_s, body_r])),
             )),
         );
         Some(Item::with_cost(
@@ -626,35 +627,35 @@ impl Grammar {
                     //
                     ("bwd", Some(1)) => Exp::Lam(
                         Patt::Var("subj".into()),
-                        Box::new(Exp::App(
-                            Box::new(Exp::App(
-                                Box::new(Exp::EigonAxiom(
+                        Arc::new(Exp::App(
+                            Arc::new(Exp::App(
+                                Arc::new(Exp::EigonAxiom(
                                     crate::ontology::iri::Iri::parse("urn:eigenius:ontology:is_a")
                                         .expect("is_a iri"),
                                 )),
-                                Box::new(Exp::Var("subj".into())),
+                                Arc::new(Exp::Var("subj".into())),
                             )),
-                            Box::new(t.clone()),
+                            Arc::new(t.clone()),
                         )),
                     ),
                     ("fwd", _) => Exp::Lam(
                         Patt::Var("V".into()),
-                        Box::new(Exp::App(
-                            Box::new(Exp::Var("V".into())),
-                            Box::new(kind.clone()),
+                        Arc::new(Exp::App(
+                            Arc::new(Exp::Var("V".into())),
+                            Arc::new(kind.clone()),
                         )),
                     ),
                     ("bwd", _) => {
                         let tv_app = Exp::App(
-                            Box::new(Exp::App(
-                                Box::new(Exp::Var("TV".into())),
-                                Box::new(kind.clone()),
+                            Arc::new(Exp::App(
+                                Arc::new(Exp::Var("TV".into())),
+                                Arc::new(kind.clone()),
                             )),
-                            Box::new(Exp::Var("subj".into())),
+                            Arc::new(Exp::Var("subj".into())),
                         );
                         Exp::Lam(
                             Patt::Var("TV".into()),
-                            Box::new(Exp::Lam(Patt::Var("subj".into()), Box::new(tv_app))),
+                            Arc::new(Exp::Lam(Patt::Var("subj".into()), Arc::new(tv_app))),
                         )
                     }
                     _ => return None,
@@ -1226,7 +1227,7 @@ fn cat_arity_denote(c: &Exp) -> Option<usize> {
     let mut t = super::super::category::denote_cat(c).ok()?;
     let mut n = 0;
     while let Exp::Arrow(_, cod) | Exp::Pi(_, _, cod) = t {
-        t = *cod;
+        t = Arc::unwrap_or_clone(cod);
         n += 1;
     }
     Some(n)

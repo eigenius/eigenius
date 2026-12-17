@@ -286,6 +286,7 @@ fn canonicalize_value(v: &Value, env: &mut Vec<(String, String)>) -> Value {
 mod tests {
     use super::*;
     use crate::nbe::term::{Exp, Patt};
+    use std::sync::Arc;
 
     fn nat_iri() -> Iri {
         Iri::parse("urn:eigenius:example:Nat").unwrap()
@@ -393,7 +394,7 @@ mod tests {
 
     #[test]
     fn from_exp_and_from_encoded_agree() {
-        let p = Exp::Pi(Patt::Unit, Box::new(Exp::sort(0)), Box::new(Exp::sort(0)));
+        let p = Exp::Pi(Patt::Unit, Arc::new(Exp::sort(0)), Arc::new(Exp::sort(0)));
         let encoded = encode_type(&p, crate::testing::codec_names()).unwrap();
         let k_exp = WitnessKey::from_exp(
             WitnessCategory::Observed,

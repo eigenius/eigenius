@@ -744,7 +744,7 @@ mod tests {
 
         let exp = Exp::InstitutionInvoke {
             comorphism_iri: Iri::parse("urn:eigenius:test:marker_cm").unwrap(),
-            source: Box::new(source),
+            source: Arc::new(source),
         };
         let v = eval(&exp, &Rho::Nil).expect("eval");
         match v {
@@ -864,10 +864,10 @@ mod tests {
             Iri::parse("urn:eigenius:test:144:input").unwrap(),
         )));
         let app = Exp::App(
-            Box::new(Exp::Var(
+            Arc::new(Exp::Var(
                 "urn:eigenius:program:components:Transform".to_string(),
             )),
-            Box::new(input),
+            Arc::new(input),
         );
 
         let result = eval_ctx(&app, &Rho::Nil, &ctx);
@@ -1066,7 +1066,7 @@ mod tests {
         )));
         let exp = Exp::InstitutionInvoke {
             comorphism_iri: Iri::parse("urn:eigenius:test:pipe:cm").unwrap(),
-            source: Box::new(source),
+            source: Arc::new(source),
         };
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("institution pipeline eval");
         let result = match v {
@@ -1176,7 +1176,7 @@ mod tests {
 
         let exp = Exp::InstitutionInvoke {
             comorphism_iri: Iri::parse("urn:eigenius:test:pipe:orphan_cm").unwrap(),
-            source: Box::new(Exp::EigonResource(Box::new(
+            source: Arc::new(Exp::EigonResource(Box::new(
                 crate::ontology::resource::Resource::new(
                     Iri::parse("urn:eigenius:test:src").unwrap(),
                 ),
@@ -1396,7 +1396,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:decide:has_property").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(Exp::Unit));
+        let exp = Exp::NativeDecide(constraint, Arc::new(Exp::Unit));
         let err = eval_ctx(&exp, &Rho::Nil, &ctx).expect_err("Fails is outside the declared set");
         let message = format!("{err:?}");
         assert!(
@@ -1414,7 +1414,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:decide:has_property").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(Exp::Unit));
+        let exp = Exp::NativeDecide(constraint, Arc::new(Exp::Unit));
         eval_ctx(&exp, &Rho::Nil, &ctx).expect("an unrestricted QueryClass may return Fails");
     }
 
@@ -1425,7 +1425,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:decide:has_property").unwrap(),
             args: vec![Exp::Unit],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(Exp::Unit));
+        let exp = Exp::NativeDecide(constraint, Arc::new(Exp::Unit));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         match v {
             Val::Refl(_) => {}
@@ -1440,7 +1440,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:decide:has_property").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(Exp::Unit));
+        let exp = Exp::NativeDecide(constraint, Arc::new(Exp::Unit));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         match v {
             Val::Nt(Neut::Gen(_, name)) if name == "__constraint_failed" => {}
@@ -1455,7 +1455,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:decide:has_property").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(Exp::Unit));
+        let exp = Exp::NativeDecide(constraint, Arc::new(Exp::Unit));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         match v {
             Val::Nt(Neut::Gen(_, name)) if name == "__constraint_undecidable" => {}
@@ -1493,7 +1493,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:decide:not_declared").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(Exp::Unit));
+        let exp = Exp::NativeDecide(constraint, Arc::new(Exp::Unit));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         match v {
             Val::Nt(Neut::Gen(_, name)) if name == "__constraint_undecidable" => {}

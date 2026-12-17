@@ -100,7 +100,7 @@ pub(crate) fn nat_decl() -> Arc<InductiveDecl> {
             InductiveCtorDecl {
                 implicit: Vec::new(),
                 name: "succ".to_string(),
-                typ: Exp::Pi(Patt::Unit, Box::new(nat_ty.clone()), Box::new(nat_ty)),
+                typ: Exp::Pi(Patt::Unit, Arc::new(nat_ty.clone()), Arc::new(nat_ty)),
             },
         ],
     })

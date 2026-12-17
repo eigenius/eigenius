@@ -25,6 +25,7 @@
 //! felicity gate for a naming convention — a dependency that says nothing true about the code.
 
 use crate::nbe::term::Exp;
+use std::sync::Arc;
 
 /// The placeholder axiom a pronoun's `sem` carries in the lexicon, before freshening.
 const ANAPHOR_IRI: &str = "urn:eigenius:lexicon:anaphor";
@@ -69,18 +70,18 @@ pub(super) fn freshen_anaphor(exp: &Exp, fresh: &str) -> Exp {
     let go = |e: &Exp| freshen_anaphor(e, fresh);
     match exp {
         Exp::EigonAxiom(a) if a.as_str() == ANAPHOR_IRI => Exp::Var(fresh.to_string()),
-        Exp::App(f, x) => Exp::App(Box::new(go(f)), Box::new(go(x))),
-        Exp::Lam(p, b) => Exp::Lam(p.clone(), Box::new(go(b))),
-        Exp::Pi(p, a, b) => Exp::Pi(p.clone(), Box::new(go(a)), Box::new(go(b))),
-        Exp::Sig(p, a, b) => Exp::Sig(p.clone(), Box::new(go(a)), Box::new(go(b))),
-        Exp::Arrow(a, b) => Exp::Arrow(Box::new(go(a)), Box::new(go(b))),
-        Exp::Times(a, b) => Exp::Times(Box::new(go(a)), Box::new(go(b))),
-        Exp::Fst(e) => Exp::Fst(Box::new(go(e))),
-        Exp::Snd(e) => Exp::Snd(Box::new(go(e))),
-        Exp::Pair(a, b) => Exp::Pair(Box::new(go(a)), Box::new(go(b))),
-        Exp::Ann(e, t) => Exp::Ann(Box::new(go(e)), Box::new(go(t))),
-        Exp::Id(t, a, b) => Exp::Id(Box::new(go(t)), Box::new(go(a)), Box::new(go(b))),
-        Exp::Apart(t, a, b) => Exp::Apart(Box::new(go(t)), Box::new(go(a)), Box::new(go(b))),
+        Exp::App(f, x) => Exp::App(Arc::new(go(f)), Arc::new(go(x))),
+        Exp::Lam(p, b) => Exp::Lam(p.clone(), Arc::new(go(b))),
+        Exp::Pi(p, a, b) => Exp::Pi(p.clone(), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Sig(p, a, b) => Exp::Sig(p.clone(), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Arrow(a, b) => Exp::Arrow(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Times(a, b) => Exp::Times(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Fst(e) => Exp::Fst(Arc::new(go(e))),
+        Exp::Snd(e) => Exp::Snd(Arc::new(go(e))),
+        Exp::Pair(a, b) => Exp::Pair(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Ann(e, t) => Exp::Ann(Arc::new(go(e)), Arc::new(go(t))),
+        Exp::Id(t, a, b) => Exp::Id(Arc::new(go(t)), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Apart(t, a, b) => Exp::Apart(Arc::new(go(t)), Arc::new(go(a)), Arc::new(go(b))),
         // Constructor nodes carry subterms too, so the freshener must descend into
         // them (else the hole stays an unfreshened closed constant). An inductive
         // *type* application — `logic:And(P, Q)` — is an `App` spine since D76
@@ -187,47 +188,47 @@ pub(super) fn freshen_gate_holes(exp: &Exp) -> (Exp, Vec<GateHole>) {
         }
         let res = match e {
             Exp::App(f, x) => Exp::App(
-                Box::new(walk(f, holes, memo)),
-                Box::new(walk(x, holes, memo)),
+                Arc::new(walk(f, holes, memo)),
+                Arc::new(walk(x, holes, memo)),
             ),
-            Exp::Lam(p, b) => Exp::Lam(p.clone(), Box::new(walk(b, holes, memo))),
+            Exp::Lam(p, b) => Exp::Lam(p.clone(), Arc::new(walk(b, holes, memo))),
             Exp::Pi(p, a, b) => Exp::Pi(
                 p.clone(),
-                Box::new(walk(a, holes, memo)),
-                Box::new(walk(b, holes, memo)),
+                Arc::new(walk(a, holes, memo)),
+                Arc::new(walk(b, holes, memo)),
             ),
             Exp::Sig(p, a, b) => Exp::Sig(
                 p.clone(),
-                Box::new(walk(a, holes, memo)),
-                Box::new(walk(b, holes, memo)),
+                Arc::new(walk(a, holes, memo)),
+                Arc::new(walk(b, holes, memo)),
             ),
             Exp::Arrow(a, b) => Exp::Arrow(
-                Box::new(walk(a, holes, memo)),
-                Box::new(walk(b, holes, memo)),
+                Arc::new(walk(a, holes, memo)),
+                Arc::new(walk(b, holes, memo)),
             ),
             Exp::Times(a, b) => Exp::Times(
-                Box::new(walk(a, holes, memo)),
-                Box::new(walk(b, holes, memo)),
+                Arc::new(walk(a, holes, memo)),
+                Arc::new(walk(b, holes, memo)),
             ),
-            Exp::Fst(x) => Exp::Fst(Box::new(walk(x, holes, memo))),
-            Exp::Snd(x) => Exp::Snd(Box::new(walk(x, holes, memo))),
+            Exp::Fst(x) => Exp::Fst(Arc::new(walk(x, holes, memo))),
+            Exp::Snd(x) => Exp::Snd(Arc::new(walk(x, holes, memo))),
             Exp::Pair(a, b) => Exp::Pair(
-                Box::new(walk(a, holes, memo)),
-                Box::new(walk(b, holes, memo)),
+                Arc::new(walk(a, holes, memo)),
+                Arc::new(walk(b, holes, memo)),
             ),
             Exp::Ann(x, t) => Exp::Ann(
-                Box::new(walk(x, holes, memo)),
-                Box::new(walk(t, holes, memo)),
+                Arc::new(walk(x, holes, memo)),
+                Arc::new(walk(t, holes, memo)),
             ),
             Exp::Id(t, a, b) => Exp::Id(
-                Box::new(walk(t, holes, memo)),
-                Box::new(walk(a, holes, memo)),
-                Box::new(walk(b, holes, memo)),
+                Arc::new(walk(t, holes, memo)),
+                Arc::new(walk(a, holes, memo)),
+                Arc::new(walk(b, holes, memo)),
             ),
             Exp::Apart(t, a, b) => Exp::Apart(
-                Box::new(walk(t, holes, memo)),
-                Box::new(walk(a, holes, memo)),
-                Box::new(walk(b, holes, memo)),
+                Arc::new(walk(t, holes, memo)),
+                Arc::new(walk(a, holes, memo)),
+                Arc::new(walk(b, holes, memo)),
             ),
             Exp::InductiveCtor(d, n, args) => Exp::InductiveCtor(
                 d.clone(),

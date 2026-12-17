@@ -472,18 +472,18 @@ mod tests {
         let x = "G#0";
         let refined = |restr_axiom: &str| {
             let restr = Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::EigonAxiom(Iri::parse(restr_axiom).unwrap())),
-                    Box::new(Exp::Var(x.into())),
+                Arc::new(Exp::App(
+                    Arc::new(Exp::EigonAxiom(Iri::parse(restr_axiom).unwrap())),
+                    Arc::new(Exp::Var(x.into())),
                 )),
-                Box::new(Exp::EigonAxiom(
+                Arc::new(Exp::EigonAxiom(
                     Iri::parse("urn:eigenius:lexicon:msh2").unwrap(),
                 )),
             );
             let sig_ty = Exp::Sig(
                 crate::nbe::term::Patt::Var(x.into()),
-                Box::new(cls("urn:eigenius:lexicon:Gene")),
-                Box::new(restr),
+                Arc::new(cls("urn:eigenius:lexicon:Gene")),
+                Arc::new(restr),
             );
             leaf(Exp::InductiveCtor(
                 crate::nbe::term::list_decl().iri.clone(),

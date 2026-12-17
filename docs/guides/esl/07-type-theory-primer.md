@@ -62,8 +62,8 @@ A Π-type `Π x : A. B(x)` is the type of functions whose return type may depend
 In the kernel:
 
 ```rust
-Exp::Pi(Patt, Box<Exp>, Box<Exp>)  // Pi(x, A, B)
-Exp::Lam(Patt, Box<Exp>)           // λ x. body — inhabitant of Pi
+Exp::Pi(Patt, Arc<Exp>, Arc<Exp>)  // Pi(x, A, B)
+Exp::Lam(Patt, Arc<Exp>)           // λ x. body — inhabitant of Pi
 ```
 
 ESL doesn't have a surface form for general Π-types — you don't write `Π x : T. U` directly. Π-types appear:
@@ -77,8 +77,8 @@ A Σ-type `Σ x : A. B(x)` is the type of pairs whose second component's type ma
 In the kernel:
 
 ```rust
-Exp::Sig(Patt, Box<Exp>, Box<Exp>)  // Sig(x, A, B)
-Exp::Pair(Box<Exp>, Box<Exp>)       // (a, b) — inhabitant of Sig
+Exp::Sig(Patt, Arc<Exp>, Arc<Exp>)  // Sig(x, A, B)
+Exp::Pair(Arc<Exp>, Arc<Exp>)       // (a, b) — inhabitant of Sig
 ```
 
 Σ-types are how `class` declarations are encoded ([chapter 6](06-resources-types-and-the-layer.md)). A class with required properties `p1 : T1, p2 : T2` becomes `Sig(p1 : T1, Sig(p2 : T2, One))` — a right-nested chain of Σ-types terminated by the unit type `One`. Each `Construct ex:C { ... }` builds the corresponding pair value.

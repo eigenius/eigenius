@@ -98,7 +98,7 @@ fn a_proposition_outside_the_fragment_is_refused_by_name() {
         "PUnit.unit",
         &Exp::Lam(
             eigenius_kernel::nbe::term::Patt::Var("x".into()),
-            Box::new(Exp::Var("x".into())),
+            Arc::new(Exp::Var("x".into())),
         ),
     );
     match v {
@@ -222,10 +222,10 @@ fn a_sigma_over_a_class_matches_a_lean_subtype() {
     // Σ w : Widget. Big(w)  →  PUnit
     let sigma = Exp::Sig(
         eigenius_kernel::nbe::term::Patt::Var("w".into()),
-        Box::new(widget),
-        Box::new(Exp::App(Box::new(big), Box::new(Exp::Var("w".into())))),
+        Arc::new(widget),
+        Arc::new(Exp::App(Arc::new(big), Arc::new(Exp::Var("w".into())))),
     );
-    let prop = Exp::Arrow(Box::new(sigma), Box::new(Exp::One));
+    let prop = Exp::Arrow(Arc::new(sigma), Arc::new(Exp::One));
 
     // `Big` is an `axiom` in the fixture, as a chain relation is in ESL
     // (`axiom ontology:compound_kind : lexicon:Entity -> Set -> Prop`), so it must be permitted.
@@ -267,10 +267,10 @@ fn a_projection_declarations_type_still_matches() {
     let big = Exp::EigonAxiom(iri("urn:eigenius:test:Big"));
     let sigma = Exp::Sig(
         eigenius_kernel::nbe::term::Patt::Var("w".into()),
-        Box::new(widget.clone()),
-        Box::new(Exp::App(Box::new(big), Box::new(Exp::Var("w".into())))),
+        Arc::new(widget.clone()),
+        Arc::new(Exp::App(Arc::new(big), Arc::new(Exp::Var("w".into())))),
     );
-    let prop = Exp::Arrow(Box::new(sigma), Box::new(widget));
+    let prop = Exp::Arrow(Arc::new(sigma), Arc::new(widget));
 
     let v = check_proof(
         SIGMA_SUBTYPE,
@@ -314,15 +314,15 @@ fn fst_under_a_binder_recovers_its_implicits_by_inference() {
     let big = || Exp::EigonAxiom(iri("urn:eigenius:test:Big"));
     let sigma = Exp::Sig(
         eigenius_kernel::nbe::term::Patt::Var("w".into()),
-        Box::new(widget),
-        Box::new(Exp::App(Box::new(big()), Box::new(Exp::Var("w".into())))),
+        Arc::new(widget),
+        Arc::new(Exp::App(Arc::new(big()), Arc::new(Exp::Var("w".into())))),
     );
     let prop = Exp::Pi(
         eigenius_kernel::nbe::term::Patt::Var("s".into()),
-        Box::new(sigma),
-        Box::new(Exp::App(
-            Box::new(big()),
-            Box::new(Exp::Fst(Box::new(Exp::Var("s".into())))),
+        Arc::new(sigma),
+        Arc::new(Exp::App(
+            Arc::new(big()),
+            Arc::new(Exp::Fst(Arc::new(Exp::Var("s".into())))),
         )),
     );
     let v = check_proof(
@@ -382,11 +382,11 @@ fn measured(arg: Exp) -> Exp {
     let iri = eigenius_kernel::ontology::iri::Iri::parse("urn:eigenius:test:Measured").unwrap();
     let p = || {
         Exp::App(
-            Box::new(Exp::EigonAxiom(iri.clone())),
-            Box::new(arg.clone()),
+            Arc::new(Exp::EigonAxiom(iri.clone())),
+            Arc::new(arg.clone()),
         )
     };
-    Exp::Arrow(Box::new(p()), Box::new(p()))
+    Exp::Arrow(Arc::new(p()), Arc::new(p()))
 }
 
 fn check_measured(target: &str, prop: &Exp) -> Verdict {
@@ -445,10 +445,10 @@ fn a_different_float_literal_fails() {
 fn a_proposition_quantifying_over_float_matches() {
     let prop = Exp::Pi(
         eigenius_kernel::nbe::term::Patt::Var("x".into()),
-        Box::new(Exp::EigonPrimitive(
+        Arc::new(Exp::EigonPrimitive(
             eigenius_kernel::nbe::term::PrimitiveType::Float,
         )),
-        Box::new(measured(Exp::Var("x".into()))),
+        Arc::new(measured(Exp::Var("x".into()))),
     );
     let v = check_measured("quantifies_over_float", &prop);
     assert!(matches!(v, Verdict::Holds), "got {v:?}");
@@ -485,14 +485,14 @@ fn numeric(rel_iri: &str, a: f64, b: f64) -> Exp {
     let iri = eigenius_kernel::ontology::iri::Iri::parse(rel_iri).unwrap();
     let p = || {
         Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::EigonAxiom(iri.clone())),
-                Box::new(Exp::LitFloat(a)),
+            Arc::new(Exp::App(
+                Arc::new(Exp::EigonAxiom(iri.clone())),
+                Arc::new(Exp::LitFloat(a)),
             )),
-            Box::new(Exp::LitFloat(b)),
+            Arc::new(Exp::LitFloat(b)),
         )
     };
-    Exp::Arrow(Box::new(p()), Box::new(p()))
+    Exp::Arrow(Arc::new(p()), Arc::new(p()))
 }
 
 /// `stats:le` is one of the two ASSERTED correspondences — `@LE.le.{0} Float instLEFloat`.

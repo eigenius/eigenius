@@ -109,7 +109,7 @@ fn saturate_imperative_vp(it: &Item) -> Option<Item> {
     let spk = Iri::parse("urn:eigenius:lexicon:speaker").ok()?;
     let fin = Exp::InductiveCtor(fin_decl.clone(), "fin".into(), Vec::new());
     let s_fin = Exp::InductiveCtor(cat_decl.clone(), "cat_s".into(), vec![mood.clone(), fin]);
-    let sem = Exp::App(Box::new(it.sem().clone()), Box::new(Exp::EigonAxiom(spk)));
+    let sem = Exp::App(Arc::new(it.sem().clone()), Arc::new(Exp::EigonAxiom(spk)));
     let mut sat = Item::from_parts(s_fin, sem, it.prov(), it.cost());
     sat.derivation = it.derivation.clone();
     Some(sat)

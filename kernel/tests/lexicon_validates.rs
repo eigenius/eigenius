@@ -420,7 +420,7 @@ fn denotation_is_order_and_type_sensitive() {
 
     let gene = || Exp::EigonClass(Iri::parse("urn:eigenius:lexicon:Gene").unwrap());
     let cell = || Exp::EigonClass(Iri::parse("urn:eigenius:lexicon:CellLine").unwrap());
-    let ar = |a: Exp, b: Exp| Exp::Arrow(Box::new(a), Box::new(b));
+    let ar = |a: Exp, b: Exp| Exp::Arrow(Arc::new(a), Arc::new(b));
 
     assert!(
         type_eq(&denoted, &ar(gene(), ar(cell(), Exp::sort(0)))),
@@ -648,7 +648,7 @@ fn kernel_honors_subclass_subsumption() {
             &Iri::parse(&format!("urn:eigenius:lexicon:{local}")).unwrap(),
         )
     };
-    let app = |f: Exp, x: Exp| Exp::App(Box::new(f), Box::new(x));
+    let app = |f: Exp, x: Exp| Exp::App(Arc::new(f), Arc::new(x));
 
     // `affects : Entity -> Entity -> Prop` applied to brca1 : Gene and hela :
     // CellLine type-checks — Gene, CellLine <: Entity (the subsumption rule).
@@ -1168,16 +1168,16 @@ resource lexicon:det_sem : lexicon:Sentence {
 /// The polymorphic determiner sem: `λA:Set. λV:A→Prop. ∀x:A. V(x)`.
 fn det_sem_exp() -> Exp {
     let v_app = Exp::App(
-        Box::new(Exp::Var("V".into())),
-        Box::new(Exp::Var("x".into())),
+        Arc::new(Exp::Var("V".into())),
+        Arc::new(Exp::Var("x".into())),
     );
     let forall_x = Exp::Pi(
         Patt::Var("x".into()),
-        Box::new(Exp::Var("A".into())),
-        Box::new(v_app),
+        Arc::new(Exp::Var("A".into())),
+        Arc::new(v_app),
     );
-    let lam_v = Exp::Lam(Patt::Var("V".into()), Box::new(forall_x));
-    Exp::Lam(Patt::Var("A".into()), Box::new(lam_v))
+    let lam_v = Exp::Lam(Patt::Var("V".into()), Arc::new(forall_x));
+    Exp::Lam(Patt::Var("A".into()), Arc::new(lam_v))
 }
 
 fn det_layer() -> Arc<Layer> {
@@ -1216,8 +1216,8 @@ fn every_gene_q_composes_and_reduces_to_prop() {
     let gene = Exp::EigonClass(Iri::parse("urn:eigenius:lexicon:Gene").unwrap());
     let q = Exp::EigonAxiom(Iri::parse("urn:eigenius:lexicon:q").unwrap());
     let composed = Exp::App(
-        Box::new(Exp::App(Box::new(det_sem_exp()), Box::new(gene))),
-        Box::new(q),
+        Arc::new(Exp::App(Arc::new(det_sem_exp()), Arc::new(gene))),
+        Arc::new(q),
     );
     let nf = readback_val(0, &eval(&composed, &Rho::Nil).expect("eval composed term"));
     let mut ctx = CheckCtx::with_layer(Rho::Nil, vec![], layer.clone());
@@ -1349,7 +1349,7 @@ fn determiner_unifies_type_var_and_substitutes_through_result() {
     );
     assert_eq!(
         out.sem(),
-        &Exp::App(Box::new(det_sem_exp()), Box::new(Exp::EigonClass(gene))),
+        &Exp::App(Arc::new(det_sem_exp()), Arc::new(Exp::EigonClass(gene))),
         "apply must build det(Gene) in lockstep"
     );
 }
@@ -1536,7 +1536,7 @@ fn cat_forall_dependent_application_instantiates_and_stays_felicitous() {
     );
     assert_eq!(
         out.sem(),
-        &Exp::App(Box::new(det_sem_exp()), Box::new(Exp::EigonClass(gene))),
+        &Exp::App(Arc::new(det_sem_exp()), Arc::new(Exp::EigonClass(gene))),
         "sem must be det(Gene)"
     );
 
@@ -1595,7 +1595,7 @@ fn every_gene_q_composes_via_apply_to_a_quantified_prop() {
 
     let det_result = Item::new(
         poly_cat(&layer, "urn:eigenius:lexicon:e_det_result"), // S/(S\NP_Gene)
-        Exp::App(Box::new(det_sem_exp()), Box::new(gene)),     // det(Gene)
+        Exp::App(Arc::new(det_sem_exp()), Arc::new(gene)),     // det(Gene)
     );
     let affects = poly_cat(&layer, "urn:eigenius:lexicon:e_affects");
     let vp = Item::new(
@@ -1849,7 +1849,7 @@ fn treetest_entails(
 ) -> Result<(), String> {
     let p = first_prop(&index.parse(premise, &Identity), "premise");
     let h = first_prop(&index.parse(hypothesis, &Identity), "hypothesis");
-    let arrow = Exp::Arrow(Box::new(p), Box::new(h));
+    let arrow = Exp::Arrow(Arc::new(p), Arc::new(h));
     // In the chain's environment (D76 Phase B): the entailment type names
     // `logic:And`, and an env-less eval would leave it a neutral — at which point
     // `match` sees a scrutinee whose type is not an inductive.
@@ -1865,11 +1865,11 @@ fn treetest_entails(
 fn instantiation_witness() -> Exp {
     Exp::Lam(
         Patt::Var("p".into()),
-        Box::new(Exp::Lam(
+        Arc::new(Exp::Lam(
             Patt::Var("x".into()),
-            Box::new(Exp::App(
-                Box::new(Exp::Var("p".into())),
-                Box::new(Exp::Var("x".into())),
+            Arc::new(Exp::App(
+                Arc::new(Exp::Var("p".into())),
+                Arc::new(Exp::Var("x".into())),
             )),
         )),
     )
@@ -1921,15 +1921,15 @@ fn exists_monotone_witness() -> Exp {
     let v = |n: &str| Exp::Var(n.into());
     Exp::Lam(
         Patt::Var("e".into()),
-        Box::new(Exp::Lam(
+        Arc::new(Exp::Lam(
             Patt::Var("c".into()),
-            Box::new(Exp::Lam(
+            Arc::new(Exp::Lam(
                 Patt::Var("k".into()),
-                Box::new(Exp::App(
-                    Box::new(Exp::App(Box::new(v("e")), Box::new(v("c")))),
-                    Box::new(Exp::Lam(
+                Arc::new(Exp::App(
+                    Arc::new(Exp::App(Arc::new(v("e")), Arc::new(v("c")))),
+                    Arc::new(Exp::Lam(
                         Patt::Var("g".into()),
-                        Box::new(Exp::App(Box::new(v("k")), Box::new(v("g")))),
+                        Arc::new(Exp::App(Arc::new(v("k")), Arc::new(v("g")))),
                     )),
                 )),
             )),
@@ -2001,8 +2001,8 @@ fn treetest_no_is_downward_monotone_in_its_restrictor() {
 fn conjunction_elim_witness() -> Exp {
     Exp::Lam(
         Patt::Var("m".into()),
-        Box::new(Exp::Match {
-            scrutinee: Box::new(Exp::Var("m".into())),
+        Arc::new(Exp::Match {
+            scrutinee: Arc::new(Exp::Var("m".into())),
             arms: vec![MatchArm {
                 ctor_name: "conj".into(),
                 bindings: vec![Patt::Var("p".into()), Patt::Var("q".into())],

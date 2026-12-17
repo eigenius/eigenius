@@ -62,11 +62,11 @@ pub fn parse_program(resource: &Resource, layer: &Layer) -> Result<(Exp, Exp), S
     let body_resource = get_embedded(resource, "urn:eigenius:program:body")?;
     let body = parse_expression(&body_resource, layer)?;
 
-    let term = Exp::Lam(Patt::Var("input".to_string()), Box::new(body));
+    let term = Exp::Lam(Patt::Var("input".to_string()), Arc::new(body));
     let typ = Exp::Pi(
         Patt::Var("input".to_string()),
-        Box::new(input_exp),
-        Box::new(output_exp),
+        Arc::new(input_exp),
+        Arc::new(output_exp),
     );
 
     Ok((term, typ))
@@ -120,8 +120,8 @@ pub fn decode_program_type(value: &Value, layer: &Layer) -> Result<Exp, String> 
                 let body_exp = decode_program_type(body_value, layer)?;
                 Ok(Exp::Pi(
                     Patt::Var(name),
-                    Box::new(kind_exp),
-                    Box::new(body_exp),
+                    Arc::new(kind_exp),
+                    Arc::new(body_exp),
                 ))
             } else if is_a.iter().any(|s| s == wk::TYPE_ARROW) {
                 let dom_value = r
@@ -132,7 +132,7 @@ pub fn decode_program_type(value: &Value, layer: &Layer) -> Result<Exp, String> 
                     .ok_or_else(|| "TypeArrow missing `arrow_codomain`".to_string())?;
                 let dom_exp = decode_program_type(dom_value, layer)?;
                 let cod_exp = decode_program_type(cod_value, layer)?;
-                Ok(Exp::Pi(Patt::Unit, Box::new(dom_exp), Box::new(cod_exp)))
+                Ok(Exp::Pi(Patt::Unit, Arc::new(dom_exp), Arc::new(cod_exp)))
             } else if is_a.iter().any(|s| s == wk::INDUCTIVE_ARG_TYPE) {
                 // Parametric type — e.g., `Option<Patient>`. Mirrors
                 // `decode_arg_type` in `program::ground` but without the
@@ -230,7 +230,7 @@ fn parse_comorphism_invoke_apply(resource: &Resource, layer: &Layer) -> Result<E
     let source_exp = parse_expression(&source_resource, layer)?;
     Ok(Exp::InstitutionInvoke {
         comorphism_iri,
-        source: Box::new(source_exp),
+        source: Arc::new(source_exp),
     })
 }
 
@@ -265,7 +265,7 @@ fn parse_decide_apply(resource: &Resource, layer: &Layer) -> Result<Exp, String>
             iri: procedure_iri,
             args: args?,
         },
-        Box::new(Exp::Unit),
+        Arc::new(Exp::Unit),
     ))
 }
 
@@ -327,9 +327,9 @@ fn parse_let(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
     let body_resource = get_embedded(resource, "urn:eigenius:program:body")?;
     let body_exp = parse_expression(&body_resource, layer)?;
 
-    let decl = Decl::Def(Patt::Var(name), Box::new(type_exp), Box::new(value_exp));
+    let decl = Decl::Def(Patt::Var(name), Arc::new(type_exp), Arc::new(value_exp));
 
-    Ok(Exp::Dec(decl, Box::new(body_exp)))
+    Ok(Exp::Dec(decl, Arc::new(body_exp)))
 }
 
 /// f(arg) with optional component_argument
@@ -366,14 +366,14 @@ fn parse_apply(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
             let resolved = expand_runtime_script_argument(comp_arg, layer)?;
             // Pack as Pair(arg, EigonResource(comp_arg)) so the dispatcher can extract it
             Exp::Pair(
-                Box::new(arg_exp),
-                Box::new(Exp::EigonResource(Box::new(resolved))),
+                Arc::new(arg_exp),
+                Arc::new(Exp::EigonResource(Box::new(resolved))),
             )
         }
         _ => arg_exp,
     };
 
-    Ok(Exp::App(Box::new(func_exp), Box::new(effective_arg)))
+    Ok(Exp::App(Arc::new(func_exp), Arc::new(effective_arg)))
 }
 
 /// IRI of the `runtime:script` reference a `RunRuntimeScript`
@@ -518,7 +518,7 @@ fn parse_lambda(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
     let param = get_string(resource, "urn:eigenius:program:parameter")?;
     let body_resource = get_embedded(resource, "urn:eigenius:program:body")?;
     let body_exp = parse_expression(&body_resource, layer)?;
-    Ok(Exp::Lam(Patt::Var(param), Box::new(body_exp)))
+    Ok(Exp::Lam(Patt::Var(param), Arc::new(body_exp)))
 }
 
 /// case scrutinee of c₁ → e₁ | c₂ → e₂
@@ -551,7 +551,7 @@ fn parse_case(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
 
     // case e of branches → App(Case(branches), e)
     let case_fn = Exp::Case(branches);
-    Ok(Exp::App(Box::new(case_fn), Box::new(scrutinee_exp)))
+    Ok(Exp::App(Arc::new(case_fn), Arc::new(scrutinee_exp)))
 }
 
 /// `match scrutinee : T { ctor -> body; ctor(bindings) -> body; ... }`
@@ -614,7 +614,7 @@ fn parse_match(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
             .map_err(|e| format!("invalid `result_type` IRI '{rt_iri_str}': {e}"))?;
         let result_type_val = resolve_class_type(&result_type_iri, layer)?;
         let motive_body = crate::nbe::readback::readback_val(0, &result_type_val);
-        let motive = Exp::Lam(Patt::Unit, Box::new(motive_body));
+        let motive = Exp::Lam(Patt::Unit, Arc::new(motive_body));
         build_inductive_rec(parsed_arms, scrutinee_exp, motive, layer)
     } else {
         build_match_exp(parsed_arms, scrutinee_exp, layer)
@@ -748,20 +748,20 @@ fn build_inductive_rec(
         let recursive_count = recursive_arg_count(&decl, &ctor.typ);
         let mut minor = arm.body;
         for _ in 0..recursive_count {
-            minor = Exp::Lam(Patt::Unit, Box::new(minor));
+            minor = Exp::Lam(Patt::Unit, Arc::new(minor));
         }
         for binding in arm.binding_names.iter().rev() {
             let patt = patt_for_binding(binding);
-            minor = Exp::Lam(patt, Box::new(minor));
+            minor = Exp::Lam(patt, Arc::new(minor));
         }
         minors.push(minor);
     }
 
     Ok(Exp::InductiveRec {
         iri: decl.iri.clone(),
-        motive: Box::new(motive),
+        motive: Arc::new(motive),
         minors,
-        major: Box::new(scrutinee_exp),
+        major: Arc::new(scrutinee_exp),
     })
 }
 
@@ -788,7 +788,7 @@ fn build_match_exp(
         .collect();
 
     Ok(Exp::Match {
-        scrutinee: Box::new(scrutinee_exp),
+        scrutinee: Arc::new(scrutinee_exp),
         arms,
     })
 }
@@ -828,7 +828,7 @@ fn parse_pair(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
     let second_resource = get_embedded(resource, "urn:eigenius:program:second")?;
     let first_exp = parse_expression(&first_resource, layer)?;
     let second_exp = parse_expression(&second_resource, layer)?;
-    Ok(Exp::Pair(Box::new(first_exp), Box::new(second_exp)))
+    Ok(Exp::Pair(Arc::new(first_exp), Arc::new(second_exp)))
 }
 
 /// Construct ClassName { prop₁: e₁, prop₂: e₂ }
@@ -842,14 +842,14 @@ fn parse_construct(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
     };
 
     // Build named fields: [(prop_iri, expr), ...]
-    let mut named_fields: Vec<(Iri, Box<Exp>)> = Vec::new();
+    let mut named_fields: Vec<(Iri, Arc<Exp>)> = Vec::new();
     for (prop_iri, val) in fields.properties() {
         let field_exp = match val {
             Value::Embedded(r) => parse_expression(r, layer)?,
             Value::String(s) => Exp::Var(s.clone()),
             _ => Exp::Unit,
         };
-        named_fields.push((prop_iri.clone(), Box::new(field_exp)));
+        named_fields.push((prop_iri.clone(), Arc::new(field_exp)));
     }
 
     Ok(Exp::Construct(class_iri, named_fields))
@@ -862,7 +862,7 @@ fn parse_project(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
 
     let prop_iri = get_iri(resource, "urn:eigenius:program:property")?;
 
-    Ok(Exp::PropAccess(Box::new(expr_exp), prop_iri))
+    Ok(Exp::PropAccess(Arc::new(expr_exp), prop_iri))
 }
 
 /// map(f, collection)
@@ -873,7 +873,7 @@ fn parse_map(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
     let coll_resource = get_embedded(resource, "urn:eigenius:program:collection")?;
     let coll_exp = parse_expression(&coll_resource, layer)?;
 
-    Ok(Exp::Map(Box::new(func_exp), Box::new(coll_exp)))
+    Ok(Exp::Map(Arc::new(func_exp), Arc::new(coll_exp)))
 }
 
 /// reduce(f, initial, collection)
@@ -888,9 +888,9 @@ fn parse_reduce(resource: &Resource, layer: &Layer) -> Result<Exp, String> {
     let coll_exp = parse_expression(&coll_resource, layer)?;
 
     Ok(Exp::Reduce(
-        Box::new(func_exp),
-        Box::new(init_exp),
-        Box::new(coll_exp),
+        Arc::new(func_exp),
+        Arc::new(init_exp),
+        Arc::new(coll_exp),
     ))
 }
 
@@ -1122,7 +1122,7 @@ mod tests {
         let resource = layer.resolve(&iri).expect("program resource");
         let (term, _typ) = parse_program(&resource, layer).expect("parse_program");
         match term {
-            Exp::Lam(_, body) => *body,
+            Exp::Lam(_, body) => Arc::unwrap_or_clone(body),
             other => panic!("expected Lam, got {other:?}"),
         }
     }
@@ -2184,7 +2184,7 @@ mod tests {
         let (term, _ty) = parse_program(&prog_resource, &layer).expect("parse");
         // The compiled term should end up as Lam(input, InstitutionInvoke(..)).
         match term {
-            Exp::Lam(_, body) => match *body {
+            Exp::Lam(_, body) => match Arc::unwrap_or_clone(body) {
                 Exp::InstitutionInvoke { comorphism_iri, .. } => {
                     assert_eq!(comorphism_iri.as_str(), CAP_COMORPHISM_IRI);
                 }
@@ -2238,7 +2238,7 @@ mod tests {
         let (term, _ty) = parse_program(&prog_resource, &layer).expect("parse");
         // The compiled term should end up as Lam(input, NativeDecide(Institution, Unit)).
         match term {
-            Exp::Lam(_, body) => match *body {
+            Exp::Lam(_, body) => match Arc::unwrap_or_clone(body) {
                 Exp::NativeDecide(
                     crate::nbe::term::Constraint::Institution { iri, args },
                     _value,

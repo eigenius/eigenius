@@ -1426,14 +1426,14 @@ mod tests {
             ("bare sort", Exp::sort(0)),
             (
                 "arrow",
-                Exp::Arrow(Box::new(Exp::sort(0)), Box::new(Exp::sort(0))),
+                Exp::Arrow(Arc::new(Exp::sort(0)), Arc::new(Exp::sort(0))),
             ),
             (
                 "pi with a named binder",
                 Exp::Pi(
                     Patt::Var("x".into()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(Exp::sort(0)),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(Exp::sort(0)),
                 ),
             ),
         ];
@@ -1499,18 +1499,18 @@ mod tests {
             ("Set", Exp::sort(1)),
             (
                 "arrow — the negation shape",
-                Exp::Arrow(Box::new(s()), Box::new(s())),
+                Exp::Arrow(Arc::new(s()), Arc::new(s())),
             ),
             (
                 "pi with a named binder",
-                Exp::Pi(Patt::Var("x".into()), Box::new(Exp::sort(1)), Box::new(s())),
+                Exp::Pi(Patt::Var("x".into()), Arc::new(Exp::sort(1)), Arc::new(s())),
             ),
             (
                 "sigma — the `exists` binder",
                 Exp::Sig(
                     Patt::Var("x0".into()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(s()),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(s()),
                 ),
             ),
             // NB the definite description `Fst(the(Σx. …))` is deliberately absent: `the` is an
@@ -1578,7 +1578,7 @@ mod tests {
     /// symmetric one (neither admits). Nothing that resolves today stops resolving.
     #[test]
     fn lam_bearing_propositions_cannot_round_trip_on_either_side() {
-        let lam = Exp::Lam(Patt::Var("x".into()), Box::new(Exp::sort(0)));
+        let lam = Exp::Lam(Patt::Var("x".into()), Arc::new(Exp::sort(0)));
         assert!(
             encode_type(&lam, crate::testing::codec_names()).is_err(),
             "a bare Lam must not encode — decode cannot recover its domain"
@@ -1800,8 +1800,8 @@ mod tests {
     fn quantified_over_subject_class() -> Exp {
         Exp::Pi(
             crate::nbe::term::Patt::Var("x".into()),
-            Box::new(Exp::EigonClass(iri(SUBJECT_CLASS))),
-            Box::new(Exp::sort(0)),
+            Arc::new(Exp::EigonClass(iri(SUBJECT_CLASS))),
+            Arc::new(Exp::sort(0)),
         )
     }
 

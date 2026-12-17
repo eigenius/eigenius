@@ -62,7 +62,7 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
         )),
         // ⟦Q(T)⟧ = T → Prop — a wh-question denotes its answer-property (the
         // predicate the answer must satisfy), over the queried type T (D63 §8.5).
-        ("cat_q", [t]) => Ok(Exp::Arrow(Box::new(t.clone()), Box::new(Exp::sort(0)))),
+        ("cat_q", [t]) => Ok(Exp::Arrow(Arc::new(t.clone()), Arc::new(Exp::sort(0)))),
         // ⟦Kind⟧ = Set — a kind-denoting NP denotes a type (the kind as a value of
         // `Set`); the predicate over it is `Set → Prop` (D63 §8.5, kind subjects).
         ("cat_kind", []) => Ok(Exp::sort(1)),
@@ -87,20 +87,20 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
         // noun's entities (D63 §8.13, 6-mod). The post-nominal refine rule applies it under
         // a Σ; `of : cat_pp / cat_np(Entity)`, sem `λy.λx. prep_of(x, y)`.
         ("cat_pp", []) => Ok(Exp::Arrow(
-            Box::new(Exp::EigonClass(
+            Arc::new(Exp::EigonClass(
                 Iri::parse("urn:eigenius:lexicon:Entity").map_err(|e| e.to_string())?,
             )),
-            Box::new(Exp::sort(0)),
+            Arc::new(Exp::sort(0)),
         )),
         // ⟦Measure⟧ = Entity → float — a 1-place measure maps an entity to its scalar value on a
         // dimension's opaque float scale (D63 §8.12 phrasal comparatives, d63-comparative-phrasal.md).
         // The comparative quantifier `greater`/`fewer` selects this; `μ(x) : float` feeds
         // `measurements:gt`. Distinct from `cat_pp` (Entity → Prop): a measure is a scalar.
         ("cat_measure", []) => Ok(Exp::Arrow(
-            Box::new(Exp::EigonClass(
+            Arc::new(Exp::EigonClass(
                 Iri::parse("urn:eigenius:lexicon:Entity").map_err(|e| e.to_string())?,
             )),
-            Box::new(Exp::EigonPrimitive(crate::nbe::term::PrimitiveType::Float)),
+            Arc::new(Exp::EigonPrimitive(crate::nbe::term::PrimitiveType::Float)),
         )),
         // ⟦MP[u, value]⟧ = units:Quantity(u), ⟦MP[u, difference]⟧ = units:Difference(u) — a measure
         // phrase denotes its quantity, read as a measured value or a difference (D95, decisions 1, 5).
@@ -124,7 +124,7 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
             let entity = Exp::EigonClass(
                 Iri::parse("urn:eigenius:lexicon:Entity").map_err(|e| e.to_string())?,
             );
-            Ok(Exp::Arrow(Box::new(entity), Box::new(Exp::sort(0))))
+            Ok(Exp::Arrow(Arc::new(entity), Arc::new(Exp::sort(0))))
         }
         // ⟦STAT⟧ = (Entity → float) → Entity → float — a statistic takes a measure to its summary over
         // a group's members (D95 slice 9, decision 3).
@@ -136,24 +136,24 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
             };
             let float = || Exp::EigonPrimitive(crate::nbe::term::PrimitiveType::Float);
             let measure = || -> Result<Exp, String> {
-                Ok(Exp::Arrow(Box::new(entity()?), Box::new(float())))
+                Ok(Exp::Arrow(Arc::new(entity()?), Arc::new(float())))
             };
-            Ok(Exp::Arrow(Box::new(measure()?), Box::new(measure()?)))
+            Ok(Exp::Arrow(Arc::new(measure()?), Arc::new(measure()?)))
         }
         // ⟦MPC[u, r]⟧ = ⟦MP[u, r]⟧ → Prop — a measure constraint (`less than 37 °C`) is a predicate over
         // the quantity it bounds (D95 slice 6, decision 1).
         ("cat_mpc", [unit, reading]) => Ok(Exp::Arrow(
-            Box::new(measure_type(unit, reading)?),
-            Box::new(Exp::sort(0)),
+            Arc::new(measure_type(unit, reading)?),
+            Arc::new(Exp::sort(0)),
         )),
         // ⟦MPQ[u, r]⟧ = (⟦MP[u, r]⟧ → Prop) → Prop — a quantified measure phrase (`Four and seven days`)
         // is a quantifier over the slot it fills (D95 slice 8e).
         ("cat_mpq", [unit, reading]) => Ok(Exp::Arrow(
-            Box::new(Exp::Arrow(
-                Box::new(measure_type(unit, reading)?),
-                Box::new(Exp::sort(0)),
+            Arc::new(Exp::Arrow(
+                Arc::new(measure_type(unit, reading)?),
+                Arc::new(Exp::sort(0)),
             )),
-            Box::new(Exp::sort(0)),
+            Arc::new(Exp::sort(0)),
         )),
         // ⟦cat_unit_forall(λu. R)⟧ = Πu:core:unit. ⟦R⟧ — as `cat_forall`, the bound variable appears in
         // ⟦R⟧ (`cat_mp(u, _)` denotes `Quantity(u)`), so the binder is a Π, not erased.
@@ -165,15 +165,15 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
             };
             Ok(Exp::Pi(
                 patt.clone(),
-                Box::new(Exp::EigonPrimitive(crate::nbe::term::PrimitiveType::Unit)),
-                Box::new(denote_cat(r)?),
+                Arc::new(Exp::EigonPrimitive(crate::nbe::term::PrimitiveType::Unit)),
+                Arc::new(denote_cat(r)?),
             ))
         }
         // ⟦A/ₘB⟧ = ⟦A\ₘB⟧ = ⟦B⟧→⟦A⟧. The slash MODALITY `_m` is denotation-transparent: it
         // restricts which combinatory rules may consume the slash, never what it denotes.
         ("fwd", [_m, a, b]) | ("bwd", [_m, a, b]) => Ok(Exp::Arrow(
-            Box::new(denote_cat(b)?),
-            Box::new(denote_cat(a)?),
+            Arc::new(denote_cat(b)?),
+            Arc::new(denote_cat(a)?),
         )),
         // The multimodal migration's release-mode detector. `denote_cat` runs on every category,
         // so a construction site still building a 2-argument slash is caught here and NAMED,
@@ -195,8 +195,8 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
             };
             Ok(Exp::Pi(
                 patt.clone(),
-                Box::new(Exp::sort(1)),
-                Box::new(denote_cat(r)?),
+                Arc::new(Exp::sort(1)),
+                Arc::new(denote_cat(r)?),
             ))
         }
         // ⟦cat_detmod(n, λT. R)⟧ = ΠT:Set. ((T → Prop) → Set) → ⟦R⟧ (D95 slice 7d, decision 14): a
@@ -208,12 +208,12 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
                     "denote_cat: cat_detmod body must be a λ (Set -> Cat), got {body:?}"
                 ));
             };
-            let restrictor = Exp::Arrow(Box::new(Exp::Var(t.clone())), Box::new(Exp::sort(0)));
-            let builder = Exp::Arrow(Box::new(restrictor), Box::new(Exp::sort(1)));
+            let restrictor = Exp::Arrow(Arc::new(Exp::Var(t.clone())), Arc::new(Exp::sort(0)));
+            let builder = Exp::Arrow(Arc::new(restrictor), Arc::new(Exp::sort(1)));
             Ok(Exp::Pi(
                 patt.clone(),
-                Box::new(Exp::sort(1)),
-                Box::new(Exp::Arrow(Box::new(builder), Box::new(denote_cat(r)?))),
+                Arc::new(Exp::sort(1)),
+                Arc::new(Exp::Arrow(Arc::new(builder), Arc::new(denote_cat(r)?))),
             ))
         }
         // ⟦cat_fin_forall(λf. R)⟧ = ⟦R⟧ / ⟦cat_num_forall(λn. R)⟧ = ⟦R⟧ (D63 §8.10):
@@ -1257,10 +1257,10 @@ pub(super) fn cat_forall_body_head(cat: &Exp) -> Option<&'static str> {
 /// kind (Chierchia's ∩; the axiom `ontology:kind_of : Set -> Entity`, D63 kind-predication reshape).
 pub(crate) fn kind_of(a: Exp) -> Exp {
     Exp::App(
-        Box::new(Exp::EigonAxiom(
+        Arc::new(Exp::EigonAxiom(
             Iri::parse("urn:eigenius:ontology:kind_of").expect("static kind_of IRI"),
         )),
-        Box::new(a),
+        Arc::new(a),
     )
 }
 
@@ -1728,10 +1728,10 @@ mod tests {
         Exp::EigonAxiom(Iri::parse(iri).expect("iri"))
     }
     fn lam(x: &str, body: Exp) -> Exp {
-        Exp::Lam(Patt::Var(x.into()), Box::new(body))
+        Exp::Lam(Patt::Var(x.into()), Arc::new(body))
     }
     fn app(f: Exp, a: Exp) -> Exp {
-        Exp::App(Box::new(f), Box::new(a))
+        Exp::App(Arc::new(f), Arc::new(a))
     }
     fn and2(a: Exp, b: Exp) -> Exp {
         // `modifier_class` reads the IRI, which the term now carries directly.
@@ -1898,7 +1898,7 @@ mod tests {
         let inner = ctor("cat_s", vec![ctor("dcl", vec![]), Exp::Var("f".into())]);
         let cat = ctor(
             "cat_fin_forall",
-            vec![Exp::Lam(Patt::Var("f".into()), Box::new(inner))],
+            vec![Exp::Lam(Patt::Var("f".into()), Arc::new(inner))],
         );
         assert_eq!(
             denote_cat(&cat).expect("feature binder denotes"),

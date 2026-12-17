@@ -304,8 +304,8 @@ fn claim_resource(
     // `Healthy(subject)` — `App(EigonAxiom(Healthy), EigonAxiom(subject))`. Every node is inside
     // D74 §4.1, and it externalizes to `EigeniusFFI.…Healthy EigeniusFFI.…<subject>`.
     let prop = Exp::App(
-        Box::new(Exp::EigonAxiom(iri(HEALTHY_IRI))),
-        Box::new(Exp::EigonAxiom(iri(subject_iri))),
+        Arc::new(Exp::EigonAxiom(iri(HEALTHY_IRI))),
+        Arc::new(Exp::EigonAxiom(iri(subject_iri))),
     );
     let names = CodecNames::from_layer(chain);
     r.set(
@@ -345,8 +345,8 @@ fn healthy_axiom_resource(chain: &Arc<eigenius_kernel::layer::Layer>) -> Resourc
     );
     // `eigentt:Axiom` requires its statement — the axiom's TYPE: `Patient -> Prop`.
     let statement = Exp::Arrow(
-        Box::new(Exp::EigonClass(iri(PATIENT_CLASS_IRI))),
-        Box::new(Exp::Sort(eigenius_kernel::nbe::level::Level::Zero)),
+        Arc::new(Exp::EigonClass(iri(PATIENT_CLASS_IRI))),
+        Arc::new(Exp::Sort(eigenius_kernel::nbe::level::Level::Zero)),
     );
     let names = CodecNames::from_layer(chain);
     r.set(

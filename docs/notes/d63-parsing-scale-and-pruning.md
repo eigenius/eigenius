@@ -24,6 +24,8 @@ The parser is CKY over the seeded chart (`kernel/src/dcg/lookup.rs`). Diagnosed:
   (sole ownership; only the `Arc<InductiveDecl>` *schema* is shared), and `apply` builds a parent
   via `App(left.sem.clone(), right.sem.clone())` — a deep clone. A sub-derivation used by *k*
   parents is duplicated *k* times, compounding up the chart.
+  **Superseded 2026-12-16:** `Exp` holds its children by `Arc`, so that clone copies one node and
+  shares the rest (§4).
 - **Done:** the per-split `chart[i][k].clone()` was replaced with borrows (zero-cost) — a real
   time/churn win, but it does **not** lift the OOM (confirmed empirically: still SIGKILLs with no
   length cap), because the OOM is *resident* items, not the *transient* per-split copies.
@@ -126,6 +128,11 @@ chart; the existing forest cap stays as the final beam; **packed-forest / `Rc` s
 ([tomita-1987-glr; billot-lang-1989-shared-forests]) is a follow-on for per-item cost *if* size
 is still the wall after the count is controlled — note `Rc<Exp>` is a foundational kernel refactor
 (`Box<Exp>` is pervasive), so a parser-only packed forest is the lighter route there.
+
+**Subtree sharing status (2026-12-16).** Both are in place: the packed forest bounds the chart, and
+`Exp` holds its children by `Arc`. The packed forest alone left the k-best extraction holding up to
+2,048 fully built items per reachable node. On one 30-token sentence that was 666,329 items and
+134 M sem nodes, 844 k of them distinct; sharing took the peak from 19.3 GB to 3.6 GB.
 
 Out of scope unless count-control proves insufficient: A\* / coarse-to-fine multi-pass machinery —
 our exact filter (B) is the simpler sound pruner for a typed grammar.

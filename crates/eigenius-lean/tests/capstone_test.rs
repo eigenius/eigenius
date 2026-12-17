@@ -281,14 +281,14 @@ fn build_capstone_layer() -> (LayerStorage, Arc<Layer>) {
         use eigenius_kernel::program::eigentt_type_mirror::{encode_type, CodecNames};
         let healthy = || {
             Exp::App(
-                Box::new(Exp::EigonAxiom(iri(HEALTHY_IRI))),
-                Box::new(Exp::Var("p".into())),
+                Arc::new(Exp::EigonAxiom(iri(HEALTHY_IRI))),
+                Arc::new(Exp::Var("p".into())),
             )
         };
         let prop = Exp::Pi(
             Patt::Var("p".into()),
-            Box::new(Exp::EigonClass(iri(PATIENT_CLASS_IRI))),
-            Box::new(Exp::Arrow(Box::new(healthy()), Box::new(healthy()))),
+            Arc::new(Exp::EigonClass(iri(PATIENT_CLASS_IRI))),
+            Arc::new(Exp::Arrow(Arc::new(healthy()), Arc::new(healthy()))),
         );
         let names = CodecNames::from_layer(&bootstrap_head());
         patient.set(
@@ -316,8 +316,8 @@ fn build_capstone_layer() -> (LayerStorage, Arc<Layer>) {
             Value::String("A predicate over the capstone Patient class.".to_string()),
         );
         let statement = Exp::Arrow(
-            Box::new(Exp::EigonClass(iri(PATIENT_CLASS_IRI))),
-            Box::new(Exp::Sort(Level::Zero)),
+            Arc::new(Exp::EigonClass(iri(PATIENT_CLASS_IRI))),
+            Arc::new(Exp::Sort(Level::Zero)),
         );
         let names = CodecNames::from_layer(&bootstrap_head());
         healthy.set(

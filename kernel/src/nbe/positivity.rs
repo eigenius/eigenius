@@ -603,7 +603,7 @@ mod tests {
                 InductiveCtorDecl {
                     implicit: Vec::new(),
                     name: "succ".to_string(),
-                    typ: Exp::Pi(Patt::Unit, Box::new(nat_ty.clone()), Box::new(nat_ty)),
+                    typ: Exp::Pi(Patt::Unit, Arc::new(nat_ty.clone()), Arc::new(nat_ty)),
                 },
             ],
         };
@@ -628,8 +628,8 @@ mod tests {
                     name: "nil".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(list_ty.clone()),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(list_ty.clone()),
                     ),
                 },
                 InductiveCtorDecl {
@@ -637,14 +637,14 @@ mod tests {
                     name: "cons".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::Var("A".to_string())),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::Var("A".to_string())),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(list_ty.clone()),
-                                Box::new(list_ty),
+                                Arc::new(list_ty.clone()),
+                                Arc::new(list_ty),
                             )),
                         )),
                     ),
@@ -699,12 +699,12 @@ mod tests {
                 name: "mk".to_string(),
                 typ: Exp::Pi(
                     Patt::Unit,
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(bad_ty.clone()),
-                        Box::new(nat_ty),
+                        Arc::new(bad_ty.clone()),
+                        Arc::new(nat_ty),
                     )),
-                    Box::new(bad_ty),
+                    Arc::new(bad_ty),
                 ),
             }],
         };
@@ -747,12 +747,12 @@ mod tests {
                 name: "mk".to_string(),
                 typ: Exp::Pi(
                     Patt::Unit,
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(nat_ty),
-                        Box::new(foo_ty.clone()),
+                        Arc::new(nat_ty),
+                        Arc::new(foo_ty.clone()),
                     )),
-                    Box::new(foo_ty),
+                    Arc::new(foo_ty),
                 ),
             }],
         };
@@ -796,12 +796,12 @@ mod tests {
                 name: "mk".to_string(),
                 typ: Exp::Pi(
                     Patt::Unit,
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(foo_ty.clone()),
-                        Box::new(nat_ty),
+                        Arc::new(foo_ty.clone()),
+                        Arc::new(nat_ty),
                     )),
-                    Box::new(foo_ty),
+                    Arc::new(foo_ty),
                 ),
             }],
         };
@@ -829,7 +829,7 @@ mod tests {
             ctors: vec![InductiveCtorDecl {
                 implicit: Vec::new(),
                 name: "node".to_string(),
-                typ: Exp::Pi(Patt::Unit, Box::new(nested), Box::new(tree_ty)),
+                typ: Exp::Pi(Patt::Unit, Arc::new(nested), Arc::new(tree_ty)),
             }],
         };
         let err = check_positivity(&decl).expect_err("Tree should be rejected");
@@ -851,8 +851,8 @@ mod tests {
                 name: "mk".to_string(),
                 typ: Exp::Pi(
                     Patt::Unit,
-                    Box::new(Exp::Var("Nat".to_string())),
-                    Box::new(Exp::sort(1)),
+                    Arc::new(Exp::Var("Nat".to_string())),
+                    Arc::new(Exp::sort(1)),
                 ),
             }],
         };
@@ -886,11 +886,11 @@ mod tests {
                 name: "mk".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(rec_occ_wrong_param),
-                        Box::new(conclusion),
+                        Arc::new(rec_occ_wrong_param),
+                        Arc::new(conclusion),
                     )),
                 ),
             }],
@@ -914,7 +914,7 @@ mod tests {
         // Neg { mk : (Neg → 1) → Neg }, the negative `Neg` in a Π domain.
         let s = self_ref("Neg");
         let neg_ty = Exp::const_applied(s.iri.clone(), Vec::new(), Vec::new());
-        let disguised_negative = Exp::Pi(Patt::Unit, Box::new(neg_ty.clone()), Box::new(Exp::One));
+        let disguised_negative = Exp::Pi(Patt::Unit, Arc::new(neg_ty.clone()), Arc::new(Exp::One));
         let decl = InductiveDecl {
             uparams: Vec::new(),
             iri: crate::ontology::iri::Iri::parse("urn:test:Neg").unwrap(),
@@ -925,7 +925,7 @@ mod tests {
             ctors: vec![InductiveCtorDecl {
                 implicit: Vec::new(),
                 name: "mk".to_string(),
-                typ: Exp::Pi(Patt::Unit, Box::new(disguised_negative), Box::new(neg_ty)),
+                typ: Exp::Pi(Patt::Unit, Arc::new(disguised_negative), Arc::new(neg_ty)),
             }],
         };
         let err = check_positivity(&decl).expect_err("disguised negative occurrence");
@@ -939,6 +939,7 @@ mod const_self_reference {
 
     use super::*;
     use crate::nbe::term::{Exp, InductiveCtorDecl, InductiveDecl, Patt};
+    use std::sync::Arc;
 
     fn iri(s: &str) -> crate::ontology::iri::Iri {
         crate::ontology::iri::Iri::parse(s).unwrap()
@@ -990,8 +991,8 @@ mod const_self_reference {
             ctors: Vec::new(),
         };
         let occurrence = Exp::App(
-            Box::new(Exp::Const(iri("urn:test:List"), Vec::new())),
-            Box::new(Exp::Var("A".to_string())),
+            Arc::new(Exp::Const(iri("urn:test:List"), Vec::new())),
+            Arc::new(Exp::Var("A".to_string())),
         );
 
         let shape = recursive_arg_shape(&list, &occurrence)
@@ -1022,10 +1023,10 @@ mod const_self_reference {
         };
         let occurrence = Exp::Pi(
             Patt::Var("n".to_string()),
-            Box::new(Exp::sort(1)),
-            Box::new(Exp::App(
-                Box::new(Exp::Const(iri("urn:test:List"), Vec::new())),
-                Box::new(Exp::Var("A".to_string())),
+            Arc::new(Exp::sort(1)),
+            Arc::new(Exp::App(
+                Arc::new(Exp::Const(iri("urn:test:List"), Vec::new())),
+                Arc::new(Exp::Var("A".to_string())),
             )),
         );
         let shape = recursive_arg_shape(&list, &occurrence).expect("higher-order positive");
@@ -1047,11 +1048,11 @@ mod const_self_reference {
         };
         let neg = Exp::Pi(
             Patt::Unit,
-            Box::new(Exp::App(
-                Box::new(Exp::Const(iri("urn:test:List"), Vec::new())),
-                Box::new(Exp::Var("A".to_string())),
+            Arc::new(Exp::App(
+                Arc::new(Exp::Const(iri("urn:test:List"), Vec::new())),
+                Arc::new(Exp::Var("A".to_string())),
             )),
-            Box::new(Exp::sort(1)),
+            Arc::new(Exp::sort(1)),
         );
         assert!(
             recursive_arg_shape(&list, &neg).is_none(),
@@ -1066,12 +1067,12 @@ mod const_self_reference {
         let self_ref = || Exp::Const(iri("urn:test:T"), Vec::new());
         let bad = decl_with(Exp::Pi(
             Patt::Unit,
-            Box::new(Exp::Pi(
+            Arc::new(Exp::Pi(
                 Patt::Unit,
-                Box::new(self_ref()),
-                Box::new(self_ref()),
+                Arc::new(self_ref()),
+                Arc::new(self_ref()),
             )),
-            Box::new(self_ref()),
+            Arc::new(self_ref()),
         ));
         assert!(
             check_positivity(&bad).is_err(),
@@ -1081,8 +1082,8 @@ mod const_self_reference {
         // And a positive one is still accepted: `mk : T → T`.
         let good = decl_with(Exp::Pi(
             Patt::Unit,
-            Box::new(self_ref()),
-            Box::new(self_ref()),
+            Arc::new(self_ref()),
+            Arc::new(self_ref()),
         ));
         check_positivity(&good).expect("a strictly positive self-occurrence must be accepted");
     }
@@ -1136,12 +1137,12 @@ mod mutual_positivity_gap {
                 // mk : (SelfBad → SelfBad) → SelfBad
                 typ: Exp::Pi(
                     Patt::Unit,
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(ty("SelfBad")),
-                        Box::new(ty("SelfBad")),
+                        Arc::new(ty("SelfBad")),
+                        Arc::new(ty("SelfBad")),
                     )),
-                    Box::new(ty("SelfBad")),
+                    Arc::new(ty("SelfBad")),
                 ),
             }],
         );
@@ -1172,7 +1173,7 @@ mod mutual_positivity_gap {
                 implicit: Vec::new(),
                 name: "mkA".to_string(),
                 // mkA : B → A   (B strictly positive; A fine)
-                typ: Exp::Pi(Patt::Unit, Box::new(ty("MutB")), Box::new(ty("MutA"))),
+                typ: Exp::Pi(Patt::Unit, Arc::new(ty("MutB")), Arc::new(ty("MutA"))),
             }],
         );
         let b = decl(
@@ -1183,12 +1184,12 @@ mod mutual_positivity_gap {
                 // mkB : (A → A) → B   ← A to the LEFT of an arrow
                 typ: Exp::Pi(
                     Patt::Unit,
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(ty("MutA")),
-                        Box::new(ty("MutA")),
+                        Arc::new(ty("MutA")),
+                        Arc::new(ty("MutA")),
                     )),
-                    Box::new(ty("MutB")),
+                    Arc::new(ty("MutB")),
                 ),
             }],
         );

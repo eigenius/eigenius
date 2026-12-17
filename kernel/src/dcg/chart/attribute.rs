@@ -559,6 +559,7 @@ mod tests {
     use super::*;
     use crate::nbe::term::Patt;
     use crate::ontology::iri::Iri;
+    use std::sync::Arc;
 
     fn ax(s: &str) -> Exp {
         Exp::EigonAxiom(Iri::parse(s).unwrap())
@@ -569,16 +570,16 @@ mod tests {
     /// `axiom(x, m)` — the restrictor App-spine a modifier leaves.
     fn app2(axiom: &str, m: Exp) -> Exp {
         Exp::App(
-            Box::new(Exp::App(Box::new(ax(axiom)), Box::new(var()))),
-            Box::new(m),
+            Arc::new(Exp::App(Arc::new(ax(axiom)), Arc::new(var()))),
+            Arc::new(m),
         )
     }
     /// `Σx:Gene. restr`.
     fn sigma(restr: Exp) -> Exp {
         Exp::Sig(
             Patt::Var("x".into()),
-            Box::new(ax("urn:eigenius:lexicon:Gene")),
-            Box::new(restr),
+            Arc::new(ax("urn:eigenius:lexicon:Gene")),
+            Arc::new(restr),
         )
     }
 
@@ -608,17 +609,17 @@ mod tests {
         // Adjective: the restrictor is the un-reduced `(λx. gt(deg(x), std)) x` under a bidirectional
         // `Ann` — `spine_head` must descend Ann → App → Lam → App-spine to reach `gt`.
         let adj = Exp::Ann(
-            Box::new(Exp::App(
-                Box::new(Exp::Lam(
+            Arc::new(Exp::App(
+                Arc::new(Exp::Lam(
                     Patt::Var("x".into()),
-                    Box::new(app2(
+                    Arc::new(app2(
                         "urn:eigenius:measurements:gt",
                         ax("urn:eigenius:measurements:std"),
                     )),
                 )),
-                Box::new(var()),
+                Arc::new(var()),
             )),
-            Box::new(ax("urn:eigenius:core:Prop")),
+            Arc::new(ax("urn:eigenius:core:Prop")),
         );
         assert_eq!(compound_shape_label(&sigma(adj)), "adjective");
     }

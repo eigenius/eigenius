@@ -561,7 +561,7 @@ impl Parser {
             ) {
                 let ident = Exp::Lam(
                     Patt::Var("ADV#x".to_string()),
-                    Box::new(Exp::Var("ADV#x".to_string())),
+                    Arc::new(Exp::Var("ADV#x".to_string())),
                 );
                 let pp_cat = Exp::InductiveCtor(cat_decl.clone(), "cat_pp".into(), Vec::new());
                 let fwd_pp = Exp::InductiveCtor(
@@ -707,7 +707,7 @@ impl Parser {
                     Exp::InductiveCtor(cat_decl, "fwd".into(), vec![m_all, s_fin.clone(), s_fin]);
                 let ident = Exp::Lam(
                     Patt::Var("__disc_p".into()),
-                    Box::new(Exp::Var("__disc_p".into())),
+                    Arc::new(Exp::Var("__disc_p".into())),
                 );
                 out.push(Item::new(s_mod, ident));
             }
@@ -724,7 +724,7 @@ impl Parser {
             ) {
                 let ident = Exp::Lam(
                     Patt::Var("__refl_x".into()),
-                    Box::new(Exp::Var("__refl_x".into())),
+                    Arc::new(Exp::Var("__refl_x".into())),
                 );
                 for head_ctor in ["cat_np", "cat_n"] {
                     let arg = Exp::InductiveCtor(
@@ -801,19 +801,19 @@ impl Parser {
                     let v_var = "__indef_V";
                     let x_var = "__indef_x";
                     let px = Exp::App(
-                        Box::new(Exp::Var(p_var.into())),
-                        Box::new(Exp::Var(x_var.into())),
+                        Arc::new(Exp::Var(p_var.into())),
+                        Arc::new(Exp::Var(x_var.into())),
                     );
                     let vx = Exp::App(
-                        Box::new(Exp::Var(v_var.into())),
-                        Box::new(Exp::Var(x_var.into())),
+                        Arc::new(Exp::Var(v_var.into())),
+                        Arc::new(Exp::Var(x_var.into())),
                     );
                     let conj = Exp::const_applied(and_iri.clone(), Vec::new(), vec![px, vx]);
-                    let lam_x = Exp::Lam(Patt::Var(x_var.into()), Box::new(conj));
-                    let applied = Exp::App(Box::new(it.sem().clone()), Box::new(lam_x));
+                    let lam_x = Exp::Lam(Patt::Var(x_var.into()), Arc::new(conj));
+                    let applied = Exp::App(Arc::new(it.sem().clone()), Arc::new(lam_x));
                     let sem = Exp::Lam(
                         Patt::Var(p_var.into()),
-                        Box::new(Exp::Lam(Patt::Var(v_var.into()), Box::new(applied))),
+                        Arc::new(Exp::Lam(Patt::Var(v_var.into()), Arc::new(applied))),
                     );
                     for mc in &mod_cats {
                         let cat = Exp::InductiveCtor(
@@ -829,25 +829,25 @@ impl Parser {
                     let x_var = "__indef_x";
                     let s_var = "__indef_s";
                     let px = Exp::App(
-                        Box::new(Exp::Var(p_var.into())),
-                        Box::new(Exp::Var(x_var.into())),
+                        Arc::new(Exp::Var(p_var.into())),
+                        Arc::new(Exp::Var(x_var.into())),
                     );
                     let tvxs = Exp::App(
-                        Box::new(Exp::App(
-                            Box::new(Exp::Var(tv_var.into())),
-                            Box::new(Exp::Var(x_var.into())),
+                        Arc::new(Exp::App(
+                            Arc::new(Exp::Var(tv_var.into())),
+                            Arc::new(Exp::Var(x_var.into())),
                         )),
-                        Box::new(Exp::Var(s_var.into())),
+                        Arc::new(Exp::Var(s_var.into())),
                     );
                     let conj = Exp::const_applied(and_iri.clone(), Vec::new(), vec![px, tvxs]);
                     let lam_xs = Exp::Lam(
                         Patt::Var(x_var.into()),
-                        Box::new(Exp::Lam(Patt::Var(s_var.into()), Box::new(conj))),
+                        Arc::new(Exp::Lam(Patt::Var(s_var.into()), Arc::new(conj))),
                     );
-                    let applied = Exp::App(Box::new(it.sem().clone()), Box::new(lam_xs));
+                    let applied = Exp::App(Arc::new(it.sem().clone()), Arc::new(lam_xs));
                     let sem = Exp::Lam(
                         Patt::Var(p_var.into()),
-                        Box::new(Exp::Lam(Patt::Var(tv_var.into()), Box::new(applied))),
+                        Arc::new(Exp::Lam(Patt::Var(tv_var.into()), Arc::new(applied))),
                     );
                     for mc in &mod_cats {
                         let cat = Exp::InductiveCtor(
@@ -949,21 +949,21 @@ impl Parser {
                 let o_v = "__not_o";
                 let s_v = "__not_s";
                 let app_tv = Exp::App(
-                    Box::new(Exp::App(
-                        Box::new(Exp::Var(tv_v.into())),
-                        Box::new(Exp::Var(o_v.into())),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::Var(tv_v.into())),
+                        Arc::new(Exp::Var(o_v.into())),
                     )),
-                    Box::new(Exp::Var(s_v.into())),
+                    Arc::new(Exp::Var(s_v.into())),
                 );
                 let neg_body = Exp::Arrow(
-                    Box::new(app_tv),
-                    Box::new(Exp::Const(false_iri, Vec::new())),
+                    Arc::new(app_tv),
+                    Arc::new(Exp::Const(false_iri, Vec::new())),
                 );
                 let sem = Exp::Lam(
                     Patt::Var(tv_v.into()),
-                    Box::new(Exp::Lam(
+                    Arc::new(Exp::Lam(
                         Patt::Var(o_v.into()),
-                        Box::new(Exp::Lam(Patt::Var(s_v.into()), Box::new(neg_body))),
+                        Arc::new(Exp::Lam(Patt::Var(s_v.into()), Arc::new(neg_body))),
                     )),
                 );
                 for f_name in ["fin", "bse"] {
@@ -1017,14 +1017,14 @@ impl Parser {
                 let ent_cls = Exp::EigonClass(ent_iri);
                 let neg_vp_sem = Exp::Lam(
                     Patt::Var("__nev_P".into()),
-                    Box::new(Exp::Lam(
+                    Arc::new(Exp::Lam(
                         Patt::Var("__nev_s".into()),
-                        Box::new(Exp::Arrow(
-                            Box::new(Exp::App(
-                                Box::new(Exp::Var("__nev_P".into())),
-                                Box::new(Exp::Var("__nev_s".into())),
+                        Arc::new(Exp::Arrow(
+                            Arc::new(Exp::App(
+                                Arc::new(Exp::Var("__nev_P".into())),
+                                Arc::new(Exp::Var("__nev_s".into())),
                             )),
-                            Box::new(false_prop.clone()),
+                            Arc::new(false_prop.clone()),
                         )),
                     )),
                 );
@@ -1074,19 +1074,19 @@ impl Parser {
                 );
                 let neg_tv_sem = Exp::Lam(
                     Patt::Var("__nev_TV".into()),
-                    Box::new(Exp::Lam(
+                    Arc::new(Exp::Lam(
                         Patt::Var("__nev_o".into()),
-                        Box::new(Exp::Lam(
+                        Arc::new(Exp::Lam(
                             Patt::Var("__nev_s".into()),
-                            Box::new(Exp::Arrow(
-                                Box::new(Exp::App(
-                                    Box::new(Exp::App(
-                                        Box::new(Exp::Var("__nev_TV".into())),
-                                        Box::new(Exp::Var("__nev_o".into())),
+                            Arc::new(Exp::Arrow(
+                                Arc::new(Exp::App(
+                                    Arc::new(Exp::App(
+                                        Arc::new(Exp::Var("__nev_TV".into())),
+                                        Arc::new(Exp::Var("__nev_o".into())),
                                     )),
-                                    Box::new(Exp::Var("__nev_s".into())),
+                                    Arc::new(Exp::Var("__nev_s".into())),
                                 )),
-                                Box::new(false_prop.clone()),
+                                Arc::new(false_prop.clone()),
                             )),
                         )),
                     )),
@@ -1134,9 +1134,9 @@ impl Parser {
                     Exp::InductiveCtor(cat_decl, "fwd".into(), vec![m_all, s_fin.clone(), s_fin]);
                 let neg_s_sem = Exp::Lam(
                     Patt::Var("__nev_p".into()),
-                    Box::new(Exp::Arrow(
-                        Box::new(Exp::Var("__nev_p".into())),
-                        Box::new(false_prop),
+                    Arc::new(Exp::Arrow(
+                        Arc::new(Exp::Var("__nev_p".into())),
+                        Arc::new(false_prop),
                     )),
                 );
                 out.push(Item::from_parts(
@@ -1206,21 +1206,21 @@ impl Parser {
                 let pp_inf_cat =
                     Exp::InductiveCtor(cat_decl, "fwd".into(), vec![m_all, pp_cat, vp_inf]);
                 let v_s = Exp::App(
-                    Box::new(Exp::Var("__abil_V".into())),
-                    Box::new(Exp::Var("__abil_s".into())),
+                    Arc::new(Exp::Var("__abil_V".into())),
+                    Arc::new(Exp::Var("__abil_s".into())),
                 );
-                let poss_vs = Exp::App(Box::new(Exp::EigonAxiom(poss_iri)), Box::new(v_s.clone()));
+                let poss_vs = Exp::App(Arc::new(Exp::EigonAxiom(poss_iri)), Arc::new(v_s.clone()));
                 let false_prop = Exp::Const(false_iri, Vec::new());
                 let body = match s_lc {
                     "able" => poss_vs,
                     "unable" | "incapable" | "impossible" => {
-                        Exp::Arrow(Box::new(poss_vs), Box::new(false_prop))
+                        Exp::Arrow(Arc::new(poss_vs), Arc::new(false_prop))
                     }
-                    _ => Exp::Arrow(Box::new(v_s), Box::new(false_prop)),
+                    _ => Exp::Arrow(Arc::new(v_s), Arc::new(false_prop)),
                 };
                 let sem = Exp::Lam(
                     Patt::Var("__abil_V".into()),
-                    Box::new(Exp::Lam(Patt::Var("__abil_s".into()), Box::new(body))),
+                    Arc::new(Exp::Lam(Patt::Var("__abil_s".into()), Arc::new(body))),
                 );
                 out.push(Item::from_parts(
                     pred_inf_cat,
@@ -1258,7 +1258,7 @@ impl Parser {
             ) {
                 let ident = Exp::Lam(
                     Patt::Var("__gq_mod_Q".into()),
-                    Box::new(Exp::Var("__gq_mod_Q".into())),
+                    Arc::new(Exp::Var("__gq_mod_Q".into())),
                 );
                 for e in self.lex.entries_for("something") {
                     let gq_cat = e.item.cat().clone();
@@ -1349,9 +1349,9 @@ impl Parser {
                     );
                     let sem_sup_mp = Exp::Lam(
                         Patt::Var("__tsm_mu".into()),
-                        Box::new(Exp::Lam(
+                        Arc::new(Exp::Lam(
                             Patt::Var("__tsm_q".into()),
-                            Box::new(Exp::Var("__tsm_q".into())),
+                            Arc::new(Exp::Var("__tsm_q".into())),
                         )),
                     );
                     out.push(Item::new(sup_mp_cat, sem_sup_mp));
@@ -1384,12 +1384,12 @@ impl Parser {
                                     let q_var = "__fh_q";
                                     let fused_sem = Exp::Lam(
                                         Patt::Var(q_var.into()),
-                                        Box::new(Exp::App(
-                                            Box::new(Exp::App(
-                                                Box::new(it.sem().clone()),
-                                                Box::new(Exp::Var(q_var.into())),
+                                        Arc::new(Exp::App(
+                                            Arc::new(Exp::App(
+                                                Arc::new(it.sem().clone()),
+                                                Arc::new(Exp::Var(q_var.into())),
                                             )),
-                                            Box::new(entity_cls.clone()),
+                                            Arc::new(entity_cls.clone()),
                                         )),
                                     );
                                     fused.push(Item::from_parts(
@@ -1466,7 +1466,7 @@ impl Parser {
                 );
                 let ident = Exp::Lam(
                     Patt::Var("__fac_x".into()),
-                    Box::new(Exp::Var("__fac_x".into())),
+                    Arc::new(Exp::Var("__fac_x".into())),
                 );
                 if !out.iter().any(|ex| ex.cat() == &fac_mod) {
                     unit_specs.push(Item::new(fac_mod, ident.clone()));
@@ -1488,8 +1488,8 @@ impl Parser {
                                         vec![m.clone(), res.clone(), num_cat.clone()],
                                     );
                                     let new_sem = Exp::App(
-                                        Box::new(it.sem().clone()),
-                                        Box::new(unit_one.clone()),
+                                        Arc::new(it.sem().clone()),
+                                        Arc::new(unit_one.clone()),
                                     );
                                     unit_specs.push(Item::from_parts(
                                         new_cat,
@@ -1504,8 +1504,8 @@ impl Parser {
                                         vec![m.clone(), res.clone(), fac_cat.clone()],
                                     );
                                     let new_sem = Exp::App(
-                                        Box::new(it.sem().clone()),
-                                        Box::new(unit_one.clone()),
+                                        Arc::new(it.sem().clone()),
+                                        Arc::new(unit_one.clone()),
                                     );
                                     unit_specs.push(Item::from_parts(
                                         new_cat,
@@ -1631,22 +1631,22 @@ impl Parser {
                                                 let x_var = "__str_x";
                                                 let s_var = "__str_s";
                                                 let body = Exp::App(
-                                                    Box::new(Exp::App(
-                                                        Box::new(Exp::App(
-                                                            Box::new(it.sem().clone()),
-                                                            Box::new(Exp::Var(x_var.into())),
+                                                    Arc::new(Exp::App(
+                                                        Arc::new(Exp::App(
+                                                            Arc::new(it.sem().clone()),
+                                                            Arc::new(Exp::Var(x_var.into())),
                                                         )),
-                                                        Box::new(Exp::Var(v_var.into())),
+                                                        Arc::new(Exp::Var(v_var.into())),
                                                     )),
-                                                    Box::new(Exp::Var(s_var.into())),
+                                                    Arc::new(Exp::Var(s_var.into())),
                                                 );
                                                 let sem = Exp::Lam(
                                                     Patt::Var(v_var.into()),
-                                                    Box::new(Exp::Lam(
+                                                    Arc::new(Exp::Lam(
                                                         Patt::Var(x_var.into()),
-                                                        Box::new(Exp::Lam(
+                                                        Arc::new(Exp::Lam(
                                                             Patt::Var(s_var.into()),
-                                                            Box::new(body),
+                                                            Arc::new(body),
                                                         )),
                                                     )),
                                                 );
@@ -1704,9 +1704,9 @@ impl Parser {
                                 let t_var = "__pbn_T";
                                 let new_sem = Exp::Lam(
                                     Patt::Var(t_var.into()),
-                                    Box::new(Exp::App(
-                                        Box::new(it.sem().clone()),
-                                        Box::new(kind_of(Exp::Var(t_var.into()))),
+                                    Arc::new(Exp::App(
+                                        Arc::new(it.sem().clone()),
+                                        Arc::new(kind_of(Exp::Var(t_var.into()))),
                                     )),
                                 );
                                 let mut c = it.cost();
@@ -1743,15 +1743,15 @@ impl Parser {
                                     vec![m.clone(), res.clone(), np_any.clone()],
                                 );
                                 let eq_xy = Exp::Id(
-                                    Box::new(ent_cls.clone()),
-                                    Box::new(Exp::Var("__adj_np_x".into())),
-                                    Box::new(Exp::Var("__adj_np_y".into())),
+                                    Arc::new(ent_cls.clone()),
+                                    Arc::new(Exp::Var("__adj_np_x".into())),
+                                    Arc::new(Exp::Var("__adj_np_y".into())),
                                 );
                                 let sem = Exp::Lam(
                                     Patt::Var("__adj_np_y".into()),
-                                    Box::new(Exp::Lam(
+                                    Arc::new(Exp::Lam(
                                         Patt::Var("__adj_np_x".into()),
-                                        Box::new(eq_xy),
+                                        Arc::new(eq_xy),
                                     )),
                                 );
                                 np_adj_comps.push(Item::from_parts(
@@ -1982,15 +1982,15 @@ impl Parser {
                                         let pred_v = "__op_P";
                                         let subj_v = "__op_s";
                                         let tv_app = Exp::App(
-                                            Box::new(Exp::App(
-                                                Box::new(it.sem().clone()),
-                                                Box::new(Exp::Var(obj_v.into())),
+                                            Arc::new(Exp::App(
+                                                Arc::new(it.sem().clone()),
+                                                Arc::new(Exp::Var(obj_v.into())),
                                             )),
-                                            Box::new(Exp::Var(subj_v.into())),
+                                            Arc::new(Exp::Var(subj_v.into())),
                                         );
                                         let p_app = Exp::App(
-                                            Box::new(Exp::Var(pred_v.into())),
-                                            Box::new(Exp::Var(obj_v.into())),
+                                            Arc::new(Exp::Var(pred_v.into())),
+                                            Arc::new(Exp::Var(obj_v.into())),
                                         );
                                         let conj = Exp::const_applied(
                                             and_iri.clone(),
@@ -1999,11 +1999,11 @@ impl Parser {
                                         );
                                         let sem = Exp::Lam(
                                             Patt::Var(obj_v.into()),
-                                            Box::new(Exp::Lam(
+                                            Arc::new(Exp::Lam(
                                                 Patt::Var(pred_v.into()),
-                                                Box::new(Exp::Lam(
+                                                Arc::new(Exp::Lam(
                                                     Patt::Var(subj_v.into()),
-                                                    Box::new(conj),
+                                                    Arc::new(conj),
                                                 )),
                                             )),
                                         );
@@ -2046,15 +2046,15 @@ impl Parser {
                                         let obj_v = "__op_o";
                                         let subj_v = "__op_s";
                                         let tv_app = Exp::App(
-                                            Box::new(Exp::App(
-                                                Box::new(it.sem().clone()),
-                                                Box::new(Exp::Var(obj_v.into())),
+                                            Arc::new(Exp::App(
+                                                Arc::new(it.sem().clone()),
+                                                Arc::new(Exp::Var(obj_v.into())),
                                             )),
-                                            Box::new(Exp::Var(subj_v.into())),
+                                            Arc::new(Exp::Var(subj_v.into())),
                                         );
                                         let p_app = Exp::App(
-                                            Box::new(Exp::Var(pred_v.into())),
-                                            Box::new(Exp::Var(obj_v.into())),
+                                            Arc::new(Exp::Var(pred_v.into())),
+                                            Arc::new(Exp::Var(obj_v.into())),
                                         );
                                         let conj = Exp::const_applied(
                                             and_iri.clone(),
@@ -2063,11 +2063,11 @@ impl Parser {
                                         );
                                         let sem = Exp::Lam(
                                             Patt::Var(pred_v.into()),
-                                            Box::new(Exp::Lam(
+                                            Arc::new(Exp::Lam(
                                                 Patt::Var(obj_v.into()),
-                                                Box::new(Exp::Lam(
+                                                Arc::new(Exp::Lam(
                                                     Patt::Var(subj_v.into()),
-                                                    Box::new(conj),
+                                                    Arc::new(conj),
                                                 )),
                                             )),
                                         );
@@ -2141,13 +2141,13 @@ impl Parser {
                     {
                         let s_var = "__unacc_s";
                         let body = Exp::App(
-                            Box::new(Exp::App(
-                                Box::new(it.sem().clone()),
-                                Box::new(Exp::Var(s_var.into())),
+                            Arc::new(Exp::App(
+                                Arc::new(it.sem().clone()),
+                                Arc::new(Exp::Var(s_var.into())),
                             )),
-                            Box::new(Exp::Var(s_var.into())),
+                            Arc::new(Exp::Var(s_var.into())),
                         );
-                        let sem = Exp::Lam(Patt::Var(s_var.into()), Box::new(body));
+                        let sem = Exp::Lam(Patt::Var(s_var.into()), Arc::new(body));
                         let mut c = it.cost();
                         if !s_lc.starts_with("self-") {
                             c.sense_rank = c.sense_rank.saturating_add(24);
@@ -2252,17 +2252,17 @@ impl Parser {
                 Iri::parse("urn:eigenius:measurements:gt"),
             ) {
                 let mx = Exp::App(
-                    Box::new(mu_sem.clone()),
-                    Box::new(Exp::Var("__cmp_x".into())),
+                    Arc::new(mu_sem.clone()),
+                    Arc::new(Exp::Var("__cmp_x".into())),
                 );
-                let my = Exp::App(Box::new(mu_sem), Box::new(Exp::Var("__cmp_y".into())));
+                let my = Exp::App(Arc::new(mu_sem), Arc::new(Exp::Var("__cmp_y".into())));
                 let gt_xy = Exp::App(
-                    Box::new(Exp::App(Box::new(Exp::EigonAxiom(gt_iri)), Box::new(mx))),
-                    Box::new(my),
+                    Arc::new(Exp::App(Arc::new(Exp::EigonAxiom(gt_iri)), Arc::new(mx))),
+                    Arc::new(my),
                 );
                 let cmp_sem = Exp::Lam(
                     Patt::Var("__cmp_y".into()),
-                    Box::new(Exp::Lam(Patt::Var("__cmp_x".into()), Box::new(gt_xy))),
+                    Arc::new(Exp::Lam(Patt::Var("__cmp_x".into()), Arc::new(gt_xy))),
                 );
                 for it in out.iter_mut() {
                     if is_cmp_adj(it.cat()) && sem_mentions_false(it.sem()) {
@@ -2413,13 +2413,13 @@ impl Parser {
                                     }
                                     let x = "__dom_adj_x";
                                     let app = Exp::App(
-                                        Box::new(Exp::App(
-                                            Box::new(Exp::EigonAxiom(is_a_iri.clone())),
-                                            Box::new(Exp::Var(x.into())),
+                                        Arc::new(Exp::App(
+                                            Arc::new(Exp::EigonAxiom(is_a_iri.clone())),
+                                            Arc::new(Exp::Var(x.into())),
                                         )),
-                                        Box::new(Exp::EigonClass(ci.clone())),
+                                        Arc::new(Exp::EigonClass(ci.clone())),
                                     );
-                                    Some(Exp::Lam(Patt::Var(x.into()), Box::new(app)))
+                                    Some(Exp::Lam(Patt::Var(x.into()), Arc::new(app)))
                                 })
                             })
                     } else {
@@ -2444,17 +2444,17 @@ impl Parser {
                             if left == "non" {
                                 let is_a_iri = Iri::parse("urn:eigenius:ontology:is_a").ok()?;
                                 let app = Exp::App(
-                                    Box::new(Exp::App(
-                                        Box::new(Exp::EigonAxiom(is_a_iri)),
-                                        Box::new(Exp::Var(x.into())),
+                                    Arc::new(Exp::App(
+                                        Arc::new(Exp::EigonAxiom(is_a_iri)),
+                                        Arc::new(Exp::Var(x.into())),
                                     )),
-                                    Box::new(head_cls),
+                                    Arc::new(head_cls),
                                 );
                                 let neg = Exp::Arrow(
-                                    Box::new(app),
-                                    Box::new(Exp::Const(false_iri.clone(), Vec::new())),
+                                    Arc::new(app),
+                                    Arc::new(Exp::Const(false_iri.clone(), Vec::new())),
                                 );
-                                return Some(Exp::Lam(Patt::Var(x.into()), Box::new(neg)));
+                                return Some(Exp::Lam(Patt::Var(x.into()), Arc::new(neg)));
                             }
                             let ck_iri = Iri::parse("urn:eigenius:ontology:compound_kind").ok()?;
                             let left_entries = self.scoped(self.lex.entries_for(left), scope);
@@ -2469,10 +2469,10 @@ impl Parser {
                                 let y = "__hyph_y";
                                 Exp::Sig(
                                     Patt::Var(y.into()),
-                                    Box::new(head_cls),
-                                    Box::new(Exp::App(
-                                        Box::new(adj_sem),
-                                        Box::new(Exp::Var(y.into())),
+                                    Arc::new(head_cls),
+                                    Arc::new(Exp::App(
+                                        Arc::new(adj_sem),
+                                        Arc::new(Exp::Var(y.into())),
                                     )),
                                 )
                             } else if let Some(left_ci) = left_entries.iter().find_map(|e| {
@@ -2484,28 +2484,28 @@ impl Parser {
                             }) {
                                 let y = "__hyph_y";
                                 let inner_ck = Exp::App(
-                                    Box::new(Exp::App(
-                                        Box::new(Exp::EigonAxiom(ck_iri.clone())),
-                                        Box::new(Exp::Var(y.into())),
+                                    Arc::new(Exp::App(
+                                        Arc::new(Exp::EigonAxiom(ck_iri.clone())),
+                                        Arc::new(Exp::Var(y.into())),
                                     )),
-                                    Box::new(Exp::EigonClass(left_ci)),
+                                    Arc::new(Exp::EigonClass(left_ci)),
                                 );
                                 Exp::Sig(
                                     Patt::Var(y.into()),
-                                    Box::new(head_cls),
-                                    Box::new(inner_ck),
+                                    Arc::new(head_cls),
+                                    Arc::new(inner_ck),
                                 )
                             } else {
                                 head_cls
                             };
                             let outer_ck = Exp::App(
-                                Box::new(Exp::App(
-                                    Box::new(Exp::EigonAxiom(ck_iri)),
-                                    Box::new(Exp::Var(x.into())),
+                                Arc::new(Exp::App(
+                                    Arc::new(Exp::EigonAxiom(ck_iri)),
+                                    Arc::new(Exp::Var(x.into())),
                                 )),
-                                Box::new(target_cls),
+                                Arc::new(target_cls),
                             );
-                            Some(Exp::Lam(Patt::Var(x.into()), Box::new(outer_ck)))
+                            Some(Exp::Lam(Patt::Var(x.into()), Arc::new(outer_ck)))
                         })
                     } else {
                         None
@@ -2515,9 +2515,9 @@ impl Parser {
                         None => {
                             let false_prop = Exp::Const(false_iri, Vec::new());
                             let true_term =
-                                Exp::Arrow(Box::new(false_prop.clone()), Box::new(false_prop));
+                                Exp::Arrow(Arc::new(false_prop.clone()), Arc::new(false_prop));
                             (
-                                Exp::Lam(Patt::Var("__dom_adj_x".into()), Box::new(true_term)),
+                                Exp::Lam(Patt::Var("__dom_adj_x".into()), Arc::new(true_term)),
                                 Cost::from_sense_rank(16),
                             )
                         }
@@ -2578,7 +2578,7 @@ impl Parser {
                     let stem_entries = self.lex.entries_for(stem);
                     let false_prop = Exp::Const(false_iri, Vec::new());
                     let true_term =
-                        Exp::Arrow(Box::new(false_prop.clone()), Box::new(false_prop.clone()));
+                        Exp::Arrow(Arc::new(false_prop.clone()), Arc::new(false_prop.clone()));
                     let pp_cat = Exp::InductiveCtor(cat_decl.clone(), "cat_pp".into(), Vec::new());
                     let mut un_rel = Vec::new();
                     for e in &stem_entries {
@@ -2588,19 +2588,19 @@ impl Parser {
                             {
                                 let body = if is_adjective_cat(res) {
                                     let applied = Exp::App(
-                                        Box::new(Exp::App(
-                                            Box::new(e.item.sem().clone()),
-                                            Box::new(Exp::Var("__unr_y".into())),
+                                        Arc::new(Exp::App(
+                                            Arc::new(e.item.sem().clone()),
+                                            Arc::new(Exp::Var("__unr_y".into())),
                                         )),
-                                        Box::new(Exp::Var("__unr_x".into())),
+                                        Arc::new(Exp::Var("__unr_x".into())),
                                     );
-                                    Exp::Arrow(Box::new(applied), Box::new(false_prop.clone()))
+                                    Exp::Arrow(Arc::new(applied), Arc::new(false_prop.clone()))
                                 } else {
                                     true_term.clone()
                                 };
                                 let sem_rel = Exp::Lam(
                                     Patt::Var("__unr_y".into()),
-                                    Box::new(Exp::Lam(Patt::Var("__unr_x".into()), Box::new(body))),
+                                    Arc::new(Exp::Lam(Patt::Var("__unr_x".into()), Arc::new(body))),
                                 );
                                 let adj_to = Exp::InductiveCtor(
                                     cat_decl.clone(),
@@ -2628,7 +2628,7 @@ impl Parser {
                         }
                     }
                     if !un_rel.is_empty() && !out.iter().any(|it| is_adjective_cat(it.cat())) {
-                        let sem_adj = Exp::Lam(Patt::Var("__unr_x".into()), Box::new(true_term));
+                        let sem_adj = Exp::Lam(Patt::Var("__unr_x".into()), Arc::new(true_term));
                         out.push(Item::new(adj_cat, sem_adj));
                     }
                     out.extend(un_rel);
@@ -2655,8 +2655,8 @@ impl Parser {
                     .unwrap_or_else(|| {
                         let false_prop = Exp::Const(false_iri, Vec::new());
                         let true_term =
-                            Exp::Arrow(Box::new(false_prop.clone()), Box::new(false_prop));
-                        Exp::Lam(Patt::Var("__post_pp_x".into()), Box::new(true_term))
+                            Exp::Arrow(Arc::new(false_prop.clone()), Arc::new(false_prop));
+                        Exp::Lam(Patt::Var("__post_pp_x".into()), Arc::new(true_term))
                     });
                 out.push(Item::from_parts(
                     pp_cat,
@@ -2730,18 +2730,18 @@ impl Parser {
                     let s_v = "__let_s";
                     let sem_obj_ctrl = Exp::Lam(
                         Patt::Var(o_v.into()),
-                        Box::new(Exp::Lam(
+                        Arc::new(Exp::Lam(
                             Patt::Var(v_v.into()),
-                            Box::new(Exp::Lam(
+                            Arc::new(Exp::Lam(
                                 Patt::Var(s_v.into()),
-                                Box::new(Exp::App(
-                                    Box::new(Exp::Var(v_v.into())),
-                                    Box::new(Exp::Var(o_v.into())),
+                                Arc::new(Exp::App(
+                                    Arc::new(Exp::Var(v_v.into())),
+                                    Arc::new(Exp::Var(o_v.into())),
                                 )),
                             )),
                         )),
                     );
-                    let ident_vp = Exp::Lam(Patt::Var(v_v.into()), Box::new(Exp::Var(v_v.into())));
+                    let ident_vp = Exp::Lam(Patt::Var(v_v.into()), Arc::new(Exp::Var(v_v.into())));
                     let comp_fins: &[&str] = &["bse", "inf", "pass", "adj"];
                     for outer_f in ["fin", "bse"] {
                         let f_out =
@@ -2802,13 +2802,13 @@ impl Parser {
                                 );
                                 let sem_obj_rel = Exp::Lam(
                                     Patt::Var(v_v.into()),
-                                    Box::new(Exp::Lam(
+                                    Arc::new(Exp::Lam(
                                         Patt::Var(o_v.into()),
-                                        Box::new(Exp::Lam(
+                                        Arc::new(Exp::Lam(
                                             Patt::Var(s_v.into()),
-                                            Box::new(Exp::App(
-                                                Box::new(Exp::Var(v_v.into())),
-                                                Box::new(Exp::Var(o_v.into())),
+                                            Arc::new(Exp::App(
+                                                Arc::new(Exp::Var(v_v.into())),
+                                                Arc::new(Exp::Var(o_v.into())),
                                             )),
                                         )),
                                     )),
@@ -2846,12 +2846,12 @@ impl Parser {
                                         )
                                     {
                                         let v_app = Exp::App(
-                                            Box::new(it.sem().clone()),
-                                            Box::new(Exp::Var("__mat_s".into())),
+                                            Arc::new(it.sem().clone()),
+                                            Arc::new(Exp::Var("__mat_s".into())),
                                         );
                                         let m_app = Exp::App(
-                                            Box::new(Exp::Var("__mat_M".into())),
-                                            Box::new(Exp::Var("__mat_s".into())),
+                                            Arc::new(Exp::Var("__mat_M".into())),
+                                            Arc::new(Exp::Var("__mat_s".into())),
                                         );
                                         let conj = Exp::const_applied(
                                             and_iri,
@@ -2860,9 +2860,9 @@ impl Parser {
                                         );
                                         let sem = Exp::Lam(
                                             Patt::Var("__mat_M".into()),
-                                            Box::new(Exp::Lam(
+                                            Arc::new(Exp::Lam(
                                                 Patt::Var("__mat_s".into()),
-                                                Box::new(conj),
+                                                Arc::new(conj),
                                             )),
                                         );
                                         let mut c = it.cost();
@@ -2884,7 +2884,7 @@ impl Parser {
                         );
                         let ident = Exp::Lam(
                             Patt::Var("__aux_P".into()),
-                            Box::new(Exp::Var("__aux_P".into())),
+                            Arc::new(Exp::Var("__aux_P".into())),
                         );
                         out.push(Item::from_parts(
                             rep_num,
@@ -3026,16 +3026,16 @@ impl Parser {
                             if let Some(named_ax) = named_iri {
                                 let x = "__ne_n";
                                 let restr = Exp::App(
-                                    Box::new(Exp::App(
-                                        Box::new(Exp::EigonAxiom(named_ax)),
-                                        Box::new(Exp::Var(x.into())),
+                                    Arc::new(Exp::App(
+                                        Arc::new(Exp::EigonAxiom(named_ax)),
+                                        Arc::new(Exp::Var(x.into())),
                                     )),
-                                    Box::new(base_entity_sem.clone()),
+                                    Arc::new(base_entity_sem.clone()),
                                 );
                                 Exp::Sig(
                                     Patt::Var(x.into()),
-                                    Box::new(ent_cls.clone()),
-                                    Box::new(restr),
+                                    Arc::new(ent_cls.clone()),
+                                    Arc::new(restr),
                                 )
                             } else {
                                 ent_cls.clone()
@@ -3218,7 +3218,7 @@ impl Parser {
         // unchanged (β-reduces away at felicity), so the claim `Prop` is exactly the unmodified one.
         let ident = Exp::Lam(
             Patt::Var("ADV#x".to_string()),
-            Box::new(Exp::Var("ADV#x".to_string())),
+            Arc::new(Exp::Var("ADV#x".to_string())),
         );
         cats.into_iter()
             .map(|cat| Item::new(cat, ident.clone()))
@@ -3356,22 +3356,22 @@ impl Parser {
                     let x = "__hyc_theta";
                     let sem = Exp::Lam(
                         Patt::Var(x.to_string()),
-                        Box::new(Exp::const_applied(
+                        Arc::new(Exp::const_applied(
                             and.clone(),
                             Vec::new(),
                             vec![
                                 Exp::App(
-                                    Box::new(h.sem().clone()),
-                                    Box::new(Exp::Var(x.to_string())),
+                                    Arc::new(h.sem().clone()),
+                                    Arc::new(Exp::Var(x.to_string())),
                                 ),
                                 Exp::App(
-                                    Box::new(Exp::App(
-                                        Box::new(Exp::EigonAxiom(
+                                    Arc::new(Exp::App(
+                                        Arc::new(Exp::EigonAxiom(
                                             Iri::parse(relation).expect("modifier axiom iri"),
                                         )),
-                                        Box::new(Exp::Var(x.to_string())),
+                                        Arc::new(Exp::Var(x.to_string())),
                                     )),
-                                    Box::new(modifier.clone()),
+                                    Arc::new(modifier.clone()),
                                 ),
                             ],
                         )),
@@ -3389,7 +3389,7 @@ impl Parser {
                 };
                 out.push(Item::with_cost(
                     adjective.clone(),
-                    Exp::App(Box::new(h.item.sem().clone()), Box::new(complement.clone())),
+                    Exp::App(Arc::new(h.item.sem().clone()), Arc::new(complement.clone())),
                     h.item.cost(),
                 ));
             }
@@ -3448,8 +3448,8 @@ impl Parser {
             if let Some(l_adj) = left_entries.iter().find(|e| is_adjective_cat(e.item.cat())) {
                 Some((
                     Exp::App(
-                        Box::new(l_adj.item.sem().clone()),
-                        Box::new(Exp::Var(x.into())),
+                        Arc::new(l_adj.item.sem().clone()),
+                        Arc::new(Exp::Var(x.into())),
                     ),
                     l_adj.item.cost(),
                 ))
@@ -3471,11 +3471,11 @@ impl Parser {
                     .map(|l_n| {
                         (
                             Exp::App(
-                                Box::new(Exp::App(
-                                    Box::new(Exp::EigonAxiom(ck_iri)),
-                                    Box::new(Exp::Var(x.into())),
+                                Arc::new(Exp::App(
+                                    Arc::new(Exp::EigonAxiom(ck_iri)),
+                                    Arc::new(Exp::Var(x.into())),
                                 )),
-                                Box::new(l_n.item.sem().clone()),
+                                Arc::new(l_n.item.sem().clone()),
                             ),
                             l_n.item.cost(),
                         )
@@ -3488,8 +3488,8 @@ impl Parser {
         };
         let sigma = Exp::Sig(
             Patt::Var(x.into()),
-            Box::new(h_cls.clone()),
-            Box::new(restr),
+            Arc::new(h_cls.clone()),
+            Arc::new(restr),
         );
         let n_cat =
             Exp::InductiveCtor(cat_decl, "cat_n".into(), vec![sigma.clone(), h_num.clone()]);
@@ -3551,9 +3551,9 @@ impl Parser {
         };
         let sem = Exp::Lam(
             Patt::Var(tv.to_string()),
-            Box::new(Exp::App(
-                Box::new(Exp::App(Box::new(rel_ax), Box::new(first))),
-                Box::new(second),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(Arc::new(rel_ax), Arc::new(first))),
+                Arc::new(second),
             )),
         );
         Some(Item::new(adj_cat, sem))
@@ -3581,7 +3581,7 @@ impl Parser {
         }
         let ident = Exp::Lam(
             Patt::Var("ADV#x".to_string()),
-            Box::new(Exp::Var("ADV#x".to_string())),
+            Arc::new(Exp::Var("ADV#x".to_string())),
         );
         cats.into_iter()
             .map(|cat| Item::new(cat, ident.clone()))
@@ -3633,7 +3633,7 @@ impl Parser {
         );
         let ident = Exp::Lam(
             Patt::Var("__sup_mu".into()),
-            Box::new(Exp::Var("__sup_mu".into())),
+            Arc::new(Exp::Var("__sup_mu".into())),
         );
 
         // The RELATIONAL form: `(cat_sup_mod_post/cat_pp_arg(P)) / (cat_measure/cat_pp_arg(P))`,
@@ -4120,9 +4120,9 @@ impl Parser {
                 let v_var = "__imp_V";
                 let sem = Exp::Lam(
                     Patt::Var(v_var.into()),
-                    Box::new(Exp::App(
-                        Box::new(Exp::Var(v_var.into())),
-                        Box::new(Exp::EigonAxiom(spk_iri)),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::Var(v_var.into())),
+                        Arc::new(Exp::EigonAxiom(spk_iri)),
                     )),
                 );
                 chart[0][0].push(Item::new(imp_cat, sem));
@@ -4165,13 +4165,13 @@ impl Parser {
                                 );
                                 let x_var = "__imp_x";
                                 let body = Exp::App(
-                                    Box::new(Exp::App(
-                                        Box::new(it.sem().clone()),
-                                        Box::new(Exp::Var(x_var.into())),
+                                    Arc::new(Exp::App(
+                                        Arc::new(it.sem().clone()),
+                                        Arc::new(Exp::Var(x_var.into())),
                                     )),
-                                    Box::new(spk.clone()),
+                                    Arc::new(spk.clone()),
                                 );
-                                let sem = Exp::Lam(Patt::Var(x_var.into()), Box::new(body));
+                                let sem = Exp::Lam(Patt::Var(x_var.into()), Arc::new(body));
                                 imp_items.push(Item::from_parts(
                                     imp_cat,
                                     sem,
@@ -4202,18 +4202,18 @@ impl Parser {
                                     let x_var = "__imp_x";
                                     let y_var = "__imp_y";
                                     let body = Exp::App(
-                                        Box::new(Exp::App(
-                                            Box::new(Exp::App(
-                                                Box::new(it.sem().clone()),
-                                                Box::new(Exp::Var(x_var.into())),
+                                        Arc::new(Exp::App(
+                                            Arc::new(Exp::App(
+                                                Arc::new(it.sem().clone()),
+                                                Arc::new(Exp::Var(x_var.into())),
                                             )),
-                                            Box::new(Exp::Var(y_var.into())),
+                                            Arc::new(Exp::Var(y_var.into())),
                                         )),
-                                        Box::new(spk.clone()),
+                                        Arc::new(spk.clone()),
                                     );
                                     let sem = Exp::Lam(
                                         Patt::Var(x_var.into()),
-                                        Box::new(Exp::Lam(Patt::Var(y_var.into()), Box::new(body))),
+                                        Arc::new(Exp::Lam(Patt::Var(y_var.into()), Arc::new(body))),
                                     );
                                     imp_items.push(Item::from_parts(
                                         imp_cat,
@@ -4252,8 +4252,8 @@ impl Parser {
                     chart[i][i].push(Item::new(n_cat, ent_cls));
                     let false_prop = Exp::Const(false_iri, Vec::new());
                     let true_term =
-                        Exp::Arrow(Box::new(false_prop.clone()), Box::new(false_prop.clone()));
-                    let mod_sem = Exp::Lam(Patt::Var("__one_x".into()), Box::new(true_term));
+                        Exp::Arrow(Arc::new(false_prop.clone()), Arc::new(false_prop.clone()));
+                    let mod_sem = Exp::Lam(Patt::Var("__one_x".into()), Arc::new(true_term));
                     chart[i][i].push(Item::new(
                         super::super::rules::combinators::cat_mod_cat(),
                         mod_sem,
@@ -4439,7 +4439,7 @@ impl Parser {
             let rel = Iri::parse(HAS_QUANTITY).ok()?;
             layer.resolve(&rel)?;
             let x = "MP#x";
-            let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
+            let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
             let body = app(
                 app(
                     app(Exp::EigonAxiom(rel), Exp::Var(x.to_string())),
@@ -4449,7 +4449,7 @@ impl Parser {
             );
             Some(Item::new(
                 cat,
-                Exp::Lam(Patt::Var(x.to_string()), Box::new(body)),
+                Exp::Lam(Patt::Var(x.to_string()), Arc::new(body)),
             ))
         };
         match token.kind() {
@@ -4495,7 +4495,7 @@ impl Parser {
                         .filter(|r| self.grammar.layer.resolve(r).is_some()),
                 ) {
                     let x = "NP#x";
-                    let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
+                    let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
                     let q = dimensionless(Reading::Value);
                     let body = app(
                         app(
@@ -4506,7 +4506,7 @@ impl Parser {
                     );
                     items.push(Item::new(
                         cat,
-                        Exp::Lam(Patt::Var(x.to_string()), Box::new(body)),
+                        Exp::Lam(Patt::Var(x.to_string()), Arc::new(body)),
                     ));
                 }
                 if value.is_integer() && value.numer() >= &num_bigint::BigInt::from(0) {
@@ -4593,8 +4593,8 @@ impl Parser {
         let [_num, Exp::Lam(_, body)] = super::super::category::is_ctor(cat, "cat_forall")? else {
             return None;
         };
-        let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
-        let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Box::new(b));
+        let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
+        let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Arc::new(b));
         let var = |x: &str| Exp::Var(x.into());
         let count = |scope: Exp| {
             app(
@@ -4635,8 +4635,8 @@ impl Parser {
             layer.resolve(&has_count)?;
             let and = super::super::category::inductive_iri(layer, "urn:eigenius:logic:And")?;
             let unit = Exp::LitUnit(lo.unit.clone());
-            let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
-            let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Box::new(b));
+            let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
+            let lam = |x: &str, b: Exp| Exp::Lam(Patt::Var(x.into()), Arc::new(b));
             let var = |x: &str| Exp::Var(x.into());
             let le_app =
                 |a: Exp, b: Exp| app(app(app(Exp::EigonAxiom(le.clone()), unit.clone()), a), b);
@@ -4715,7 +4715,7 @@ impl Parser {
         let connective = super::super::category::inductive_iri(layer, connective)?;
         let k = "MPQ#k";
         let at = |v: &crate::units::convert::Converted| {
-            Exp::App(Box::new(Exp::Var(k.into())), Box::new(v.term()))
+            Exp::App(Arc::new(Exp::Var(k.into())), Arc::new(v.term()))
         };
         let (last, rest) = values.split_last()?;
         let body = rest.iter().rev().fold(at(last), |acc, v| {
@@ -4723,7 +4723,7 @@ impl Parser {
         });
         Some(Item::new(
             cat,
-            Exp::Lam(Patt::Var(k.into()), Box::new(body)),
+            Exp::Lam(Patt::Var(k.into()), Arc::new(body)),
         ))
     }
 
@@ -4754,13 +4754,13 @@ impl Parser {
             layer.resolve(&has_quantity)?;
             let and = super::super::category::inductive_iri(layer, "urn:eigenius:logic:And")?;
             let unit = Exp::LitUnit(lo.unit.clone());
-            let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
+            let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
             let le_app =
                 |a: Exp, b: Exp| app(app(app(Exp::EigonAxiom(le.clone()), unit.clone()), a), b);
             let (q, u, x) = ("MP#q", "MP#u", "MP#x");
             let constraint = Exp::Lam(
                 Patt::Var(q.into()),
-                Box::new(Exp::const_applied(
+                Arc::new(Exp::const_applied(
                     and.clone(),
                     Vec::new(),
                     vec![
@@ -4773,11 +4773,11 @@ impl Parser {
             // predicate entry does.
             let has = Exp::Lam(
                 Patt::Var(u.into()),
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Var(q.into()),
-                    Box::new(Exp::Lam(
+                    Arc::new(Exp::Lam(
                         Patt::Var(x.into()),
-                        Box::new(app(
+                        Arc::new(app(
                             app(
                                 app(Exp::EigonAxiom(has_quantity), Exp::Var(x.into())),
                                 Exp::Var(u.into()),

@@ -116,8 +116,8 @@ fn dispatch_expr() -> Exp {
     // `Exp::Var(name)` where `name` is a registered component routes
     // through dispatch_component.
     Exp::App(
-        Box::new(Exp::Var(COUNTER_IRI.to_string())),
-        Box::new(Exp::Unit),
+        Arc::new(Exp::Var(COUNTER_IRI.to_string())),
+        Arc::new(Exp::Unit),
     )
 }
 
@@ -273,10 +273,10 @@ fn checkpoint_component_persists_checkpoint_and_updates_record(
     let ctx = make_io_ctx(layer, registry, None, Some(Arc::clone(&tc)));
     // App(Var("urn:eigenius:program:components:Checkpoint"), Unit)
     let expr = eigenius_kernel::nbe::term::Exp::App(
-        Box::new(eigenius_kernel::nbe::term::Exp::Var(
+        Arc::new(eigenius_kernel::nbe::term::Exp::Var(
             "urn:eigenius:program:components:Checkpoint".to_string(),
         )),
-        Box::new(eigenius_kernel::nbe::term::Exp::Unit),
+        Arc::new(eigenius_kernel::nbe::term::Exp::Unit),
     );
     let _ = eval_ctx(&expr, &eigenius_kernel::nbe::env::Rho::Nil, &ctx)?;
 

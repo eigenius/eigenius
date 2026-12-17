@@ -63,6 +63,7 @@ use crate::nbe::readback::readback_val;
 use crate::nbe::term::Patt;
 use crate::nbe::val::{MetaId, Neut, Val};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// A registry of unification metavariables and their solutions.
 ///
@@ -455,7 +456,7 @@ fn solve_meta(
         }
         let body = readback_val(level, rhs);
         let abstracted = bound_levels.iter().rev().fold(body, |acc, l| {
-            crate::nbe::term::Exp::Lam(Patt::Var(format!("G#{l}")), Box::new(acc))
+            crate::nbe::term::Exp::Lam(Patt::Var(format!("G#{l}")), Arc::new(acc))
         });
         let solution = crate::nbe::eval::eval(&abstracted, &crate::nbe::env::Rho::Nil)
             .map_err(|e| UnifyError::Eval(format!("{e:?}")))?;

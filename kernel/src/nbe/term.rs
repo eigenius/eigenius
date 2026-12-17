@@ -24,10 +24,16 @@ use std::sync::{Arc, OnceLock};
 pub type Name = String;
 
 /// Expressions — the syntax of EigenTT.
+///
+/// Subterms are held by [`Arc`], so `clone` shares them: it copies one node, plus the elements of a
+/// node that owns a `Vec` ([`Exp::InductiveCtor`]'s arguments, the recursors' minors). The parser
+/// depends on this. Every rule application clones both daughters' meanings into the parent's, and
+/// the chart keeps every derivation it extracts; with owned children, a 30-word sentence held
+/// 134 million meaning nodes of which 844 thousand were distinct.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Exp {
     /// Lambda: λ p. e
-    Lam(Patt, Box<Exp>),
+    Lam(Patt, Arc<Exp>),
     /// Universe at a level: `Sort(l)`.
     ///
     /// `Sort(Zero) = Prop`, `Sort(Succ(Zero)) = Set`, and `Sort(Succ^{k+1}(Zero))` is the
@@ -39,9 +45,9 @@ pub enum Exp {
     /// only ever see concrete levels read them back with `Level::as_nat`.
     Sort(crate::nbe::level::Level),
     /// Dependent function type: Π p : A. B
-    Pi(Patt, Box<Exp>, Box<Exp>),
+    Pi(Patt, Arc<Exp>, Arc<Exp>),
     /// Dependent pair type: Σ p : A. B
-    Sig(Patt, Box<Exp>, Box<Exp>),
+    Sig(Patt, Arc<Exp>, Arc<Exp>),
     /// D76 Phase B1 — a reference to a chain-resident declaration, by name.
     ///
     /// **The form nanoda uses.** `ind_consts.push(mk_const(ind.name, uparams))`
@@ -90,49 +96,49 @@ pub enum Exp {
     /// Nominal identity (D75 §8 Q2) requires it: `Refine(R, {Alpha})` and
     /// `Refine(R, {Beta})` must differ even when `Alpha` and `Beta` have the same
     /// fields — which, measured, is the case for 749 of 894 shipped classes.
-    Refine(Box<Exp>, std::collections::BTreeSet<Iri>),
+    Refine(Arc<Exp>, std::collections::BTreeSet<Iri>),
     /// Unit type: 1
     One,
     /// Unit value: ()
     Unit,
     /// Pair value: (e₁, e₂)
-    Pair(Box<Exp>, Box<Exp>),
+    Pair(Arc<Exp>, Arc<Exp>),
     /// Constructor: $c e
-    Con(Name, Box<Exp>),
+    Con(Name, Arc<Exp>),
     /// Sum type: Sum(c₁ A₁ | c₂ A₂ | ...)
     Data(Vec<Summand>),
     /// Case function: fun(c₁ → e₁ | c₂ → e₂ | ...)
     Case(Vec<Branch>),
     /// First projection: e.1
-    Fst(Box<Exp>),
+    Fst(Arc<Exp>),
     /// Second projection: e.2
-    Snd(Box<Exp>),
+    Snd(Arc<Exp>),
     /// Application: e₁ e₂
-    App(Box<Exp>, Box<Exp>),
+    App(Arc<Exp>, Arc<Exp>),
     /// Type annotation: `(e : T)` — the bidirectional mode switch that lets a
     /// *checkable* term (e.g. a Curry-style `Lam`, which has no synthesizable
     /// type) appear in *inference* position. `check_infer(Ann(e, T))` checks `e`
     /// against `T` and returns `T`; `eval` is runtime-erased (`eval(Ann(e,_)) =
     /// eval(e)`), so NbE normal forms never contain `Ann`. See D46 (bidirectional
     /// typing) / D63 §8.2 (the determiner λ-semantics need to commit-check).
-    Ann(Box<Exp>, Box<Exp>),
+    Ann(Arc<Exp>, Arc<Exp>),
     /// Variable: x
     Var(Name),
     /// Declaration followed by expression: let/letrec d; e
-    Dec(Decl, Box<Exp>),
+    Dec(Decl, Arc<Exp>),
 
     // --- Eigenius extensions ---
     /// Identity type: Id(A, x, y) — propositional equality
-    Id(Box<Exp>, Box<Exp>, Box<Exp>),
+    Id(Arc<Exp>, Arc<Exp>, Arc<Exp>),
     /// Reflexivity proof: refl(a) : Id(A, a, a)
-    Refl(Box<Exp>),
+    Refl(Arc<Exp>),
     /// J eliminator: J(A, C, d, x, y, p) where p : Id(A, x, y)
-    IdJ(Box<[Exp; 6]>),
+    IdJ(Arc<[Exp; 6]>),
 
     /// Native constraint check: NativeDecide(constraint, value) reduces to
     /// Refl if the constraint is satisfied, or a neutral if not.
     /// Used for min_value, max_value, pattern, format, etc.
-    NativeDecide(Constraint, Box<Exp>),
+    NativeDecide(Constraint, Arc<Exp>),
 
     /// Literal apartness: `Apart(A, x, y) : Id(A, x, y) -> logic:False` (D99 §10).
     ///
@@ -148,12 +154,12 @@ pub enum Exp {
     ///
     /// Replaced `DecEq(A, x, y)`, which was typed `Id(A, x, y)` whether or not `x ≡ y` and so
     /// inhabited a false equality whenever they differed.
-    Apart(Box<Exp>, Box<Exp>, Box<Exp>),
+    Apart(Arc<Exp>, Arc<Exp>, Arc<Exp>),
 
     /// Non-dependent function type: A → B (sugar for Π _ : A. B)
-    Arrow(Box<Exp>, Box<Exp>),
+    Arrow(Arc<Exp>, Arc<Exp>),
     /// Non-dependent pair type: A × B (sugar for Σ _ : A. B)
-    Times(Box<Exp>, Box<Exp>),
+    Times(Arc<Exp>, Arc<Exp>),
     /// Eigon class ground type: resolved from layer chain
     EigonClass(Iri),
     /// Reference to a chain-resident `eigentt:Axiom` resource. An axiom
@@ -245,22 +251,22 @@ pub enum Exp {
     /// `conv` compares two of these structurally.
     LitUnit(crate::units::Unit),
     /// Property access on a resource: e.property
-    PropAccess(Box<Exp>, Iri),
+    PropAccess(Arc<Exp>, Iri),
     /// Template literal with extracted property references.
     /// Template("..{{iri1}}..{{iri2}}..", [(iri1, type1), (iri2, type2)])
-    Template(String, Vec<(Iri, Box<Exp>)>),
+    Template(String, Vec<(Iri, Arc<Exp>)>),
     /// Construct a typed resource: Construct(class_iri, [(prop_iri, expr), ...])
-    Construct(Iri, Vec<(Iri, Box<Exp>)>),
+    Construct(Iri, Vec<(Iri, Arc<Exp>)>),
 
     // --- Map/Reduce (Phase 11a) ---
     /// Map: apply a function to each element of a list.
     /// `Map(f, collection)` — type: `(A → B) → List A → List B`.
     /// Termination: structural over a finite list.
-    Map(Box<Exp>, Box<Exp>),
+    Map(Arc<Exp>, Arc<Exp>),
     /// Reduce: fold a function over a list with an initial accumulator.
     /// `Reduce(f, initial, collection)` — type: `(B → A → B) → B → List A → B`.
     /// Termination: structural over a finite list.
-    Reduce(Box<Exp>, Box<Exp>, Box<Exp>),
+    Reduce(Arc<Exp>, Arc<Exp>, Arc<Exp>),
 
     // --- Inductive types (Phase 11b, D19) ---
     //
@@ -293,9 +299,9 @@ pub enum Exp {
     InductiveRec {
         /// The inductive's IRI (D76 Phase B), resolved through `Γ_env`.
         iri: Iri,
-        motive: Box<Exp>,
+        motive: Arc<Exp>,
         minors: Vec<Exp>,
-        major: Box<Exp>,
+        major: Arc<Exp>,
     },
 
     /// Pattern-match elimination with *motive inferred from context*
@@ -314,7 +320,7 @@ pub enum Exp {
     /// IHs for recursive args); on a neutral scrutinee we produce a
     /// blocked `Neut::NtMatch`.
     Match {
-        scrutinee: Box<Exp>,
+        scrutinee: Arc<Exp>,
         arms: Vec<MatchArm>,
     },
 
@@ -348,7 +354,7 @@ pub enum Exp {
     /// [`InstitutionIndex`]: crate::institution::registry::InstitutionIndex
     InstitutionInvoke {
         comorphism_iri: Iri,
-        source: Box<Exp>,
+        source: Arc<Exp>,
     },
 }
 
@@ -372,9 +378,9 @@ pub struct MatchArm {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Decl {
     /// Non-recursive: let p : A = e
-    Def(Patt, Box<Exp>, Box<Exp>),
+    Def(Patt, Arc<Exp>, Arc<Exp>),
     /// Recursive: letrec p : A = e
-    Drec(Patt, Box<Exp>, Box<Exp>),
+    Drec(Patt, Arc<Exp>, Arc<Exp>),
 }
 
 /// Patterns for binding.
@@ -763,7 +769,7 @@ impl Exp {
     /// constructor produces the shape the codec already round-trips.
     pub fn const_applied(iri: Iri, levels: Vec<crate::nbe::level::Level>, args: Vec<Exp>) -> Exp {
         args.into_iter().fold(Exp::Const(iri, levels), |head, arg| {
-            Exp::App(Box::new(head), Box::new(arg))
+            Exp::App(Arc::new(head), Arc::new(arg))
         })
     }
 
@@ -805,7 +811,7 @@ impl Exp {
             return self.clone();
         }
         let go = |e: &Exp| e.subst_levels(ks, vs);
-        let bx = |e: &Exp| Box::new(e.subst_levels(ks, vs));
+        let bx = |e: &Exp| Arc::new(e.subst_levels(ks, vs));
         match self {
             Exp::Sort(l) => Exp::Sort(l.subst(ks, vs)),
             Exp::Const(iri, levels) => Exp::Const(
@@ -856,7 +862,7 @@ impl Exp {
             ),
             Exp::Id(a, x, y) => Exp::Id(bx(a), bx(x), bx(y)),
             Exp::Refl(a) => Exp::Refl(bx(a)),
-            Exp::IdJ(six) => Exp::IdJ(Box::new([
+            Exp::IdJ(six) => Exp::IdJ(Arc::new([
                 go(&six[0]),
                 go(&six[1]),
                 go(&six[2]),
@@ -1012,12 +1018,12 @@ impl Exp {
 
     /// Non-dependent function type: A → B
     pub fn arrow(a: Exp, b: Exp) -> Exp {
-        Exp::Pi(Patt::Unit, Box::new(a), Box::new(b))
+        Exp::Pi(Patt::Unit, Arc::new(a), Arc::new(b))
     }
 
     /// Non-dependent pair type: A × B
     pub fn times(a: Exp, b: Exp) -> Exp {
-        Exp::Sig(Patt::Unit, Box::new(a), Box::new(b))
+        Exp::Sig(Patt::Unit, Arc::new(a), Arc::new(b))
     }
 
     /// Result type: Sum(ok A | err E)
@@ -1075,8 +1081,8 @@ fn build_list_decl() -> Arc<InductiveDecl> {
                 name: "nil".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(list_a_typ.clone()),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(list_a_typ.clone()),
                 ),
             },
             // cons : Π A:Set. A → List A → List A
@@ -1085,14 +1091,14 @@ fn build_list_decl() -> Arc<InductiveDecl> {
                 name: "cons".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(Exp::Var("A".to_string())),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::Var("A".to_string())),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(list_a_typ.clone()),
-                            Box::new(list_a_typ),
+                            Arc::new(list_a_typ.clone()),
+                            Arc::new(list_a_typ),
                         )),
                     )),
                 ),
@@ -1134,8 +1140,8 @@ fn build_option_decl() -> Arc<InductiveDecl> {
                 name: "none".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(option_a_typ.clone()),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(option_a_typ.clone()),
                 ),
             },
             // some : Π A:Set. A → Option A
@@ -1144,11 +1150,11 @@ fn build_option_decl() -> Arc<InductiveDecl> {
                 name: "some".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(Exp::Var("A".to_string())),
-                        Box::new(option_a_typ),
+                        Arc::new(Exp::Var("A".to_string())),
+                        Arc::new(option_a_typ),
                     )),
                 ),
             },
@@ -1258,8 +1264,8 @@ mod record_canonical_order {
     fn field(name: &str, binder: &str, dep: Option<&str>) -> (Iri, Patt, Exp) {
         let ty = match dep {
             Some(d) => Exp::App(
-                Box::new(Exp::Var("F".into())),
-                Box::new(Exp::Var(d.to_string())),
+                Arc::new(Exp::Var("F".into())),
+                Arc::new(Exp::Var(d.to_string())),
             ),
             None => Exp::sort(1),
         };

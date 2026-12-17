@@ -1023,14 +1023,14 @@ fn motive_type_exp(
     dom_args.extend(index_names.iter().map(|n| Exp::Var(n.clone())));
     decl.indices.iter().zip(index_names.iter()).rev().fold(
         Exp::Arrow(
-            Box::new(Exp::const_applied(decl.iri.clone(), Vec::new(), dom_args)),
-            Box::new(codomain_sort),
+            Arc::new(Exp::const_applied(decl.iri.clone(), Vec::new(), dom_args)),
+            Arc::new(codomain_sort),
         ),
         |body, ((_, idx_typ), name)| {
             Exp::Pi(
                 Patt::Var(name.clone()),
-                Box::new(idx_typ.clone()),
-                Box::new(body),
+                Arc::new(idx_typ.clone()),
+                Arc::new(body),
             )
         },
     )
@@ -1267,7 +1267,7 @@ pub(super) fn check_inductive_decl_telescopes(
         .chain(decl.indices.iter())
         .rev()
         .fold(decl.sort.clone(), |acc, (patt, typ)| {
-            Exp::Pi(patt.clone(), Box::new(typ.clone()), Box::new(acc))
+            Exp::Pi(patt.clone(), Arc::new(typ.clone()), Arc::new(acc))
         });
     super::check_type(ctx, &former).map_err(|e| {
         CheckError::IllFormed(format!(
@@ -1442,11 +1442,11 @@ mod tests {
                 // forall (A : Set) => A -> Box(A)
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(Exp::Pi(
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(Exp::Pi(
                         Patt::Unit,
-                        Box::new(Exp::Var("A".to_string())),
-                        Box::new(box_a),
+                        Arc::new(Exp::Var("A".to_string())),
+                        Arc::new(box_a),
                     )),
                 ),
                 implicit: if implicit {
@@ -1550,8 +1550,8 @@ mod tests {
                     name: "lit".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("X".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(c_of(var("X"))),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(c_of(var("X"))),
                     ),
                     implicit: Vec::new(),
                 },
@@ -1560,21 +1560,21 @@ mod tests {
                     // forall (A : Set, B : Set) => C(A -> B) -> C(A) -> C(B)
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Var("B".to_string()),
-                            Box::new(Exp::sort(1)),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::sort(1)),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(c_of(Exp::Pi(
+                                Arc::new(c_of(Exp::Pi(
                                     Patt::Unit,
-                                    Box::new(var("A")),
-                                    Box::new(var("B")),
+                                    Arc::new(var("A")),
+                                    Arc::new(var("B")),
                                 ))),
-                                Box::new(Exp::Pi(
+                                Arc::new(Exp::Pi(
                                     Patt::Unit,
-                                    Box::new(c_of(var("A"))),
-                                    Box::new(c_of(var("B"))),
+                                    Arc::new(c_of(var("A"))),
+                                    Arc::new(c_of(var("B"))),
                                 )),
                             )),
                         )),
@@ -1607,7 +1607,7 @@ mod tests {
             )
             .expect("C(One) evaluates");
         let lit = |arg: Exp| Exp::InductiveCtor(decl.iri.clone(), "lit".to_string(), vec![arg]);
-        let arrow = Exp::Pi(Patt::Unit, Box::new(Exp::sort(0)), Box::new(Exp::One));
+        let arrow = Exp::Pi(Patt::Unit, Arc::new(Exp::sort(0)), Arc::new(Exp::One));
         let term = Exp::InductiveCtor(
             decl.iri.clone(),
             "app".to_string(),
@@ -1628,7 +1628,7 @@ mod tests {
         let decl = app_decl(true);
         let mut ctx = CheckCtx::new(Rho::Nil, Vec::new()).declaring(decl.clone());
         let lit = |arg: Exp| Exp::InductiveCtor(decl.iri.clone(), "lit".to_string(), vec![arg]);
-        let arrow = Exp::Pi(Patt::Unit, Box::new(Exp::sort(0)), Box::new(Exp::One));
+        let arrow = Exp::Pi(Patt::Unit, Arc::new(Exp::sort(0)), Arc::new(Exp::One));
         let term = Exp::InductiveCtor(
             decl.iri.clone(),
             "app".to_string(),
@@ -1662,7 +1662,7 @@ mod tests {
             )
             .expect("C(One) evaluates");
         let lit = |arg: Exp| Exp::InductiveCtor(decl.iri.clone(), "lit".to_string(), vec![arg]);
-        let arrow = Exp::Pi(Patt::Unit, Box::new(Exp::sort(0)), Box::new(Exp::One));
+        let arrow = Exp::Pi(Patt::Unit, Arc::new(Exp::sort(0)), Arc::new(Exp::One));
         let term = Exp::InductiveCtor(
             decl.iri.clone(),
             "app".to_string(),
@@ -1684,7 +1684,7 @@ mod tests {
             )
             .expect("C(One) evaluates");
         let lit = |arg: Exp| Exp::InductiveCtor(decl.iri.clone(), "lit".to_string(), vec![arg]);
-        let arrow = Exp::Pi(Patt::Unit, Box::new(Exp::sort(0)), Box::new(Exp::One));
+        let arrow = Exp::Pi(Patt::Unit, Arc::new(Exp::sort(0)), Arc::new(Exp::One));
         let term = Exp::InductiveCtor(
             decl.iri.clone(),
             "app".to_string(),
@@ -1739,8 +1739,8 @@ mod tests {
                     name: "nil".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(vec_a_unit.clone()),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(vec_a_unit.clone()),
                     ),
                 },
                 crate::nbe::term::InductiveCtorDecl {
@@ -1748,17 +1748,17 @@ mod tests {
                     name: "cons".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::One),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::One),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(Exp::Var("A".to_string())),
-                                Box::new(Exp::Pi(
+                                Arc::new(Exp::Var("A".to_string())),
+                                Arc::new(Exp::Pi(
                                     Patt::Unit,
-                                    Box::new(vec_a_unit.clone()),
-                                    Box::new(vec_a_unit),
+                                    Arc::new(vec_a_unit.clone()),
+                                    Arc::new(vec_a_unit),
                                 )),
                             )),
                         )),
@@ -1774,12 +1774,12 @@ mod tests {
         Exp::Ann(
             // No args: in checking mode the parameter comes from the expected type, so `nil`'s
             // argument list is its NON-parameter arguments, of which it has none.
-            Box::new(Exp::InductiveCtor(
+            Arc::new(Exp::InductiveCtor(
                 decl.iri.clone(),
                 "nil".to_string(),
                 vec![],
             )),
-            Box::new(Exp::const_applied(
+            Arc::new(Exp::const_applied(
                 decl.iri.clone(),
                 Vec::new(),
                 vec![Exp::One, Exp::Unit],
@@ -1789,7 +1789,7 @@ mod tests {
 
     /// Nest `n` anonymous lambdas around `body`.
     fn lams(n: usize, body: Exp) -> Exp {
-        (0..n).fold(body, |acc, _| Exp::Lam(Patt::Unit, Box::new(acc)))
+        (0..n).fold(body, |acc, _| Exp::Lam(Patt::Unit, Arc::new(acc)))
     }
 
     /// **The index-aware motive's gate: an `InductiveRec` over an indexed family type-checks.**
@@ -1809,7 +1809,7 @@ mod tests {
         let rec = Exp::InductiveRec {
             iri: decl.iri.clone(),
             // λ_idx. λ_v. One
-            motive: Box::new(lams(2, Exp::One)),
+            motive: Arc::new(lams(2, Exp::One)),
             minors: vec![
                 // nil: no non-parameter arguments, so the minor IS `motive unit (nil A)` = `One`.
                 Exp::Unit,
@@ -1818,7 +1818,7 @@ mod tests {
             ],
             // `nil(One)` : `SimpleVec(One, unit)` — an indexed major. Annotated because a
             // parameterised constructor has no inferable type on its own.
-            major: Box::new(vec_nil_at_one(&decl)),
+            major: Arc::new(vec_nil_at_one(&decl)),
         };
         // D76 Phase B: the term names `SimpleVec`, so the declaration has to be in
         // the environment for the checker to reach it.
@@ -1848,9 +1848,9 @@ mod tests {
         let decl = simple_vec();
         let rec = Exp::InductiveRec {
             iri: decl.iri.clone(),
-            motive: Box::new(lams(1, Exp::One)),
+            motive: Arc::new(lams(1, Exp::One)),
             minors: vec![Exp::Unit, lams(4, Exp::Unit)],
-            major: Box::new(vec_nil_at_one(&decl)),
+            major: Arc::new(vec_nil_at_one(&decl)),
         };
         check_infer(&mut ctx(), &rec)
             .expect_err("a unary motive does not have the (m+1)-ary shape the minors need");
@@ -1885,7 +1885,7 @@ mod tests {
         let Exp::Pi(_, _, body) = exp else {
             panic!("expected one index binder");
         };
-        let Exp::Arrow(dom, _) = *body else {
+        let Exp::Arrow(dom, _) = Arc::unwrap_or_clone(body) else {
             panic!("expected `D(...) -> Sort`");
         };
         let Some((_, _, args)) = dom.as_const_spine() else {
@@ -1991,10 +1991,10 @@ mod tests {
     #[test]
     fn large_elim_single_ctor_all_prop_args_admitted() {
         // SingleProp { mk : Id(1, (), ()) → SingleProp } — ctor arg is Id (Prop).
-        let id_arg = Exp::Id(Box::new(Exp::One), Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let id_arg = Exp::Id(Arc::new(Exp::One), Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         let conclusion =
             Exp::EigonClass(crate::ontology::iri::Iri::parse("urn:_:SingleProp").unwrap());
-        let ctor_typ = Exp::Pi(Patt::Unit, Box::new(id_arg), Box::new(conclusion));
+        let ctor_typ = Exp::Pi(Patt::Unit, Arc::new(id_arg), Arc::new(conclusion));
         let decl = mk_prop_decl(
             "SingleProp",
             vec![crate::nbe::term::InductiveCtorDecl {
@@ -2014,7 +2014,7 @@ mod tests {
         // BadProp { mk : 1 → BadProp } — ctor arg is `1 : Set`, not in Prop.
         let conclusion =
             Exp::EigonClass(crate::ontology::iri::Iri::parse("urn:_:BadProp").unwrap());
-        let ctor_typ = Exp::Pi(Patt::Unit, Box::new(Exp::One), Box::new(conclusion));
+        let ctor_typ = Exp::Pi(Patt::Unit, Arc::new(Exp::One), Arc::new(conclusion));
         let decl = mk_prop_decl(
             "BadProp",
             vec![crate::nbe::term::InductiveCtorDecl {
@@ -2069,11 +2069,11 @@ mod tests {
         );
         let ctor_typ = Exp::Pi(
             Patt::Var("A".to_string()),
-            Box::new(Exp::sort(1)),
-            Box::new(Exp::Pi(
+            Arc::new(Exp::sort(1)),
+            Arc::new(Exp::Pi(
                 Patt::Var("a".to_string()),
-                Box::new(Exp::Var("A".to_string())),
-                Box::new(conclusion),
+                Arc::new(Exp::Var("A".to_string())),
+                Arc::new(conclusion),
             )),
         );
         std::sync::Arc::new(crate::nbe::term::InductiveDecl {
@@ -2129,8 +2129,8 @@ mod tests {
         // doesn't appear in conclusion.
         let ctor_typ = Exp::Pi(
             Patt::Var("smuggled".to_string()),
-            Box::new(Exp::One),
-            Box::new(conclusion),
+            Arc::new(Exp::One),
+            Arc::new(conclusion),
         );
         let decl = crate::nbe::term::InductiveDecl {
             uparams: Vec::new(),
@@ -2158,10 +2158,10 @@ mod tests {
         // syntactically propositional.
         // (Re-asserts the existing single-ctor-with-Id-arg case
         // to catch any Phase H regression.)
-        let id_arg = Exp::Id(Box::new(Exp::One), Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let id_arg = Exp::Id(Arc::new(Exp::One), Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         let conclusion =
             Exp::EigonClass(crate::ontology::iri::Iri::parse("urn:_:SingleProp").unwrap());
-        let ctor_typ = Exp::Pi(Patt::Unit, Box::new(id_arg), Box::new(conclusion));
+        let ctor_typ = Exp::Pi(Patt::Unit, Arc::new(id_arg), Arc::new(conclusion));
         let decl = mk_prop_decl(
             "SingleProp",
             vec![crate::nbe::term::InductiveCtorDecl {
@@ -2196,12 +2196,12 @@ mod tests {
             sort: Exp::sort(0),
             ctors: Vec::new(),
         });
-        let index_exp = Exp::Pair(Box::new(Exp::Var("n".to_string())), Box::new(Exp::Unit));
+        let index_exp = Exp::Pair(Arc::new(Exp::Var("n".to_string())), Arc::new(Exp::Unit));
         let conclusion = Exp::const_applied(self_ref.iri.clone(), Vec::new(), vec![index_exp]);
         let ctor_typ = Exp::Pi(
             Patt::Var("n".to_string()),
-            Box::new(Exp::One), // non-propositional per is_syntactically_propositional_type
-            Box::new(conclusion),
+            Arc::new(Exp::One), // non-propositional per is_syntactically_propositional_type
+            Arc::new(conclusion),
         );
         let decl = crate::nbe::term::InductiveDecl {
             uparams: Vec::new(),
@@ -2244,14 +2244,14 @@ mod tests {
             Vec::new(),
             vec![Exp::Var("n".to_string())],
         );
-        let id_typ = Exp::Id(Box::new(Exp::One), Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let id_typ = Exp::Id(Arc::new(Exp::One), Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         let ctor_typ = Exp::Pi(
             Patt::Var("n".to_string()),
-            Box::new(Exp::One), // non-Prop, shadowed below
-            Box::new(Exp::Pi(
+            Arc::new(Exp::One), // non-Prop, shadowed below
+            Arc::new(Exp::Pi(
                 Patt::Var("n".to_string()),
-                Box::new(id_typ), // propositional
-                Box::new(conclusion),
+                Arc::new(id_typ), // propositional
+                Arc::new(conclusion),
             )),
         );
         let decl = crate::nbe::term::InductiveDecl {
@@ -2302,8 +2302,8 @@ mod tests {
                 name: "mk".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(Exp::const_applied(
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(Exp::const_applied(
                         s.iri.clone(),
                         Vec::new(),
                         vec![Exp::One],
@@ -2342,10 +2342,10 @@ mod tests {
                     name: "succ".to_string(),
                     typ: Exp::Pi(
                         Patt::Unit,
-                        Box::new(Exp::EigonClass(
+                        Arc::new(Exp::EigonClass(
                             crate::ontology::iri::Iri::parse("urn:_:Nat").unwrap(),
                         )),
-                        Box::new(Exp::EigonClass(
+                        Arc::new(Exp::EigonClass(
                             crate::ontology::iri::Iri::parse("urn:_:Nat").unwrap(),
                         )),
                     ),
@@ -2371,7 +2371,7 @@ mod tests {
 
     /// Constant `λ_. Set` motive — applied to anything yields `Set`.
     fn const_set_motive_exp() -> Exp {
-        Exp::Lam(Patt::Unit, Box::new(Exp::sort(1)))
+        Exp::Lam(Patt::Unit, Arc::new(Exp::sort(1)))
     }
 
     #[test]
@@ -2495,8 +2495,8 @@ mod tests {
                 name: "nil".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(list_ty),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(list_ty),
                 ),
             }],
         });
@@ -2546,20 +2546,20 @@ mod tests {
         // are `Type 1` and `Type 2`, which it refused.
         for k in 1..4usize {
             // motive `λ_. Sort(k)` — the recursor's result type is a type at level k.
-            let motive = Exp::Lam(Patt::Unit, Box::new(Exp::sort(k)));
+            let motive = Exp::Lam(Patt::Unit, Arc::new(Exp::sort(k)));
             // A minor must INHABIT the motive's result, so it is a type at level k:
             // `Sort(k-1) : Sort(k)`. (`Sort(k)` itself would not do — a universe
             // lives strictly above itself.)
             let zero_minor = Exp::sort(k - 1);
             let succ_minor = Exp::Lam(
                 Patt::Unit,
-                Box::new(Exp::Lam(Patt::Unit, Box::new(Exp::sort(k - 1)))),
+                Arc::new(Exp::Lam(Patt::Unit, Arc::new(Exp::sort(k - 1)))),
             );
             let exp = Exp::InductiveRec {
                 iri: nat.iri.clone(),
-                motive: Box::new(motive),
+                motive: Arc::new(motive),
                 minors: vec![zero_minor, succ_minor],
-                major: Box::new(Exp::Var("n".to_string())),
+                major: Arc::new(Exp::Var("n".to_string())),
             };
             let typ = check_infer(&mut c, &exp)
                 .unwrap_or_else(|e| panic!("motive returning Sort({k}) must be admitted: {e}"));
@@ -2579,13 +2579,13 @@ mod tests {
         let nat_ty_exp = Exp::const_applied(nat.iri.clone(), Vec::new(), Vec::new());
         let succ_minor = Exp::Lam(
             Patt::Unit,
-            Box::new(Exp::Lam(Patt::Unit, Box::new(nat_ty_exp.clone()))),
+            Arc::new(Exp::Lam(Patt::Unit, Arc::new(nat_ty_exp.clone()))),
         );
         let exp = Exp::InductiveRec {
             iri: nat.iri.clone(),
-            motive: Box::new(const_set_motive_exp()),
+            motive: Arc::new(const_set_motive_exp()),
             minors: vec![nat_ty_exp, succ_minor],
-            major: Box::new(Exp::Var("n".to_string())),
+            major: Arc::new(Exp::Var("n".to_string())),
         };
         let typ = check_infer(&mut c, &exp).expect("Nat.rec well-typed");
         assert!(
@@ -2599,13 +2599,13 @@ mod tests {
         let (nat, mut c) = ctx_with_nat_var();
         let exp = Exp::InductiveRec {
             iri: nat.iri.clone(),
-            motive: Box::new(const_set_motive_exp()),
+            motive: Arc::new(const_set_motive_exp()),
             minors: vec![Exp::const_applied(
                 nat_decl().iri.clone(),
                 Vec::new(),
                 Vec::new(),
             )], // only 1 minor, needs 2
-            major: Box::new(Exp::Var("n".to_string())),
+            major: Arc::new(Exp::Var("n".to_string())),
         };
         let err = check_infer(&mut c, &exp).unwrap_err().to_string();
         assert!(err.contains("expected 2 minors"), "unexpected: {err}");
@@ -2618,13 +2618,13 @@ mod tests {
         let nat_ty_exp = Exp::const_applied(nat.iri.clone(), Vec::new(), Vec::new());
         let succ_minor = Exp::Lam(
             Patt::Unit,
-            Box::new(Exp::Lam(Patt::Unit, Box::new(nat_ty_exp))),
+            Arc::new(Exp::Lam(Patt::Unit, Arc::new(nat_ty_exp))),
         );
         let exp = Exp::InductiveRec {
             iri: nat.iri.clone(),
-            motive: Box::new(const_set_motive_exp()),
+            motive: Arc::new(const_set_motive_exp()),
             minors: vec![Exp::Unit, succ_minor],
-            major: Box::new(Exp::Var("n".to_string())),
+            major: Arc::new(Exp::Var("n".to_string())),
         };
         assert!(check_infer(&mut c, &exp).is_err());
     }
@@ -2636,13 +2636,13 @@ mod tests {
         let nat_ty_exp = Exp::const_applied(nat.iri.clone(), Vec::new(), Vec::new());
         let succ_minor = Exp::Lam(
             Patt::Unit,
-            Box::new(Exp::Lam(Patt::Unit, Box::new(nat_ty_exp.clone()))),
+            Arc::new(Exp::Lam(Patt::Unit, Arc::new(nat_ty_exp.clone()))),
         );
         let exp = Exp::InductiveRec {
             iri: nat.iri.clone(),
-            motive: Box::new(const_set_motive_exp()),
+            motive: Arc::new(const_set_motive_exp()),
             minors: vec![nat_ty_exp, succ_minor],
-            major: Box::new(Exp::Var("u".to_string())),
+            major: Arc::new(Exp::Var("u".to_string())),
         };
         let gamma: Gamma = vec![("u".to_string(), Val::One)];
         let rho = Rho::Nil.extend(Patt::Var("u".to_string()), Val::Unit);
@@ -2685,9 +2685,9 @@ mod tests {
         });
         let exp = Exp::InductiveRec {
             iri: bool_decl.iri.clone(),
-            motive: Box::new(const_set_motive_exp()),
+            motive: Arc::new(const_set_motive_exp()),
             minors: vec![bool_ty.clone(), bool_ty],
-            major: Box::new(Exp::Var("n".to_string())),
+            major: Arc::new(Exp::Var("n".to_string())),
         };
         // Both declarations are in scope — the mismatch under test is between the
         // recursor's inductive and the major's, not a missing declaration.
@@ -2719,7 +2719,7 @@ mod tests {
         let iri = crate::ontology::iri::Iri::parse("urn:test:S").unwrap();
         let c_of = |idx: Exp| Exp::const_applied(iri.clone(), Vec::new(), vec![idx]);
         let var = |n: &str| Exp::Var(n.to_string());
-        let app = |f: Exp, a: Exp| Exp::App(Box::new(f), Box::new(a));
+        let app = |f: Exp, a: Exp| Exp::App(Arc::new(f), Arc::new(a));
         std::sync::Arc::new(InductiveDecl {
             uparams: Vec::new(),
             iri: iri.clone(),
@@ -2732,8 +2732,8 @@ mod tests {
                     name: "lit".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("X".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(c_of(var("X"))),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(c_of(var("X"))),
                     ),
                     implicit: Vec::new(),
                 },
@@ -2741,26 +2741,26 @@ mod tests {
                     name: "spec".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("T".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Var("P".to_string()),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(var("T")),
-                                Box::new(Exp::sort(1)),
+                                Arc::new(var("T")),
+                                Arc::new(Exp::sort(1)),
                             )),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::Pi(
                                 Patt::Var("x".to_string()),
-                                Box::new(var("T")),
-                                Box::new(Exp::Pi(
+                                Arc::new(var("T")),
+                                Arc::new(Exp::Pi(
                                     Patt::Unit,
                                     // C(forall (y : T) => P(y)) — a NAMED binder
-                                    Box::new(c_of(Exp::Pi(
+                                    Arc::new(c_of(Exp::Pi(
                                         Patt::Var("y".to_string()),
-                                        Box::new(var("T")),
-                                        Box::new(app(var("P"), var("y"))),
+                                        Arc::new(var("T")),
+                                        Arc::new(app(var("P"), var("y"))),
                                     ))),
-                                    Box::new(c_of(app(var("P"), var("x")))),
+                                    Arc::new(c_of(app(var("P"), var("x")))),
                                 )),
                             )),
                         )),
@@ -2789,8 +2789,8 @@ mod tests {
             "lit".to_string(),
             vec![Exp::Pi(
                 Patt::Var("y".to_string()),
-                Box::new(spec_string_domain()),
-                Box::new(Exp::One),
+                Arc::new(spec_string_domain()),
+                Arc::new(Exp::One),
             )],
         )
     }
@@ -2813,7 +2813,7 @@ mod tests {
             "spec".to_string(),
             vec![
                 spec_string_domain(),
-                Exp::Lam(Patt::Var("y".to_string()), Box::new(Exp::One)),
+                Exp::Lam(Patt::Var("y".to_string()), Arc::new(Exp::One)),
                 Exp::LitString("urn:test:x".to_string()),
                 spec_premise(&decl),
             ],
@@ -2833,9 +2833,9 @@ mod tests {
         let x = || Exp::LitString("urn:test:x".to_string());
         let id_at = |v: Exp| {
             Exp::Id(
-                Box::new(spec_string_domain()),
-                Box::new(v.clone()),
-                Box::new(v),
+                Arc::new(spec_string_domain()),
+                Arc::new(v.clone()),
+                Arc::new(v),
             )
         };
         let expected = ctx
@@ -2849,8 +2849,8 @@ mod tests {
             "lit".to_string(),
             vec![Exp::Pi(
                 Patt::Var("y".to_string()),
-                Box::new(spec_string_domain()),
-                Box::new(id_at(Exp::Var("y".to_string()))),
+                Arc::new(spec_string_domain()),
+                Arc::new(id_at(Exp::Var("y".to_string()))),
             )],
         );
         let term = Exp::InductiveCtor(decl.iri.clone(), "spec".to_string(), vec![x(), premise]);

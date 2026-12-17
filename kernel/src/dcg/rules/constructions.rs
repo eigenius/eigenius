@@ -53,9 +53,9 @@ fn generalized_coord(op: &Iri, denote: &Exp, a: &Exp, b: &Exp, depth: usize) -> 
         }
         Exp::Arrow(_, cod) | Exp::Pi(_, _, cod) => {
             let var = format!("conj{depth}");
-            let app = |f: &Exp| Exp::App(Box::new(f.clone()), Box::new(Exp::Var(var.clone())));
+            let app = |f: &Exp| Exp::App(Arc::new(f.clone()), Arc::new(Exp::Var(var.clone())));
             let body = generalized_coord(op, cod, &app(a), &app(b), depth + 1)?;
-            Some(Exp::Lam(Patt::Var(var), Box::new(body)))
+            Some(Exp::Lam(Patt::Var(var), Arc::new(body)))
         }
         _ => None,
     }
@@ -154,9 +154,9 @@ fn but_not_coord(
         )),
         Exp::Arrow(_, cod) | Exp::Pi(_, _, cod) => {
             let var = format!("bn{depth}");
-            let app = |f: &Exp| Exp::App(Box::new(f.clone()), Box::new(Exp::Var(var.clone())));
+            let app = |f: &Exp| Exp::App(Arc::new(f.clone()), Arc::new(Exp::Var(var.clone())));
             let body = but_not_coord(and, cod, &app(a), &app(b), depth + 1, layer)?;
-            Some(Exp::Lam(Patt::Var(var), Box::new(body)))
+            Some(Exp::Lam(Patt::Var(var), Arc::new(body)))
         }
         _ => None,
     }
@@ -242,15 +242,15 @@ fn raise_kind_to_object_gq(np_cat: &Exp, np_sem: &Exp, gq_cat: &Exp) -> Option<(
         vec![res_mode.clone(), res.clone(), new_inner],
     );
     let tv_app = Exp::App(
-        Box::new(Exp::App(
-            Box::new(Exp::Var("TV".into())),
-            Box::new(np_sem.clone()),
+        Arc::new(Exp::App(
+            Arc::new(Exp::Var("TV".into())),
+            Arc::new(np_sem.clone()),
         )),
-        Box::new(Exp::Var("subj".into())),
+        Arc::new(Exp::Var("subj".into())),
     );
     let sem = Exp::Lam(
         Patt::Var("TV".into()),
-        Box::new(Exp::Lam(Patt::Var("subj".into()), Box::new(tv_app))),
+        Arc::new(Exp::Lam(Patt::Var("subj".into()), Arc::new(tv_app))),
     );
     Some((cat, sem))
 }
@@ -463,13 +463,13 @@ pub fn complete_coord(
     if is_ctor(base_cat, "cat_mod").is_some() {
         let or = inductive_iri(layer, "urn:eigenius:logic:Or")?;
         let var = "conj0";
-        let app = |p: &Exp| Exp::App(Box::new(p.clone()), Box::new(Exp::Var(var.into())));
+        let app = |p: &Exp| Exp::App(Arc::new(p.clone()), Arc::new(Exp::Var(var.into())));
         let mut iter = members.into_iter();
         let mut acc = app(&iter.next()?);
         for m in iter {
             acc = Exp::const_applied(or.clone(), Vec::new(), vec![acc, app(&m)]);
         }
-        let body = Exp::Lam(Patt::Var(var.into()), Box::new(acc));
+        let body = Exp::Lam(Patt::Var(var.into()), Arc::new(acc));
         return Some((base_cat.clone(), body));
     }
     let op_iri = match conn_name_of(conn)? {
@@ -756,9 +756,9 @@ pub fn modify_group(
         // `kind_of(Σx:K. restr(x))` — the restrictor left UN-REDUCED, as every modifier rule leaves
         // it (`is_adjective_refined` reads that shape to tell a modifier from an axiom restrictor).
         let x = "__modgrp_x";
-        let restr = Exp::App(Box::new(mod_sem.clone()), Box::new(Exp::Var(x.into())));
-        let sig = Exp::Sig(Patt::Var(x.into()), k.clone(), Box::new(restr));
-        out.push(Exp::App(Box::new((**f).clone()), Box::new(sig)));
+        let restr = Exp::App(Arc::new(mod_sem.clone()), Arc::new(Exp::Var(x.into())));
+        let sig = Exp::Sig(Patt::Var(x.into()), k.clone(), Arc::new(restr));
+        out.push(Exp::App(Arc::new((**f).clone()), Arc::new(sig)));
     }
     let _ = layer;
     // The group's type parameter is unchanged: each refined member is a Σ over its old base, hence
@@ -795,7 +795,7 @@ fn np_conjunct(
             let kind_of = Exp::EigonAxiom(
                 crate::ontology::iri::Iri::parse("urn:eigenius:ontology:kind_of").ok()?,
             );
-            let entity = Exp::App(Box::new(kind_of), Box::new(sem.clone()));
+            let entity = Exp::App(Arc::new(kind_of), Arc::new(sem.clone()));
             Some((ty, entity, cat_decl.clone(), num_decl.clone()))
         }
         _ => None,
@@ -818,8 +818,8 @@ fn group_conn_name(group_cat: &Exp) -> Option<&str> {
 fn negate(prop: Exp, layer: &Arc<Layer>) -> Option<Exp> {
     let f = inductive_iri(layer, "urn:eigenius:logic:False")?;
     Some(Exp::Arrow(
-        Box::new(prop),
-        Box::new(Exp::Const(f, Vec::new())),
+        Arc::new(prop),
+        Arc::new(Exp::Const(f, Vec::new())),
     ))
 }
 
@@ -1071,7 +1071,7 @@ pub fn distribute(
         let and = inductive_iri(layer, "urn:eigenius:logic:And")?;
         let preds = but_not_preds(
             members,
-            |m| Exp::App(Box::new(pred_sem.clone()), Box::new(m)),
+            |m| Exp::App(Arc::new(pred_sem.clone()), Arc::new(m)),
             layer,
         )?;
         return fold_conn(&and, preds);
@@ -1079,7 +1079,7 @@ pub fn distribute(
     let op = inductive_iri(layer, group_conn_op(group_cat, rctx)?)?;
     let preds = members
         .into_iter()
-        .map(|m| Exp::App(Box::new(pred_sem.clone()), Box::new(m)))
+        .map(|m| Exp::App(Arc::new(pred_sem.clone()), Arc::new(m)))
         .collect();
     fold_conn(&op, preds)
 }
@@ -1121,8 +1121,8 @@ pub fn distribute_object(
     let s = Exp::Var("DIST#subj".into());
     let mk = |m: Exp| {
         Exp::App(
-            Box::new(Exp::App(Box::new(tv_sem.clone()), Box::new(m))),
-            Box::new(s.clone()),
+            Arc::new(Exp::App(Arc::new(tv_sem.clone()), Arc::new(m))),
+            Arc::new(s.clone()),
         )
     };
     // Contrastive `but not` (D62 §2 #8): `V(m₀,s) ∧ ¬V(m₁,s) ∧ …`. Otherwise the symmetric fold.
@@ -1133,7 +1133,7 @@ pub fn distribute_object(
         let op = inductive_iri(layer, group_conn_op(group_cat, rctx)?)?;
         fold_conn(&op, members.into_iter().map(mk).collect())?
     };
-    Some(Exp::Lam(Patt::Var("DIST#subj".into()), Box::new(body)))
+    Some(Exp::Lam(Patt::Var("DIST#subj".into()), Arc::new(body)))
 }
 
 /// The **distributive VP-adjunct object** reading: a VP-adjunct preposition
@@ -1151,11 +1151,11 @@ pub fn distribute_vpadjunct_object(
     let s = Exp::Var("DIST#subj".into());
     let mk = |m: Exp| {
         Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::App(Box::new(prep_sem.clone()), Box::new(m))),
-                Box::new(v.clone()),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(Arc::new(prep_sem.clone()), Arc::new(m))),
+                Arc::new(v.clone()),
             )),
-            Box::new(s.clone()),
+            Arc::new(s.clone()),
         )
     };
     let body = if group_conn_name(group_cat) == Some("conn_but_not") {
@@ -1167,7 +1167,7 @@ pub fn distribute_vpadjunct_object(
     };
     Some(Exp::Lam(
         Patt::Var("DIST#V".into()),
-        Box::new(Exp::Lam(Patt::Var("DIST#subj".into()), Box::new(body))),
+        Arc::new(Exp::Lam(Patt::Var("DIST#subj".into()), Arc::new(body))),
     ))
 }
 
@@ -1206,8 +1206,8 @@ pub fn reciprocate(
             }
             // "mᵢ V's mⱼ": object-first `V(obj=mⱼ)(subj=mᵢ)`.
             preds.push(Exp::App(
-                Box::new(Exp::App(Box::new(tv_sem.clone()), Box::new(obj.clone()))),
-                Box::new(subj.clone()),
+                Arc::new(Exp::App(Arc::new(tv_sem.clone()), Arc::new(obj.clone()))),
+                Arc::new(subj.clone()),
             ));
         }
     }
@@ -1296,13 +1296,13 @@ pub(crate) fn naming_refinement(classifier: &Exp, designator: &Exp) -> Exp {
     let named = Exp::EigonAxiom(Iri::parse(NAMED_AXIOM).expect("valid named axiom iri"));
     let x = super::combinators::COMPOUND_X;
     let restr = Exp::App(
-        Box::new(Exp::App(Box::new(named), Box::new(Exp::Var(x.into())))),
-        Box::new(designator.clone()),
+        Arc::new(Exp::App(Arc::new(named), Arc::new(Exp::Var(x.into())))),
+        Arc::new(designator.clone()),
     );
     Exp::Sig(
         Patt::Var(x.into()),
-        Box::new(classifier.clone()),
-        Box::new(restr),
+        Arc::new(classifier.clone()),
+        Arc::new(restr),
     )
 }
 
@@ -1311,9 +1311,9 @@ pub(crate) fn naming_refinement(classifier: &Exp, designator: &Exp) -> Exp {
 /// carry. `None` only if `ontology:the` is unavailable.
 fn definite_individual(sigma: &Exp) -> Option<Exp> {
     let the = Exp::EigonAxiom(Iri::parse("urn:eigenius:ontology:the").ok()?);
-    Some(Exp::Fst(Box::new(Exp::App(
-        Box::new(the),
-        Box::new(sigma.clone()),
+    Some(Exp::Fst(Arc::new(Exp::App(
+        Arc::new(the),
+        Arc::new(sigma.clone()),
     ))))
 }
 
@@ -1446,9 +1446,9 @@ pub fn type_raise(cat: &Exp, sem: &Exp, layer: &Arc<Layer>) -> Option<(Exp, Exp)
     let v = "__tr_v";
     let raised_sem = Exp::Lam(
         Patt::Var(v.into()),
-        Box::new(Exp::App(
-            Box::new(Exp::Var(v.into())),
-            Box::new(sem.clone()),
+        Arc::new(Exp::App(
+            Arc::new(Exp::Var(v.into())),
+            Arc::new(sem.clone()),
         )),
     );
     Some((raised_cat, raised_sem))
@@ -1481,10 +1481,10 @@ pub fn relativize(noun_cat: &Exp, body_cat: &Exp, body_sem: &Exp) -> Option<(Exp
     let x = "__rel_x";
     let sigma = Exp::Sig(
         Patt::Var(x.into()),
-        Box::new(c.clone()),
-        Box::new(Exp::App(
-            Box::new(body_sem.clone()),
-            Box::new(Exp::Var(x.into())),
+        Arc::new(c.clone()),
+        Arc::new(Exp::App(
+            Arc::new(body_sem.clone()),
+            Arc::new(Exp::Var(x.into())),
         )),
     );
     let cat = Exp::InductiveCtor(
@@ -1520,16 +1520,16 @@ pub fn pied_pipe(
     // restr(g) = prep_sem(g)(vp)(subj) = And(vp(subj), prep(subj, g)) — the VP-adjunct prep sem
     // builds the conjunction; the antecedent `g` fills the fronted preposition's object slot.
     let restr = Exp::App(
-        Box::new(Exp::App(
-            Box::new(Exp::App(
-                Box::new(prep_sem.clone()),
-                Box::new(Exp::Var(g.into())),
+        Arc::new(Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(prep_sem.clone()),
+                Arc::new(Exp::Var(g.into())),
             )),
-            Box::new(vp_sem.clone()),
+            Arc::new(vp_sem.clone()),
         )),
-        Box::new(subj_sem.clone()),
+        Arc::new(subj_sem.clone()),
     );
-    let sigma = Exp::Sig(Patt::Var(g.into()), Box::new(c.clone()), Box::new(restr));
+    let sigma = Exp::Sig(Patt::Var(g.into()), Arc::new(c.clone()), Arc::new(restr));
     let cat = Exp::InductiveCtor(
         decl.clone(),
         "cat_n".into(),
@@ -1569,11 +1569,11 @@ pub fn relativize_appos(
     // `λP. And(P(r), body(r))` — the appositive's separate assertion rides alongside.
     let (raised_cat, _) = type_raise(np_cat, np_sem, layer)?;
     let p = "__appos_p";
-    let p_at_r = Exp::App(Box::new(Exp::Var(p.into())), Box::new(np_sem.clone()));
-    let body_at_r = Exp::App(Box::new(body_sem.clone()), Box::new(np_sem.clone()));
+    let p_at_r = Exp::App(Arc::new(Exp::Var(p.into())), Arc::new(np_sem.clone()));
+    let body_at_r = Exp::App(Arc::new(body_sem.clone()), Arc::new(np_sem.clone()));
     let sem = Exp::Lam(
         Patt::Var(p.into()),
-        Box::new(Exp::const_applied(and, Vec::new(), vec![p_at_r, body_at_r])),
+        Arc::new(Exp::const_applied(and, Vec::new(), vec![p_at_r, body_at_r])),
     );
     Some((raised_cat, sem))
 }
@@ -1616,11 +1616,11 @@ pub fn front_participial(cat: &Exp, sem: &Exp, layer: &Arc<Layer>) -> Option<(Ex
     // The controlled-subject referent hole: the `lexicon:anaphor` placeholder (freshened by the
     // caller, exactly as a pronoun's sem is). `body(hole)` is the participial proposition.
     let anaphor = Exp::EigonAxiom(Iri::parse("urn:eigenius:lexicon:anaphor").ok()?);
-    let body_at_hole = Exp::App(Box::new(sem.clone()), Box::new(anaphor));
+    let body_at_hole = Exp::App(Arc::new(sem.clone()), Arc::new(anaphor));
     let m = "__front_m";
     let new_sem = Exp::Lam(
         Patt::Var(m.into()),
-        Box::new(Exp::const_applied(
+        Arc::new(Exp::const_applied(
             and,
             Vec::new(),
             vec![Exp::Var(m.into()), body_at_hole],
@@ -1676,16 +1676,16 @@ pub fn gerund_subject(cat: &Exp, sem: &Exp, layer: &Arc<Layer>) -> Option<(Exp, 
     );
     let subj_cat = Exp::InductiveCtor(cat_decl.clone(), "fwd".into(), vec![m_app, s_fin, vp_fin]);
     let (s_var, v_var) = ("__ger_s", "__ger_V");
-    let body = Exp::App(Box::new(sem.clone()), Box::new(Exp::Var(s_var.into())));
+    let body = Exp::App(Arc::new(sem.clone()), Arc::new(Exp::Var(s_var.into())));
     let sigma = Exp::Sig(
         Patt::Var(s_var.into()),
-        Box::new(subj_ty.clone()),
-        Box::new(body),
+        Arc::new(subj_ty.clone()),
+        Arc::new(body),
     );
     let nom = crate::dcg::category::kind_of(sigma);
     let new_sem = Exp::Lam(
         Patt::Var(v_var.into()),
-        Box::new(Exp::App(Box::new(Exp::Var(v_var.into())), Box::new(nom))),
+        Arc::new(Exp::App(Arc::new(Exp::Var(v_var.into())), Arc::new(nom))),
     );
     Some((subj_cat, new_sem))
 }
@@ -1835,7 +1835,7 @@ pub fn elided_than(cat: &Exp, sem: &Exp, _layer: &Arc<Layer>) -> Option<(Exp, Ex
         return None;
     };
     let anaphor = Exp::EigonAxiom(Iri::parse("urn:eigenius:lexicon:anaphor").ok()?);
-    let body_at_hole = Exp::App(Box::new(sem.clone()), Box::new(anaphor));
+    let body_at_hole = Exp::App(Arc::new(sem.clone()), Arc::new(anaphor));
     Some((result.clone(), body_at_hole))
 }
 
@@ -2004,8 +2004,8 @@ mod tests {
         // that is the information the pass-through dropped ("MMR" left no trace in any reading).
         let sigma = Exp::Sig(
             Patt::Var("x".into()),
-            Box::new(gene.clone()),
-            Box::new(Exp::sort(0)),
+            Arc::new(gene.clone()),
+            Arc::new(Exp::sort(0)),
         );
         let mmr_genes = ctor(
             "fwd",
@@ -2078,8 +2078,8 @@ mod tests {
                 vec![
                     Exp::Sig(
                         Patt::Var(crate::dcg::rules::combinators::COMPOUND_X.into()),
-                        Box::new(gene.clone()),
-                        Box::new(restr),
+                        Arc::new(gene.clone()),
+                        Arc::new(restr),
                     ),
                     ctor("pl", vec![]),
                 ],
@@ -2088,11 +2088,11 @@ mod tests {
         let x = || Exp::Var(crate::dcg::rules::combinators::COMPOUND_X.into());
         let app2 = |iri: &str, a: Exp| {
             Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::EigonAxiom(Iri::parse(iri).unwrap())),
-                    Box::new(x()),
+                Arc::new(Exp::App(
+                    Arc::new(Exp::EigonAxiom(Iri::parse(iri).unwrap())),
+                    Arc::new(x()),
                 )),
-                Box::new(a),
+                Arc::new(a),
             )
         };
         // "mutations in the MMR" + "genes BRCA1" — the PP would have to sit between classifier and
@@ -2108,14 +2108,14 @@ mod tests {
         // The un-REDUCED form the PP-noun-modifier rule actually builds — `(λx. prep_in(x, y)) x`.
         // Matching only the `App` spine reaches the `Lam` and misses this, which made the check inert.
         let unreduced = Exp::App(
-            Box::new(Exp::Lam(
+            Arc::new(Exp::Lam(
                 Patt::Var(crate::dcg::rules::combinators::COMPOUND_X.into()),
-                Box::new(app2(
+                Arc::new(app2(
                     "urn:eigenius:ontology:prep_in",
                     cls("urn:eigenius:lexicon:Mmr"),
                 )),
             )),
-            Box::new(x()),
+            Arc::new(x()),
         );
         assert!(
             appose_group(&refined(unreduced), &group, &group_sem, &layer).is_none(),
@@ -2128,19 +2128,19 @@ mod tests {
         // the bracketing.
         let adv3 = |iri: &str, obj: Exp| {
             Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::App(
-                        Box::new(Exp::EigonAxiom(Iri::parse(iri).unwrap())),
-                        Box::new(obj),
+                Arc::new(Exp::App(
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::EigonAxiom(Iri::parse(iri).unwrap())),
+                        Arc::new(obj),
                     )),
-                    Box::new(Exp::Lam(
+                    Arc::new(Exp::Lam(
                         Patt::Var("V".into()),
-                        Box::new(Exp::Var("V".into())),
+                        Arc::new(Exp::Var("V".into())),
                     )),
                 )),
                 // The Σ variable is the adverbial's SUBJECT, its LAST argument — where `app2` puts
                 // it first, which is the postmodifier shape.
-                Box::new(x()),
+                Arc::new(x()),
             )
         };
         let adv_restr = adv3(
@@ -2151,8 +2151,8 @@ mod tests {
         assert!(
             is_pp_refined(&Exp::Sig(
                 Patt::Var(crate::dcg::rules::combinators::COMPOUND_X.into()),
-                Box::new(gene.clone()),
-                Box::new(adv_restr.clone()),
+                Arc::new(gene.clone()),
+                Arc::new(adv_restr.clone()),
             )),
             "a restrictor carrying a VP adjunct is postmodified"
         );

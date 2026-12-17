@@ -555,18 +555,18 @@ mod tests {
         let p_var = || Exp::Var("P".to_string());
         let q_var = || Exp::Var("Q".to_string());
         let prop = || Exp::sort(0);
-        let p_to_q = Exp::Arrow(Box::new(p_var()), Box::new(q_var()));
-        let q_to_p = Exp::Arrow(Box::new(q_var()), Box::new(p_var()));
-        let iff = Exp::Times(Box::new(p_to_q), Box::new(q_to_p));
-        let id_prop = Exp::Id(Box::new(prop()), Box::new(p_var()), Box::new(q_var()));
-        let inner = Exp::Arrow(Box::new(iff), Box::new(id_prop));
+        let p_to_q = Exp::Arrow(Arc::new(p_var()), Arc::new(q_var()));
+        let q_to_p = Exp::Arrow(Arc::new(q_var()), Arc::new(p_var()));
+        let iff = Exp::Times(Arc::new(p_to_q), Arc::new(q_to_p));
+        let id_prop = Exp::Id(Arc::new(prop()), Arc::new(p_var()), Arc::new(q_var()));
+        let inner = Exp::Arrow(Arc::new(iff), Arc::new(id_prop));
         let propext = Exp::Pi(
             Patt::Var("P".to_string()),
-            Box::new(prop()),
-            Box::new(Exp::Pi(
+            Arc::new(prop()),
+            Arc::new(Exp::Pi(
                 Patt::Var("Q".to_string()),
-                Box::new(prop()),
-                Box::new(inner),
+                Arc::new(prop()),
+                Arc::new(inner),
             )),
         );
 
@@ -634,7 +634,7 @@ mod tests {
         use crate::program::eigentt_type_mirror::{decode_type, encode_type};
 
         let core_string = Exp::EigonPrimitive(crate::nbe::term::PrimitiveType::String);
-        let pred_type = Exp::Arrow(Box::new(core_string), Box::new(Exp::sort(0)));
+        let pred_type = Exp::Arrow(Arc::new(core_string), Arc::new(Exp::sort(0)));
         let chain = chain_with_axioms(vec![(
             "urn:eigenius:test:pred",
             pred_type,
@@ -642,8 +642,8 @@ mod tests {
         )]);
 
         let application = Exp::App(
-            Box::new(Exp::EigonAxiom(iri("urn:eigenius:test:pred"))),
-            Box::new(Exp::LitString("urn:eigenius:test:subject".to_string())),
+            Arc::new(Exp::EigonAxiom(iri("urn:eigenius:test:pred"))),
+            Arc::new(Exp::LitString("urn:eigenius:test:subject".to_string())),
         );
 
         let encoded =
@@ -670,19 +670,19 @@ mod tests {
         // type-level only). Well-formed, inhabits Prop via the impredicative
         // rule (codomain is Id which lives in Prop).
         let id_xy = Exp::Id(
-            Box::new(Exp::One),
-            Box::new(Exp::Var("x".to_string())),
-            Box::new(Exp::Var("y".to_string())),
+            Arc::new(Exp::One),
+            Arc::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("y".to_string())),
         );
         let inner_pi = Exp::Pi(
             Patt::Var("y".to_string()),
-            Box::new(Exp::One),
-            Box::new(id_xy),
+            Arc::new(Exp::One),
+            Arc::new(id_xy),
         );
         let outer_pi = Exp::Pi(
             Patt::Var("x".to_string()),
-            Box::new(Exp::One),
-            Box::new(inner_pi),
+            Arc::new(Exp::One),
+            Arc::new(inner_pi),
         );
         let chain = chain_with_axioms(vec![("urn:eigenius:test:trivial_id_axiom", outer_pi, None)]);
         let env = build_axiom_env(&chain).unwrap();

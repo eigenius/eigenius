@@ -51,6 +51,7 @@
 
 use crate::nbe::term::{Exp, Patt};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// Why a substitution could not be performed. Both variants are commit-time errors, never silent.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -210,36 +211,36 @@ fn subst_inner(
 
         Exp::Lam(p, b) => {
             let (p2, b2) = under(p, b)?;
-            Exp::Lam(p2, Box::new(b2))
+            Exp::Lam(p2, Arc::new(b2))
         }
         Exp::Pi(p, d, b) => {
             let d2 = go(d)?;
             let (p2, b2) = under(p, b)?;
-            Exp::Pi(p2, Box::new(d2), Box::new(b2))
+            Exp::Pi(p2, Arc::new(d2), Arc::new(b2))
         }
         Exp::Sig(p, d, b) => {
             let d2 = go(d)?;
             let (p2, b2) = under(p, b)?;
-            Exp::Sig(p2, Box::new(d2), Box::new(b2))
+            Exp::Sig(p2, Arc::new(d2), Arc::new(b2))
         }
 
-        Exp::App(a, b) => Exp::App(Box::new(go(a)?), Box::new(go(b)?)),
-        Exp::Ann(a, b) => Exp::Ann(Box::new(go(a)?), Box::new(go(b)?)),
-        Exp::Arrow(a, b) => Exp::Arrow(Box::new(go(a)?), Box::new(go(b)?)),
-        Exp::Times(a, b) => Exp::Times(Box::new(go(a)?), Box::new(go(b)?)),
-        Exp::Pair(a, b) => Exp::Pair(Box::new(go(a)?), Box::new(go(b)?)),
-        Exp::Fst(a) => Exp::Fst(Box::new(go(a)?)),
-        Exp::Snd(a) => Exp::Snd(Box::new(go(a)?)),
-        Exp::Refl(a) => Exp::Refl(Box::new(go(a)?)),
-        Exp::Id(a, b, c) => Exp::Id(Box::new(go(a)?), Box::new(go(b)?), Box::new(go(c)?)),
+        Exp::App(a, b) => Exp::App(Arc::new(go(a)?), Arc::new(go(b)?)),
+        Exp::Ann(a, b) => Exp::Ann(Arc::new(go(a)?), Arc::new(go(b)?)),
+        Exp::Arrow(a, b) => Exp::Arrow(Arc::new(go(a)?), Arc::new(go(b)?)),
+        Exp::Times(a, b) => Exp::Times(Arc::new(go(a)?), Arc::new(go(b)?)),
+        Exp::Pair(a, b) => Exp::Pair(Arc::new(go(a)?), Arc::new(go(b)?)),
+        Exp::Fst(a) => Exp::Fst(Arc::new(go(a)?)),
+        Exp::Snd(a) => Exp::Snd(Arc::new(go(a)?)),
+        Exp::Refl(a) => Exp::Refl(Arc::new(go(a)?)),
+        Exp::Id(a, b, c) => Exp::Id(Arc::new(go(a)?), Arc::new(go(b)?), Arc::new(go(c)?)),
         // D99 §10 — the identity eliminator, field access and literal apartness, which the codec
         // carries so a disequality proof (congruence over a field, then `Apart`) is a chain term.
         // None binds a variable: `IdJ`'s motive and method are themselves terms (lambdas).
-        Exp::Apart(a, b, c) => Exp::Apart(Box::new(go(a)?), Box::new(go(b)?), Box::new(go(c)?)),
-        Exp::PropAccess(a, prop) => Exp::PropAccess(Box::new(go(a)?), prop.clone()),
-        Exp::Map(f, c) => Exp::Map(Box::new(go(f)?), Box::new(go(c)?)),
-        Exp::Reduce(f, i, c) => Exp::Reduce(Box::new(go(f)?), Box::new(go(i)?), Box::new(go(c)?)),
-        Exp::IdJ(six) => Exp::IdJ(Box::new([
+        Exp::Apart(a, b, c) => Exp::Apart(Arc::new(go(a)?), Arc::new(go(b)?), Arc::new(go(c)?)),
+        Exp::PropAccess(a, prop) => Exp::PropAccess(Arc::new(go(a)?), prop.clone()),
+        Exp::Map(f, c) => Exp::Map(Arc::new(go(f)?), Arc::new(go(c)?)),
+        Exp::Reduce(f, i, c) => Exp::Reduce(Arc::new(go(f)?), Arc::new(go(i)?), Arc::new(go(c)?)),
+        Exp::IdJ(six) => Exp::IdJ(Arc::new([
             go(&six[0])?,
             go(&six[1])?,
             go(&six[2])?,
@@ -320,9 +321,9 @@ mod tests {
 
     #[test]
     fn descends_into_applications() {
-        let body = Exp::App(Box::new(v("f")), Box::new(v("x")));
+        let body = Exp::App(Arc::new(v("f")), Arc::new(v("x")));
         let out = subst(&body, "x", &cls(WRN)).unwrap();
-        assert_eq!(out, Exp::App(Box::new(v("f")), Box::new(cls(WRN))));
+        assert_eq!(out, Exp::App(Arc::new(v("f")), Arc::new(cls(WRN))));
     }
 
     /// An inductive's name decodes to `Const` (D76 Phase B), so a definition body over
@@ -332,15 +333,15 @@ mod tests {
     fn passes_an_inductive_name_and_substitutes_its_arguments() {
         let and = Exp::Const(Iri::parse("urn:eigenius:logic:And").unwrap(), Vec::new());
         let body = Exp::App(
-            Box::new(Exp::App(Box::new(and.clone()), Box::new(v("x")))),
-            Box::new(v("y")),
+            Arc::new(Exp::App(Arc::new(and.clone()), Arc::new(v("x")))),
+            Arc::new(v("y")),
         );
         let out = subst(&body, "x", &cls(WRN)).unwrap();
         assert_eq!(
             out,
             Exp::App(
-                Box::new(Exp::App(Box::new(and), Box::new(cls(WRN)))),
-                Box::new(v("y")),
+                Arc::new(Exp::App(Arc::new(and), Arc::new(cls(WRN)))),
+                Arc::new(v("y")),
             )
         );
     }
@@ -350,8 +351,8 @@ mod tests {
     fn a_shadowing_binder_stops_substitution() {
         let body = Exp::Sig(
             Patt::Var("x".into()),
-            Box::new(Exp::sort(1)),
-            Box::new(v("x")),
+            Arc::new(Exp::sort(1)),
+            Arc::new(v("x")),
         );
         assert_eq!(subst(&body, "x", &cls(WRN)).unwrap(), body);
     }
@@ -359,7 +360,7 @@ mod tests {
     /// …but the binder's *domain* is outside its own scope and must still be substituted.
     #[test]
     fn a_shadowing_binder_does_not_protect_its_own_domain() {
-        let body = Exp::Sig(Patt::Var("x".into()), Box::new(v("x")), Box::new(v("x")));
+        let body = Exp::Sig(Patt::Var("x".into()), Arc::new(v("x")), Arc::new(v("x")));
         let out = subst(&body, "x", &cls(WRN)).unwrap();
         let Exp::Sig(_, dom, inner) = out else {
             panic!("shape preserved")
@@ -372,8 +373,8 @@ mod tests {
     fn substitutes_under_a_non_shadowing_binder() {
         let body = Exp::Sig(
             Patt::Var("y".into()),
-            Box::new(Exp::sort(1)),
-            Box::new(v("x")),
+            Arc::new(Exp::sort(1)),
+            Arc::new(v("x")),
         );
         let out = subst(&body, "x", &cls(WRN)).unwrap();
         let Exp::Sig(_, _, inner) = out else {
@@ -387,16 +388,16 @@ mod tests {
     fn capture_is_avoided_by_deterministic_freshening() {
         let body = Exp::Sig(
             Patt::Var("y".into()),
-            Box::new(Exp::sort(1)),
-            Box::new(Exp::Pair(Box::new(v("x")), Box::new(v("y")))),
+            Arc::new(Exp::sort(1)),
+            Arc::new(Exp::Pair(Arc::new(v("x")), Arc::new(v("y")))),
         );
         let out = subst(&body, "x", &v("y")).expect("freshening avoids capture");
         assert_eq!(
             out,
             Exp::Sig(
                 Patt::Var("y_0".into()),
-                Box::new(Exp::sort(1)),
-                Box::new(Exp::Pair(Box::new(v("y")), Box::new(v("y_0")))),
+                Arc::new(Exp::sort(1)),
+                Arc::new(Exp::Pair(Arc::new(v("y")), Arc::new(v("y_0")))),
             )
         );
     }
@@ -408,18 +409,18 @@ mod tests {
         // Used `Exp::Observe` until codata was removed, then `Exp::Map` until `Map`/`Reduce`
         // joined the D47 codec fragment. The SUBJECT of this test is the refusal, not the variant,
         // so it is re-pointed at `Exp::Con` (an out-of-fragment untyped sum constructor).
-        let body = Exp::Con("tag".into(), Box::new(v("x")));
+        let body = Exp::Con("tag".into(), Arc::new(v("x")));
         let err = subst(&body, "x", &cls(WRN)).expect_err("Con is outside the fragment");
         assert_eq!(err, SubstError::OutsideFragment("Con"));
     }
 
     #[test]
     fn substitutes_into_map_and_reduce() {
-        let body = Exp::Reduce(Box::new(v("f")), Box::new(v("z")), Box::new(v("x")));
+        let body = Exp::Reduce(Arc::new(v("f")), Arc::new(v("z")), Arc::new(v("x")));
         let out = subst(&body, "x", &cls(WRN)).unwrap();
         assert_eq!(
             out,
-            Exp::Reduce(Box::new(v("f")), Box::new(v("z")), Box::new(cls(WRN)))
+            Exp::Reduce(Arc::new(v("f")), Arc::new(v("z")), Arc::new(cls(WRN)))
         );
     }
 
@@ -427,8 +428,8 @@ mod tests {
     fn free_vars_respects_binders() {
         let e = Exp::Sig(
             Patt::Var("x".into()),
-            Box::new(v("a")),
-            Box::new(Exp::App(Box::new(v("x")), Box::new(v("b")))),
+            Arc::new(v("a")),
+            Arc::new(Exp::App(Arc::new(v("x")), Arc::new(v("b")))),
         );
         let fv = free_vars(&e);
         assert!(fv.contains("a") && fv.contains("b"));

@@ -193,17 +193,17 @@ fn higher_order_ih(
     let major = binder_names
         .iter()
         .fold(Exp::Var("HA#".to_string()), |acc, n| {
-            Exp::App(Box::new(acc), Box::new(Exp::Var(n.clone())))
+            Exp::App(Arc::new(acc), Arc::new(Exp::Var(n.clone())))
         });
     let mut body = Exp::InductiveRec {
         iri: decl.iri.clone(),
-        motive: Box::new(Exp::Var("HV#".to_string())),
+        motive: Arc::new(Exp::Var("HV#".to_string())),
         minors: minor_names.iter().map(|n| Exp::Var(n.clone())).collect(),
-        major: Box::new(major),
+        major: Arc::new(major),
     };
     // Wrap `λ b₁ … λ b_k` — innermost binders first, so `b₁` ends up outermost.
     for name in binder_names.iter().skip(1).rev() {
-        body = Exp::Lam(Patt::Var(name.clone()), Box::new(body));
+        body = Exp::Lam(Patt::Var(name.clone()), Arc::new(body));
     }
     match binder_names.first() {
         Some(first) => Ok(Val::Lam(crate::nbe::val::Clos::in_env(
@@ -297,12 +297,12 @@ mod tests {
                     // (Set -> Foo) -> Foo
                     typ: Exp::Pi(
                         Patt::Var("f".to_string()),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::sort(1)),
-                            Box::new(foo_ty.clone()),
+                            Arc::new(Exp::sort(1)),
+                            Arc::new(foo_ty.clone()),
                         )),
-                        Box::new(foo_ty.clone()),
+                        Arc::new(foo_ty.clone()),
                     ),
                 },
             ],
@@ -339,7 +339,7 @@ mod tests {
         let base_minor = Val::sort(1);
         let rall_minor = Val::Lam(crate::nbe::val::Clos::new(
             Patt::Unit,
-            Exp::Lam(Patt::Unit, Box::new(Exp::sort(1))),
+            Exp::Lam(Patt::Unit, Arc::new(Exp::sort(1))),
             Rho::Nil,
         ));
         // The constructor argument: `λ_. Foo.base`, a value of type `Set -> Foo`.
@@ -398,12 +398,12 @@ mod tests {
                     // (One -> Foo) -> Foo
                     typ: Exp::Pi(
                         Patt::Var("f".to_string()),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::One),
-                            Box::new(foo_ty.clone()),
+                            Arc::new(Exp::One),
+                            Arc::new(foo_ty.clone()),
                         )),
-                        Box::new(foo_ty.clone()),
+                        Arc::new(foo_ty.clone()),
                     ),
                 },
             ],
@@ -416,9 +416,9 @@ mod tests {
             Patt::Unit,
             Exp::Lam(
                 Patt::Var("ih".to_string()),
-                Box::new(Exp::App(
-                    Box::new(Exp::Var("ih".to_string())),
-                    Box::new(Exp::Unit),
+                Arc::new(Exp::App(
+                    Arc::new(Exp::Var("ih".to_string())),
+                    Arc::new(Exp::Unit),
                 )),
             ),
             Rho::Nil,
@@ -512,7 +512,7 @@ mod tests {
         // λ_n. λih. body
         let succ_minor = Val::Lam(crate::nbe::val::Clos::new(
             Patt::Unit,
-            Exp::Lam(Patt::Var("ih".to_string()), Box::new(succ_body)),
+            Exp::Lam(Patt::Var("ih".to_string()), Arc::new(succ_body)),
             Rho::Nil,
         ));
 
@@ -561,11 +561,11 @@ mod tests {
                     name: "node".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("l".to_string()),
-                        Box::new(tree_ty.clone()),
-                        Box::new(Exp::Pi(
+                        Arc::new(tree_ty.clone()),
+                        Arc::new(Exp::Pi(
                             Patt::Var("r".to_string()),
-                            Box::new(tree_ty.clone()),
-                            Box::new(tree_ty),
+                            Arc::new(tree_ty.clone()),
+                            Arc::new(tree_ty),
                         )),
                     ),
                 },
@@ -585,13 +585,13 @@ mod tests {
         let leaf_minor = Val::LitInt(7);
         let node_body = Exp::Lam(
             Patt::Var("r".to_string()),
-            Box::new(Exp::Lam(
+            Arc::new(Exp::Lam(
                 Patt::Var("ihl".to_string()),
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Var("ihr".to_string()),
-                    Box::new(Exp::Pair(
-                        Box::new(Exp::Var("ihl".to_string())),
-                        Box::new(Exp::Var("ihr".to_string())),
+                    Arc::new(Exp::Pair(
+                        Arc::new(Exp::Var("ihl".to_string())),
+                        Arc::new(Exp::Var("ihr".to_string())),
                     )),
                 )),
             )),
@@ -648,8 +648,8 @@ mod tests {
                     name: "nil".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(list_ty.clone()),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(list_ty.clone()),
                     ),
                 },
                 InductiveCtorDecl {
@@ -657,14 +657,14 @@ mod tests {
                     name: "cons".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::Var("A".to_string())),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::Var("A".to_string())),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(list_ty.clone()),
-                                Box::new(list_ty),
+                                Arc::new(list_ty.clone()),
+                                Arc::new(list_ty),
                             )),
                         )),
                     ),
@@ -691,9 +691,9 @@ mod tests {
             Patt::Unit,
             Exp::Lam(
                 Patt::Unit,
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Var("ih".to_string()),
-                    Box::new(Exp::InductiveCtor(
+                    Arc::new(Exp::InductiveCtor(
                         nat.iri.clone(),
                         "succ".to_string(),
                         vec![Exp::Var("ih".to_string())],
@@ -732,7 +732,7 @@ mod tests {
         // Dummy succ minor body: Unit
         let succ_minor = Val::Lam(crate::nbe::val::Clos::new(
             Patt::Unit,
-            Exp::Lam(Patt::Unit, Box::new(Exp::Unit)),
+            Exp::Lam(Patt::Unit, Arc::new(Exp::Unit)),
             Rho::Nil,
         ));
         let rho = Rho::Nil
@@ -741,12 +741,12 @@ mod tests {
             .extend(Patt::Var("succ_min".to_string()), succ_minor);
         let exp = Exp::InductiveRec {
             iri: nat.iri.clone(),
-            motive: Box::new(Exp::sort(1)),
+            motive: Arc::new(Exp::sort(1)),
             minors: vec![
                 Exp::Var("zero_min".to_string()),
                 Exp::Var("succ_min".to_string()),
             ],
-            major: Box::new(Exp::Var("n".to_string())),
+            major: Arc::new(Exp::Var("n".to_string())),
         };
         let result = eval_ctx(
             &exp,
@@ -794,8 +794,8 @@ mod tests {
                     name: "nil".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(vec_a_unit.clone()),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(vec_a_unit.clone()),
                     ),
                 },
                 crate::nbe::term::InductiveCtorDecl {
@@ -803,17 +803,17 @@ mod tests {
                     name: "cons".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::One),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::One),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(Exp::Var("A".to_string())),
-                                Box::new(Exp::Pi(
+                                Arc::new(Exp::Var("A".to_string())),
+                                Arc::new(Exp::Pi(
                                     Patt::Unit,
-                                    Box::new(vec_a_unit.clone()),
-                                    Box::new(vec_a_unit),
+                                    Arc::new(vec_a_unit.clone()),
+                                    Arc::new(vec_a_unit),
                                 )),
                             )),
                         )),
@@ -843,7 +843,7 @@ mod tests {
         // recursor's result type is Unit regardless of indices).
         let motive = Val::Lam(crate::nbe::val::Clos::new(
             Patt::Unit,
-            Exp::Lam(Patt::Unit, Box::new(Exp::One)),
+            Exp::Lam(Patt::Unit, Arc::new(Exp::One)),
             Rho::Nil,
         ));
         // Minors: nil_minor = Unit, cons_minor = λ_h. λ_x. λ_xs. λ_ih. Unit
@@ -852,9 +852,9 @@ mod tests {
             Patt::Unit,
             Exp::Lam(
                 Patt::Unit,
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Unit,
-                    Box::new(Exp::Lam(Patt::Unit, Box::new(Exp::Unit))),
+                    Arc::new(Exp::Lam(Patt::Unit, Arc::new(Exp::Unit))),
                 )),
             ),
             Rho::Nil,
@@ -866,12 +866,12 @@ mod tests {
             .extend(Patt::Var("cons_min".to_string()), cons_minor);
         let rec_exp = Exp::InductiveRec {
             iri: decl.iri.clone(),
-            motive: Box::new(Exp::Var("m".to_string())),
+            motive: Arc::new(Exp::Var("m".to_string())),
             minors: vec![
                 Exp::Var("nil_min".to_string()),
                 Exp::Var("cons_min".to_string()),
             ],
-            major: Box::new(Exp::Var("v".to_string())),
+            major: Arc::new(Exp::Var("v".to_string())),
         };
         let result = eval_ctx(
             &rec_exp,
@@ -907,7 +907,7 @@ mod tests {
         };
         let motive = Val::Lam(crate::nbe::val::Clos::new(
             Patt::Unit,
-            Exp::Lam(Patt::Unit, Box::new(Exp::One)),
+            Exp::Lam(Patt::Unit, Arc::new(Exp::One)),
             Rho::Nil,
         ));
         let nil_minor = Val::Unit;
@@ -915,9 +915,9 @@ mod tests {
             Patt::Unit,
             Exp::Lam(
                 Patt::Unit,
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Unit,
-                    Box::new(Exp::Lam(Patt::Unit, Box::new(Exp::Unit))),
+                    Arc::new(Exp::Lam(Patt::Unit, Arc::new(Exp::Unit))),
                 )),
             ),
             Rho::Nil,
@@ -929,12 +929,12 @@ mod tests {
             .extend(Patt::Var("cons_min".to_string()), cons_minor);
         let rec_exp = Exp::InductiveRec {
             iri: decl.iri.clone(),
-            motive: Box::new(Exp::Var("m".to_string())),
+            motive: Arc::new(Exp::Var("m".to_string())),
             minors: vec![
                 Exp::Var("nil_min".to_string()),
                 Exp::Var("cons_min".to_string()),
             ],
-            major: Box::new(Exp::Var("v".to_string())),
+            major: Arc::new(Exp::Var("v".to_string())),
         };
         let result = eval_ctx(
             &rec_exp,

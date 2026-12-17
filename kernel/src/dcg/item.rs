@@ -313,7 +313,7 @@ fn cat_arity_of(c: &Exp) -> Option<usize> {
     let mut t = crate::dcg::category::denote_cat(c).ok()?;
     let mut n = 0;
     while let Exp::Arrow(_, cod) | Exp::Pi(_, _, cod) = t {
-        t = *cod;
+        t = Arc::unwrap_or_clone(cod);
         n += 1;
     }
     Some(n)

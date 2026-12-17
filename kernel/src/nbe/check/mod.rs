@@ -633,8 +633,8 @@ pub fn check(ctx: &mut CheckCtx, exp: &Exp, typ: &Val) -> Result<(), CheckError>
                 let g_c = Clos::in_env(
                     Patt::Var(arg_name.clone()),
                     Exp::App(
-                        Box::new(try_readback_val(ctx.rho.len(), &Val::Lam(g.clone()))?),
-                        Box::new(Exp::Con(c.clone(), Box::new(Exp::Var(arg_name)))),
+                        Arc::new(try_readback_val(ctx.rho.len(), &Val::Lam(g.clone()))?),
+                        Arc::new(Exp::Con(c.clone(), Arc::new(Exp::Var(arg_name)))),
                     ),
                     ctx.rho.clone(),
                     ctx.env.clone(),
@@ -1174,8 +1174,8 @@ pub fn check_infer(ctx: &mut CheckCtx, exp: &Exp) -> Result<Val, CheckError> {
                 )));
             }
             let negation = Exp::Arrow(
-                Box::new(Exp::Id(a.clone(), x.clone(), y.clone())),
-                Box::new(Exp::Const(
+                Arc::new(Exp::Id(a.clone(), x.clone(), y.clone())),
+                Arc::new(Exp::Const(
                     crate::ontology::well_known::iri(crate::ontology::well_known::LOGIC_FALSE),
                     Vec::new(),
                 )),
@@ -1214,23 +1214,23 @@ pub fn check_infer(ctx: &mut CheckCtx, exp: &Exp) -> Result<Val, CheckError> {
             // write, so it cannot capture a free variable of `C`.
             let z = "__j_z".to_string();
             let at_refl = Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::App(Box::new(c.clone()), Box::new(Exp::Var(z.clone())))),
-                    Box::new(Exp::Var(z.clone())),
+                Arc::new(Exp::App(
+                    Arc::new(Exp::App(Arc::new(c.clone()), Arc::new(Exp::Var(z.clone())))),
+                    Arc::new(Exp::Var(z.clone())),
                 )),
-                Box::new(Exp::Refl(Box::new(Exp::Var(z.clone())))),
+                Arc::new(Exp::Refl(Arc::new(Exp::Var(z.clone())))),
             );
             let method_type = ctx.eval(
-                &Exp::Pi(Patt::Var(z), Box::new(a.clone()), Box::new(at_refl)),
+                &Exp::Pi(Patt::Var(z), Arc::new(a.clone()), Arc::new(at_refl)),
                 &ctx.rho,
             )?;
             check(ctx, d, &method_type)?;
             let result = Exp::App(
-                Box::new(Exp::App(
-                    Box::new(Exp::App(Box::new(c.clone()), Box::new(x.clone()))),
-                    Box::new(y.clone()),
+                Arc::new(Exp::App(
+                    Arc::new(Exp::App(Arc::new(c.clone()), Arc::new(x.clone()))),
+                    Arc::new(y.clone()),
                 )),
-                Box::new(p.clone()),
+                Arc::new(p.clone()),
             );
             Ok(ctx.eval(&result, &ctx.rho)?)
         }
@@ -1816,8 +1816,8 @@ mod tests {
     /// Prop→Prop)` — and the inferred type IS the annotation.
     #[test]
     fn ann_makes_a_curry_lambda_inferable() {
-        let id = Exp::Lam(Patt::Var("x".into()), Box::new(Exp::Var("x".into())));
-        let ty = Exp::Arrow(Box::new(Exp::sort(0)), Box::new(Exp::sort(0)));
+        let id = Exp::Lam(Patt::Var("x".into()), Arc::new(Exp::Var("x".into())));
+        let ty = Exp::Arrow(Arc::new(Exp::sort(0)), Arc::new(Exp::sort(0)));
 
         // Bare: check_infer has no Lam arm — not inferable.
         assert!(
@@ -1827,7 +1827,7 @@ mod tests {
 
         // Annotated: infers exactly the annotation (compared as NbE normal forms,
         // so `A → B` sugar and `Π_:A. B` agree).
-        let ann = Exp::Ann(Box::new(id), Box::new(ty.clone()));
+        let ann = Exp::Ann(Arc::new(id), Arc::new(ty.clone()));
         let inferred = check_infer(&mut ctx(), &ann).expect("annotated lambda is inferable");
         let want = readback_val(0, &eval(&ty, &Rho::Nil).unwrap());
         assert_eq!(readback_val(0, &inferred), want);
@@ -1837,8 +1837,8 @@ mod tests {
     #[test]
     fn ann_rejects_a_body_that_mismatches_the_annotation() {
         // `λx. x` annotated as `Prop` (not a function type) — must fail.
-        let id = Exp::Lam(Patt::Var("x".into()), Box::new(Exp::Var("x".into())));
-        let ann = Exp::Ann(Box::new(id), Box::new(Exp::sort(0)));
+        let id = Exp::Lam(Patt::Var("x".into()), Arc::new(Exp::Var("x".into())));
+        let ann = Exp::Ann(Arc::new(id), Arc::new(Exp::sort(0)));
         assert!(
             check_infer(&mut ctx(), &ann).is_err(),
             "Ann with a non-function annotation for an identity lambda must be rejected"
@@ -1849,7 +1849,7 @@ mod tests {
     /// not a Sort) is rejected.
     #[test]
     fn ann_requires_the_annotation_to_be_a_type() {
-        let ann = Exp::Ann(Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let ann = Exp::Ann(Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         assert!(
             check_infer(&mut ctx(), &ann).is_err(),
             "an Ann whose annotation is not a type must be rejected"
@@ -1860,7 +1860,7 @@ mod tests {
     #[test]
     fn ann_is_runtime_erased() {
         let e = Exp::sort(0);
-        let ann = Exp::Ann(Box::new(e.clone()), Box::new(Exp::sort(1)));
+        let ann = Exp::Ann(Arc::new(e.clone()), Arc::new(Exp::sort(1)));
         let via_ann = readback_val(0, &eval(&ann, &Rho::Nil).unwrap());
         let direct = readback_val(0, &eval(&e, &Rho::Nil).unwrap());
         assert_eq!(via_ann, direct, "Ann must erase to its underlying term");
@@ -2114,7 +2114,7 @@ mod tests {
     #[test]
     fn check_pi_is_type() {
         // Π _ : 1. 1 is a valid type
-        let pi = Exp::Pi(Patt::Unit, Box::new(Exp::One), Box::new(Exp::One));
+        let pi = Exp::Pi(Patt::Unit, Arc::new(Exp::One), Arc::new(Exp::One));
         check_type(&mut ctx(), &pi).unwrap();
     }
 
@@ -2123,7 +2123,7 @@ mod tests {
         // λx.x : Π x : 1. 1
         let lam = Exp::Lam(
             Patt::Var("x".to_string()),
-            Box::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("x".to_string())),
         );
         let pi = Val::Pi(
             Box::new(Val::One),
@@ -2135,7 +2135,7 @@ mod tests {
     #[test]
     fn check_pair() {
         // ((), ()) : Σ _ : 1. 1
-        let pair = Exp::Pair(Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let pair = Exp::Pair(Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         let sig = Val::Sig(
             Box::new(Val::One),
             Clos::new(Patt::Unit, Exp::One, Rho::Nil),
@@ -2179,11 +2179,11 @@ mod tests {
         let case = Exp::Case(vec![
             crate::nbe::term::Branch {
                 name: "left".to_string(),
-                body: Exp::Lam(Patt::Unit, Box::new(Exp::Unit)),
+                body: Exp::Lam(Patt::Unit, Arc::new(Exp::Unit)),
             },
             crate::nbe::term::Branch {
                 name: "right".to_string(),
-                body: Exp::Lam(Patt::Unit, Box::new(Exp::Unit)),
+                body: Exp::Lam(Patt::Unit, Arc::new(Exp::Unit)),
             },
         ]);
 
@@ -2245,10 +2245,10 @@ mod tests {
         // let x : 1 = (); x : 1
         let d = Decl::Def(
             Patt::Var("x".to_string()),
-            Box::new(Exp::One),
-            Box::new(Exp::Unit),
+            Arc::new(Exp::One),
+            Arc::new(Exp::Unit),
         );
-        let e = Exp::Dec(d, Box::new(Exp::Var("x".to_string())));
+        let e = Exp::Dec(d, Arc::new(Exp::Var("x".to_string())));
         check(&mut ctx(), &e, &Val::One).unwrap();
     }
 
@@ -2279,7 +2279,7 @@ mod tests {
         let mut c = CheckCtx::new(rho, gamma);
         let t = check_infer(
             &mut c,
-            &Exp::App(Box::new(Exp::Var("f".to_string())), Box::new(Exp::Unit)),
+            &Exp::App(Arc::new(Exp::Var("f".to_string())), Arc::new(Exp::Unit)),
         )
         .unwrap();
         assert!(matches!(t, Val::One));
@@ -2378,14 +2378,14 @@ mod tests {
             vec![("a".to_string(), Exp::One), ("b".to_string(), Exp::One)],
             Rho::Nil,
         );
-        let con = Exp::Con("a".to_string(), Box::new(Exp::Unit));
+        let con = Exp::Con("a".to_string(), Arc::new(Exp::Unit));
         check(&mut ctx(), &con, &data_val).unwrap();
     }
 
     #[test]
     fn check_constructor_wrong_name_fails() {
         let data_val = Val::Data(vec![("a".to_string(), Exp::One)], Rho::Nil);
-        let con = Exp::Con("b".to_string(), Box::new(Exp::Unit));
+        let con = Exp::Con("b".to_string(), Arc::new(Exp::Unit));
         assert!(check(&mut ctx(), &con, &data_val).is_err());
     }
 
@@ -2394,7 +2394,7 @@ mod tests {
         // Id(1, (), ()) inhabits Prop, Set, and any Type(n) via cumulativity.
         // D46 §9 — Id lives in Prop; older callers expecting Set are
         // unaffected because Prop ⊆ Set.
-        let id = Exp::Id(Box::new(Exp::One), Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let id = Exp::Id(Arc::new(Exp::One), Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         check(&mut ctx(), &id, &Val::sort(0)).unwrap();
         check(&mut ctx(), &id, &Val::sort(1)).unwrap();
         check(&mut ctx(), &id, &Val::sort(2)).unwrap();
@@ -2403,7 +2403,7 @@ mod tests {
     #[test]
     fn id_inferred_in_prop() {
         // Phase G: check_infer for Exp::Id now returns Sort(0).
-        let id = Exp::Id(Box::new(Exp::One), Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let id = Exp::Id(Arc::new(Exp::One), Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         let inferred = check_infer(&mut ctx(), &id).unwrap();
         assert!(
             matches!(&inferred, Val::Sort(l) if l.is_nat(0)),
@@ -2429,14 +2429,14 @@ mod tests {
 
     #[test]
     fn check_id_type_well_formed() {
-        let id = Exp::Id(Box::new(Exp::One), Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let id = Exp::Id(Arc::new(Exp::One), Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         check_type(&mut ctx(), &id).unwrap();
     }
 
     #[test]
     fn check_refl_against_id() {
         // refl(()) : Id(1, (), ())
-        let refl = Exp::Refl(Box::new(Exp::Unit));
+        let refl = Exp::Refl(Arc::new(Exp::Unit));
         let id_type = Val::Id(Box::new(Val::One), Box::new(Val::Unit), Box::new(Val::Unit));
         check(&mut ctx(), &refl, &id_type).unwrap();
     }
@@ -2444,7 +2444,7 @@ mod tests {
     #[test]
     fn check_refl_wrong_endpoints_fails() {
         // refl(()) : Id(1, (), x) should fail when x ≠ ()
-        let refl = Exp::Refl(Box::new(Exp::Unit));
+        let refl = Exp::Refl(Arc::new(Exp::Unit));
         let gen = Val::Nt(crate::nbe::val::Neut::Gen(0, "x".to_string()));
         let id_type = Val::Id(Box::new(Val::One), Box::new(Val::Unit), Box::new(gen));
         assert!(check(&mut ctx(), &refl, &id_type).is_err());
@@ -2454,13 +2454,13 @@ mod tests {
     fn eval_j_with_refl_reduces() -> Result<(), Box<dyn std::error::Error>> {
         // J(1, C, d, (), (), refl(())) should reduce to d(())
         use crate::nbe::eval::eval;
-        let j = Exp::IdJ(Box::new([
+        let j = Exp::IdJ(Arc::new([
             Exp::One,                                                        // A
             Exp::sort(1),                                                    // C (placeholder)
-            Exp::Lam(Patt::Var("a".into()), Box::new(Exp::Var("a".into()))), // d = λa. a
+            Exp::Lam(Patt::Var("a".into()), Arc::new(Exp::Var("a".into()))), // d = λa. a
             Exp::Unit,                                                       // x
             Exp::Unit,                                                       // y
-            Exp::Refl(Box::new(Exp::Unit)),                                  // p = refl(())
+            Exp::Refl(Arc::new(Exp::Unit)),                                  // p = refl(())
         ]));
         let result = eval(&j, &Rho::Nil)?;
         // d(()) = (λa.a)(()) = ()
@@ -2469,7 +2469,7 @@ mod tests {
     }
 
     fn apart(a: Exp, x: Exp, y: Exp) -> Exp {
-        Exp::Apart(Box::new(a), Box::new(x), Box::new(y))
+        Exp::Apart(Arc::new(a), Arc::new(x), Arc::new(y))
     }
 
     /// D99 §10 — two distinct integers are apart: the rule types as `Id(A, x, y) -> logic:False`.
@@ -2562,7 +2562,7 @@ mod tests {
         let gamma: Gamma = vec![("x".to_string(), Val::One)];
         let rho = Rho::Nil.extend(Patt::Var("x".to_string()), Val::Unit);
         let mut c = CheckCtx::new(rho, gamma);
-        let refl_x = Exp::Refl(Box::new(Exp::Var("x".to_string())));
+        let refl_x = Exp::Refl(Arc::new(Exp::Var("x".to_string())));
         let t = check_infer(&mut c, &refl_x).unwrap();
         assert!(matches!(t, Val::Id(_, _, _)));
     }
@@ -2649,10 +2649,10 @@ mod tests {
         // CN-as-types arm.
         let kind_of = |k: Exp| {
             Exp::App(
-                Box::new(Exp::EigonAxiom(
+                Arc::new(Exp::EigonAxiom(
                     Iri::parse("urn:eigenius:ontology:kind_of").unwrap(),
                 )),
-                Box::new(k),
+                Arc::new(k),
             )
         };
         let cls = |s: &str| Exp::EigonClass(Iri::parse(s).unwrap());
@@ -2665,8 +2665,8 @@ mod tests {
         // still a cell-line kind).
         let refined = Exp::Sig(
             Patt::Var("x".to_string()),
-            Box::new(cls(gene)),
-            Box::new(Exp::One),
+            Arc::new(cls(gene)),
+            Arc::new(Exp::One),
         );
         assert!(check(&mut ctx(), &kind_of(refined), &class(gene)).is_ok());
         // An unrelated class is vetoed — the restrictor typing stays real.
@@ -3423,7 +3423,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:always_holds").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(7)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(7)));
         let v = eval_ctx(&exp, &Rho::Nil, &EvalCtx::pure()).expect("eval");
         assert!(
             matches!(v, Val::Nt(crate::nbe::val::Neut::Gen(_, ref n)) if n == "__constraint_undecidable")
@@ -3439,7 +3439,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:yes").unwrap(),
             args: vec![wrap_int(42)],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(7)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(7)));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         assert!(matches!(v, Val::Refl(_)), "expected Refl, got {v:?}");
 
@@ -3457,7 +3457,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:no").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(0)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(0)));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         match v {
             Val::Nt(crate::nbe::val::Neut::Gen(_, name)) => {
@@ -3475,7 +3475,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:dunno").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(0)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(0)));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         match v {
             Val::Nt(crate::nbe::val::Neut::Gen(_, name)) => {
@@ -3497,7 +3497,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:unknown_iri").unwrap(),
             args: vec![],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(0)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(0)));
         let v = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
         assert!(
             matches!(v, Val::Nt(crate::nbe::val::Neut::Gen(_, ref name)) if name == "__constraint_undecidable")
@@ -3524,7 +3524,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:ensemble").unwrap(),
             args: vec![Exp::Var("xs".to_string())],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(0)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(0)));
         eval_ctx(&exp, &rho, &ctx).expect("eval");
 
         let observed = fake.last_args().expect("called");
@@ -3558,7 +3558,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:pose").unwrap(),
             args: vec![succ_zero_exp],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(0)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(0)));
         eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
 
         let observed = fake.last_args().expect("called");
@@ -3589,7 +3589,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:typed").unwrap(),
             args: vec![wrap_int(11), wrap_int(22)],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(99)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(99)));
         let _ = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
 
         // The typed `arg_0` / `arg_1` properties of the input class
@@ -3693,7 +3693,7 @@ mod tests {
             iri: Iri::parse(constraint_iri).unwrap(),
             args: vec![wrap_int(1), wrap_int(2)],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(0)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(0)));
         let _ = eval_ctx(&exp, &Rho::Nil, &ctx).expect("eval");
 
         let input = fake.last_input().expect("institution was called");
@@ -3715,7 +3715,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:typed_arity").unwrap(),
             args: vec![wrap_int(42)],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(0)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(0)));
         let err = eval_ctx(&exp, &Rho::Nil, &ctx).unwrap_err();
         let msg = format!("{err:?}");
         assert!(
@@ -3740,7 +3740,7 @@ mod tests {
             iri: Iri::parse("urn:eigenius:test:check_time").unwrap(),
             args: vec![wrap_int(7)],
         };
-        let exp = Exp::NativeDecide(constraint, Box::new(wrap_int(99)));
+        let exp = Exp::NativeDecide(constraint, Arc::new(wrap_int(99)));
 
         let v = c.eval(&exp, &Rho::Nil).expect("CheckCtx eval");
         assert!(matches!(v, Val::Refl(_)));
@@ -3799,8 +3799,8 @@ mod tests {
                     name: "nil".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(vec_a_unit.clone()),
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(vec_a_unit.clone()),
                     ),
                 },
                 // cons : Π A:Set. () → A → SimpleVec A () → SimpleVec A ()
@@ -3809,17 +3809,17 @@ mod tests {
                     name: "cons".to_string(),
                     typ: Exp::Pi(
                         Patt::Var("A".to_string()),
-                        Box::new(Exp::sort(1)),
-                        Box::new(Exp::Pi(
+                        Arc::new(Exp::sort(1)),
+                        Arc::new(Exp::Pi(
                             Patt::Unit,
-                            Box::new(Exp::One),
-                            Box::new(Exp::Pi(
+                            Arc::new(Exp::One),
+                            Arc::new(Exp::Pi(
                                 Patt::Unit,
-                                Box::new(Exp::Var("A".to_string())),
-                                Box::new(Exp::Pi(
+                                Arc::new(Exp::Var("A".to_string())),
+                                Arc::new(Exp::Pi(
                                     Patt::Unit,
-                                    Box::new(vec_a_unit.clone()),
-                                    Box::new(vec_a_unit),
+                                    Arc::new(vec_a_unit.clone()),
+                                    Arc::new(vec_a_unit),
                                 )),
                             )),
                         )),
@@ -3876,8 +3876,8 @@ mod tests {
                 name: "nil".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(bad_conclusion),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(bad_conclusion),
                 ),
             }],
         });
@@ -3923,8 +3923,8 @@ mod tests {
                 name: "nil".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("A".to_string()),
-                    Box::new(Exp::sort(1)),
-                    Box::new(bad_conclusion),
+                    Arc::new(Exp::sort(1)),
+                    Arc::new(bad_conclusion),
                 ),
             }],
         });
@@ -3995,8 +3995,8 @@ mod tests {
                 name: "mk".to_string(),
                 typ: Exp::Pi(
                     Patt::Var("u".to_string()),
-                    Box::new(Exp::One),
-                    Box::new(Exp::const_applied(
+                    Arc::new(Exp::One),
+                    Arc::new(Exp::const_applied(
                         self_ref.iri.clone(),
                         Vec::new(),
                         vec![Exp::Var("u".to_string())],
@@ -4206,7 +4206,7 @@ mod tests {
 
         // match v { nil => (); cons _ _ _ => () }
         let match_exp = Exp::Match {
-            scrutinee: Box::new(Exp::Var("v".to_string())),
+            scrutinee: Arc::new(Exp::Var("v".to_string())),
             arms: vec![
                 crate::nbe::term::MatchArm {
                     ctor_name: "nil".to_string(),
@@ -4259,7 +4259,7 @@ mod tests {
         let mut c2 = CheckCtx::new(rho2, gamma2).declaring(decl.clone());
 
         let match_exp = Exp::Match {
-            scrutinee: Box::new(Exp::Var("v".to_string())),
+            scrutinee: Arc::new(Exp::Var("v".to_string())),
             arms: vec![
                 crate::nbe::term::MatchArm {
                     ctor_name: "nil".to_string(),
@@ -4307,7 +4307,7 @@ mod tests {
         let mut c2 = CheckCtx::new(rho2, gamma2).declaring(nat.clone());
 
         let match_exp = Exp::Match {
-            scrutinee: Box::new(Exp::Var("n".to_string())),
+            scrutinee: Arc::new(Exp::Var("n".to_string())),
             arms: vec![
                 crate::nbe::term::MatchArm {
                     ctor_name: "zero".to_string(),
@@ -4623,7 +4623,7 @@ mod tests {
             Vec::new(),
             vec![Exp::Lam(
                 Patt::Var("k".to_string()),
-                Box::new(Exp::Var("k".to_string())),
+                Arc::new(Exp::Var("k".to_string())),
             )],
         );
         let mut ctx = CheckCtx::new(Rho::Nil, Vec::new()).declaring(box_decl);

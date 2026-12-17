@@ -161,7 +161,7 @@ impl Parser {
                 (Ante::Each(_), Some((k, m))) if i == k => m,
                 (Ante::Each(_), _) => return None, // a set hole with no member selected
             };
-            term = Exp::App(Box::new(term), Box::new(arg.clone()));
+            term = Exp::App(Arc::new(term), Arc::new(arg.clone()));
         }
         // `try_readback_val`, not `readback_val`. The antecedents come
         // from an untrusted Proposer, so applying them can leave a stuck application —
@@ -886,8 +886,8 @@ impl Parser {
                 return;
             }
             let term = Exp::App(
-                Box::new(Exp::EigonAxiom(kind_of.clone())),
-                Box::new(target.clone()),
+                Arc::new(Exp::EigonAxiom(kind_of.clone())),
+                Arc::new(target.clone()),
             );
             let key = format!("k:{}", pretty_term(&term));
             if seen.insert(key) {
@@ -921,11 +921,11 @@ impl Parser {
                     return;
                 }
                 let term = Exp::App(
-                    Box::new(Exp::App(
-                        Box::new(Exp::EigonAxiom(the_count.clone())),
-                        Box::new(target.clone()),
+                    Arc::new(Exp::App(
+                        Arc::new(Exp::EigonAxiom(the_count.clone())),
+                        Arc::new(target.clone()),
                     )),
-                    Box::new(q.clone()),
+                    Arc::new(q.clone()),
                 );
                 let key = format!("k:{}", pretty_term(&term));
                 if seen.insert(key) {
@@ -1234,53 +1234,53 @@ fn alpha_norm_exp(e: &Exp, env: &BTreeMap<String, String>, depth: usize) -> Exp 
             let mut env2 = env.clone();
             let mut d2 = depth;
             let p2 = alpha_bind_patt(p, &mut env2, &mut d2);
-            Exp::Lam(p2, Box::new(alpha_norm_exp(body, &env2, d2)))
+            Exp::Lam(p2, Arc::new(alpha_norm_exp(body, &env2, d2)))
         }
         Exp::Pi(p, dom, cod) => {
             let dom2 = alpha_norm_exp(dom, env, depth);
             let mut env2 = env.clone();
             let mut d2 = depth;
             let p2 = alpha_bind_patt(p, &mut env2, &mut d2);
-            Exp::Pi(p2, Box::new(dom2), Box::new(alpha_norm_exp(cod, &env2, d2)))
+            Exp::Pi(p2, Arc::new(dom2), Arc::new(alpha_norm_exp(cod, &env2, d2)))
         }
         Exp::Sig(p, dom, cod) => {
             let dom2 = alpha_norm_exp(dom, env, depth);
             let mut env2 = env.clone();
             let mut d2 = depth;
             let p2 = alpha_bind_patt(p, &mut env2, &mut d2);
-            Exp::Sig(p2, Box::new(dom2), Box::new(alpha_norm_exp(cod, &env2, d2)))
+            Exp::Sig(p2, Arc::new(dom2), Arc::new(alpha_norm_exp(cod, &env2, d2)))
         }
         Exp::App(f, a) => Exp::App(
-            Box::new(alpha_norm_exp(f, env, depth)),
-            Box::new(alpha_norm_exp(a, env, depth)),
+            Arc::new(alpha_norm_exp(f, env, depth)),
+            Arc::new(alpha_norm_exp(a, env, depth)),
         ),
         Exp::Arrow(a, b) => Exp::Arrow(
-            Box::new(alpha_norm_exp(a, env, depth)),
-            Box::new(alpha_norm_exp(b, env, depth)),
+            Arc::new(alpha_norm_exp(a, env, depth)),
+            Arc::new(alpha_norm_exp(b, env, depth)),
         ),
         Exp::Times(a, b) => Exp::Times(
-            Box::new(alpha_norm_exp(a, env, depth)),
-            Box::new(alpha_norm_exp(b, env, depth)),
+            Arc::new(alpha_norm_exp(a, env, depth)),
+            Arc::new(alpha_norm_exp(b, env, depth)),
         ),
         Exp::Pair(a, b) => Exp::Pair(
-            Box::new(alpha_norm_exp(a, env, depth)),
-            Box::new(alpha_norm_exp(b, env, depth)),
+            Arc::new(alpha_norm_exp(a, env, depth)),
+            Arc::new(alpha_norm_exp(b, env, depth)),
         ),
         Exp::Ann(x, t) => Exp::Ann(
-            Box::new(alpha_norm_exp(x, env, depth)),
-            Box::new(alpha_norm_exp(t, env, depth)),
+            Arc::new(alpha_norm_exp(x, env, depth)),
+            Arc::new(alpha_norm_exp(t, env, depth)),
         ),
-        Exp::Fst(x) => Exp::Fst(Box::new(alpha_norm_exp(x, env, depth))),
-        Exp::Snd(x) => Exp::Snd(Box::new(alpha_norm_exp(x, env, depth))),
+        Exp::Fst(x) => Exp::Fst(Arc::new(alpha_norm_exp(x, env, depth))),
+        Exp::Snd(x) => Exp::Snd(Arc::new(alpha_norm_exp(x, env, depth))),
         Exp::Id(t, a, b) => Exp::Id(
-            Box::new(alpha_norm_exp(t, env, depth)),
-            Box::new(alpha_norm_exp(a, env, depth)),
-            Box::new(alpha_norm_exp(b, env, depth)),
+            Arc::new(alpha_norm_exp(t, env, depth)),
+            Arc::new(alpha_norm_exp(a, env, depth)),
+            Arc::new(alpha_norm_exp(b, env, depth)),
         ),
         Exp::Apart(t, a, b) => Exp::Apart(
-            Box::new(alpha_norm_exp(t, env, depth)),
-            Box::new(alpha_norm_exp(a, env, depth)),
-            Box::new(alpha_norm_exp(b, env, depth)),
+            Arc::new(alpha_norm_exp(t, env, depth)),
+            Arc::new(alpha_norm_exp(a, env, depth)),
+            Arc::new(alpha_norm_exp(b, env, depth)),
         ),
         Exp::InductiveCtor(d, n, args) => Exp::InductiveCtor(
             d.clone(),
@@ -1302,35 +1302,35 @@ fn eta_norm_exp(e: &Exp) -> Exp {
                     return (**f).clone();
                 }
             }
-            Exp::Lam(Patt::Var(x.clone()), Box::new(b))
+            Exp::Lam(Patt::Var(x.clone()), Arc::new(b))
         }
-        Exp::Lam(p, body) => Exp::Lam(p.clone(), Box::new(eta_norm_exp(body))),
-        Exp::App(f, a) => Exp::App(Box::new(eta_norm_exp(f)), Box::new(eta_norm_exp(a))),
-        Exp::Arrow(a, b) => Exp::Arrow(Box::new(eta_norm_exp(a)), Box::new(eta_norm_exp(b))),
-        Exp::Times(a, b) => Exp::Times(Box::new(eta_norm_exp(a)), Box::new(eta_norm_exp(b))),
-        Exp::Pair(a, b) => Exp::Pair(Box::new(eta_norm_exp(a)), Box::new(eta_norm_exp(b))),
+        Exp::Lam(p, body) => Exp::Lam(p.clone(), Arc::new(eta_norm_exp(body))),
+        Exp::App(f, a) => Exp::App(Arc::new(eta_norm_exp(f)), Arc::new(eta_norm_exp(a))),
+        Exp::Arrow(a, b) => Exp::Arrow(Arc::new(eta_norm_exp(a)), Arc::new(eta_norm_exp(b))),
+        Exp::Times(a, b) => Exp::Times(Arc::new(eta_norm_exp(a)), Arc::new(eta_norm_exp(b))),
+        Exp::Pair(a, b) => Exp::Pair(Arc::new(eta_norm_exp(a)), Arc::new(eta_norm_exp(b))),
         Exp::Pi(p, d, c) => Exp::Pi(
             p.clone(),
-            Box::new(eta_norm_exp(d)),
-            Box::new(eta_norm_exp(c)),
+            Arc::new(eta_norm_exp(d)),
+            Arc::new(eta_norm_exp(c)),
         ),
         Exp::Sig(p, d, c) => Exp::Sig(
             p.clone(),
-            Box::new(eta_norm_exp(d)),
-            Box::new(eta_norm_exp(c)),
+            Arc::new(eta_norm_exp(d)),
+            Arc::new(eta_norm_exp(c)),
         ),
-        Exp::Ann(x, t) => Exp::Ann(Box::new(eta_norm_exp(x)), Box::new(eta_norm_exp(t))),
-        Exp::Fst(x) => Exp::Fst(Box::new(eta_norm_exp(x))),
-        Exp::Snd(x) => Exp::Snd(Box::new(eta_norm_exp(x))),
+        Exp::Ann(x, t) => Exp::Ann(Arc::new(eta_norm_exp(x)), Arc::new(eta_norm_exp(t))),
+        Exp::Fst(x) => Exp::Fst(Arc::new(eta_norm_exp(x))),
+        Exp::Snd(x) => Exp::Snd(Arc::new(eta_norm_exp(x))),
         Exp::Id(t, a, b) => Exp::Id(
-            Box::new(eta_norm_exp(t)),
-            Box::new(eta_norm_exp(a)),
-            Box::new(eta_norm_exp(b)),
+            Arc::new(eta_norm_exp(t)),
+            Arc::new(eta_norm_exp(a)),
+            Arc::new(eta_norm_exp(b)),
         ),
         Exp::Apart(t, a, b) => Exp::Apart(
-            Box::new(eta_norm_exp(t)),
-            Box::new(eta_norm_exp(a)),
-            Box::new(eta_norm_exp(b)),
+            Arc::new(eta_norm_exp(t)),
+            Arc::new(eta_norm_exp(a)),
+            Arc::new(eta_norm_exp(b)),
         ),
         Exp::InductiveCtor(d, n, args) => Exp::InductiveCtor(
             d.clone(),
@@ -1518,20 +1518,20 @@ fn strip_fst_of_var(e: &Exp, target: &str) -> Exp {
             if matches!(&inner, Exp::Var(v) if v == target) {
                 inner
             } else {
-                Exp::Fst(Box::new(inner))
+                Exp::Fst(Arc::new(inner))
             }
         }
-        Exp::Snd(inner) => Exp::Snd(Box::new(go(inner))),
-        Exp::App(f, a) => Exp::App(Box::new(go(f)), Box::new(go(a))),
-        Exp::Lam(p, b) => Exp::Lam(p.clone(), Box::new(go(b))),
-        Exp::Pi(p, a, b) => Exp::Pi(p.clone(), Box::new(go(a)), Box::new(go(b))),
-        Exp::Sig(p, a, b) => Exp::Sig(p.clone(), Box::new(go(a)), Box::new(go(b))),
-        Exp::Arrow(a, b) => Exp::Arrow(Box::new(go(a)), Box::new(go(b))),
-        Exp::Times(a, b) => Exp::Times(Box::new(go(a)), Box::new(go(b))),
-        Exp::Pair(a, b) => Exp::Pair(Box::new(go(a)), Box::new(go(b))),
-        Exp::Ann(a, b) => Exp::Ann(Box::new(go(a)), Box::new(go(b))),
-        Exp::Id(t, a, b) => Exp::Id(Box::new(go(t)), Box::new(go(a)), Box::new(go(b))),
-        Exp::Apart(t, a, b) => Exp::Apart(Box::new(go(t)), Box::new(go(a)), Box::new(go(b))),
+        Exp::Snd(inner) => Exp::Snd(Arc::new(go(inner))),
+        Exp::App(f, a) => Exp::App(Arc::new(go(f)), Arc::new(go(a))),
+        Exp::Lam(p, b) => Exp::Lam(p.clone(), Arc::new(go(b))),
+        Exp::Pi(p, a, b) => Exp::Pi(p.clone(), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Sig(p, a, b) => Exp::Sig(p.clone(), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Arrow(a, b) => Exp::Arrow(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Times(a, b) => Exp::Times(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Pair(a, b) => Exp::Pair(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Ann(a, b) => Exp::Ann(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Id(t, a, b) => Exp::Id(Arc::new(go(t)), Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Apart(t, a, b) => Exp::Apart(Arc::new(go(t)), Arc::new(go(a)), Arc::new(go(b))),
         Exp::InductiveCtor(d, n, args) => {
             Exp::InductiveCtor(d.clone(), n.clone(), args.iter().map(go).collect())
         }
@@ -1770,7 +1770,7 @@ fn peel_ante_kind_base(e: &Exp) -> Exp {
         ) {
             let (base, depth) = peel_sig_base(k);
             if depth > 0 {
-                return Exp::App(f.clone(), Box::new(base.clone()));
+                return Exp::App(f.clone(), Arc::new(base.clone()));
             }
         }
         if let Exp::App(f0, k0) = f.as_ref() {
@@ -1781,7 +1781,7 @@ fn peel_ante_kind_base(e: &Exp) -> Exp {
                 let (base, depth) = peel_sig_base(k0);
                 if depth > 0 {
                     return Exp::App(
-                        Box::new(Exp::App(f0.clone(), Box::new(base.clone()))),
+                        Arc::new(Exp::App(f0.clone(), Arc::new(base.clone()))),
                         k.clone(),
                     );
                 }

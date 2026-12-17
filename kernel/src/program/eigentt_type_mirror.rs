@@ -30,6 +30,7 @@ use crate::ontology::iri::Iri;
 use crate::ontology::resource::{Resource, Value};
 use crate::ontology::well_known as wk;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// `eigentt:Judgement` — a `holds(logic, term, type)` value, not a term.
 const JUDGEMENT_IRI: &str = "urn:eigenius:eigentt:Judgement";
@@ -507,33 +508,33 @@ fn restore_binder_vars(exp: &Exp, binder_vars: &[(String, String)]) -> Exp {
                 Exp::Var(name.clone())
             }
         }
-        Exp::App(h, a) => Exp::App(Box::new(go(h)), Box::new(go(a))),
-        Exp::Ann(e, ty) => Exp::Ann(Box::new(go(e)), Box::new(go(ty))),
-        Exp::Lam(p, b) => Exp::Lam(p.clone(), Box::new(go(b))),
-        Exp::Pi(p, d, b) => Exp::Pi(p.clone(), Box::new(go(d)), Box::new(go(b))),
-        Exp::Sig(p, d, b) => Exp::Sig(p.clone(), Box::new(go(d)), Box::new(go(b))),
-        Exp::Arrow(a, b) => Exp::Arrow(Box::new(go(a)), Box::new(go(b))),
-        Exp::Times(a, b) => Exp::Times(Box::new(go(a)), Box::new(go(b))),
+        Exp::App(h, a) => Exp::App(Arc::new(go(h)), Arc::new(go(a))),
+        Exp::Ann(e, ty) => Exp::Ann(Arc::new(go(e)), Arc::new(go(ty))),
+        Exp::Lam(p, b) => Exp::Lam(p.clone(), Arc::new(go(b))),
+        Exp::Pi(p, d, b) => Exp::Pi(p.clone(), Arc::new(go(d)), Arc::new(go(b))),
+        Exp::Sig(p, d, b) => Exp::Sig(p.clone(), Arc::new(go(d)), Arc::new(go(b))),
+        Exp::Arrow(a, b) => Exp::Arrow(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Times(a, b) => Exp::Times(Arc::new(go(a)), Arc::new(go(b))),
         Exp::Record(fields) => Exp::Record(
             fields
                 .iter()
                 .map(|(iri, p, ty)| (iri.clone(), p.clone(), go(ty)))
                 .collect(),
         ),
-        Exp::Refine(c, classes) => Exp::Refine(Box::new(go(c)), classes.clone()),
-        Exp::Id(ty, x, y) => Exp::Id(Box::new(go(ty)), Box::new(go(x)), Box::new(go(y))),
-        Exp::Refl(t) => Exp::Refl(Box::new(go(t))),
+        Exp::Refine(c, classes) => Exp::Refine(Arc::new(go(c)), classes.clone()),
+        Exp::Id(ty, x, y) => Exp::Id(Arc::new(go(ty)), Arc::new(go(x)), Arc::new(go(y))),
+        Exp::Refl(t) => Exp::Refl(Arc::new(go(t))),
         Exp::IdJ(six) => {
             let [a, c, d, x, y, p] = six.as_ref();
-            Exp::IdJ(Box::new([go(a), go(c), go(d), go(x), go(y), go(p)]))
+            Exp::IdJ(Arc::new([go(a), go(c), go(d), go(x), go(y), go(p)]))
         }
-        Exp::Apart(ty, x, y) => Exp::Apart(Box::new(go(ty)), Box::new(go(x)), Box::new(go(y))),
-        Exp::PropAccess(e, prop) => Exp::PropAccess(Box::new(go(e)), prop.clone()),
-        Exp::Map(f, c) => Exp::Map(Box::new(go(f)), Box::new(go(c))),
-        Exp::Reduce(f, i, c) => Exp::Reduce(Box::new(go(f)), Box::new(go(i)), Box::new(go(c))),
-        Exp::Pair(a, b) => Exp::Pair(Box::new(go(a)), Box::new(go(b))),
-        Exp::Fst(p) => Exp::Fst(Box::new(go(p))),
-        Exp::Snd(p) => Exp::Snd(Box::new(go(p))),
+        Exp::Apart(ty, x, y) => Exp::Apart(Arc::new(go(ty)), Arc::new(go(x)), Arc::new(go(y))),
+        Exp::PropAccess(e, prop) => Exp::PropAccess(Arc::new(go(e)), prop.clone()),
+        Exp::Map(f, c) => Exp::Map(Arc::new(go(f)), Arc::new(go(c))),
+        Exp::Reduce(f, i, c) => Exp::Reduce(Arc::new(go(f)), Arc::new(go(i)), Arc::new(go(c))),
+        Exp::Pair(a, b) => Exp::Pair(Arc::new(go(a)), Arc::new(go(b))),
+        Exp::Fst(p) => Exp::Fst(Arc::new(go(p))),
+        Exp::Snd(p) => Exp::Snd(Arc::new(go(p))),
         Exp::InductiveCtor(iri, ctor, args) => {
             Exp::InductiveCtor(iri.clone(), ctor.clone(), args.iter().map(go).collect())
         }
@@ -785,7 +786,7 @@ fn encode_term_typed(
                         &crate::nbe::readback::try_readback_val(ctx.rho.len(), &b_ty).ok()?,
                         binder_vars,
                     );
-                    let arr = Exp::Arrow(Box::new(a_exp), Box::new(b_exp));
+                    let arr = Exp::Arrow(Arc::new(a_exp), Arc::new(b_exp));
                     ctx.eval(&arr, &ctx.rho).ok()
                 });
             let f_enc = encode_term_typed(f, f_expected.as_ref(), ctx, binder_vars, names)?;
@@ -813,8 +814,8 @@ fn encode_term_typed(
                         binder_vars,
                     );
                     let step_exp = Exp::Arrow(
-                        Box::new(b_exp.clone()),
-                        Box::new(Exp::Arrow(Box::new(a_exp), Box::new(b_exp))),
+                        Arc::new(b_exp.clone()),
+                        Arc::new(Exp::Arrow(Arc::new(a_exp), Arc::new(b_exp))),
                     );
                     ctx.eval(&step_exp, &ctx.rho).ok()
                 }
@@ -1282,7 +1283,7 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             expect_arg_count("Ann", 2, args)?;
             let e = decode_arg(args[0], ctx)?;
             let t = decode_arg(args[1], ctx)?;
-            Ok(Exp::Ann(Box::new(e), Box::new(t)))
+            Ok(Exp::Ann(Arc::new(e), Arc::new(t)))
         }
         "One" => {
             expect_arg_count("One", 0, args)?;
@@ -1298,7 +1299,7 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             } else {
                 Patt::Var(name)
             };
-            Ok(Exp::Pi(patt, Box::new(dom), Box::new(body)))
+            Ok(Exp::Pi(patt, Arc::new(dom), Arc::new(body)))
         }
         "Sig" => {
             expect_arg_count("Sig", 3, args)?;
@@ -1310,7 +1311,7 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             } else {
                 Patt::Var(name)
             };
-            Ok(Exp::Sig(patt, Box::new(dom), Box::new(body)))
+            Ok(Exp::Sig(patt, Arc::new(dom), Arc::new(body)))
         }
         "Record" => {
             expect_arg_count("Record", 1, args)?;
@@ -1397,7 +1398,7 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             if classes.is_empty() {
                 Ok(carrier)
             } else {
-                Ok(Exp::Refine(Box::new(carrier), classes))
+                Ok(Exp::Refine(Arc::new(carrier), classes))
             }
         }
         "Lam" => {
@@ -1412,22 +1413,22 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             } else {
                 Patt::Var(name)
             };
-            Ok(Exp::Lam(patt, Box::new(body)))
+            Ok(Exp::Lam(patt, Arc::new(body)))
         }
         "Id" => {
             expect_arg_count("Id", 3, args)?;
             let ty = decode_arg(args[0], ctx)?;
             let lhs = decode_arg(args[1], ctx)?;
             let rhs = decode_arg(args[2], ctx)?;
-            Ok(Exp::Id(Box::new(ty), Box::new(lhs), Box::new(rhs)))
+            Ok(Exp::Id(Arc::new(ty), Arc::new(lhs), Arc::new(rhs)))
         }
         "Refl" => {
             expect_arg_count("Refl", 1, args)?;
-            Ok(Exp::Refl(Box::new(decode_arg(args[0], ctx)?)))
+            Ok(Exp::Refl(Arc::new(decode_arg(args[0], ctx)?)))
         }
         "IdJ" => {
             expect_arg_count("IdJ", 6, args)?;
-            Ok(Exp::IdJ(Box::new([
+            Ok(Exp::IdJ(Arc::new([
                 decode_arg(args[0], ctx)?,
                 decode_arg(args[1], ctx)?,
                 decode_arg(args[2], ctx)?,
@@ -1441,7 +1442,7 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             let ty = decode_arg(args[0], ctx)?;
             let lhs = decode_arg(args[1], ctx)?;
             let rhs = decode_arg(args[2], ctx)?;
-            Ok(Exp::Apart(Box::new(ty), Box::new(lhs), Box::new(rhs)))
+            Ok(Exp::Apart(Arc::new(ty), Arc::new(lhs), Arc::new(rhs)))
         }
         "PropAccess" => {
             expect_arg_count("PropAccess", 2, args)?;
@@ -1449,20 +1450,20 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             let prop = arg_string("PropAccess", 1, args[1])?;
             let prop = Iri::parse(&prop)
                 .map_err(|_| wrong_shape("PropAccess", 1, "expected a property IRI"))?;
-            Ok(Exp::PropAccess(Box::new(subject), prop))
+            Ok(Exp::PropAccess(Arc::new(subject), prop))
         }
         "Map" => {
             expect_arg_count("Map", 2, args)?;
             let func = decode_arg(args[0], ctx)?;
             let coll = decode_arg(args[1], ctx)?;
-            Ok(Exp::Map(Box::new(func), Box::new(coll)))
+            Ok(Exp::Map(Arc::new(func), Arc::new(coll)))
         }
         "Reduce" => {
             expect_arg_count("Reduce", 3, args)?;
             let func = decode_arg(args[0], ctx)?;
             let init = decode_arg(args[1], ctx)?;
             let coll = decode_arg(args[2], ctx)?;
-            Ok(Exp::Reduce(Box::new(func), Box::new(init), Box::new(coll)))
+            Ok(Exp::Reduce(Arc::new(func), Arc::new(init), Arc::new(coll)))
         }
         "App" => {
             expect_arg_count("App", 2, args)?;
@@ -1491,7 +1492,7 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
                 head @ (Exp::EigonClass(_) | Exp::EigonPrimitive(_)) => Err(
                     DecodeError::AppOnNonParametric(format!("{head:?} cannot be applied")),
                 ),
-                other => Ok(Exp::App(Box::new(other), Box::new(arg))),
+                other => Ok(Exp::App(Arc::new(other), Arc::new(arg))),
             }
         }
         "ConstRef" => {
@@ -1545,15 +1546,15 @@ fn decode_value(r: &Resource, ctx: &DecodeCtx<'_>) -> Result<Exp, DecodeError> {
             expect_arg_count("Pair", 2, args)?;
             let fst = decode_arg(args[0], ctx)?;
             let snd = decode_arg(args[1], ctx)?;
-            Ok(Exp::Pair(Box::new(fst), Box::new(snd)))
+            Ok(Exp::Pair(Arc::new(fst), Arc::new(snd)))
         }
         "Fst" => {
             expect_arg_count("Fst", 1, args)?;
-            Ok(Exp::Fst(Box::new(decode_arg(args[0], ctx)?)))
+            Ok(Exp::Fst(Arc::new(decode_arg(args[0], ctx)?)))
         }
         "Snd" => {
             expect_arg_count("Snd", 1, args)?;
-            Ok(Exp::Snd(Box::new(decode_arg(args[0], ctx)?)))
+            Ok(Exp::Snd(Arc::new(decode_arg(args[0], ctx)?)))
         }
         "CtorApp" => {
             expect_arg_count("CtorApp", 2, args)?;
@@ -1752,8 +1753,8 @@ fn peel_and_substitute(head: Exp, arg: Exp) -> Result<Exp, DecodeError> {
             })
         }
         // A wildcard binder discards its argument.
-        Exp::Lam(_, body) => Ok(*body),
-        other => Ok(Exp::App(Box::new(other), Box::new(arg))),
+        Exp::Lam(_, body) => Ok(Arc::unwrap_or_clone(body)),
+        other => Ok(Exp::App(Arc::new(other), Arc::new(arg))),
     }
 }
 
@@ -2201,7 +2202,7 @@ mod tests {
     fn ann_roundtrip() {
         // `(P : Prop)` — the bidirectional annotation round-trips through D47.
         let layer = empty_layer();
-        let original = Exp::Ann(Box::new(Exp::Var("P".to_string())), Box::new(Exp::sort(0)));
+        let original = Exp::Ann(Arc::new(Exp::Var("P".to_string())), Arc::new(Exp::sort(0)));
         let encoded = encode_type(&original, crate::testing::codec_names()).unwrap();
         let decoded = decode_type(&encoded, &layer).unwrap();
         assert_eq!(decoded, original);
@@ -2292,7 +2293,7 @@ mod tests {
     #[test]
     fn encodes_arrow_as_pi_with_empty_binder() {
         // 1 → 1 desugars to Pi(_, 1, 1)
-        let exp = Exp::Arrow(Box::new(Exp::One), Box::new(Exp::One));
+        let exp = Exp::Arrow(Arc::new(Exp::One), Arc::new(Exp::One));
         let v = tagged(&exp).unwrap();
         let one = ctor_obj("One", vec![]);
         assert_eq!(v, ctor_obj("Pi", vec![json!(""), one.clone(), one],));
@@ -2301,9 +2302,9 @@ mod tests {
     #[test]
     fn encodes_id_in_prop() {
         let exp = Exp::Id(
-            Box::new(Exp::One),
-            Box::new(Exp::Var("x".to_string())),
-            Box::new(Exp::Var("y".to_string())),
+            Arc::new(Exp::One),
+            Arc::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("y".to_string())),
         );
         let v = tagged(&exp).unwrap();
         let one = ctor_obj("One", vec![]);
@@ -2319,20 +2320,20 @@ mod tests {
         let p_var = || Exp::Var("P".to_string());
         let q_var = || Exp::Var("Q".to_string());
         let prop = || Exp::sort(0);
-        let p_to_q = Exp::Arrow(Box::new(p_var()), Box::new(q_var()));
-        let q_to_p = Exp::Arrow(Box::new(q_var()), Box::new(p_var()));
-        let iff = Exp::Times(Box::new(p_to_q), Box::new(q_to_p));
-        let id_prop = Exp::Id(Box::new(prop()), Box::new(p_var()), Box::new(q_var()));
-        let inner_arrow = Exp::Arrow(Box::new(iff), Box::new(id_prop));
+        let p_to_q = Exp::Arrow(Arc::new(p_var()), Arc::new(q_var()));
+        let q_to_p = Exp::Arrow(Arc::new(q_var()), Arc::new(p_var()));
+        let iff = Exp::Times(Arc::new(p_to_q), Arc::new(q_to_p));
+        let id_prop = Exp::Id(Arc::new(prop()), Arc::new(p_var()), Arc::new(q_var()));
+        let inner_arrow = Exp::Arrow(Arc::new(iff), Arc::new(id_prop));
         let outer_q = Exp::Pi(
             Patt::Var("Q".to_string()),
-            Box::new(prop()),
-            Box::new(inner_arrow),
+            Arc::new(prop()),
+            Arc::new(inner_arrow),
         );
         let propext = Exp::Pi(
             Patt::Var("P".to_string()),
-            Box::new(prop()),
-            Box::new(outer_q),
+            Arc::new(prop()),
+            Arc::new(outer_q),
         );
         // Just verify the round-trip succeeds and produces a Pi-headed tree.
         let v = tagged(&propext).unwrap();
@@ -2345,7 +2346,7 @@ mod tests {
     fn rejects_lam_without_annotation() {
         let lam = Exp::Lam(
             Patt::Var("x".to_string()),
-            Box::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("x".to_string())),
         );
         let err = encode_type(&lam, crate::testing::codec_names()).unwrap_err();
         assert!(matches!(err, EncodeError::LamWithoutAnnotation));
@@ -2369,20 +2370,20 @@ mod tests {
         let one = || Exp::LitInt(1);
         let start = Iri::parse("urn:eigenius:test:start").unwrap();
         for exp in [
-            Exp::Refl(Box::new(one())),
+            Exp::Refl(Arc::new(one())),
             Exp::Apart(
-                Box::new(int()),
-                Box::new(Exp::LitInt(130)),
-                Box::new(Exp::LitInt(131)),
+                Arc::new(int()),
+                Arc::new(Exp::LitInt(130)),
+                Arc::new(Exp::LitInt(131)),
             ),
-            Exp::PropAccess(Box::new(Exp::Var("x".to_string())), start),
-            Exp::IdJ(Box::new([
+            Exp::PropAccess(Arc::new(Exp::Var("x".to_string())), start),
+            Exp::IdJ(Arc::new([
                 int(),
                 Exp::Var("c".to_string()),
                 Exp::Var("d".to_string()),
                 one(),
                 one(),
-                Exp::Refl(Box::new(one())),
+                Exp::Refl(Arc::new(one())),
             ])),
         ] {
             let v = encode_type(&exp, crate::testing::codec_names()).unwrap();
@@ -2418,8 +2419,8 @@ mod tests {
     fn decodes_pi_with_named_binder() {
         let exp = Exp::Pi(
             Patt::Var("x".to_string()),
-            Box::new(Exp::One),
-            Box::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::One),
+            Arc::new(Exp::Var("x".to_string())),
         );
         let v = encode_type(&exp, crate::testing::codec_names()).unwrap();
         let decoded = decode_type(&v, &empty_layer()).unwrap();
@@ -2428,22 +2429,22 @@ mod tests {
 
     #[test]
     fn decodes_arrow_round_trips_as_pi_unit() {
-        let exp = Exp::Arrow(Box::new(Exp::One), Box::new(Exp::One));
+        let exp = Exp::Arrow(Arc::new(Exp::One), Arc::new(Exp::One));
         let v = encode_type(&exp, crate::testing::codec_names()).unwrap();
         let decoded = decode_type(&v, &empty_layer()).unwrap();
         // Round-trips to the desugared Pi shape per D47 §4.3.
         assert_eq!(
             decoded,
-            Exp::Pi(Patt::Unit, Box::new(Exp::One), Box::new(Exp::One))
+            Exp::Pi(Patt::Unit, Arc::new(Exp::One), Arc::new(Exp::One))
         );
     }
 
     #[test]
     fn decodes_id_round_trip() {
         let exp = Exp::Id(
-            Box::new(Exp::One),
-            Box::new(Exp::Var("x".to_string())),
-            Box::new(Exp::Var("y".to_string())),
+            Arc::new(Exp::One),
+            Arc::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("y".to_string())),
         );
         let v = encode_type(&exp, crate::testing::codec_names()).unwrap();
         let decoded = decode_type(&v, &empty_layer()).unwrap();
@@ -2478,20 +2479,20 @@ mod tests {
         let p_var = || Exp::Var("P".to_string());
         let q_var = || Exp::Var("Q".to_string());
         let prop = || Exp::sort(0);
-        let p_to_q = Exp::Arrow(Box::new(p_var()), Box::new(q_var()));
-        let q_to_p = Exp::Arrow(Box::new(q_var()), Box::new(p_var()));
-        let iff = Exp::Times(Box::new(p_to_q), Box::new(q_to_p));
-        let id_prop = Exp::Id(Box::new(prop()), Box::new(p_var()), Box::new(q_var()));
-        let inner_arrow = Exp::Arrow(Box::new(iff), Box::new(id_prop));
+        let p_to_q = Exp::Arrow(Arc::new(p_var()), Arc::new(q_var()));
+        let q_to_p = Exp::Arrow(Arc::new(q_var()), Arc::new(p_var()));
+        let iff = Exp::Times(Arc::new(p_to_q), Arc::new(q_to_p));
+        let id_prop = Exp::Id(Arc::new(prop()), Arc::new(p_var()), Arc::new(q_var()));
+        let inner_arrow = Exp::Arrow(Arc::new(iff), Arc::new(id_prop));
         let outer_q = Exp::Pi(
             Patt::Var("Q".to_string()),
-            Box::new(prop()),
-            Box::new(inner_arrow),
+            Arc::new(prop()),
+            Arc::new(inner_arrow),
         );
         let propext = Exp::Pi(
             Patt::Var("P".to_string()),
-            Box::new(prop()),
-            Box::new(outer_q),
+            Arc::new(prop()),
+            Arc::new(outer_q),
         );
         let v = encode_type(&propext, crate::testing::codec_names()).unwrap();
         let decoded = decode_type(&v, &empty_layer()).unwrap();
@@ -2674,7 +2675,7 @@ mod tests {
 
     #[test]
     fn encodes_pair_value() {
-        let pair = Exp::Pair(Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let pair = Exp::Pair(Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         let v = tagged(&pair).unwrap();
         let unit = ctor_obj("UnitVal", vec![]);
         assert_eq!(v, ctor_obj("Pair", vec![unit.clone(), unit]));
@@ -2740,7 +2741,7 @@ mod tests {
 
     #[test]
     fn pair_value_round_trips_via_decode() {
-        let pair = Exp::Pair(Box::new(Exp::Unit), Box::new(Exp::Unit));
+        let pair = Exp::Pair(Arc::new(Exp::Unit), Arc::new(Exp::Unit));
         let v = encode_type(&pair, crate::testing::codec_names()).unwrap();
         let decoded = decode_type(&v, &empty_layer()).unwrap();
         assert_eq!(decoded, pair);
@@ -2754,12 +2755,12 @@ mod tests {
     fn sigma_projections_round_trip_via_decode() {
         let sig = Exp::Sig(
             Patt::Var("x".to_string()),
-            Box::new(Exp::One),
-            Box::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::One),
+            Arc::new(Exp::Var("x".to_string())),
         );
         for proj in [
-            Exp::Fst(Box::new(sig.clone())),
-            Exp::Snd(Box::new(sig.clone())),
+            Exp::Fst(Arc::new(sig.clone())),
+            Exp::Snd(Arc::new(sig.clone())),
         ] {
             let v = encode_type(&proj, crate::testing::codec_names()).unwrap();
             assert_eq!(decode_type(&v, &empty_layer()).unwrap(), proj);
@@ -2885,8 +2886,8 @@ mod record_codec {
                 iri("urn:t:b"),
                 Patt::Var("b".into()),
                 Exp::App(
-                    Box::new(Exp::Var("F".into())),
-                    Box::new(Exp::Var("a".into())),
+                    Arc::new(Exp::Var("F".into())),
+                    Arc::new(Exp::Var("a".into())),
                 ),
             ),
         ])
@@ -2958,26 +2959,26 @@ mod record_codec {
         // exists s : t:Item => t:Both(t:pred(s), t:adv_for(t:Item, λG#0. t:pred(G#0), s))
         let lam_arg = Exp::Lam(
             Patt::Var("G#0".into()),
-            Box::new(Exp::App(
-                Box::new(pred_ax.clone()),
-                Box::new(Exp::Var("G#0".into())),
+            Arc::new(Exp::App(
+                Arc::new(pred_ax.clone()),
+                Arc::new(Exp::Var("G#0".into())),
             )),
         );
         let call = Exp::App(
-            Box::new(Exp::App(
-                Box::new(Exp::App(Box::new(adv_ax), Box::new(item_cls.clone()))),
-                Box::new(lam_arg.clone()),
+            Arc::new(Exp::App(
+                Arc::new(Exp::App(Arc::new(adv_ax), Arc::new(item_cls.clone()))),
+                Arc::new(lam_arg.clone()),
             )),
-            Box::new(Exp::Var("s".into())),
+            Arc::new(Exp::Var("s".into())),
         );
         let conj = Exp::App(
-            Box::new(Exp::App(
-                Box::new(both_ind),
-                Box::new(Exp::App(Box::new(pred_ax), Box::new(Exp::Var("s".into())))),
+            Arc::new(Exp::App(
+                Arc::new(both_ind),
+                Arc::new(Exp::App(Arc::new(pred_ax), Arc::new(Exp::Var("s".into())))),
             )),
-            Box::new(call),
+            Arc::new(call),
         );
-        let prop = Exp::Sig(Patt::Var("s".into()), Box::new(item_cls), Box::new(conj));
+        let prop = Exp::Sig(Patt::Var("s".into()), Arc::new(item_cls), Arc::new(conj));
 
         // Bare CodecNames continues to reject unannotated Lam.
         let bare = CodecNames::from_layer(&layer);

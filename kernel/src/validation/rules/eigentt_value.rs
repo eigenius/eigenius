@@ -69,6 +69,7 @@ use crate::ontology::iri::Iri;
 use crate::ontology::resource::{Resource, Value};
 use crate::ontology::well_known as wk;
 use crate::program::eigentt_type_mirror::decode_type;
+use std::sync::Arc;
 
 /// The `urn:` of the `eigentt:Term` inductive — the range marker designating a
 /// property value as a D47-encoded EigenTT tree.
@@ -220,7 +221,7 @@ impl Validator {
                     )
                 }
             };
-            let ann = Exp::Ann(Box::new(exp), Box::new(t));
+            let ann = Exp::Ann(Arc::new(exp), Arc::new(t));
             return match crate::nbe::check::check_infer(&mut ctx, &ann) {
                 Ok(_) => vec![],
                 Err(reason) => err(
@@ -244,7 +245,7 @@ impl Validator {
         };
         let expects_prop = matches!(&expected, Some(Exp::Sort(l)) if l.is_nat(0));
         let checked = match &expected {
-            Some(t) => Exp::Ann(Box::new(exp.clone()), Box::new(t.clone())),
+            Some(t) => Exp::Ann(Arc::new(exp.clone()), Arc::new(t.clone())),
             None => exp.clone(),
         };
 
@@ -475,10 +476,10 @@ mod tests {
         // refusal has to come from the TERM and not from the type being malformed.
         let typ = encode_type(
             &Exp::App(
-                Box::new(Exp::EigonAxiom(
+                Arc::new(Exp::EigonAxiom(
                     Iri::parse("urn:eigenius:measurements:methods_agree").unwrap(),
                 )),
-                Box::new(Exp::LitString("urn:eigenius:test:sampleset".into())),
+                Arc::new(Exp::LitString("urn:eigenius:test:sampleset".into())),
             ),
             names,
         )

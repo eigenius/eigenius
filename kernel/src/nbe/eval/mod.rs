@@ -276,7 +276,7 @@ pub(crate) fn eval_impl<T: Tracer>(
         Exp::Lam(p, e) => Ok((
             Val::Lam(Clos::in_env(
                 p.clone(),
-                *e.clone(),
+                (**e).clone(),
                 rho.clone(),
                 ctx.env().clone(),
             )),
@@ -288,7 +288,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Pi(
                     Box::new(a_val),
-                    Clos::in_env(p.clone(), *b.clone(), rho.clone(), ctx.env().clone()),
+                    Clos::in_env(p.clone(), (**b).clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -383,7 +383,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Sig(
                     Box::new(a_val),
-                    Clos::in_env(p.clone(), *b.clone(), rho.clone(), ctx.env().clone()),
+                    Clos::in_env(p.clone(), (**b).clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -503,7 +503,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Pi(
                     Box::new(a_val),
-                    Clos::in_env(Patt::Unit, *b.clone(), rho.clone(), ctx.env().clone()),
+                    Clos::in_env(Patt::Unit, (**b).clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -514,7 +514,7 @@ pub(crate) fn eval_impl<T: Tracer>(
             Ok((
                 Val::Sig(
                     Box::new(a_val),
-                    Clos::in_env(Patt::Unit, *b.clone(), rho.clone(), ctx.env().clone()),
+                    Clos::in_env(Patt::Unit, (**b).clone(), rho.clone(), ctx.env().clone()),
                 ),
                 a_node,
             ))
@@ -1100,7 +1100,7 @@ mod tests {
     #[test]
     fn eval_pair() -> Result<(), EvalError> {
         let v = eval(
-            &Exp::Pair(Box::new(Exp::Unit), Box::new(Exp::sort(1))),
+            &Exp::Pair(Arc::new(Exp::Unit), Arc::new(Exp::sort(1))),
             &Rho::Nil,
         )?;
         assert!(matches!(v, Val::Pair(_, _)));
@@ -1110,9 +1110,9 @@ mod tests {
     #[test]
     fn eval_fst() -> Result<(), EvalError> {
         let v = eval(
-            &Exp::Fst(Box::new(Exp::Pair(
-                Box::new(Exp::Unit),
-                Box::new(Exp::sort(1)),
+            &Exp::Fst(Arc::new(Exp::Pair(
+                Arc::new(Exp::Unit),
+                Arc::new(Exp::sort(1)),
             ))),
             &Rho::Nil,
         )?;
@@ -1123,9 +1123,9 @@ mod tests {
     #[test]
     fn eval_snd() -> Result<(), EvalError> {
         let v = eval(
-            &Exp::Snd(Box::new(Exp::Pair(
-                Box::new(Exp::Unit),
-                Box::new(Exp::sort(1)),
+            &Exp::Snd(Arc::new(Exp::Pair(
+                Arc::new(Exp::Unit),
+                Arc::new(Exp::sort(1)),
             ))),
             &Rho::Nil,
         )?;
@@ -1138,16 +1138,16 @@ mod tests {
         // (λx. x) () = ()
         let lam = Exp::Lam(
             Patt::Var("x".to_string()),
-            Box::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("x".to_string())),
         );
-        let v = eval(&Exp::App(Box::new(lam), Box::new(Exp::Unit)), &Rho::Nil)?;
+        let v = eval(&Exp::App(Arc::new(lam), Arc::new(Exp::Unit)), &Rho::Nil)?;
         assert!(matches!(v, Val::Unit));
         Ok(())
     }
 
     #[test]
     fn eval_constructor() -> Result<(), EvalError> {
-        let v = eval(&Exp::Con("ok".to_string(), Box::new(Exp::Unit)), &Rho::Nil)?;
+        let v = eval(&Exp::Con("ok".to_string(), Arc::new(Exp::Unit)), &Rho::Nil)?;
         assert!(matches!(v, Val::Con(ref c, _) if c == "ok"));
         Ok(())
     }
@@ -1157,10 +1157,10 @@ mod tests {
         // let x : 1 = (); x
         let d = crate::nbe::term::Decl::Def(
             Patt::Var("x".to_string()),
-            Box::new(Exp::One),
-            Box::new(Exp::Unit),
+            Arc::new(Exp::One),
+            Arc::new(Exp::Unit),
         );
-        let v = eval(&Exp::Dec(d, Box::new(Exp::Var("x".to_string()))), &Rho::Nil)?;
+        let v = eval(&Exp::Dec(d, Arc::new(Exp::Var("x".to_string()))), &Rho::Nil)?;
         assert!(matches!(v, Val::Unit));
         Ok(())
     }
@@ -1188,8 +1188,8 @@ mod tests {
             .extend(Patt::Var("x".to_string()), Val::Unit);
         let v = eval(
             &Exp::App(
-                Box::new(Exp::Var("f".to_string())),
-                Box::new(Exp::Var("x".to_string())),
+                Arc::new(Exp::Var("f".to_string())),
+                Arc::new(Exp::Var("x".to_string())),
             ),
             &rho,
         )?;
@@ -1247,16 +1247,16 @@ mod tests {
 
         // let x : 1 = r.name; x
         let prop_access = Exp::PropAccess(
-            Box::new(Exp::Var("r".to_string())),
+            Arc::new(Exp::Var("r".to_string())),
             Iri::parse("urn:eigenius:test:name").unwrap(),
         );
         let decl = crate::nbe::term::Decl::Def(
             Patt::Var("x".to_string()),
-            Box::new(Exp::One),
-            Box::new(prop_access),
+            Arc::new(Exp::One),
+            Arc::new(prop_access),
         );
         let body = Exp::Var("x".to_string());
-        let exp = Exp::Dec(decl, Box::new(body));
+        let exp = Exp::Dec(decl, Arc::new(body));
 
         let (val, trace) = eval_traced(&exp, &rho, &ctx)?;
 
@@ -1302,7 +1302,7 @@ mod tests {
         let rho = Rho::Nil.extend(Patt::Var("item".to_string()), Val::ResourceVal(Box::new(r)));
 
         let exp = Exp::PropAccess(
-            Box::new(Exp::Var("item".to_string())),
+            Arc::new(Exp::Var("item".to_string())),
             Iri::parse("urn:eigenius:test:color").unwrap(),
         );
 
@@ -1340,10 +1340,10 @@ mod tests {
 
         // Identity(inp)
         let exp = Exp::App(
-            Box::new(Exp::Var(
+            Arc::new(Exp::Var(
                 "urn:eigenius:program:components:Identity".to_string(),
             )),
-            Box::new(Exp::Var("inp".to_string())),
+            Arc::new(Exp::Var("inp".to_string())),
         );
 
         let (val, trace) = eval_traced(&exp, &rho, &ctx)?;
@@ -1377,10 +1377,10 @@ mod tests {
             Val::ResourceVal(Box::new(input)),
         );
         let identity_call = Exp::App(
-            Box::new(Exp::Var(
+            Arc::new(Exp::Var(
                 "urn:eigenius:program:components:Identity".to_string(),
             )),
-            Box::new(Exp::Var("inp".to_string())),
+            Arc::new(Exp::Var("inp".to_string())),
         );
         (ctx, rho, identity_call)
     }
@@ -1392,7 +1392,7 @@ mod tests {
     #[test]
     fn f5_component_inside_pair_appears_in_trace() -> Result<(), EvalError> {
         let (ctx, rho, identity_call) = f5_setup();
-        let exp = Exp::Pair(Box::new(identity_call), Box::new(Exp::Unit));
+        let exp = Exp::Pair(Arc::new(identity_call), Arc::new(Exp::Unit));
         let (_, trace) = eval_traced(&exp, &rho, &ctx)?;
         match trace.expect("nested dispatch must be visible in the tree") {
             Trace::Component(ct) => {
@@ -1408,7 +1408,7 @@ mod tests {
     #[test]
     fn f5_components_in_both_pair_legs_produce_seq() -> Result<(), EvalError> {
         let (ctx, rho, identity_call) = f5_setup();
-        let exp = Exp::Pair(Box::new(identity_call.clone()), Box::new(identity_call));
+        let exp = Exp::Pair(Arc::new(identity_call.clone()), Arc::new(identity_call));
         let (_, trace) = eval_traced(&exp, &rho, &ctx)?;
         match trace.expect("both dispatches must be visible") {
             Trace::Seq(children) => {
@@ -1433,7 +1433,7 @@ mod tests {
         let (ctx, rho, identity_call) = f5_setup();
         let nat = nat_decl();
         let exp = Exp::Match {
-            scrutinee: Box::new(Exp::InductiveCtor(
+            scrutinee: Arc::new(Exp::InductiveCtor(
                 nat.iri.clone(),
                 "zero".to_string(),
                 vec![],
@@ -1477,23 +1477,23 @@ mod tests {
         // lambda's application (· x) dispatches again.
         let f = Exp::Lam(
             Patt::Var("acc".to_string()),
-            Box::new(Exp::Dec(
+            Arc::new(Exp::Dec(
                 crate::nbe::term::Decl::Def(
                     Patt::Var("_ignored".to_string()),
-                    Box::new(Exp::One),
-                    Box::new(identity_call.clone()),
+                    Arc::new(Exp::One),
+                    Arc::new(identity_call.clone()),
                 ),
-                Box::new(Exp::Lam(
+                Arc::new(Exp::Lam(
                     Patt::Var("x".to_string()),
-                    Box::new(identity_call),
+                    Arc::new(identity_call),
                 )),
             )),
         );
         let rho = rho.extend(Patt::Var("coll".to_string()), Val::List(vec![Val::Unit]));
         let exp = Exp::Reduce(
-            Box::new(f),
-            Box::new(Exp::Unit),
-            Box::new(Exp::Var("coll".to_string())),
+            Arc::new(f),
+            Arc::new(Exp::Unit),
+            Arc::new(Exp::Var("coll".to_string())),
         );
         let (_, trace) = eval_traced(&exp, &rho, &ctx)?;
         match trace.expect("reduce step dispatches must be visible") {
@@ -1522,7 +1522,7 @@ mod tests {
         );
         let rho = Rho::Nil.extend(Patt::Var("r".to_string()), Val::ResourceVal(Box::new(r)));
         let exp = Exp::PropAccess(
-            Box::new(Exp::Var("r".to_string())),
+            Arc::new(Exp::Var("r".to_string())),
             Iri::parse("urn:eigenius:test:missing").unwrap(),
         );
         let err = eval_traced(&exp, &rho, &ctx).expect_err("missing property must error");
@@ -1537,7 +1537,7 @@ mod tests {
         let ctx = io_ctx();
         let rho = Rho::Nil.extend(Patt::Var("x".to_string()), Val::sort(1));
         let exp = Exp::PropAccess(
-            Box::new(Exp::Var("x".to_string())),
+            Arc::new(Exp::Var("x".to_string())),
             Iri::parse("urn:eigenius:test:prop").unwrap(),
         );
         let err = eval_traced(&exp, &rho, &ctx).expect_err("non-resource projection must error");
@@ -1552,11 +1552,11 @@ mod tests {
         // Phase 10c: Arrow/Times should produce identical results to Pi/Sig
         // with Patt::Unit, but without the re-recursion overhead.
         let arrow_val = eval(
-            &Exp::Arrow(Box::new(Exp::One), Box::new(Exp::sort(1))),
+            &Exp::Arrow(Arc::new(Exp::One), Arc::new(Exp::sort(1))),
             &Rho::Nil,
         )?;
         let pi_val = eval(
-            &Exp::Pi(Patt::Unit, Box::new(Exp::One), Box::new(Exp::sort(1))),
+            &Exp::Pi(Patt::Unit, Arc::new(Exp::One), Arc::new(Exp::sort(1))),
             &Rho::Nil,
         )?;
         // Both should be Val::Pi
@@ -1567,11 +1567,11 @@ mod tests {
         assert!(matches!(pi_val, Val::Pi(_, _)), "Pi should produce Val::Pi");
 
         let times_val = eval(
-            &Exp::Times(Box::new(Exp::One), Box::new(Exp::sort(1))),
+            &Exp::Times(Arc::new(Exp::One), Arc::new(Exp::sort(1))),
             &Rho::Nil,
         )?;
         let sig_val = eval(
-            &Exp::Sig(Patt::Unit, Box::new(Exp::One), Box::new(Exp::sort(1))),
+            &Exp::Sig(Patt::Unit, Arc::new(Exp::One), Arc::new(Exp::sort(1))),
             &Rho::Nil,
         )?;
         assert!(
@@ -1604,10 +1604,10 @@ mod tests {
         // stuck neutral instead of panicking.
         let ctx = io_ctx();
         // IdJ(A, C, d, x, y, p) where p = Unit (not Refl or neutral)
-        let args = Box::new([
+        let args = Arc::new([
             Exp::One,                                                  // A
             Exp::One,                                                  // C
-            Exp::Lam(Patt::Var("z".to_string()), Box::new(Exp::Unit)), // d
+            Exp::Lam(Patt::Var("z".to_string()), Arc::new(Exp::Unit)), // d
             Exp::Unit,                                                 // x
             Exp::Unit,                                                 // y
             Exp::Unit, // p — not Refl, not neutral → stuck
@@ -1642,7 +1642,7 @@ mod tests {
         // MinLength(3) should pass for "hello" (len=5)
         let exp = Exp::NativeDecide(
             Constraint::MinLength(3),
-            Box::new(Exp::Var("s".to_string())),
+            Arc::new(Exp::Var("s".to_string())),
         );
         let (val, _) = eval_traced(&exp, &rho, &ctx)?;
         assert!(
@@ -1654,7 +1654,7 @@ mod tests {
         // MaxLength(3) should fail for "hello" (len=5)
         let exp = Exp::NativeDecide(
             Constraint::MaxLength(3),
-            Box::new(Exp::Var("s".to_string())),
+            Arc::new(Exp::Var("s".to_string())),
         );
         let (val, _) = eval_traced(&exp, &rho, &ctx)?;
         assert!(
@@ -1680,10 +1680,10 @@ mod tests {
         let class_iri = Iri::parse("urn:eigenius:test:Out").unwrap();
         let prop_iri = Iri::parse("urn:eigenius:test:val").unwrap();
         let field_expr = Exp::PropAccess(
-            Box::new(Exp::Var("s".to_string())),
+            Arc::new(Exp::Var("s".to_string())),
             Iri::parse("urn:eigenius:test:src").unwrap(),
         );
-        let exp = Exp::Construct(class_iri, vec![(prop_iri.clone(), Box::new(field_expr))]);
+        let exp = Exp::Construct(class_iri, vec![(prop_iri.clone(), Arc::new(field_expr))]);
 
         let (val, trace) = eval_traced(&exp, &rho, &ctx)?;
 

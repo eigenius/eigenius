@@ -836,16 +836,16 @@ fn build_ctor_type(
     // Wrap in reverse so the first arg is outermost.
     for arg in decoded.into_iter().rev() {
         result = match arg {
-            DecodedArg::Positional(typ) => Exp::Pi(Patt::Unit, Box::new(typ), Box::new(result)),
+            DecodedArg::Positional(typ) => Exp::Pi(Patt::Unit, Arc::new(typ), Arc::new(result)),
             DecodedArg::PiBinder { name, kind } => {
-                Exp::Pi(Patt::Var(name), Box::new(kind), Box::new(result))
+                Exp::Pi(Patt::Var(name), Arc::new(kind), Arc::new(result))
             }
         };
     }
 
     // Wrap each parameter binder in reverse.
     for (patt, kind) in params.iter().rev() {
-        result = Exp::Pi(patt.clone(), Box::new(kind.clone()), Box::new(result));
+        result = Exp::Pi(patt.clone(), Arc::new(kind.clone()), Arc::new(result));
     }
 
     Ok(result)

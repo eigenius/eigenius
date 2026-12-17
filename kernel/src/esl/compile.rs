@@ -25,6 +25,7 @@ use crate::ontology::iri::Iri;
 use crate::ontology::resource::{Resource, Value};
 use crate::ontology::well_known as wk;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Compile an ESL AST to Eigon-JSON resources.
 /// Lower an ESL level expression to a kernel [`Level`](crate::nbe::level::Level).
@@ -1975,8 +1976,8 @@ impl Compiler {
                 for (name, dom) in doms.into_iter().rev() {
                     acc = Exp::Sig(
                         crate::nbe::term::Patt::Var(name),
-                        Box::new(dom),
-                        Box::new(acc),
+                        Arc::new(dom),
+                        Arc::new(acc),
                     );
                 }
                 Ok(acc)
@@ -1998,9 +1999,9 @@ impl Compiler {
             {
                 let inner = self.lower_type_expr_to_exp(&args[0], scope)?;
                 Ok(if self.resolve(name)?.ends_with(":fst") {
-                    Exp::Fst(Box::new(inner))
+                    Exp::Fst(Arc::new(inner))
                 } else {
-                    Exp::Snd(Box::new(inner))
+                    Exp::Snd(Arc::new(inner))
                 })
             }
             ast::Term::Ref { name, args, pos } if self.identity_form(name).is_some() => {
@@ -2025,7 +2026,7 @@ impl Compiler {
                     let mut acc = head;
                     for arg in args {
                         let arg_exp = self.lower_type_expr_to_exp(arg, scope)?;
-                        acc = Exp::App(Box::new(acc), Box::new(arg_exp));
+                        acc = Exp::App(Arc::new(acc), Arc::new(arg_exp));
                     }
                     return Ok(acc);
                 }
@@ -2108,7 +2109,7 @@ impl Compiler {
             ast::Term::Ann { expr, typ, .. } => {
                 let e = self.lower_type_expr_to_exp(expr, scope)?;
                 let t = self.lower_type_expr_to_exp(typ, scope)?;
-                Ok(Exp::Ann(Box::new(e), Box::new(t)))
+                Ok(Exp::Ann(Arc::new(e), Arc::new(t)))
             }
             ast::Term::Pi {
                 params, codomain, ..
@@ -2129,7 +2130,7 @@ impl Compiler {
                     working.iter().map(|s| s.as_str()).collect();
                 let mut body = self.lower_type_expr_to_exp(codomain, &inner_scope)?;
                 for (name, dom) in compiled_doms.into_iter().rev() {
-                    body = Exp::Pi(Patt::Var(name), Box::new(dom), Box::new(body));
+                    body = Exp::Pi(Patt::Var(name), Arc::new(dom), Arc::new(body));
                 }
                 Ok(body)
             }
@@ -2152,8 +2153,8 @@ impl Compiler {
                 let body_exp = self.lower_type_expr_to_exp(body, &inner_scope)?;
                 Ok(Exp::Pi(
                     Patt::Var(name.clone()),
-                    Box::new(dom),
-                    Box::new(body_exp),
+                    Arc::new(dom),
+                    Arc::new(body_exp),
                 ))
             }
             // D48 Phase J Layer 3 — `fun (i_1 : T_1, …, i_n : T_n) =>
@@ -2178,7 +2179,7 @@ impl Compiler {
                     working.iter().map(|s| s.as_str()).collect();
                 let mut body_exp = self.lower_type_expr_to_exp(body, &inner_scope)?;
                 for p in params.iter().rev() {
-                    body_exp = Exp::Lam(Patt::Var(p.name.clone()), Box::new(body_exp));
+                    body_exp = Exp::Lam(Patt::Var(p.name.clone()), Arc::new(body_exp));
                 }
                 Ok(body_exp)
             }
@@ -2280,8 +2281,8 @@ impl Compiler {
         let mut acc = self.lower_identity_head(form, own, pos, scope)?;
         for a in applied {
             acc = Exp::App(
-                Box::new(acc),
-                Box::new(self.lower_type_expr_to_exp(a, scope)?),
+                Arc::new(acc),
+                Arc::new(self.lower_type_expr_to_exp(a, scope)?),
             );
         }
         Ok(acc)
@@ -2297,13 +2298,13 @@ impl Compiler {
         if form == IdentityForm::Field {
             let subject = self.lower_type_expr_to_exp(&args[0], scope)?;
             return Ok(Exp::PropAccess(
-                Box::new(subject),
+                Arc::new(subject),
                 self.field_property(&args[1], pos)?,
             ));
         }
         let mut xs = args
             .iter()
-            .map(|a| self.lower_type_expr_to_exp(a, scope).map(Box::new))
+            .map(|a| self.lower_type_expr_to_exp(a, scope).map(Arc::new))
             .collect::<Result<Vec<_>, _>>()?
             .into_iter();
         let mut next = || xs.next().expect("arity checked");
@@ -2313,13 +2314,13 @@ impl Compiler {
             IdentityForm::Apart => Exp::Apart(next(), next(), next()),
             IdentityForm::Map => Exp::Map(next(), next()),
             IdentityForm::Reduce => Exp::Reduce(next(), next(), next()),
-            IdentityForm::J => Exp::IdJ(Box::new([
-                *next(),
-                *next(),
-                *next(),
-                *next(),
-                *next(),
-                *next(),
+            IdentityForm::J => Exp::IdJ(Arc::new([
+                Arc::unwrap_or_clone(next()),
+                Arc::unwrap_or_clone(next()),
+                Arc::unwrap_or_clone(next()),
+                Arc::unwrap_or_clone(next()),
+                Arc::unwrap_or_clone(next()),
+                Arc::unwrap_or_clone(next()),
             ])),
             IdentityForm::Field => unreachable!("handled above"),
         })

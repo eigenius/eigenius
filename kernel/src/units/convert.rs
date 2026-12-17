@@ -40,6 +40,7 @@ use num_bigint::BigInt;
 use num_traits::{One, Signed, Zero};
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 const UNITS_NS: &str = "urn:eigenius:units:";
 
@@ -197,12 +198,12 @@ impl Converted {
         let (inductive, ctor) = self.reading.inductive();
         let inductive = crate::ontology::well_known::iri(inductive);
         Exp::Ann(
-            Box::new(Exp::InductiveCtor(
+            Arc::new(Exp::InductiveCtor(
                 inductive.clone(),
                 ctor.to_string(),
                 vec![Exp::LitRat(coefficient), Exp::LitInt(pi)],
             )),
-            Box::new(Exp::const_applied(
+            Arc::new(Exp::const_applied(
                 inductive,
                 Vec::new(),
                 vec![Exp::LitUnit(self.unit.clone())],
