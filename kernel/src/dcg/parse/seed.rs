@@ -30,7 +30,8 @@
 
 use super::super::category::{
     approximator_quantifier_cats, governs_named_preposition, inductive_iri, is_adjective_cat,
-    is_binary_relation_cat, is_ctor, is_vp_adjunct_prep, kind_of, slash_parts, MODE_ALL,
+    is_binary_relation_cat, is_ctor, is_quantifier_det, is_vp_adjunct_prep, kind_of, slash_parts,
+    MODE_ALL,
 };
 use super::super::chart::{beam_cell, cell_histogram, Chart};
 use super::super::derivation::Derivation;
@@ -3781,8 +3782,9 @@ impl Parser {
     }
 
     /// The common noun for the things a property holds of, `Σx:Entity. property(x)`: what an
-    /// adjective or participle denotes where it stands as a noun. `None` if the layer declares no
-    /// lexicon.
+    /// adjective or participle denotes where it stands as a noun. The category is indexed by that
+    /// type, as every refined noun's is, so a functor that reads the index keeps the property. `None`
+    /// if the layer declares no lexicon.
     fn noun_of_property(&self, property: Exp, num: &str, rank: u32) -> Option<Item> {
         let layer = &self.grammar.layer;
         let cat_decl = inductive_iri(layer, "urn:eigenius:lexicon:Cat")?;
@@ -3790,15 +3792,15 @@ impl Parser {
         let entity = Exp::EigonClass(Iri::parse("urn:eigenius:lexicon:Entity").ok()?);
         let x = "__np_x";
         let holds = Exp::App(Arc::new(property), Arc::new(Exp::Var(x.into())));
+        let sem = Exp::Sig(Patt::Var(x.into()), Arc::new(entity), Arc::new(holds));
         let cat = Exp::InductiveCtor(
             cat_decl,
             "cat_n".into(),
             vec![
-                entity.clone(),
+                sem.clone(),
                 Exp::InductiveCtor(num_decl, num.into(), Vec::new()),
             ],
         );
-        let sem = Exp::Sig(Patt::Var(x.into()), Arc::new(entity), Arc::new(holds));
         Some(Item::from_parts(
             cat,
             sem,
@@ -3972,7 +3974,7 @@ impl Parser {
                 || chart[i - 1][i - 1].iter().any(|it| {
                     is_ctor(it.cat(), "cat_num").is_some()
                         || is_ctor(it.cat(), "cat_mp").is_some()
-                        || is_ctor(it.cat(), "cat_forall").is_some()
+                        || is_quantifier_det(it.cat())
                 });
             let head_follows = i + 1 < n
                 && chart[i + 1][i + 1]

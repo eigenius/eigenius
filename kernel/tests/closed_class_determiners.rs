@@ -841,6 +841,28 @@ fn a_sentence_initial_capital_makes_no_noun() {
     }
 }
 
+/// A participle stands for a left-out noun after a determiner. The copula is not one, though `are`
+/// is polymorphic in the noun it takes: `are treated` is the passive only.
+#[test]
+fn a_participle_after_the_copula_makes_no_noun() {
+    let index = index_with_fixture(PROPERTY_AS_NOUN_FIXTURE);
+    for (text, as_noun) in [
+        ("The groups are treated", false),
+        ("HeLa affects the treated", true),
+    ] {
+        let sems: Vec<String> = index
+            .parse(text, &Identity)
+            .iter()
+            .map(|it| pretty_term(it.sem()))
+            .collect();
+        assert!(!sems.is_empty(), "{text}");
+        for s in &sems {
+            assert!(s.contains("treat_rel"), "{text}: the word is lost in {s}");
+            assert_eq!(s.contains("Σ"), as_noun, "{text}: {s}");
+        }
+    }
+}
+
 /// Synthetic relations for the denominal-suffix rule (D63 compound morphology §3b): a transitive `base`
 /// and `resemble` (each `Entity → Entity → Prop`), plus a 1-place `like` **adjective** — so a `-like`
 /// token could wrongly take the Slice-1 identity reading if the over-generation fix regressed.
