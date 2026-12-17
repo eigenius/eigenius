@@ -250,6 +250,9 @@ tables:
       under the success criterion below.
     - ⚠ **`unless` and `whereas` also parse** — `unless` is `¬S₂ → S₁` (native implication),
       `whereas` denotes what `but` denotes.
+    - **A default clause**: `X unless stated otherwise` (also `otherwise stated`, fronted, and with
+      `noted`, `indicated`, `specified`) means X holds unless someone states that it does not. Any
+      other clause after `unless` needs its subject and a finite verb.
     - ⚠ **The TEMPORAL subordinators do NOT**: `since`, `until`, `when`, `once` have no account at
       all — EigenTT has no time indexing. Restate as separate claims with an explicit order.
 15. **Possessive determiners, either head number.** `my`/`your`/`our`/`his`/`her`/`its`/`their`

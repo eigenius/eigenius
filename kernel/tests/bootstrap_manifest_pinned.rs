@@ -43,6 +43,9 @@
 //! everywhere, and it is the same value the drift check compares, so it fires on exactly the condition
 //! that invalidates stores.
 //!
+//! IT FIRED FOR `unless stated otherwise` (`2026-12-17`), on ONE layer, `closed-class`: four entries
+//! of `otherwise` with a participle of saying, and their sem term `otherwise_stated_sem`.
+//!
 //! IT FIRED ON THE SENSE KEYS OF DO-SUPPORT (`2026-10-01`), on ONE layer, `closed-class`: the
 //! question entries `does_aux` and `did_aux` moved from the keys `does` and `did` to `do`, the key of
 //! their declarative twins, and the complementiser and demonstrative `that` got descriptions of their
@@ -268,7 +271,7 @@ reference:dfc95385753cf9d829bb527271bd12ad898f76075b86cd10c4ff3575baaf1852
 logic:1cfcac85b853f552b3e99ef61ce2981e04b3bce5281b8d958c1adbcf723a962e
 lexicon:ad95b42e0dfb5fec07546a5ee74b527a9ddc23377ef8f63ff3f153344261e5fa
 ontology:c41587f04c6a98617a0f3fcc0ef41551f73b76fe78e50eef0ff2e3e3437dcd69
-closed-class:f2f41a814a15ea1fcaeeeefab58a17afe2d7b4abbbe291c2d1544899edf35e20
+closed-class:0eaccc782c0c9394093e821b2318618deb9da0661d9007f77568f3e439e16ace
 encoding:7719c98377e21ce650a2c0829f894f159b6aca8bce791a916162710f048223cb
 ";
 

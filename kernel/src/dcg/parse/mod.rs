@@ -837,7 +837,14 @@ impl Parser {
                 continue;
             }
             if self
-                .lookup_span(tokens[p - 1].surface(), lemmatizer, scope, None, None)
+                .lookup_span(
+                    tokens[p - 1].surface(),
+                    p == 1,
+                    lemmatizer,
+                    scope,
+                    None,
+                    None,
+                )
                 .iter()
                 .any(|it| is_vp_adjunct_prep(it.cat()))
             {
@@ -1142,7 +1149,14 @@ impl Parser {
                 .take_while(|&b| b - a < limit)
                 .any(|b| {
                     !self
-                        .lookup_span(&join_surfaces(&tokens[a..=b]), lemmatizer, None, None, None)
+                        .lookup_span(
+                            &join_surfaces(&tokens[a..=b]),
+                            a == 0,
+                            lemmatizer,
+                            None,
+                            None,
+                            None,
+                        )
                         .is_empty()
                 })
         })

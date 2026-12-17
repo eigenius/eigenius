@@ -38,16 +38,28 @@ use super::super::lexicon::{FormEntries, LexEntry};
 use super::super::rules::constructions::coordinate_np;
 use super::*;
 
+/// A token span as the sentence writes it.
+#[derive(Clone, Copy)]
+struct SpanSurface<'a> {
+    surface: &'a str,
+    /// `surface`, trimmed and lowercased.
+    s_lc: &'a str,
+    /// Whether the span opens the sentence.
+    sentence_initial: bool,
+}
+
 impl Parser {
     /// The lexical items for one token span's surface: the raw surface plus every
     /// lemma the [`Lemmatizer`] yields across all parts of speech (so an inflected
     /// or collocated form resolves to its base entries). Candidate strings are
     /// de-duplicated before lookup. `scope` filters + ranks by lexicon (§4). `ranks`, when
     /// present, is the per-sentence contextual sense ranking (`sense → rank`) that overrides the
-    /// static `sense_rank` ordering when the cap drops senses.
+    /// static `sense_rank` ordering when the cap drops senses. `sentence_initial`: the span opens the
+    /// sentence, where a capital is spelling and says nothing about the word.
     pub(super) fn lookup_span(
         &self,
         surface: &str,
+        sentence_initial: bool,
         lemmatizer: &dyn Lemmatizer,
         scope: Option<&[Iri]>,
         cap: Option<usize>,
@@ -461,8 +473,11 @@ impl Parser {
             }));
         }
         self.closed_class_supplements(
-            surface,
-            &s_lc,
+            SpanSurface {
+                surface,
+                s_lc: &s_lc,
+                sentence_initial,
+            },
             lemmatizer,
             scope,
             has_imported_entry,
@@ -645,13 +660,17 @@ impl Parser {
     ///   (`(S[dcl,ger]\NP)/NP`) gerund VP.
     fn closed_class_supplements(
         &self,
-        surface: &str,
-        s_lc: &str,
+        span: SpanSurface<'_>,
         lemmatizer: &dyn Lemmatizer,
         scope: Option<&[Iri]>,
         has_imported_entry: bool,
         out: &mut Vec<Item>,
     ) {
+        let SpanSurface {
+            surface,
+            s_lc,
+            sentence_initial,
+        } = span;
         use super::super::category::{subst_cat, CatSubst};
         use super::super::item::{Combinator, Cost};
 
@@ -2508,29 +2527,22 @@ impl Parser {
                 out.push(Item::new(n_cat, ent_cls));
             }
         }
-        // Capitalized adjective label nominalization (`as Benign`, `the Benign call`, `explicit Benign
-        // classifications`):
+        // A capitalized adjective inside a sentence names a label (`the Benign call`, `explicit Benign
+        // classifications`): the noun for what the adjective holds of.
         if has_imported_entry
+            && !sentence_initial
             && trimmed
                 .chars()
                 .next()
                 .is_some_and(|c| c.is_ascii_uppercase())
-            && out.iter().any(|it| is_adjective_cat(it.cat()))
         {
-            if let (Some(cat_decl), Some(num_decl), Ok(ent_iri)) = (
-                inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Cat"),
-                inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Num"),
-                Iri::parse("urn:eigenius:lexicon:Entity"),
-            ) {
-                let ent_cls = Exp::EigonClass(ent_iri);
-                let sg = Exp::InductiveCtor(num_decl, "sg".into(), Vec::new());
-                let n_cat = Exp::InductiveCtor(cat_decl, "cat_n".into(), vec![ent_cls.clone(), sg]);
-                out.push(Item::from_parts(
-                    n_cat,
-                    ent_cls,
-                    Combinator::Other,
-                    Cost::from_sense_rank(10),
-                ));
+            let adjective = out
+                .iter()
+                .filter(|it| is_adjective_cat(it.cat()))
+                .min_by_key(|it| it.cost().sense_rank)
+                .map(|it| it.sem().clone());
+            if let Some(noun) = adjective.and_then(|p| self.noun_of_property(p, "sg", 10)) {
+                out.push(noun);
             }
         }
         // Productive `un-` prefix on relational and plain adjectives (`unrelated`, `unrelated to`
@@ -3768,6 +3780,33 @@ impl Parser {
         }
     }
 
+    /// The common noun for the things a property holds of, `Σx:Entity. property(x)`: what an
+    /// adjective or participle denotes where it stands as a noun. `None` if the layer declares no
+    /// lexicon.
+    fn noun_of_property(&self, property: Exp, num: &str, rank: u32) -> Option<Item> {
+        let layer = &self.grammar.layer;
+        let cat_decl = inductive_iri(layer, "urn:eigenius:lexicon:Cat")?;
+        let num_decl = inductive_iri(layer, "urn:eigenius:lexicon:Num")?;
+        let entity = Exp::EigonClass(Iri::parse("urn:eigenius:lexicon:Entity").ok()?);
+        let x = "__np_x";
+        let holds = Exp::App(Arc::new(property), Arc::new(Exp::Var(x.into())));
+        let cat = Exp::InductiveCtor(
+            cat_decl,
+            "cat_n".into(),
+            vec![
+                entity.clone(),
+                Exp::InductiveCtor(num_decl, num.into(), Vec::new()),
+            ],
+        );
+        let sem = Exp::Sig(Patt::Var(x.into()), Arc::new(entity), Arc::new(holds));
+        Some(Item::from_parts(
+            cat,
+            sem,
+            super::super::item::Combinator::Other,
+            super::super::item::Cost::from_sense_rank(rank),
+        ))
+    }
+
     pub(super) fn seed_leaves(
         &self,
         tokens: &[Token],
@@ -3841,7 +3880,7 @@ impl Parser {
                         continue;
                     }
                 }
-                for mut it in self.lookup_span(&surface, lemmatizer, scope, cap, ranks) {
+                for mut it in self.lookup_span(&surface, i == 0, lemmatizer, scope, cap, ranks) {
                     // A BARE pronoun is tagged here, before freshening — afterwards the placeholder
                     // is an ordinary `Exp::Var` and nothing distinguishes it. The tag is what lets
                     // `named_compound` refuse a pronoun as a compound MODIFIER: categorially a
@@ -3923,9 +3962,10 @@ impl Parser {
             chart[i][i].extend(items);
         }
 
-        // Elliptical plural nominal after numeral/percentage/determiner (`38.8 expected`, `10.5% observed`):
-        // gated to positions immediately preceded by a numeral, measure phrase, or determiner so copular
-        // passives (`are corrected`, `were excluded`) never turn `-ed` participles into `Entity` nouns.
+        // A participle whose head noun is left out, after a numeral, percentage or determiner (`38.8
+        // expected`, `10.5% observed`): the plural noun for what the participle holds of. Where a
+        // nominal follows (`a patient-derived model`, `the transfected cells`) nothing is left out and
+        // the participle modifies it.
         for i in 1..n {
             let s_lc = tokens[i].surface().trim().to_ascii_lowercase();
             let prev_is_num_or_det = tokens[i - 1].surface().ends_with('%')
@@ -3934,35 +3974,32 @@ impl Parser {
                         || is_ctor(it.cat(), "cat_mp").is_some()
                         || is_ctor(it.cat(), "cat_forall").is_some()
                 });
-            if s_lc.ends_with("ed")
-                && prev_is_num_or_det
-                && !chart[i][i].is_empty()
-                && !chart[i][i].iter().any(|it| {
+            let head_follows = i + 1 < n
+                && chart[i + 1][i + 1]
+                    .iter()
+                    .any(|it| is_ctor(it.cat(), "cat_n").is_some() || is_adjective_cat(it.cat()));
+            if !s_lc.ends_with("ed")
+                || !prev_is_num_or_det
+                || head_follows
+                || chart[i][i].iter().any(|it| {
                     matches!(
                         is_ctor(it.cat(), "cat_n"),
                         Some([_, Exp::InductiveCtor(_, nm, _)]) if nm == "pl"
                     )
                 })
             {
-                if let (Some(cat_decl), Some(num_decl), Ok(ent_iri)) = (
-                    inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Cat"),
-                    inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Num"),
-                    Iri::parse("urn:eigenius:lexicon:Entity"),
-                ) {
-                    let ent_cls = Exp::EigonClass(ent_iri);
-                    let pl = Exp::InductiveCtor(num_decl, "pl".into(), Vec::new());
-                    let n_pl =
-                        Exp::InductiveCtor(cat_decl, "cat_n".into(), vec![ent_cls.clone(), pl]);
-                    let item = Item::from_parts(
-                        n_pl,
-                        ent_cls,
-                        super::super::item::Combinator::Other,
-                        super::super::item::Cost::from_sense_rank(8),
-                    );
-                    let shifts = self.grammar.bare_nominal_shifts(&item);
-                    chart[i][i].push(item);
-                    chart[i][i].extend(shifts);
-                }
+                continue;
+            }
+            use super::super::rules::combinators::{mod_lifts, participial_lifts};
+            let property = chart[i][i]
+                .iter()
+                .flat_map(|it| mod_lifts(it).into_iter().chain(participial_lifts(it)))
+                .min_by_key(|it| it.cost().sense_rank)
+                .map(|it| it.sem().clone());
+            if let Some(noun) = property.and_then(|p| self.noun_of_property(p, "pl", 8)) {
+                let shifts = self.grammar.bare_nominal_shifts(&noun);
+                chart[i][i].push(noun);
+                chart[i][i].extend(shifts);
             }
         }
 
@@ -4805,7 +4842,7 @@ impl Parser {
         // `group_member_fits` sees the type a predicate accepts. NOT `common_super(Kᵢ)`, which for
         // UMLS-CUI compounds is the `Entity` top and fits no concrete slot (Wall 1a).
         let Some(h) = self
-            .lookup_span(head, lemmatizer, scope, cap, ranks)
+            .lookup_span(head, false, lemmatizer, scope, cap, ranks)
             .iter()
             .find_map(|it| match it.cat() {
                 Exp::InductiveCtor(_, name, args) if name == "cat_n" && args.len() == 2 => {
@@ -4821,7 +4858,7 @@ impl Parser {
         let mut per_conjunct: Vec<Vec<Item>> = Vec::with_capacity(conjuncts.len());
         for c in &conjuncts {
             let surface = format!("{c} {head}");
-            let raw = self.lookup_span(&surface, lemmatizer, scope, cap, ranks);
+            let raw = self.lookup_span(&surface, false, lemmatizer, scope, cap, ranks);
             // The bare-kind NP of each looked-up common noun: `cat_np(C, num)` with sem `kind_of(C)`,
             // built directly — `bare_nominal_shifts` yields the RAISED subject/object forms, not the
             // plain `cat_np` that `coordinate_np` folds into a group.

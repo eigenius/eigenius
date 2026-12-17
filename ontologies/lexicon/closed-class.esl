@@ -1370,6 +1370,57 @@ resource lexicon:when_subord_fronted : lexicon:LexicalEntry {
     lexicon:sense    = "when";
 }
 
+// ── `otherwise` with a participle of saying — «unless stated otherwise» ─────────
+// «X unless stated otherwise» leaves out the clause's subject and what is stated. What is stated is
+// the matrix clause's contrary, which is what `otherwise` refers to: X holds unless someone states
+// that X does not. So `otherwise` is the head. It takes the participle of a clause-taking verb
+// (`(S[pss]\NP)/cat_cp`: stated, noted, indicated), then the subordinator, then the matrix clause:
+//
+//   λV. λU. λs. U(∃a. V(¬s, a), s)        with `unless_sem`:  ¬(∃a. V(¬s, a)) → s
+//
+// The subordinator is an argument, so `if noted otherwise` composes from `if`'s own entry. Four
+// entries: the participle on either side (`stated otherwise`, `otherwise stated`), and the clause
+// medial or fronted. The slashes are application-only: the construction is one unit.
+resource lexicon:otherwise_stated_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (V : Prop -> lexicon:Entity -> Prop) => fun (U : Prop -> Prop -> Prop) => fun (s : Prop) =>
+            U(forall (C : Prop) => (forall (a : lexicon:Entity) => (V(s -> logic:False, a) -> C)) -> C, s)
+          : (Prop -> lexicon:Entity -> Prop) -> ((Prop -> Prop -> Prop) -> (Prop -> Prop)) )
+    );
+}
+resource lexicon:otherwise_participle_first : lexicon:LexicalEntry {
+    core:description = "grammatical: the contrary of the matrix clause, under a subordinator and a participle of saying ('the assay works unless stated otherwise').";
+    lexicon:form     = "otherwise";
+    lexicon:cat      = type_expr( lexicon:bwd(lexicon:m_app, lexicon:bwd(lexicon:m_app, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:cat_s(lexicon:dcl, lexicon:fin))), lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_cp)) );
+    lexicon:sem      = lexicon:otherwise_stated_sem;
+    lexicon:sem_type = type_expr( (Prop -> lexicon:Entity -> Prop) -> ((Prop -> Prop -> Prop) -> (Prop -> Prop)) );
+    lexicon:sense    = "otherwise";
+}
+resource lexicon:otherwise_adverb_first : lexicon:LexicalEntry {
+    core:description = "grammatical: the contrary of the matrix clause, under a subordinator and a participle of saying ('the assay works unless otherwise stated').";
+    lexicon:form     = "otherwise";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_app, lexicon:bwd(lexicon:m_app, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:cat_s(lexicon:dcl, lexicon:fin))), lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_cp)) );
+    lexicon:sem      = lexicon:otherwise_stated_sem;
+    lexicon:sem_type = type_expr( (Prop -> lexicon:Entity -> Prop) -> ((Prop -> Prop -> Prop) -> (Prop -> Prop)) );
+    lexicon:sense    = "otherwise";
+}
+resource lexicon:otherwise_participle_first_fronted : lexicon:LexicalEntry {
+    core:description = "grammatical: the contrary of the matrix clause, under a FRONTED subordinator and a participle of saying ('unless stated otherwise, the assay works').";
+    lexicon:form     = "otherwise";
+    lexicon:cat      = type_expr( lexicon:bwd(lexicon:m_app, lexicon:bwd(lexicon:m_app, lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:cat_s(lexicon:dcl, lexicon:fin))), lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_cp)) );
+    lexicon:sem      = lexicon:otherwise_stated_sem;
+    lexicon:sem_type = type_expr( (Prop -> lexicon:Entity -> Prop) -> ((Prop -> Prop -> Prop) -> (Prop -> Prop)) );
+    lexicon:sense    = "otherwise";
+}
+resource lexicon:otherwise_adverb_first_fronted : lexicon:LexicalEntry {
+    core:description = "grammatical: the contrary of the matrix clause, under a FRONTED subordinator and a participle of saying ('unless otherwise stated, the assay works').";
+    lexicon:form     = "otherwise";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_app, lexicon:bwd(lexicon:m_app, lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_s(lexicon:dcl, lexicon:fin)), lexicon:cat_s(lexicon:dcl, lexicon:fin))), lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_cp)) );
+    lexicon:sem      = lexicon:otherwise_stated_sem;
+    lexicon:sem_type = type_expr( (Prop -> lexicon:Entity -> Prop) -> ((Prop -> Prop -> Prop) -> (Prop -> Prop)) );
+    lexicon:sense    = "otherwise";
+}
+
 // ── Indefinite pronouns (paradigm completion) ────────────────────────────────
 // An indefinite pronoun IS a quantified NP: `something` = "some thing", `everyone` = "every
 // person". So its category is the determiner's RESULT with the restrictor already fixed —

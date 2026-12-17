@@ -777,6 +777,70 @@ fn a_phrase_ending_in_ise_is_not_read_as_one_verb() {
     }
 }
 
+/// `treated`: a transitive participle with no adjective entry. `benign`: an adjective. `group`: a
+/// noun.
+const PROPERTY_AS_NOUN_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+axiom lexicon:treat_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_treated : lexicon:LexicalEntry {
+    lexicon:form       = "treated";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:treat_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:treat.v.00078760";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+axiom lexicon:benign_prop : lexicon:Entity -> Prop
+resource lexicon:e_benign : lexicon:LexicalEntry {
+    lexicon:form       = "benign";
+    lexicon:cat        = type_expr( lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:adj), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:benign_prop;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:benign.a.00269989";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_groups : lexicon:LexicalEntry {
+    lexicon:form       = "groups";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:Entity, lexicon:pl) );
+    lexicon:sem        = lexicon:Entity;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:group.n.00031264";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// A capital that opens a sentence is spelling. Only inside a sentence does a capitalized adjective
+/// name a label, and the noun it makes keeps what the adjective says.
+#[test]
+fn a_sentence_initial_capital_makes_no_noun() {
+    let index = index_with_fixture(PROPERTY_AS_NOUN_FIXTURE);
+    let sems = |text: &str| -> Vec<String> {
+        index
+            .parse(text, &Identity)
+            .iter()
+            .map(|it| pretty_term(it.sem()))
+            .collect()
+    };
+    for (text, says) in [
+        ("Benign groups affect HeLa", "benign_prop"),
+        ("Treated groups affect HeLa", "treat_rel"),
+        ("HeLa affects Benign groups", "benign_prop"),
+        ("HeLa affects the Benign", "benign_prop"),
+        ("HeLa affects the treated groups", "treat_rel"),
+    ] {
+        let sems = sems(text);
+        assert!(!sems.is_empty(), "{text}");
+        for s in &sems {
+            assert!(s.contains(says), "{text}: the word is lost in {s}");
+        }
+    }
+}
+
 /// Synthetic relations for the denominal-suffix rule (D63 compound morphology §3b): a transitive `base`
 /// and `resemble` (each `Entity → Entity → Prop`), plus a 1-place `like` **adjective** — so a `-like`
 /// token could wrongly take the Slice-1 identity reading if the over-generation fix regressed.
@@ -1773,6 +1837,57 @@ fn unless_is_negative_implication_and_whereas_is_contrastive_conjunction() {
         pretty_term(index.parse("HeLa affects BRCA1 but HeLa affects BRCA1", &Identity)[0].sem()),
         "`whereas` denotes what `but` denotes"
     );
+}
+
+/// «X unless stated otherwise» states a default: X holds unless someone states that it does not. The
+/// contrary of the matrix clause is what is stated, whichever side the participle is on, wherever the
+/// clause stands, and under any subordinator.
+#[test]
+fn otherwise_with_a_participle_of_saying_is_the_matrix_clauses_contrary() {
+    const STATED: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+axiom lexicon:state_rel : Prop -> lexicon:Entity -> Prop
+resource lexicon:e_stated : lexicon:LexicalEntry {
+    lexicon:form     = "stated";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_cp) );
+    lexicon:sem      = lexicon:state_rel;
+    lexicon:sem_type = type_expr( Prop -> lexicon:Entity -> Prop );
+    lexicon:sense    = "wn:state.v.01009240";
+}
+"#;
+    let index = index_with_fixture(STATED);
+    let sems = |text: &str| -> Vec<String> {
+        let mut sems: Vec<String> = index
+            .parse(text, &Identity)
+            .iter()
+            .map(|it| pretty_term(it.sem()))
+            .collect();
+        sems.sort();
+        sems.dedup();
+        sems
+    };
+    let default = sems("HeLa affects BRCA1 unless stated otherwise");
+    let [sem] = default.as_slice() else {
+        panic!("one reading: {default:?}")
+    };
+    let matrix = sems("HeLa affects BRCA1").remove(0);
+    assert!(
+        sem.ends_with(&matrix),
+        "the matrix clause is the consequent: {sem}"
+    );
+    assert!(
+        sem.contains(&format!("state_rel({matrix} → False, ")),
+        "its contrary is what is stated: {sem}"
+    );
+    for text in [
+        "HeLa affects BRCA1 unless otherwise stated",
+        "Unless stated otherwise, HeLa affects BRCA1",
+        "Unless otherwise stated, HeLa affects BRCA1",
+    ] {
+        assert_eq!(sems(text), default, "{text}");
+    }
+    assert_ne!(sems("HeLa affects BRCA1 if stated otherwise"), default);
+    assert!(!sems("HeLa affects BRCA1 if stated otherwise").is_empty());
 }
 
 /// An indefinite pronoun is a QUANTIFIED NP, not an entity.
