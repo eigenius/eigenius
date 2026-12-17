@@ -1,0 +1,49 @@
+{
+  "_comment": "CURATED verb senses (D97 slice 5), hand-maintained. `lexicon-align-verb-emit` grounds a verb WordNet lacks in the class its noun denotes, the noun being the one SPECIALIST names. A row here covers a verb that rule does not reach. `nouns`: the sense is the class these nouns denote in the lexicon. `definition` with an `id`: no source has a concept for it, so the sense is our own, defined in our own words. `complements` (`object`, `intransitive`, `clause`, or a preposition) states the syntax of a verb SPECIALIST has no record of; without it the SPECIALIST record gives the syntax. Every row says why it is needed.",
+
+  "verbs": [
+    {
+      "lemmas": ["euthanise", "euthanize"],
+      "nouns": ["animal euthanasia", "euthanasia"],
+      "why": "SPECIALIST names the noun `euthanization`, which is in neither UMLS nor WordNet; the concept is there as euthanasia. «One untreated control mouse was euthanized before day 15 due to tumor ulceration.»"
+    },
+    {
+      "lemmas": ["passage"],
+      "nouns": ["passage tissue culture technique"],
+      "complements": ["object"],
+      "why": "SPECIALIST has `passage` and `passaging` as nouns only. UMLS C1709474 is the subculturing of cells, the sense of «cells were passaged»."
+    },
+    {
+      "id": "S0001",
+      "lemmas": ["counterstain"],
+      "definition": "stain a specimen again, with a dye that contrasts with the first stain, so that structures the first stain leaves unmarked become visible",
+      "why": "SPECIALIST gives no noun for it, and WordNet's noun `counterstain` is the dye, not the act. «Nuclei were counterstained with 1 μg/ml of DAPI»"
+    },
+    {
+      "id": "S0002",
+      "lemmas": ["subclassify", "sub-classify"],
+      "definition": "divide the members of a class among subclasses of it",
+      "why": "Its noun `subclassification` is in UMLS only inside panel names. «lineages subclassified by MSI status and MSS status»"
+    },
+    {
+      "id": "S0003",
+      "lemmas": ["threshold"],
+      "definition": "divide the values of a measurement or an image at a cut-off, keeping those on one side of it",
+      "why": "Its noun `thresholding` is in neither UMLS nor WordNet."
+    },
+    {
+      "id": "S0004",
+      "lemmas": ["multiplex"],
+      "definition": "measure or process several targets or samples together in one reaction or run",
+      "complements": ["object"],
+      "why": "SPECIALIST has it as an adjective only, and UMLS names particular multiplexed assays but not the act. «Multiplexed host-cell reactivation assays»"
+    },
+    {
+      "id": "S0005",
+      "lemmas": ["coseed", "co-seed"],
+      "definition": "place cells of two or more populations together into one culture vessel",
+      "complements": ["object"],
+      "why": "In no source. «assays coseeded firefly-luciferase cells and Renilla-luciferase cells into 96-well plates»"
+    }
+  ]
+}

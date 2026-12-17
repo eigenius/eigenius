@@ -709,6 +709,74 @@ fn a_bound_prefix_is_never_a_noun() {
     }
 }
 
+/// `react` and `tested` are verbs the test sentences never use; `arise` is the verb one of them does.
+/// `assay` is a noun with no verb entry.
+const UNKNOWN_VERB_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+axiom lexicon:react_rel : lexicon:Entity -> Prop
+resource lexicon:e_react : lexicon:LexicalEntry {
+    lexicon:form     = "react";
+    lexicon:cat      = type_expr( lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem      = lexicon:react_rel;
+    lexicon:sem_type = type_expr( lexicon:Entity -> Prop );
+    lexicon:sense    = "wn:react.v.00717358";
+}
+axiom lexicon:test_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_tested : lexicon:LexicalEntry {
+    lexicon:form     = "tested";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem      = lexicon:test_rel;
+    lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense    = "wn:test.v.02531625";
+}
+axiom lexicon:arise_rel : lexicon:Entity -> Prop
+resource lexicon:e_arise : lexicon:LexicalEntry {
+    lexicon:form     = "arise";
+    lexicon:cat      = type_expr( lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem      = lexicon:arise_rel;
+    lexicon:sem_type = type_expr( lexicon:Entity -> Prop );
+    lexicon:sense    = "wn:arise.v.02624263";
+}
+resource lexicon:e_assay : lexicon:LexicalEntry {
+    lexicon:form     = "assay";
+    lexicon:cat      = type_expr( lexicon:cat_n(lexicon:Entity, lexicon:sg) );
+    lexicon:sem      = lexicon:Entity;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "wn:assay.n.00646833";
+}
+"#;
+
+/// A verb the lexicon does not hold is a missing lexeme. Neither its ending (`-ize`) nor a noun of
+/// the same stem (`assay`) lends it another verb's entry.
+#[test]
+fn a_verb_with_no_entry_is_missing_and_takes_no_other_verbs_meaning() {
+    let index = index_with_fixture(UNKNOWN_VERB_FIXTURE);
+    for (text, verb) in [
+        ("HeLa oligomerizes", "oligomerizes"),
+        ("HeLa oligomerised", "oligomerised"),
+        ("HeLa assayed BRCA1", "assayed"),
+    ] {
+        assert!(index.parse(text, &Identity).is_empty(), "{text}");
+        assert_eq!(index.unknown_words(text, &Identity), [verb], "{text}");
+    }
+}
+
+/// A phrase that ends in a word spelled `-ise` is read word by word: `can arise` keeps its modal and
+/// its verb.
+#[test]
+fn a_phrase_ending_in_ise_is_not_read_as_one_verb() {
+    let index = index_with_fixture(UNKNOWN_VERB_FIXTURE);
+    let sems: Vec<String> = index
+        .parse("HeLa can arise", &Identity)
+        .iter()
+        .map(|it| pretty_term(it.sem()))
+        .collect();
+    assert!(!sems.is_empty());
+    for s in &sems {
+        assert!(s.contains("Possible") && s.contains("arise_rel"), "{s}");
+    }
+}
+
 /// Synthetic relations for the denominal-suffix rule (D63 compound morphology §3b): a transitive `base`
 /// and `resemble` (each `Entity → Entity → Prop`), plus a 1-place `like` **adjective** — so a `-like`
 /// token could wrongly take the Slice-1 identity reading if the over-generation fix regressed.

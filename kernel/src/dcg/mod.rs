@@ -64,6 +64,7 @@ mod rules;
 pub mod segment;
 pub mod sense_ranker;
 pub mod skeleton;
+pub mod verb_atom;
 pub mod verbalize;
 
 /// Direct Anthropic tool-use client for the reasoning-layer LLM calls (sense ranker / proposers) —
@@ -150,4 +151,5 @@ pub use sense_ranker::{
     sense_choice, DecisionSenseRanker, IdentityRanker, LiveSenseRanker, RankRecord, RankedWord,
     RecordingSenseRanker, ReplaySenseRanker, SenseCandidate, SenseRanker, WordRanking, WordSenses,
 };
+pub use verb_atom::{parse_verb_sense_key, verb_atom_name, verb_sense_key, VerbAtom};
 pub use verbalize::{resource_label, unit_sense_names, verbalize, Vb};

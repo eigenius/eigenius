@@ -8,7 +8,7 @@ license.workspace = true
 eigenius-wordnet = { path = "../eigenius-wordnet" }
 eigenius-umls = { path = "../eigenius-umls" }
 eigenius-specialist = { path = "../eigenius-specialist" }
-eigenius-kernel = { path = "../../kernel", optional = true }
+eigenius-kernel = { path = "../../kernel" }
 tokio = { workspace = true, optional = true }
 schemars = { version = "0.8.12", optional = true }
 serde.workspace = true
@@ -19,9 +19,9 @@ eigenius-storage-rocksdb = { path = "../../storage/rocksdb", optional = true }
 
 [features]
 # The LLM adjudicator. Candidate generation + the gold set are deterministic and always available.
-use-llm = ["dep:eigenius-kernel", "eigenius-kernel/use-llm", "dep:tokio", "dep:schemars"]
+use-llm = ["eigenius-kernel/use-llm", "dep:tokio", "dep:schemars"]
 # Reading the committed lexicon out of a snapshot (the emitter passes properties through unchanged).
-chain = ["dep:eigenius-kernel", "dep:eigenius-storage-rocksdb"]
+chain = ["dep:eigenius-storage-rocksdb"]
 
 [[bin]]
 name = "lexicon-align-emit"
@@ -31,4 +31,9 @@ required-features = ["chain"]
 [[bin]]
 name = "lexicon-align-hpo-emit"
 path = "src/bin/lexicon-align-hpo-emit.rs"
+required-features = ["chain"]
+
+[[bin]]
+name = "lexicon-align-verb-emit"
+path = "src/bin/lexicon-align-verb-emit.rs"
 required-features = ["chain"]

@@ -2,7 +2,8 @@
 
 **Status: proposed** (2026-09-27), **parked** (2026-09-29) while the branch finishes D95; provisioning
 is done (`scripts/provision-specialist.sh`). Slice 3a (adjectives) built on `prepositions-and-ranker`
-(2026-09-30); **slice 2 (verbs) in progress there** (2026-10-01). Measured against the imported lexicon at the lexicon
+(2026-09-30); **slice 2 (verbs) in progress there** (2026-10-01). **Slice 5 (verbs WordNet lacks) built**
+(2026-12-16), not yet in a snapshot. Measured against the imported lexicon at the lexicon
 level; the parse-level measurement is slice 1. Decisions 1–4 are taken (2026-09-27), and 5 for verbs
 whose noun names a concept; the rest of 5 and decisions 6–10 are open.
 
@@ -182,18 +183,30 @@ the UMLS concept its nominalization names** (decision 5). SPECIALIST links the v
 entry id (`nominalization=electroporation|noun|E0218332`), and the noun, in any of its spellings, is
 an atom of the concepts that carry it: `electroporation` of C0206691 (the procedure) and C0678054
 (Electroporation Therapy). Each concept gets one verb sense per frame, a predicate
-`Entity -> Entity -> Prop` whose sense key is the concept's (`umls:C0206691`). A noun that names two
-concepts gives the verb two senses, as a WordNet verb has one per synset, and the ranker chooses.
+`Entity -> Entity -> Prop`. A noun that names two concepts gives the verb two senses, as a WordNet
+verb has one per synset, and the ranker chooses.
 
-The UMLS importer emits these, reading SPECIALIST at conversion as it reads the countability list,
-with `in_lexicon = lexicon:umls`: the sense is UMLS's, the syntax SPECIALIST's.
+**The concept is the one the noun denotes after the alignments** (2026-12-16). WordNet, UMLS and HPO
+are aligned by layers above the import (`merges.json`, the HPO layers), so a verb emitted at import
+would point at a class its own noun no longer denotes: 112 of the 490 verbs grounded through UMLS
+have a concept that was merged into a synset, and 10 (`lyse`) have two concepts merged into the same
+one. `lexicon-align-verb-emit` therefore reads the noun's classes from the committed, aligned chain
+and emits one layer above it. One rule covers UMLS, WordNet-only and HPO nouns.
 
-Where the noun is no UMLS atom but a WordNet noun, the verb senses are the WordNet synsets', by the
-same rule, and the WordNet importer emits them: one per synset of the noun, with the synset's sense
-key and `in_lexicon = lexicon:wordnet`.
+- **Only an event grounds a verb.** `synapsis` is a plant genus as well as a pairing, `spasm` a gene.
+  A UMLS concept counts when its semantic type is in the Semantic Network's Event tree (`B…`); a
+  synset when it is under `event` (n00029378) or `process` (n00029677). This passes over 243 classes
+  and leaves 95 verbs without a sense.
+- **A WordNet verb sense is used where WordNet has one.** Where the noun's derivational pointer (`+`)
+  leads to a verb synset, the new verb is another lemma of that synset: `innerve` takes the sense of
+  `innervate` through `innervation`. 56 verbs.
+- **The sense key is the verb's**, `verb:{lemma}.{sense}` (`verb:transfect.C0040669`), not the
+  concept's: the procedure is a class, the verb sense a predicate. The predicates are
+  `urn:eigenius:verbsense:v{sense}_{frame}`, in the lexicon `lexicon:specialist`.
 
-How the 4,390 verbs only SPECIALIST has resolve, through their nouns and those nouns' spelling
-variants, against the concepts the UMLS importer emitted:
+The estimate before the build: how the 4,390 verbs only SPECIALIST has with an object or a PP
+resolve, through their nouns and those nouns' spelling variants, against the concepts the UMLS
+importer emitted:
 
 | The verb's noun | Verbs | Examples |
 |---|---|---|
@@ -205,9 +218,29 @@ variants, against the concepts the UMLS importer emitted:
 
 Of the WRN texts' seven verbs WordNet lacks, six resolve; `counterstain` has no nominalization.
 
-Verbalization recognises a verb by the WordNet importer's atom name (`v{offset}_{frame}`,
-`dcg/verbalize.rs`), so a verb sense of a UMLS concept needs it to recognise a verb by its category
-or its entry instead; slice 5 changes that.
+As built, over the aligned chain and all 4,735 verbs WordNet lacks, intransitives included:
+
+| Outcome | Verbs |
+|---|---|
+| grounded by the noun | 564 (56 in a WordNet verb sense) |
+| the noun is in no lexicon | 2,500 |
+| SPECIALIST names no noun | 1,570 |
+| the noun names no event | 95 |
+| only an object + PP frame (slice 4) | 2 |
+| curated | 4 (`euthanize`, `counterstain`, `subclassify`, `threshold`) |
+
+With the curated verbs below, the layer holds 709 senses, 861 predicates and 8,825 entries.
+
+**Curated verbs.** `experiments/lexicon-specialist/curated-verbs.json` covers a verb a text uses and
+the rule does not reach. A row names the noun that carries the sense (`passage` → "passage tissue
+culture technique", C1709474; `euthanize` → "animal euthanasia") or, where no source has a concept,
+gives a definition of its own: `counterstain`, `subclassify`, `threshold`, `multiplex`, `coseed`.
+SPECIALIST has no verb `passage`, `multiplex` or `coseed`, so their rows also state the complements.
+
+The kernel recognises a verb predicate by one naming rule, `dcg::verb_atom` (`v{sense}_{frame}`, the
+sense a WordNet offset, a CUI, a synset, an HPO id or a curated number). The combinators'
+normal-form check sees terms without a chain, so it cannot ask for the entry or its category;
+verbalization, the lexicon attribution and that check share the rule.
 
 ### The join is deterministic; the concept alignment is unchanged
 
@@ -395,9 +428,11 @@ for the prepositions `lexicon:Prep` already names — 694 of the 758 items. The 
    same list, through head inheritance, so its mass entries move too; not yet measured.
 5. **What a verb only SPECIALIST has denotes — decided where its noun names a concept: a verb sense
    of that concept.** A UMLS concept where the noun is a UMLS atom (520 verbs); otherwise a WordNet
-   synset where it is a WordNet noun (80 verbs, 112 senses). See "A verb no other source has is the
-   verb sense of its concept". **Open for the 3,790 with no concept to attach to**: no entry, or a
-   sense-less predicate that records SPECIALIST's syntax alone.
+   synset where it is a WordNet noun (80 verbs, 112 senses), in both cases as aligned. See "A verb no
+   other source has is the verb sense of its concept". **For the verbs with no concept to attach to**:
+   no entry, so a text that uses one reports it missing, until a curated row defines it. The kernel
+   lends such a verb no other verb's sense (`react` for `-ize`, `test` for `-ed`/`-ing`, removed
+   2026-12-16).
 6. **Whether a governed preposition reaches the meaning — decided: one relation per sense and
    preposition** (the owner, 2026-09-30). `lexicon:Prep` is syntactic, erased by
    ⟦·⟧: a sense's PP-oblique reading is one relation, `v{offset}_p`, and on the
@@ -520,12 +555,14 @@ for the prepositions `lexicon:Prep` already names — 694 of the 758 items. The 
    scores 29 of 41, as before.
 4. **Object + PP**: the `((S\NP)/cat_pp_arg(p))/NP` category, its passive (`were treated with
    etoposide`), and the importer's frames 20/21.
-5. **Verb senses of concepts**: the UMLS importer emits them through SPECIALIST's nominalizations,
-   and the WordNet importer where the noun is only a WordNet noun (decision 5); verbalization
-   recognises a verb by its category or entry rather than its atom name.
+5. **Verb senses of concepts** — built 2026-12-16: `crates/eigenius-lexicon-align/src/verb_senses.rs`
+   and `lexicon-align-verb-emit` emit the layer from the aligned chain (decision 5),
+   `scripts/build-verb-sense-snapshot.sh` loads it, and `scripts/reseed-chain.sh` runs it as step 5.
+   The paradigm (which entries a verb frame has, per inflected form) is
+   `crates/eigenius-wordnet/src/verb_frame.rs`, which the WordNet importer uses too.
 6. **Countability**: the union of Wiktionary and SPECIALIST (decision 4).
 
-Slices 2–6 change the imported lexicon; they share one reseed and one re-adjudication of the pins
+Slices 2–4 and 6 change the imported lexicon; they share one reseed and one re-adjudication of the pins
 that move.
 
 ## Out of scope

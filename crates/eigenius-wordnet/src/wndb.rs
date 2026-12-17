@@ -104,15 +104,11 @@ pub struct Synset {
     /// descriptive (gradable) adjective lacks it. (On adverbs `\` means "derived from
     /// adjective"; only consumed for adjectives in `push_adj`.)
     pub relational: bool,
-    /// `+` **derivational** pointer targets `(offset, pos-char)` — morphosemantic links
-    /// (adjective `dependent` → noun `dependence`). A gradable adjective's `deg` is projected
-    /// onto its nominalization as a `cat_measure` reading (C2, d63-comparative-phrasal.md §5.3).
-    ///
-    /// A SET of target synsets. `+` is a lexical pointer, lemma to lemma, so a synset carries one
-    /// per linked lemma pair and can name the same target several times; the source/target lemma
-    /// numbers are not kept, and the projection is per synset. As a list, 1,085 WordNet 3.0
-    /// adjectives emitted their degree-noun entries once per pointer: 5,534 duplicates.
-    pub derivational: BTreeSet<(Offset, String)>,
+    /// `+` **derivational** pointers `(word number, target offset, target pos-char)`: the pointer
+    /// links one word of this synset (1-based; 0 for the whole synset) to a word of the target
+    /// (adjective `dependent` → noun `dependence`, noun `subluxation` → verb `subluxate`). Read the
+    /// target synsets with [`Self::derivational`], one word's with [`Self::derivations_of`].
+    pub derivations: BTreeSet<(u8, Offset, String)>,
 }
 
 /// One verb sentence frame as `data.verb` records it: `+ f_num w_num`.
@@ -134,6 +130,34 @@ impl Frame {
 }
 
 impl Synset {
+    /// The synsets the `+` pointers name, `(offset, pos-char)`. A gradable adjective's `deg` is
+    /// projected onto its nominalization as a `cat_measure` reading (C2, d63-comparative-phrasal.md
+    /// §5.3), once per target synset however many word pairs link the two: one entry per pointer
+    /// gave 1,085 WordNet 3.0 adjectives 5,534 duplicate degree-noun entries.
+    pub fn derivational(&self) -> BTreeSet<(Offset, String)> {
+        self.derivations
+            .iter()
+            .map(|(_, offset, pos)| (offset.clone(), pos.clone()))
+            .collect()
+    }
+
+    /// The synsets of part of speech `pos` that a `+` pointer from the word `lemma` names, compared
+    /// without case: `subluxation` (n) → `subluxate` (v).
+    pub fn derivations_of(&self, lemma: &str, pos: &str) -> BTreeSet<Offset> {
+        self.derivations
+            .iter()
+            .filter(|(word, _, p)| {
+                p == pos
+                    && (*word == 0
+                        || self
+                            .words
+                            .get(usize::from(*word) - 1)
+                            .is_some_and(|w| w.eq_ignore_ascii_case(lemma)))
+            })
+            .map(|(_, offset, _)| offset.clone())
+            .collect()
+    }
+
     /// The frame numbers that hold for the word at `index` (0-based into [`Self::words`]): the
     /// synset-wide frames and those WordNet restricts to that word, in number order.
     pub fn frames_of(&self, index: usize) -> BTreeSet<u8> {
@@ -199,15 +223,21 @@ pub fn parse_data_line(line: &str) -> Option<Synset> {
     let mut hypernyms = Vec::new();
     let mut instance_of = Vec::new();
     let mut relational = false;
-    let mut derivational = BTreeSet::new();
+    let mut derivations = BTreeSet::new();
     for _ in 0..p_cnt {
         match *tok.get(i)? {
             "@" => hypernyms.push(tok.get(i + 1)?.to_string()),
             "@i" => instance_of.push(tok.get(i + 1)?.to_string()),
             "\\" => relational = true, // pertainym → relational (non-gradable) adjective
-            // `+` derivational: (target offset, target pos-char) — the nominalization link.
+            // `+` derivational; the last token is the source and target word numbers, two hex
+            // digits each.
             "+" => {
-                derivational.insert((tok.get(i + 1)?.to_string(), tok.get(i + 2)?.to_string()));
+                let word = u8::from_str_radix(tok.get(i + 3)?.get(..2)?, 16).ok()?;
+                derivations.insert((
+                    word,
+                    tok.get(i + 1)?.to_string(),
+                    tok.get(i + 2)?.to_string(),
+                ));
             }
             _ => {}
         }
@@ -239,7 +269,7 @@ pub fn parse_data_line(line: &str) -> Option<Synset> {
         instance_of,
         frames,
         relational,
-        derivational,
+        derivations,
     })
 }
 

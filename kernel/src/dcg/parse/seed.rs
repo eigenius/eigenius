@@ -203,8 +203,18 @@ impl Parser {
         // Cross-POS UMLS clinical-status nominal prune on pure verb surfaces (`excluded` -> UMLS
         // `C2828389` "Exclusion", where WordNet has `exclude.v` and NO WordNet noun sense on any
         // candidate lemma): mirrors `surface_is_governed_relational` below.
-        let surface_is_verb_without_wn_noun =
-            !surface_all_caps && candidates_have_wn_verb && !candidates_have_wn_noun;
+        // A verb WordNet lacks ([`crate::dcg::verb_sense_key`]) proves less: WordNet's silence about a
+        // noun says nothing there, and `immunoblot` is UMLS's noun and the verb. Its past participle
+        // is no noun, so only that form is pruned (`lysed`, an atom of UMLS `C0024348` Lysis).
+        let surface_is_participle_of_added_verb = self.lex.entries_for(&s_lc).iter().any(|e| {
+            e.sense
+                .as_deref()
+                .is_some_and(|s| crate::dcg::parse_verb_sense_key(s).is_some())
+                && is_past_participle_cat(e.item.cat())
+        });
+        let surface_is_verb_without_wn_noun = !surface_all_caps
+            && !candidates_have_wn_noun
+            && (candidates_have_wn_verb || surface_is_participle_of_added_verb);
         let has_imported_entry = !has_closed(&s_lc)
             && candidates
                 .iter()
@@ -1769,18 +1779,21 @@ impl Parser {
         }
         let cands = self.candidate_lemmas(surface, lemmatizer);
         let has_verb_item = |items: &[Item]| items.iter().any(|it| is_verbal_cat(it.cat()));
-        // Productive British/American verbalization & denominal verb inflections:
+        // Verb surfaces whose own entries the steps above did not seed. Each recovers an entry of the
+        // surface's OWN lemma or stem. A verb the lexicon does not hold seeds nothing, so
+        // [`Self::has_token`] reports it missing; lending it another verb's entry would encode a
+        // claim the sentence does not make.
         // (a) If a British-normalized, base-form, or inflected verb surface (`carry`, `summarise`,
         //     `summarised`, `labelled`, `labelling`, `matched`) had its verb senses crowded out by
         //     nominal/adjectival senses in `apply_sense_cap`, recover the top verb sense from its
         //     candidate lemmas.
-        let surface_has_wn_verb = self
+        let surface_has_verb = self
             .lex
             .entries_for(s_lc)
             .iter()
-            .any(|e| is_wordnet_sense_of_pos(e.sense.as_deref(), "v"));
+            .any(|e| is_verb_sense(e.sense.as_deref()));
         if !has_verb_item(out)
-            && (surface_has_wn_verb
+            && (surface_has_verb
                 || super::british_to_american(s_lc).is_some()
                 || s_lc.ends_with("ed")
                 || s_lc.ends_with("ing"))
@@ -1789,17 +1802,17 @@ impl Parser {
                 if crate::dcg::regular_plural_stem(s_lc).as_deref() == Some(c.as_str()) {
                     continue;
                 }
-                let wn_verbs: Vec<LexEntry> = self
+                let verbs: Vec<LexEntry> = self
                     .scoped(self.lex.entries_for(c), scope)
                     .into_iter()
-                    .filter(|e| is_wordnet_sense_of_pos(e.sense.as_deref(), "v"))
+                    .filter(|e| is_verb_sense(e.sense.as_deref()))
                     .collect();
-                if let Some(best_sense) = wn_verbs
+                if let Some(best_sense) = verbs
                     .iter()
                     .min_by_key(|e| e.item.cost().sense_rank)
                     .and_then(|e| e.sense.clone())
                 {
-                    for e in wn_verbs {
+                    for e in verbs {
                         if e.sense.as_deref() == Some(best_sense.as_str()) {
                             out.push(if s_lc.ends_with("ed") {
                                 with_past_verb_num(&e.item)
@@ -1811,23 +1824,7 @@ impl Parser {
                 }
             }
         }
-        // (b) Productive `-ise`/`-ize` verbal suffix (`oligomerise`, `oligomerises`, `oligomerised`):
-        if !has_verb_item(out)
-            && [
-                "ising", "ised", "ises", "ise", "izing", "ized", "izes", "ize",
-            ]
-            .iter()
-            .any(|suf| s_lc.strip_suffix(suf).is_some_and(|st| st.len() >= 4))
-        {
-            for e in self.scoped(self.lex.entries_for("react"), scope) {
-                out.push(if s_lc.ends_with("ed") {
-                    with_past_verb_num(&e.item)
-                } else {
-                    e.item
-                });
-            }
-        }
-        // (c) Productive `un-`/`mis-` + `-ed` participial verb/adjective stems (`unannotated`,
+        // (b) Productive `un-`/`mis-` + `-ed` participial verb/adjective stems (`unannotated`,
         //     `misannotated`): seed the stem's `pss` passive-participle entries if the stem resolves.
         if !has_verb_item(out) && s_lc.ends_with("ed") {
             if let Some(stem) = s_lc.strip_prefix("un").or_else(|| s_lc.strip_prefix("mis")) {
@@ -1844,35 +1841,6 @@ impl Parser {
                         .any(|e| is_adjective_cat(e.item.cat()))
                 {
                     for e in self.scoped(self.lex.entries_for(stem), scope) {
-                        out.push(with_past_verb_num(&e.item));
-                    }
-                }
-            }
-        }
-        // (d) Productive denominal `-ed`/`-ing` verb inflection (`assayed`, `assaying` from noun `assay`):
-        if !has_verb_item(out) && (s_lc.ends_with("ed") || s_lc.ends_with("ing")) {
-            let stem = s_lc
-                .strip_suffix("ed")
-                .or_else(|| s_lc.strip_suffix("ing"))
-                .unwrap_or("");
-            if stem.len() >= 3
-                && self
-                    .lex
-                    .entries_for(stem)
-                    .iter()
-                    .any(|e| is_ctor(e.item.cat(), "cat_n").is_some())
-            {
-                for e in self.scoped(self.lex.entries_for("test"), scope) {
-                    if is_wordnet_sense_of_pos(e.sense.as_deref(), "v") {
-                        out.push(if s_lc.ends_with("ed") {
-                            with_past_verb_num(&e.item)
-                        } else {
-                            e.item
-                        });
-                    }
-                }
-                if s_lc.ends_with("ed") {
-                    for e in self.scoped(self.lex.entries_for("tested"), scope) {
                         out.push(with_past_verb_num(&e.item));
                     }
                 }
@@ -5418,6 +5386,21 @@ fn is_verbal_cat(cat: &Exp) -> bool {
         return is_verbal_cat(res);
     }
     false
+}
+
+/// Whether a category is a verb's past-participle form: its clause is `cat_s(_, pss)`.
+fn is_past_participle_cat(cat: &Exp) -> bool {
+    if let Some((_m, res, _arg)) = slash_parts(cat, "fwd").or_else(|| slash_parts(cat, "bwd")) {
+        return is_past_participle_cat(res);
+    }
+    matches!(is_ctor(cat, "cat_s"), Some([_, Exp::InductiveCtor(_, f, _)]) if f == "pss")
+}
+
+/// Whether `sense` is a verb's: a WordNet verb synset, or the sense of a verb WordNet lacks
+/// ([`crate::dcg::verb_sense_key`]).
+fn is_verb_sense(sense: Option<&str>) -> bool {
+    is_wordnet_sense_of_pos(sense, "v")
+        || sense.is_some_and(|s| crate::dcg::parse_verb_sense_key(s).is_some())
 }
 
 fn is_wordnet_noun_sense(sense: Option<&str>) -> bool {

@@ -60,6 +60,23 @@ pub enum VerbComplement {
     Clause,
 }
 
+/// How a verb record's `variants=` field inflects it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VerbInflection {
+    /// `reg`: by the regular spelling rules (`transfects`, `transfecting`, `transfected`).
+    Regular,
+    /// `regd`: regular with the final consonant doubled (`format`, `formatted`).
+    Doubling,
+    /// `irreg|base|3sg|past|participle|gerund|`, the forms written out.
+    Irregular {
+        base: String,
+        third_singular: String,
+        past: String,
+        past_participle: String,
+        gerund: String,
+    },
+}
+
 /// A nominalization a record names: `nominalization=essentiality|noun|E0220318`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Nominalization {
@@ -108,6 +125,35 @@ impl Record {
                         let p = pphr_preposition(main)?;
                         main.ends_with(",np)").then_some(VerbComplement::Pp(p))
                     }
+                }
+            })
+            .collect()
+    }
+
+    /// Whether a verb record takes no object, PP or clause in one of its uses: `intran`. The use with a
+    /// particle (`intran;part(up)`) is a phrasal verb's.
+    pub fn is_intransitive(&self) -> bool {
+        self.fields.iter().any(|(k, _)| k == "intran")
+    }
+
+    /// The inflections a verb record's `variants=` fields give; a record may name several.
+    pub fn verb_inflections(&self) -> Vec<VerbInflection> {
+        self.values("variants")
+            .filter_map(|v| match v {
+                "reg" => Some(VerbInflection::Regular),
+                "regd" => Some(VerbInflection::Doubling),
+                _ => {
+                    let forms: Vec<&str> = v.strip_prefix("irreg|")?.split('|').collect();
+                    let [base, third, past, participle, gerund, ..] = forms.as_slice() else {
+                        return None;
+                    };
+                    Some(VerbInflection::Irregular {
+                        base: base.to_string(),
+                        third_singular: third.to_string(),
+                        past: past.to_string(),
+                        past_participle: participle.to_string(),
+                        gerund: gerund.to_string(),
+                    })
                 }
             })
             .collect()
@@ -281,6 +327,30 @@ mod tests {
                 VerbComplement::Clause,
             ]
         );
+    }
+
+    /// `underfeed` as provisioned, and a doubling verb.
+    #[test]
+    fn a_verbs_inflections_are_read() {
+        let lex = Lexicon::parse(
+            "{base=underfeed\nentry=E0000001\n\tcat=verb\n\tvariants=irreg|underfeed|underfeeds|underfed|underfed|underfeeding|\n\tintran\n\ttran=np\n}\n{base=sob\nentry=E0000002\n\tcat=verb\n\tvariants=regd\n\tintran;part(out)\n}\n",
+        )
+        .unwrap();
+        let fed = lex.lookup("underfeed", "verb").next().unwrap();
+        assert!(fed.is_intransitive());
+        assert_eq!(
+            fed.verb_inflections(),
+            [VerbInflection::Irregular {
+                base: "underfeed".into(),
+                third_singular: "underfeeds".into(),
+                past: "underfed".into(),
+                past_participle: "underfed".into(),
+                gerund: "underfeeding".into(),
+            }]
+        );
+        let sob = lex.lookup("sob", "verb").next().unwrap();
+        assert_eq!(sob.verb_inflections(), [VerbInflection::Doubling]);
+        assert!(!sob.is_intransitive(), "only with a particle");
     }
 
     const FIXTURE: &str = "{base=essential

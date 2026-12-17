@@ -413,7 +413,8 @@ fn sense_atoms(pretty: &str) -> BTreeSet<String> {
 }
 
 /// Which lexicon a sense id came from: WordNet offsets are `n/v/a/r` + digits (`n07342049`,
-/// `v02203362_t`, `deg_a00740336`), UMLS CUIs are `C` + digits (`C0205341`).
+/// `v02203362_t`, `deg_a00740336`), UMLS CUIs are `C` + digits (`C0205341`). A verb sense grounded
+/// in a concept (`vC0040669_t`, [`crate::dcg::VerbAtom`]) is of the concept's lexicon.
 enum Lexicon {
     WordNet,
     Umls,
@@ -422,6 +423,10 @@ enum Lexicon {
 fn lexicon_of(atoms: &BTreeSet<String>) -> Option<Lexicon> {
     for a in atoms {
         let core = a.trim_start_matches("deg_").trim_start_matches("std_");
+        let core = match crate::dcg::VerbAtom::parse(core) {
+            Some(verb) if verb.key[1..].starts_with('C') => &verb.key[1..],
+            _ => core,
+        };
         let mut cs = core.chars();
         match cs.next() {
             Some('C') if cs.clone().all(|c| c.is_ascii_digit()) => return Some(Lexicon::Umls),
@@ -661,6 +666,14 @@ mod tests {
         // Subset test is what decides survival: a sense occurs in a reading iff all its atoms do.
         assert!(sense_atoms("C0205258").is_subset(&a));
         assert!(!sense_atoms("C9999999").is_subset(&a));
+    }
+
+    #[test]
+    fn a_verb_sense_is_of_its_concepts_lexicon() {
+        let of = |a: &str| lexicon_of(&BTreeSet::from([a.to_string()]));
+        assert!(matches!(of("vC0040669_t"), Some(Lexicon::Umls)));
+        assert!(matches!(of("v02203362_t"), Some(Lexicon::WordNet)));
+        assert!(matches!(of("vn13509528_t"), Some(Lexicon::WordNet)));
     }
 
     #[test]

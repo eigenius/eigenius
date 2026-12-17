@@ -44,7 +44,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::dcg::pretty::pretty_term;
-use crate::dcg::{Lemmatizer, Parser};
+use crate::dcg::{parse_verb_sense_key, Lemmatizer, Parser, VerbAtom};
 use crate::layer::Layer;
 use crate::nbe::term::{Exp, Patt};
 use crate::ontology::iri::Iri;
@@ -52,8 +52,8 @@ use crate::ontology::resource::Value;
 
 /// `sense key → display name` for every sense reachable from a unit's tokens — read off the
 /// LOADED lexicon's entry `sense` keys, so it is the seeded data. Parses the seeded importers'
-/// key conventions: `wn:{lemma}.{tag}.{offset}` → the lemma itself, and `umls:{CUI}` → the
-/// concept's layer label. A key following neither convention contributes no name (callers fall
+/// key conventions: `wn:{lemma}.{tag}.{offset}` and `verb:{lemma}.{sense}` → the lemma itself, and
+/// `umls:{CUI}` → the concept's layer label. A key following neither convention contributes no name (callers fall
 /// back to the local name).
 pub fn unit_sense_names(
     text: &str,
@@ -93,6 +93,9 @@ fn insert_sense_name(
             m.entry(format!("{tag}{offset}"))
                 .or_insert_with(|| lemma.replace('_', " "));
         }
+    } else if let Some((lemma, id)) = parse_verb_sense_key(sense) {
+        m.entry(format!("v{id}"))
+            .or_insert_with(|| lemma.to_string());
     } else if let Some(cui) = sense.strip_prefix("umls:") {
         if let Some(name) = cui_label(cui, layer) {
             m.entry(cui.to_string()).or_insert(name);
@@ -412,6 +415,8 @@ fn sense_key(sense: &str) -> Option<String> {
             [offset, tag, _lemma] => Some(format!("{tag}{offset}")),
             _ => None,
         }
+    } else if let Some((_, id)) = parse_verb_sense_key(sense) {
+        Some(format!("v{id}"))
     } else if let Some(cui) = sense.strip_prefix("umls:") {
         Some(cui.to_string())
     } else {
@@ -1132,17 +1137,15 @@ pub fn verbalize(sem: &Exp, vb: &Vb) -> String {
                 format!("{subj_s} {p} {obj}{scope_suffix}")
             };
         }
-        // Verb: `v{offset}_{frame}(obj, subj)` transitive / `(subj)` intransitive (category
-        // `(S\NP)/NP` — object first; the WordNet importer's verb-atom convention,
-        // `eigenius-wordnet` `convert.rs`).
-        if local.starts_with('v') && local.contains('_') {
+        // Verb: `v{sense}_{frame}(obj, subj)` transitive / `(subj)` intransitive (category
+        // `(S\NP)/NP` — object first; [`VerbAtom`]).
+        if let Some(VerbAtom { frame: tag, .. }) = VerbAtom::parse(local) {
             let verb = name_atom(local, vb);
-            // The frame tag follows the offset (the importer's frame tags: `_i` intransitive,
+            // The frame tag follows the sense (the importers' frame tags: `_i` intransitive,
             // `_t` transitive, `_p` PP-oblique with any preposition, `_p_to` with a named one, `_as`
             // ESSIVE, `_d` ditransitive). A 3-argument frame had no arm at all, so every essive
             // clause — "identified WRN AS the top dependency", "evaluated MSI AS a biomarker" —
             // bracketed in full.
-            let tag = verb_frame(local);
             return match args.as_slice() {
                 [subj] => format!("{} {verb}", verbalize(subj, vb)),
                 [obj, subj] => match named_preposition(tag) {
@@ -1201,9 +1204,7 @@ fn verb_pp(left: &Exp, right: &Exp, vb: &Vb) -> Option<String> {
     let (rh, ra) = app_spine(right);
     let ll = axiom_local(lh)?;
     let rl = axiom_local(rh)?;
-    if !(ll.starts_with('v') && ll.contains('_')) {
-        return None;
-    }
+    VerbAtom::parse(ll)?;
     let (p, pp_subj, obj) = prep_parts(rl, &ra, vb)?;
     // Intransitive/PP verb: its sole arg is the subject; it must match the PP's first arg.
     let subj = match la.as_slice() {
@@ -1934,8 +1935,8 @@ fn collect_links<'e>(e: &'e Exp, vb: &Vb, env: &mut Vec<Binding<'e>>, out: &mut 
     }
     if let Some(local) = axiom_local(h) {
         out.extend(link_of(local, &args, vb, env));
-        if is_verb_frame(local) {
-            verb_links(local, &args, vb, env, out);
+        if let Some(verb) = VerbAtom::parse(local) {
+            verb_links(local, verb.frame, &args, vb, env, out);
         }
     }
     collect_links(h, vb, env, out);
@@ -2021,7 +2022,7 @@ fn adjunct_of<'e>(
     for &c in conj.iter().filter(|&&c| !std::ptr::eq(c, pp)) {
         let (ch, ca) = app_spine(c);
         match axiom_local(ch) {
-            Some(l) if is_verb_frame(l) && ca.last().is_some_and(|s| about(s)) => {
+            Some(l) if VerbAtom::parse(l).is_some() && ca.last().is_some_and(|s| about(s)) => {
                 verbs.push(atom_word(l, vb))
             }
             Some("is_a") if ca.first().is_some_and(|s| about(s)) => copula = true,
@@ -2147,9 +2148,15 @@ fn link_of(local: &str, args: &[&Exp], vb: &Vb, env: &[Binding]) -> Option<Link>
 /// object and complements (`v…_t(object, subject)`, `v…_as(object, complement, subject)`). A
 /// PP-oblique verb's object (`v…_p`) is a prepositional object; an essive verb's middle argument
 /// its `as` complement. A clausal argument names no phrase and is skipped.
-fn verb_links(local: &str, args: &[&Exp], vb: &Vb, env: &[Binding], out: &mut Vec<Link>) {
+fn verb_links(
+    local: &str,
+    frame: &str,
+    args: &[&Exp],
+    vb: &Vb,
+    env: &[Binding],
+    out: &mut Vec<Link>,
+) {
     let verb = atom_word(local, vb);
-    let frame = verb_frame(local);
     let last = args.len().saturating_sub(1);
     for (i, a) in args.iter().enumerate() {
         let (function, dependent) = match (i, frame) {
@@ -2177,22 +2184,10 @@ fn verb_links(local: &str, args: &[&Exp], vb: &Vb, env: &[Binding], out: &mut Ve
     }
 }
 
-/// A verb atom's frame tag, after the offset: `t` in `v00254150_t`, `p_to` in `v00717358_p_to`.
-fn verb_frame(local: &str) -> &str {
-    local.split_once('_').map_or("", |(_, f)| f)
-}
-
 /// The preposition a PP-oblique frame tag names (`p_to` → `to`, `p_out_of` → `out of`, D97 slice 2);
 /// `None` for any other tag, the any-preposition `p` among them.
 fn named_preposition(frame: &str) -> Option<&'static str> {
     crate::dcg::category::preposition_of_slug(frame.strip_prefix("p_")?)
-}
-
-/// A verb's frame atom: `v{offset}_{frame}`.
-fn is_verb_frame(local: &str) -> bool {
-    local.split_once('_').is_some_and(|(key, _)| {
-        key.len() == 9 && key.starts_with('v') && key[1..].bytes().all(|b| b.is_ascii_digit())
-    })
 }
 
 /// A term that names a phrase (an entity or a kind), not a clause.

@@ -33,8 +33,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use eigenius_kernel::dcg::category::prep_constructor;
 pub use eigenius_specialist::VerbComplement;
 
-use crate::convert::{classify, FrameKind};
+use crate::convert::classify;
 use crate::governance::Placements;
+use crate::verb_frame::FrameKind;
 #[cfg(test)]
 use crate::wndb::Frame;
 use crate::wndb::{Offset, Synset};
@@ -374,7 +375,7 @@ mod tests {
             instance_of: vec![],
             frames,
             relational: false,
-            derivational: BTreeSet::new(),
+            derivations: BTreeSet::new(),
         }
     }
 

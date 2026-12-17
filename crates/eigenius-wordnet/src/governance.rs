@@ -463,7 +463,7 @@ mod tests {
             instance_of: vec![],
             frames: vec![],
             relational: false,
-            derivational: BTreeSet::new(),
+            derivations: BTreeSet::new(),
         }
     }
 

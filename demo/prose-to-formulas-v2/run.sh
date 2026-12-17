@@ -90,16 +90,17 @@ hr "0. Kernel on the LEXICON snapshot"
 # ALIGNED, not raw: the anaphor's restrictor is checked against a claim's KIND class, and
 # `claim-kind-alignment.esl` arrives only in the aligned layer. A raw snapshot fails closed.
 SNAPSHOT_ROOT="${SNAPSHOT_ROOT:-$REPO/../db-snapshot}"
-# `wordnet-umls-hpo-aligned-*` FIRST, and it is not a preference: that is the store the project
-# measures against, and `wordnet-umls-aligned-*` does NOT glob it (the `hpo-` infix breaks the
-# match). On 2026-10-26 the retained store was the hpo-aligned one and every bare aligned snapshot
-# was removed, so the old single glob found nothing. The hpo-aligned store is a SUPERSET — it is
-# built on the aligned one, so `claim-kind-alignment.esl` is present either way.
+# `wordnet-umls-hpo-verbs-*` FIRST: it is the last store `scripts/reseed-chain.sh` builds, the
+# hpo-aligned one with the verbs WordNet lacks (D97). Then `wordnet-umls-hpo-aligned-*`, the store
+# the project measured against before it. `wordnet-umls-aligned-*` globs NEITHER (the `hpo-` infix
+# breaks the match): on 2026-10-26 every bare aligned snapshot had been removed, and the single glob
+# of that time found nothing. Each store is a SUPERSET of the one it is built on, so
+# `claim-kind-alignment.esl` is present in all three.
 # `ls -1dt` sorts ALL its arguments by mtime, so passing both globs in one call would not prefer
-# either — hence two calls, hpo-aligned first.
+# any — hence one call each, in this order.
 newest_snapshot() {
     local d
-    for pat in wordnet-umls-hpo-aligned- wordnet-umls-aligned-; do
+    for pat in wordnet-umls-hpo-verbs- wordnet-umls-hpo-aligned- wordnet-umls-aligned-; do
         d=$(ls -1dt "$SNAPSHOT_ROOT/$pat"* 2>/dev/null | head -1 || true)
         [[ -n "$d" ]] && { printf '%s' "$d"; return; }
     done

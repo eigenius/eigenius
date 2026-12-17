@@ -26,10 +26,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use eigenius_kernel::dcg::category::{prep_constructor, preposition_of_slug};
-
 use crate::governance::Governance;
-use crate::inflect::{comparison, gerund, past_participles, third_singular, Comparison};
+use crate::inflect::{comparison, Comparison};
+use crate::verb_frame::{
+    governed, head_pps, paradigm, prep_ctor, prep_slug, FrameKind, Inflections,
+};
 use crate::verb_governance::{VerbComplement, VerbGovernance};
 use crate::wndb::{Offset, Pos, Synset};
 
@@ -168,141 +169,6 @@ pub struct Report {
     /// `eigenius_kernel::dcg::closed_class` shares with the UMLS importer): `As` arsenic, `In` indium.
     /// Not in `entries`, nor in any of its sub-counts.
     pub closed_class_skipped: usize,
-}
-
-/// The emittable categorial shapes a verb frame maps to. Higher-order shapes
-/// (predicative-complement, clausal, control / raising) are not emittable at
-/// stage-1 and are deferred (§8.7.6).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum FrameKind {
-    Intransitive,
-    Transitive,
-    Ditransitive,
-    /// Verb + a **single PP complement** the verb subcategorizes for ("contributes **to** cancers",
-    /// "depends **on** X", "----s PP"): category `(S\NP)/cat_pp_arg`, an argument-PP whose ⟦·⟧ = Entity
-    /// (D63 verb+PP frames). Same `Entity → Entity → Prop` axiom as a transitive verb — only the
-    /// category differs, so the argument-marker preposition is forced and a plain transitive verb still
-    /// rejects a stray `to X`. Replaces the old coarse "PP-oblique → transitive/intransitive" mapping.
-    ///
-    /// The preposition, when a source names it: WordNet's frames 12 and 27 (`to`) and 13 (`on`), or
-    /// SPECIALIST's (D97 slice 2, [`crate::verb_governance`]). `None` is WordNet's any-preposition
-    /// frame (4, 22), `cat_pp_arg(prep_any)`. One relation per preposition (D97 decision 6):
-    /// `v{offset}_p_{slug}` beside the any frame's `v{offset}_p`.
-    PpOblique(Option<&'static str>),
-    /// Clause-taking (report) verb — frame 26, "Somebody ----s that CLAUSE" (D63 §8.11
-    /// 6-cl): an opaque `Prop → Entity → Prop` axiom, category `(S\NP)/cat_cp`.
-    Clausal,
-    /// Linking (copular) verb — WordNet frames 6/7 ("Something ----s Adjective/Noun", "Somebody
-    /// ----s Adjective"): `remain`/`become`/`seem`/`appear` + a predicative adjective. An opaque
-    /// `(Entity → Prop) → Entity → Prop` axiom (the verb relates the subject to the property),
-    /// category `(S[dcl,fin]\NP)/(S[dcl,adj]\NP)`. Mirrors the copula `be`'s adjective complement but
-    /// keeps the verb's OWN opaque relation — faithful for both veridical (`remain` ⊨ the adjective)
-    /// and evidential (`seem` ⊭ it) senses without a veridicality list, exactly as the Clausal report
-    /// verb keeps `Prop` opaque rather than asserting it (the copula likewise defers tense; D61). Frame
-    /// 5 ("----s something Adjective", object-predicate `consider X important`) is a distinct category,
-    /// still deferred.
-    LinkingAdj,
-    /// Subject-control infinitival verb — WordNet frame 28 ("Somebody ----s to INFINITIVE"):
-    /// `want`/`try`/`fail`/`tend`/`appear`/`seem` + a `to`-infinitive VP (`S[dcl,inf]\NP`).
-    /// An opaque `(Entity → Prop) → Entity → Prop` axiom, category `(S[dcl,fin]\NP)/(S[dcl,inf]\NP)`.
-    SubjectControl,
-    /// Essive / object-predicative — the `identify / regard / describe / classify X AS Y` construction
-    /// (D63 §5.3). WordNet's frame inventory does NOT capture the `as`-complement (frame 14 is the
-    /// double-object "give" frame), so this kind is not assigned by [`classify`]; it is added per-lemma
-    /// for a curated essive-verb set ([`is_essive_verb`], in [`push_verb`]). Category
-    /// `((S\NP)/cat_pp_arg(prep_as))/NP` — object first, then the `as`-marked predicative complement
-    /// (⟦cat_pp_arg⟧ = Entity); an opaque 3-place axiom `Entity → Entity → Entity → Prop`
-    /// (`identify(obj, as_obj, subj)`), the essive analogue of the ditransitive shape.
-    Essive,
-}
-
-impl FrameKind {
-    fn tag(self) -> String {
-        match self {
-            FrameKind::Intransitive => "i".into(),
-            FrameKind::Transitive => "t".into(),
-            FrameKind::Ditransitive => "d".into(),
-            FrameKind::PpOblique(None) => "p".into(),
-            FrameKind::PpOblique(Some(prep)) => format!("p_{}", prep_slug(prep)),
-            FrameKind::Clausal => "c".into(),
-            FrameKind::LinkingAdj => "j".into(),
-            FrameKind::SubjectControl => "sc".into(),
-            FrameKind::Essive => "as".into(),
-        }
-    }
-
-    /// The axiom / `sem_type` arrow — every slot generic at the noun root
-    /// (stage-1; §8.7.4), so the verb composes with any noun by subsumption. The
-    /// clausal report verb leads with the propositional complement (`Prop`).
-    fn arrow(self) -> String {
-        match self {
-            FrameKind::Intransitive => format!("{ENTITY_TOP} -> Prop"),
-            // Same relation shape as transitive — the PP's object is the second entity argument.
-            FrameKind::Transitive | FrameKind::PpOblique(_) => {
-                format!("{ENTITY_TOP} -> {ENTITY_TOP} -> Prop")
-            }
-            FrameKind::Ditransitive | FrameKind::Essive => {
-                format!("{ENTITY_TOP} -> {ENTITY_TOP} -> {ENTITY_TOP} -> Prop")
-            }
-            FrameKind::Clausal => format!("Prop -> {ENTITY_TOP} -> Prop"),
-            // Linking or subject-control verb: takes the complement VP's denotation (`Entity → Prop`)
-            // then the subject — an opaque relation between the subject and the property.
-            FrameKind::LinkingAdj | FrameKind::SubjectControl => {
-                format!("({ENTITY_TOP} -> Prop) -> {ENTITY_TOP} -> Prop")
-            }
-        }
-    }
-
-    /// The `lexicon:Cat` term (object-first; `⟦cat⟧` equals [`Self::arrow`]) for a given
-    /// `Fin` form. NP slots are number-underspecified (`num_any`); the result sentence is
-    /// declarative with the supplied finiteness — `fin` for the lemma entry, `ger` / `pss`
-    /// for the participle entries (D63 §5.1, §8.9 6-aux). Finiteness is erased by `⟦·⟧`,
-    /// so [`Self::arrow`] (the `sem_type`) is unchanged across forms.
-    fn cat(self, fin: &str, subj_num: &str) -> String {
-        // Subject slot carries the agreement number (D63 §8.10 6-agr: `sg` for the
-        // 3sg `fin`, `pl` for the plural-finite, `num_any` for `bse`/`ger`/`pss` where
-        // the auxiliary supplies agreement); object slots stay `num_any`.
-        let subj = format!("lexicon:cat_np({ENTITY_TOP}, lexicon:{subj_num})");
-        let obj = format!("lexicon:cat_np({ENTITY_TOP}, lexicon:num_any)");
-        let s = format!("lexicon:cat_s(lexicon:dcl, lexicon:{fin})");
-        match self {
-            FrameKind::Intransitive => format!("lexicon:bwd(lexicon:m_all, {s}, {subj})"),
-            FrameKind::Transitive => format!("lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, {s}, {subj}), {obj})"),
-            FrameKind::Ditransitive => {
-                format!("lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, {s}, {subj}), {obj}), {obj})")
-            }
-            // Essive `((S\NP)/cat_pp_arg(prep_as))/NP` — the object NP binds first (adjacent to the
-            // verb), then the `as`-marked predicative complement `cat_pp_arg(prep_as)` (⟦·⟧ = Entity).
-            // Same 3-place `Entity → Entity → Entity → Prop` axiom as the ditransitive; the distinct
-            // `prep_as` marker forces the `as`, so a plain transitive verb still rejects a stray `as Y`.
-            FrameKind::Essive => format!(
-                "lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, {s}, {subj}), lexicon:cat_pp_arg(lexicon:prep_as)), {obj})"
-            ),
-            // Argument-PP verb: `(S\NP)/cat_pp_arg(prep_P)` — the object arrives through a transparent
-            // argument-marker preposition. Distinct from a bare NP so the preposition is forced;
-            // `⟦cat_pp_arg⟧ = Entity`, so the sem_type equals the transitive one above. A named
-            // preposition takes only its own marker; WordNet's any-preposition frames (4, 22) record
-            // none, so they take the `prep_any` wildcard, which accepts any marker.
-            FrameKind::PpOblique(prep) => {
-                let marker = prep.map_or_else(|| "lexicon:prep_any".to_string(), prep_ctor);
-                format!(
-                    "lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, {s}, {subj}), lexicon:cat_pp_arg({marker}))"
-                )
-            }
-            // Clause-taking: `(S\NP)/cat_cp` — the complement is an embedded clause.
-            FrameKind::Clausal => format!("lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, {s}, {subj}), lexicon:cat_cp)"),
-            // Linking (copular) verb: `(S[dcl,fin]\NP)/(S[dcl,adj]\NP)` — consumes a predicative-
-            // adjective VP and yields a finite VP, like the copula `be`'s `adj` complement.
-            FrameKind::LinkingAdj => format!(
-                "lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, {s}, {subj}), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:adj), {obj}))"
-            ),
-            // Subject-control verb: `(S[dcl,fin]\NP)/(S[dcl,inf]\NP)` — consumes a `to`-infinitive
-            // VP (`to report genes`) and yields a finite VP.
-            FrameKind::SubjectControl => format!(
-                "lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, {s}, {subj}), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:inf), {obj}))"
-            ),
-        }
-    }
 }
 
 /// Map a WordNet sentence frame (1–35; `wninput(5WN)`) to an emittable kind, or
@@ -562,28 +428,6 @@ fn nearest_classes(
             }
         }
         _ => out.push(start.clone()),
-    }
-}
-
-/// Apply a single-word inflector to the **head** word of a (possibly multiword) verb
-/// lemma, keeping the remainder (particle / light-verb tail): "depend on" → "depending
-/// on", "take a breath" → "taken a breath".
-fn inflect_head(lemma: &str, f: impl Fn(&str) -> String) -> String {
-    match lemma.split_once(' ') {
-        Some((head, rest)) => format!("{} {rest}", f(head)),
-        None => f(lemma),
-    }
-}
-
-/// The past-participle surface(s) of a (possibly multiword) verb lemma — [`past_participles`]
-/// on the head, remainder kept ("depend on" → "depended on").
-fn head_pps(lemma: &str) -> Vec<String> {
-    match lemma.split_once(' ') {
-        Some((head, rest)) => past_participles(head)
-            .into_iter()
-            .map(|p| format!("{p} {rest}"))
-            .collect(),
-        None => past_participles(lemma),
     }
 }
 
@@ -942,14 +786,6 @@ fn push_verb(
         rep.verb_axioms += 1;
         let sem = format!("v{off}_{tag}");
         let arrow = kind.arrow();
-        let cat_bse = kind.cat("bse", "num_any");
-        let (cat_fin_sg, cat_fin_pl) = (kind.cat("fin", "sg"), kind.cat("fin", "pl"));
-        let (cat_ger, cat_pss) = (kind.cat("ger", "num_any"), kind.cat("pss", "num_any"));
-        // Finite SIMPLE PAST ("HeLa affected BRCA1"): `fin` (a finite declarative root) with a
-        // `num_any` subject — English past tense has NO number agreement ("it/they affected"). This
-        // is what makes the WRN page's past-tense narrative parse at all; without it only present
-        // (3sg/pl) and the participles existed.
-        let cat_fin_past = kind.cat("fin", "num_any");
         for (i, lemma) in syn.words.iter().enumerate() {
             if !lemma_kinds[i].contains(&kind) {
                 continue;
@@ -971,83 +807,21 @@ fn push_verb(
                 continue;
             }
             let sense = sense_key(syn, lemma);
-            // Base form — the lemma surface (do-support / modal complement; num_any).
-            push_entry(
-                buf,
-                rep,
-                &format!("e_v{off}_{tag}_{i}_b"),
-                lemma,
-                &cat_bse,
-                &sem,
-                &arrow,
-                &sense,
-                ranks,
-            );
-            // Finite 3sg ("affects") — SINGULAR subject (D63 §8.10 6-agr).
-            let fin = inflect_head(lemma, third_singular);
-            push_entry(
-                buf,
-                rep,
-                &format!("e_v{off}_{tag}_{i}"),
-                &fin,
-                &cat_fin_sg,
-                &sem,
-                &arrow,
-                &sense,
-                ranks,
-            );
-            // Finite plural ("affect", = the lemma surface) — PLURAL subject (6-agr):
-            // heads a clause with a plural/coordinated subject. Distinct from `bse`.
-            push_entry(
-                buf,
-                rep,
-                &format!("e_v{off}_{tag}_{i}_fp"),
-                lemma,
-                &cat_fin_pl,
-                &sem,
-                &arrow,
-                &sense,
-                ranks,
-            );
-            // Present participle — progressive ("is affecting"); always regular.
-            let ger = inflect_head(lemma, gerund);
-            if push_entry(
-                buf,
-                rep,
-                &format!("e_v{off}_{tag}_{i}_g"),
-                &ger,
-                &cat_ger,
-                &sem,
-                &arrow,
-                &sense,
-                ranks,
-            ) {
-                rep.participle_entries += 1;
-            }
-            // Past participle(s) — perfect/passive ("has/is affected"); table-or-regular.
-            for (k, pp) in head_pps(lemma).iter().enumerate() {
-                let id = format!("e_v{off}_{tag}_{i}_p{k}");
-                if push_entry(buf, rep, &id, pp, &cat_pss, &sem, &arrow, &sense, ranks) {
-                    rep.participle_entries += 1;
-                }
-            }
-            // Finite SIMPLE PAST — the past-tense surface heading a declarative ("affected"). Reuses
-            // the past-participle surface(s): correct for regular verbs and the many irregulars where
-            // past = participle ("found", "led", "said"); the `went`/`gone` class (past ≠ participle)
-            // is a known edge — its true past surface isn't emitted (a follow-on irregular-past table).
-            for (k, pp) in head_pps(lemma).iter().enumerate() {
-                let id = format!("e_v{off}_{tag}_{i}_fpast{k}");
-                push_entry(
+            for form in paradigm(lemma, kind, &Inflections::of(lemma)) {
+                let id = format!("e_v{off}_{tag}_{i}{}", form.suffix);
+                if push_entry(
                     buf,
                     rep,
                     &id,
-                    pp,
-                    &cat_fin_past,
+                    &form.surface,
+                    &form.cat,
                     &sem,
                     &arrow,
                     &sense,
                     ranks,
-                );
+                ) {
+                    rep.participle_entries += usize::from(form.participle);
+                }
             }
         }
     }
@@ -1226,27 +1000,6 @@ pub fn adjective_frames() -> &'static BTreeMap<String, String> {
             })
             .collect()
     })
-}
-
-/// The `lexicon:Prep` constructor for a governed preposition, from the kernel's single list
-/// (`dcg::category::GOVERNED_PREPOSITIONS`). Every caller passes a preposition the list
-/// names — [`Governance`] keeps only those, and the stative frames name only those — so a miss is a
-/// bug, not a `prep_any`.
-fn prep_ctor(prep: &str) -> String {
-    format!("lexicon:prep_{}", prep_slug(prep))
-}
-
-/// The kernel's spelling of a governed preposition, `'static` so a [`FrameKind`] can carry it.
-fn governed(prep: &str) -> &'static str {
-    preposition_of_slug(prep_slug(prep)).expect("a constructor's slug names its preposition")
-}
-
-/// A governed preposition as it appears in an atom or entry name: its constructor without `prep_`,
-/// so a multiword preposition is one name segment (`out of` → `out_of`, `deg_{loc}_rel_out_of`).
-fn prep_slug(prep: &str) -> &'static str {
-    let ctor = prep_constructor(prep)
-        .unwrap_or_else(|| panic!("`{prep}` names no lexicon:Prep constructor"));
-    &ctor["prep_".len()..]
 }
 
 /// Adjective synset → predicative entries. **Relational** (pertainym) adjectives are
@@ -1477,7 +1230,7 @@ fn push_adj(
     // (`dependent` → `dependence`) as a bare `cat_measure` reading — the nominalization's measure IS
     // the adjective's degree, so `greater/less <nominalization>` parses at scale. (Relational nouns get
     // the ground-taking `cat_measure/cat_pp_arg` form via the C3 curated prep map.)
-    for (off, tpos) in &syn.derivational {
+    for (off, tpos) in &syn.derivational() {
         if tpos != "n" {
             continue;
         }
@@ -2430,7 +2183,7 @@ mod tests {
         let lethal = syn("00000001 00 a 01 lethal 0 001 + 00000002 n 0000 | causing death");
         let lethality = syn("00000002 00 n 01 lethality 0 000 | the quality of being lethal");
         assert_eq!(
-            lethal.derivational,
+            lethal.derivational(),
             [("00000002".to_string(), "n".to_string())].into()
         );
         let noun_index: BTreeMap<_, _> = [(lethality.offset.clone(), &lethality)]
@@ -2465,7 +2218,7 @@ mod tests {
         let lethal = syn(
             "00000001 00 a 02 lethal 0 deadly 0 002 + 00000002 n 0101 + 00000002 n 0201 | causing death",
         );
-        assert_eq!(lethal.derivational.len(), 1);
+        assert_eq!(lethal.derivational().len(), 1);
         let lethality = syn("00000002 00 n 01 lethality 0 000 | the quality of being lethal");
         let noun_index: BTreeMap<_, _> = [(lethality.offset.clone(), &lethality)]
             .into_iter()

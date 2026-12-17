@@ -32,9 +32,9 @@ pub mod drops;
 pub mod emit;
 pub mod hpo;
 pub mod merge;
-#[cfg(feature = "chain")]
 pub mod read;
 pub mod senses;
+pub mod verb_senses;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

@@ -4137,18 +4137,15 @@ pub(super) fn is_adjective_refined(cat: &Exp) -> bool {
     // bracketing (it is the PHENOTYPING that is PCR-based, not the MSI). They were missed because their
     // restrictor is a VERB relation, not a degree comparison.
     //
-    // Matched POSITIVELY on the importer's verb-frame naming convention `v{offset}_{tag}`
-    // (`crates/eigenius-wordnet/src/convert.rs`), which by construction excludes every restrictor a
+    // Matched POSITIVELY on the name of a verb sense's predicate ([`crate::dcg::VerbAtom`]), which by
+    // construction excludes every restrictor a
     // compound noun legitimately carries — `compound_kind`, the essive `is_a`, `named`, a PP `prep_*`,
     // `gt`/`lt` — so the mis-classification that once exploded `MSI as a biomarker` cannot recur. The
     // reduced passive wraps its relation in a Π-CPS, so scan the whole conjunct, not just its spine.
     fn mentions_verb_frame(e: &Exp) -> bool {
         let is_frame = |iri: &crate::ontology::Iri| {
             let local = iri.as_str().rsplit(':').next().unwrap_or("");
-            let mut cs = local.chars();
-            cs.next() == Some('v')
-                && local.contains('_')
-                && cs.clone().next().is_some_and(|c| c.is_ascii_digit())
+            crate::dcg::VerbAtom::parse(local).is_some()
         };
         match e {
             Exp::EigonAxiom(iri) => is_frame(iri),
