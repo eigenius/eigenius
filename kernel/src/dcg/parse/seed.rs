@@ -49,6 +49,16 @@ struct SpanSurface<'a> {
     sentence_initial: bool,
 }
 
+/// How a rung of the parse chooses a word's senses: the lexicons in scope, the sense cap, and the
+/// sentence's contextual ranking. The default chooses nothing away — every sense a word has — which
+/// is what a test of what a word CAN be asks for.
+#[derive(Clone, Copy, Default)]
+pub(super) struct SenseChoice<'a> {
+    pub(super) scope: Option<&'a [Iri]>,
+    pub(super) cap: Option<usize>,
+    pub(super) ranks: Option<&'a BTreeMap<String, u32>>,
+}
+
 impl Parser {
     /// Whether the contextual ranker kept a sense, among those `of_kind`, of any of a word's
     /// `candidates` forms. A word it was not asked about (one sense), or kept nothing for, has no
@@ -79,6 +89,40 @@ impl Parser {
         if let Some(r) = ranked {
             entries.retain(|e| !is_eliminated(e, r));
         }
+        entries
+    }
+
+    /// The entries a half of a hyphenated token can contribute, before any ranking: the lexicon's
+    /// entries for the half as written, in scope, without the all-capitals symbols its spelling
+    /// rules out — what [`Self::lookup_span`] admits for a whole word. The contextual ranker is
+    /// asked about exactly these, and [`Self::recovery_ranks`] reads the same set.
+    pub(super) fn half_candidates(&self, half: &str, scope: Option<&[Iri]>) -> Vec<LexEntry> {
+        let symbol = spelled_as_symbol(half);
+        self.scoped(self.lex.entries_for(&half.trim().to_lowercase()), scope)
+            .into_iter()
+            .filter(|e| symbol || !super::all_caps_symbol(&e.form))
+            .collect()
+    }
+
+    /// A hyphen half's entries as the seed uses them: [`Self::half_candidates`] under the rule any
+    /// word's senses are chosen by — the ranker's eliminations and the sense cap
+    /// ([`apply_sense_cap`]) — ordered best first by the cap's key, so a path that takes one
+    /// sense takes the ranker's first choice, or the most frequent sense where it gave none.
+    ///
+    /// Before, every hyphen path read the lexicon directly. Nothing the ranker eliminated was
+    /// removed and no cap applied: in «MMR-restored» the half `MMR` seeded the UMLS gene the
+    /// ranker had rejected for the same letters standing alone, and «Cas9-expressing» seeded every
+    /// sense of `express`, which the ranker was never asked about.
+    fn half_entries(&self, half: &str, choice: SenseChoice<'_>) -> Vec<LexEntry> {
+        let mut entries = self.half_candidates(half, choice.scope);
+        // The ranking says something about this half only if it kept one of its senses.
+        let ranked = choice
+            .ranks
+            .filter(|r| entries.iter().any(|e| is_ranked(e, r)));
+        if let Some(cap) = choice.cap {
+            apply_sense_cap(&mut entries, ranked, cap);
+        }
+        entries.sort_by_key(|e| sense_cap_key(e, ranked));
         entries
     }
 
@@ -181,17 +225,7 @@ impl Parser {
         // collisions DELIBERATELY (`CAT` the catalase gene, `SET` the oncogene are real symbols) and
         // its `DROP_TTYS` excludes `ACR`/`NS`. The symbol is legitimate; reaching it from lowercase
         // prose is not.
-        let surface_all_caps = super::all_caps_symbol(surface.trim())
-            || surface
-                .trim()
-                .strip_suffix('s')
-                .is_some_and(|stem| stem.len() >= 2 && super::all_caps_symbol(stem))
-            || surface
-                .trim()
-                .chars()
-                .skip(1)
-                .any(|c| c.is_ascii_uppercase())
-            || surface.trim().chars().any(|c| c.is_ascii_digit());
+        let surface_all_caps = spelled_as_symbol(surface);
         let surface_is_closed_modal = !surface_all_caps
             && self
                 .lex
@@ -539,7 +573,7 @@ impl Parser {
                 sentence_initial,
             },
             lemmatizer,
-            scope,
+            SenseChoice { scope, cap, ranks },
             has_imported_entry,
             ranked,
             &mut out,
@@ -723,7 +757,7 @@ impl Parser {
         &self,
         span: SpanSurface<'_>,
         lemmatizer: &dyn Lemmatizer,
-        scope: Option<&[Iri]>,
+        choice: SenseChoice<'_>,
         has_imported_entry: bool,
         ranked: Option<&BTreeMap<String, u32>>,
         out: &mut Vec<Item>,
@@ -733,6 +767,7 @@ impl Parser {
             s_lc,
             sentence_initial,
         } = span;
+        let scope = choice.scope;
         use super::super::category::{subst_cat, CatSubst};
         use super::super::item::{Combinator, Cost};
 
@@ -2380,11 +2415,10 @@ impl Parser {
                         .strip_prefix("un")
                         .or_else(|| s_lc.strip_prefix("mis"))
                         .is_some_and(|st| st.len() >= 4 && !self.lex.entries_for(st).is_empty()));
-            let is_hyphen_modifier = s_lc.rsplit_once('-').is_some_and(|(left, head)| {
-                if left.is_empty() || head.is_empty() {
-                    return false;
-                }
-                let head_entries = self.lex.entries_for(head);
+            let is_hyphen_modifier = hyphen_halves(surface).is_some_and(|(left_w, head_w)| {
+                let (left, head) = (left_w.to_lowercase(), head_w.to_lowercase());
+                let (left, head) = (left.as_str(), head.as_str());
+                let head_entries = self.half_candidates(head_w, scope);
                 let is_num_or_unit_range = left.chars().all(|c| c.is_ascii_digit())
                     && (head.chars().all(|c| c.is_ascii_digit())
                         || head_entries
@@ -2409,7 +2443,7 @@ impl Parser {
                         && (left == "non"
                             || left == "per"
                             || left.chars().all(|c| c.is_ascii_digit())
-                            || !self.lex.entries_for(left).is_empty())
+                            || !self.half_candidates(left_w, scope).is_empty())
                 }
             });
             let is_productive_adj_suffix = (s_lc.len() >= 6 && s_lc.ends_with("ous"))
@@ -2485,18 +2519,21 @@ impl Parser {
                     };
                     let hyph_sem = if part_sem.is_none() && cls_sem.is_none() && is_hyphen_modifier
                     {
-                        s_lc.rsplit_once('-').and_then(|(left, head)| {
-                            let head_ci = self
-                                .scoped(self.lex.entries_for(head), scope)
-                                .into_iter()
-                                .find_map(|e| {
-                                    let [Exp::EigonClass(ci), _] = is_ctor(e.item.cat(), "cat_n")?
-                                    else {
-                                        return None;
-                                    };
-                                    (ci.as_str() != "urn:eigenius:lexicon:Entity")
-                                        .then(|| ci.clone())
-                                })?;
+                        hyphen_halves(surface).and_then(|(left_w, head_w)| {
+                            let left = left_w.to_lowercase();
+                            let left = left.as_str();
+                            let head_ci =
+                                self.half_entries(head_w, choice)
+                                    .into_iter()
+                                    .find_map(|e| {
+                                        let [Exp::EigonClass(ci), _] =
+                                            is_ctor(e.item.cat(), "cat_n")?
+                                        else {
+                                            return None;
+                                        };
+                                        (ci.as_str() != "urn:eigenius:lexicon:Entity")
+                                            .then(|| ci.clone())
+                                    })?;
                             let head_cls = Exp::EigonClass(head_ci);
                             let x = "__dom_adj_x";
                             if left == "non" {
@@ -2515,7 +2552,7 @@ impl Parser {
                                 return Some(Exp::Lam(Patt::Var(x.into()), Arc::new(neg)));
                             }
                             let ck_iri = Iri::parse("urn:eigenius:ontology:compound_kind").ok()?;
-                            let left_entries = self.scoped(self.lex.entries_for(left), scope);
+                            let left_entries = self.half_entries(left_w, choice);
                             let target_cls = if let Some(adj_sem) = left_entries
                                 .iter()
                                 .find(|e| {
@@ -3290,9 +3327,14 @@ impl Parser {
                 .entries_for(b)
                 .iter()
                 .any(|e| is_adjective_cat(e.item.cat()))
-        }) || !self.hyphen_compound_items(&s).is_empty();
+        }) || !self
+            .hyphen_compound_items(surface, SenseChoice::default())
+            .is_empty();
         // Slice 2: `X-<suffix>` (denominal) where X is a known noun and the relation verb is available.
-        slice1 || self.denominal_suffix_item(&s).is_some()
+        slice1
+            || self
+                .denominal_suffix_item(surface, SenseChoice::default())
+                .is_some()
     }
 
     /// Derived-adjective items (D63 compound morphology §3). If `surface` is a recognized derived
@@ -3306,7 +3348,7 @@ impl Parser {
     ///     `base` verb axiom ([`Self::denominal_based_item`]).
     ///
     /// Empty when no base resolves.
-    fn derived_adjective_items(&self, surface: &str) -> Vec<Item> {
+    fn derived_adjective_items(&self, surface: &str, choice: SenseChoice<'_>) -> Vec<Item> {
         let s = surface.trim().to_lowercase();
         // A hyphenated surface whose SPACE form is a real entry denotes THAT — the multiword
         // reading wins over the right-headed-head identity rule, which would drop the left half
@@ -3324,9 +3366,9 @@ impl Parser {
             }
         }
         // Slice 1, hyphen compound: what the left half contributes depends on what it is.
-        out.extend(self.hyphen_compound_items(&s));
+        out.extend(self.hyphen_compound_items(surface, choice));
         // Slice 2 (denominal `X-<suffix>`): the constructed `rel(…)` predicate over the element's verb.
-        if let Some(it) = self.denominal_suffix_item(&s) {
+        if let Some(it) = self.denominal_suffix_item(surface, choice) {
             out.push(it);
         }
         out
@@ -3354,15 +3396,18 @@ impl Parser {
     ///   a CANDIDATE, not the reading: in `helicase-dead` the noun names what is dead, and `dead`'s
     ///   governed `to` gives «unresponsive to helicases». Selection chooses between them.
     ///
-    /// Empty unless `surface` is `L-H`.
-    fn hyphen_compound_items(&self, surface: &str) -> Vec<Item> {
-        let Some((left, head)) = hyphen_compound_parts(surface) else {
+    /// Empty unless `surface` is `L-H`. Each half's senses are chosen as any word's are
+    /// ([`Self::half_entries`]); `None` for `scope`, `cap` and `ranks` asks what the halves can be.
+    fn hyphen_compound_items(&self, surface: &str, choice: SenseChoice<'_>) -> Vec<Item> {
+        let Some((left_w, head_w)) = hyphen_compound_parts(surface) else {
             return Vec::new();
         };
+        let (left, head) = (left_w.to_lowercase(), head_w.to_lowercase());
+        let (left, head) = (left.as_str(), head.as_str());
         if left == "per" {
             return Vec::new();
         }
-        let head_entries = self.lex.entries_for(head);
+        let head_entries = self.half_entries(head_w, choice);
         let mut head_adjs: Vec<Item> = head_entries
             .iter()
             .filter(|e| is_adjective_cat(e.item.cat()))
@@ -3386,7 +3431,7 @@ impl Parser {
         if OPAQUE_HYPHEN_PREFIXES.contains(&left) {
             return Vec::new();
         }
-        let left_entries = self.lex.entries_for(left);
+        let left_entries = self.half_entries(left_w, choice);
         if left_entries.iter().any(|e| is_adjective_cat(e.item.cat())) {
             return head_adjs;
         }
@@ -3457,11 +3502,13 @@ impl Parser {
     /// Compositional nominal `L-H` items (`four-nucleotide`, `three-class`) when `L-H` is not
     /// already a committed lexicon common noun: refines `H`'s primary `cat_n` with `L`'s
     /// attributive adjective predicate (`Σx:H. L(x)`) or nominal `compound_kind(x, L)`.
-    fn hyphen_nominal_compound_items(&self, surface: &str) -> Vec<Item> {
+    fn hyphen_nominal_compound_items(&self, surface: &str, choice: SenseChoice<'_>) -> Vec<Item> {
         let s_lc = surface.trim().to_lowercase();
-        let Some((left, head)) = hyphen_compound_parts(&s_lc) else {
+        let Some((left_w, head_w)) = hyphen_compound_parts(surface) else {
             return Vec::new();
         };
+        let left_lc = left_w.to_lowercase();
+        let left = left_lc.as_str();
         if left == "per"
             || is_transparent_hyphen_prefix(left)
             || OPAQUE_HYPHEN_PREFIXES.contains(&left)
@@ -3477,7 +3524,7 @@ impl Parser {
         let Some(cat_decl) = inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Cat") else {
             return Vec::new();
         };
-        let head_entries = self.lex.entries_for(head);
+        let head_entries = self.half_entries(head_w, choice);
         let head_has_wn_n = head_entries
             .iter()
             .any(|e| is_wordnet_noun_sense(e.sense.as_deref()));
@@ -3493,7 +3540,7 @@ impl Parser {
         let Some([h_cls, h_num]) = is_ctor(h_entry.item.cat(), "cat_n") else {
             return Vec::new();
         };
-        let left_entries = self.lex.entries_for(left);
+        let left_entries = self.half_entries(left_w, choice);
         let x = "__hyc_n";
         let restr_opt =
             if let Some(l_adj) = left_entries.iter().find(|e| is_adjective_cat(e.item.cat())) {
@@ -3565,14 +3612,14 @@ impl Parser {
     /// (`docs/notes/d63-{passive-voice-handling,denominal-suffix-alignment}.md`).
     /// `None` unless `surface` is `X-<suffix>` for a known suffix, X resolves to a common noun, the
     /// element's relation verb is in the lexicon, and the `S[adj]\NP` inductives resolve.
-    fn denominal_suffix_item(&self, surface: &str) -> Option<Item> {
-        let s = surface.trim().to_lowercase();
-        let (x_form, tail) = s.rsplit_once('-')?;
+    fn denominal_suffix_item(&self, surface: &str, choice: SenseChoice<'_>) -> Option<Item> {
+        let (x_form, tail) = hyphen_halves(surface)?;
         if x_form.len() < 2 {
             return None;
         }
-        let &(_, rel_lemma, theta_is_object) =
-            DENOMINAL_SUFFIXES.iter().find(|(suf, _, _)| *suf == tail)?;
+        let &(_, rel_lemma, theta_is_object) = DENOMINAL_SUFFIXES
+            .iter()
+            .find(|(suf, _, _)| tail.eq_ignore_ascii_case(suf))?;
         // The element's relation — a binary-relation verb (transitive or argument-PP) carries the raw
         // 2-place `Entity → Entity → Prop` axiom as its sem.
         let rel_ax = self
@@ -3582,12 +3629,13 @@ impl Parser {
             .find(|e| is_binary_relation_cat(e.item.cat()))
             .map(|e| e.item.sem().clone())?;
         // X's entity: the noun's class realized as its kind (`kind_of(C)`), as a bare argument commits.
-        let x_class = self.lex.entries_for(x_form).into_iter().find_map(|e| {
-            match is_ctor(e.item.cat(), "cat_n") {
+        let x_class = self
+            .half_entries(x_form, choice)
+            .into_iter()
+            .find_map(|e| match is_ctor(e.item.cat(), "cat_n") {
                 Some([t, _]) => Some(t.clone()),
                 _ => None,
-            }
-        })?;
+            })?;
         let x_ent = kind_of(x_class);
         let adj_cat = predicative_adjective_cat(&self.grammar.layer)?;
         // sem `λθ. rel(first, second)` — argument order by voice (`theta_is_object`): θ in the object
@@ -3980,10 +4028,11 @@ impl Parser {
                     // Derived adjectives (D63 compound morphology §3, Slice 1): a closed-prefix /
                     // hyphen compound whose base is a known adjective seeds the base's transparent
                     // items on the whole-token span (`hypermutable ≡ mutable`).
-                    for it in self.derived_adjective_items(&surface) {
+                    let choice = SenseChoice { scope, cap, ranks };
+                    for it in self.derived_adjective_items(&surface, choice) {
                         chart[i][j].push(it);
                     }
-                    for it in self.hyphen_nominal_compound_items(&surface) {
+                    for it in self.hyphen_nominal_compound_items(&surface, choice) {
                         chart[i][j].push(it);
                     }
                     // Any leaf with a predicative adjective item (`S[dcl,adj]\NP`) but no degree-scale
@@ -5090,9 +5139,55 @@ const COMPOUND_KIND: &str = "urn:eigenius:ontology:compound_kind";
 /// denominal suffix (`-based`/`-like`/…), which [`Parser::denominal_suffix_item`] handles — excluding
 /// those fixes the `-like` over-generation (§3b).
 fn hyphen_compound_parts(surface: &str) -> Option<(&str, &str)> {
-    let (left, head) = surface.rsplit_once('-')?;
-    let is_denominal = DENOMINAL_SUFFIXES.iter().any(|(suf, _, _)| *suf == head);
-    (!left.is_empty() && head.len() >= 3 && !is_denominal).then_some((left, head))
+    let (left, head) = hyphen_halves(surface)?;
+    let is_denominal = DENOMINAL_SUFFIXES
+        .iter()
+        .any(|(suf, _, _)| head.eq_ignore_ascii_case(suf));
+    (head.len() >= 3 && !is_denominal).then_some((left, head))
+}
+
+/// The halves `(left, head)` of a hyphenated token as written, split at its LAST hyphen — the split
+/// every hyphen path of the seed reads. `None` unless both sides have letters.
+pub(super) fn hyphen_halves(surface: &str) -> Option<(&str, &str)> {
+    let (left, head) = surface.trim().rsplit_once('-')?;
+    (!left.is_empty() && !head.is_empty()).then_some((left, head))
+}
+
+/// The halves of a hyphenated token that the seed reads as WORDS, as written: it looks up their
+/// senses ([`Parser::half_entries`]), so the contextual ranker is asked about them like any word. A
+/// bound prefix (`pan-`, `non-`, `per-`) and a denominal suffix (`-based`) are morphology, never
+/// looked up as words.
+pub(super) fn hyphen_word_halves(surface: &str) -> Vec<&str> {
+    let Some((left, head)) = hyphen_halves(surface) else {
+        return Vec::new();
+    };
+    let left_lc = left.to_lowercase();
+    let mut out = Vec::new();
+    if left_lc != "per"
+        && !is_transparent_hyphen_prefix(&left_lc)
+        && !OPAQUE_HYPHEN_PREFIXES.contains(&left_lc.as_str())
+    {
+        out.push(left);
+    }
+    if !DENOMINAL_SUFFIXES
+        .iter()
+        .any(|(suf, _, _)| head.eq_ignore_ascii_case(suf))
+    {
+        out.push(head);
+    }
+    out
+}
+
+/// Whether a surface is spelled as a symbol — all capitals, a capital after the first letter, a
+/// digit, or the plural of an all-capitals symbol (`ESTs`). Only such a spelling admits an entry
+/// whose own form is an all-capitals symbol: `cell` is not the CELP pseudogene.
+pub(super) fn spelled_as_symbol(surface: &str) -> bool {
+    let t = surface.trim();
+    super::all_caps_symbol(t)
+        || t.strip_suffix('s')
+            .is_some_and(|stem| stem.len() >= 2 && super::all_caps_symbol(stem))
+        || t.chars().skip(1).any(|c| c.is_ascii_uppercase())
+        || t.chars().any(|c| c.is_ascii_digit())
 }
 
 /// Lexicalized (non-`-ly`) transparent **discourse adverbs** (D62 connectives batch): closed-class

@@ -121,10 +121,12 @@ fn cand(sense: &str) -> SenseCandidate {
 fn ask(r: &dyn SenseRanker) -> Vec<Option<Vec<WordRanking>>> {
     let w1 = [WordSenses {
         surface: "Cancers",
+        within: None,
         candidates: &[cand("n14247239"), cand("v02604760")],
     }];
     let w2 = [WordSenses {
         surface: "helicase",
+        within: None,
         candidates: &[cand("C0018738"), cand("n05981230"), cand("n00001740")],
     }];
     vec![

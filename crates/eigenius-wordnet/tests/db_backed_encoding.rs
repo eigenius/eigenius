@@ -934,6 +934,7 @@ fn dump_sense_question(sentence: &str, context: &str, words: &[eigenius_kernel::
         "context": context,
         "words": words.iter().map(|w| serde_json::json!({
             "surface": w.surface,
+            "within": w.within,
             "candidates": w.candidates.iter().map(|c| serde_json::json!({
                 "sense": c.sense, "gloss": c.gloss, "sem": c.sem,
             })).collect::<Vec<_>>(),
@@ -1378,6 +1379,7 @@ fn a_ranking_is_scored_by_the_senses_the_ledger_rules_correct() {
     .unwrap();
     let word = |surface: &str, sems: &[&str], order: &[usize]| RankedWord {
         surface: surface.into(),
+        within: None,
         senses: sems.iter().map(|s| format!("wn:{s}")).collect(),
         sems: sems.iter().map(|s| s.to_string()).collect(),
         order: order.to_vec(),

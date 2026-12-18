@@ -53,6 +53,11 @@ pub struct SenseCandidate {
 /// One word's sense-ranking request: the surface form and its candidate senses (in seed order).
 pub struct WordSenses<'a> {
     pub surface: &'a str,
+    /// The written word `surface` is a part of, when the parser reads a part of a word as a word:
+    /// the halves of a hyphenated token (`MMR` in `MMR-restored`). Part of the question — the
+    /// same letters standing alone in the sentence are another occurrence, and may mean another
+    /// thing — so part of the replay key.
+    pub within: Option<&'a str>,
     pub candidates: &'a [SenseCandidate],
 }
 
@@ -157,6 +162,10 @@ pub struct RankRecord {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RankedWord {
     pub surface: String,
+    /// See [`WordSenses::within`]. Absent for a whole word, which is every word a recording before
+    /// 2026-12-17 holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub within: Option<String>,
     pub senses: Vec<String>,
     /// What each sense DENOTES (aligned with `senses`) — see [`SenseCandidate::sem`]. Two entries
     /// with different `senses` but the SAME `sems` are the same concept under two labels.
@@ -190,12 +199,22 @@ fn rank_key(sentence: &str, context: &str, words: &[WordSenses]) -> String {
         // hard failure. Normalising here (and identically in the replay's key rebuild) keeps every
         // committed recording valid across that change.
         k.push_str(&w.surface.to_lowercase());
+        push_within(&mut k, w.within);
         for c in w.candidates {
             k.push('\u{1e}');
             k.push_str(&c.sense);
         }
     }
     k
+}
+
+/// A part's whole word, in the key after the part's surface. Nothing for a whole word, so every key a
+/// recording made before parts existed is unchanged.
+fn push_within(k: &mut String, within: Option<&str>) {
+    if let Some(w) = within {
+        k.push('\u{1c}');
+        k.push_str(&w.to_lowercase());
+    }
 }
 
 /// The same key, computed from a RECORDED exchange rather than a live one.
@@ -210,6 +229,7 @@ pub(crate) fn record_key(r: &RankRecord) -> String {
     for w in &r.words {
         k.push('\u{1f}');
         k.push_str(&w.surface.to_lowercase()); // see the note in `rank_key`
+        push_within(&mut k, w.within.as_deref());
         for s in &w.senses {
             k.push('\u{1e}');
             k.push_str(s);
@@ -348,6 +368,7 @@ impl<R: SenseRanker> SenseRanker for RecordingSenseRanker<R> {
                 .zip(order.iter())
                 .map(|(w, o)| RankedWord {
                     surface: w.surface.to_string(),
+                    within: w.within.map(str::to_string),
                     senses: w.candidates.iter().map(|c| c.sense.clone()).collect(),
                     sems: w.candidates.iter().map(|c| c.sem.clone()).collect(),
                     order: o.order.clone(),
@@ -466,9 +487,13 @@ impl SenseRanker for ReplaySenseRanker {
 /// replaced: 207–208, 186), at 396 seeded senses against its 377–384. Without the closing sentence
 /// the ranker pads one-sense words with runners-up (413 seeded); without the rationale it eliminates
 /// right senses.
-fn sense_question(surface: &str) -> String {
+fn sense_question(surface: &str, within: Option<&str>) -> String {
+    let word = match within {
+        Some(w) => format!("«{surface}» in «{w}»"),
+        None => format!("«{surface}»"),
+    };
     format!(
-        "Which sense of «{surface}» does `the_sentence` use? A sense `the_sentence` rules out is \
+        "Which sense of {word} does `the_sentence` use? A sense `the_sentence` rules out is \
          not a runner-up: leave a sense out only when it is impossible here, not merely unlikely. A \
          grammatical word («of», «may», «a») has one reading here; its domain-specific noun senses \
          are never right. If only one sense is possible here, give no runners-up."
@@ -487,7 +512,7 @@ pub fn sense_choice(sentence: &str, context: &str, words: &[WordSenses]) -> Choi
         questions: words
             .iter()
             .map(|w| Question {
-                question: sense_question(w.surface),
+                question: sense_question(w.surface, w.within),
                 notes: Vec::new(),
                 options: w
                     .candidates
@@ -666,6 +691,7 @@ mod tests {
         ];
         let words = vec![WordSenses {
             surface: "w",
+            within: None,
             candidates: &cands,
         }];
         assert_eq!(
@@ -713,10 +739,12 @@ mod tests {
         let words = vec![
             WordSenses {
                 surface: "respond",
+                within: None,
                 candidates: &c,
             },
             WordSenses {
                 surface: "cancers",
+                within: None,
                 candidates: &c[..2],
             },
         ];
@@ -790,6 +818,7 @@ mod tests {
         ];
         let words = vec![WordSenses {
             surface: "bank",
+            within: None,
             candidates: &cands,
         }];
         let r = ranker
@@ -823,6 +852,7 @@ mod tests {
         let c = cands(3);
         let words = vec![WordSenses {
             surface: "cancers",
+            within: None,
             candidates: &c,
         }];
         let rec = RecordingSenseRanker::new(NoAnswer);
@@ -872,6 +902,7 @@ mod tests {
         let c = cands(3);
         let words = vec![WordSenses {
             surface: "bank",
+            within: None,
             candidates: &c,
         }];
 
@@ -904,6 +935,7 @@ mod tests {
         let c = cands(2);
         let words = vec![WordSenses {
             surface: "bank",
+            within: None,
             candidates: &c,
         }];
         let rec = RecordingSenseRanker::new(ReverseRanker);
@@ -931,6 +963,7 @@ mod tests {
         let c2 = cands(3);
         let words2 = vec![WordSenses {
             surface: "bank",
+            within: None,
             candidates: &c2,
         }];
         replay.rank("sentence A", "", &words2);

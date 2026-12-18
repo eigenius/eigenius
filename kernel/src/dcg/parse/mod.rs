@@ -538,7 +538,7 @@ impl Parser {
         self.is_derived_adverb(&s_lc)
             || is_lexicalized_adverb(&s_lc)
             || is_approximator_adverb(&s_lc)
-            || self.is_derived_adjective(&s_lc)
+            || self.is_derived_adjective(surface)
     }
 
     /// Diagnostic (D62/GH#28 function-word-noise analysis): every resolved entry for `surface`
@@ -1065,47 +1065,14 @@ impl Parser {
                 for cand in self.candidate_lemmas(&surface, lemmatizer) {
                     all.extend(self.scoped(self.lex.entries_for(&cand), scope));
                 }
-                if all.len() < 2 {
-                    continue;
-                }
-                let full: BTreeSet<String> =
-                    all.iter().map(|e| seed::cat_frame(e.item.cat())).collect();
-                let mut kept = all.clone();
-                seed::apply_sense_cap(&mut kept, Some(ranks), cap);
-                let survived: BTreeSet<String> =
-                    kept.iter().map(|e| seed::cat_frame(e.item.cat())).collect();
-                // The highest-RANKED entry of each shape the cut removed. Sorting by the cap's own key
-                // means "highest-ranked" is exactly what the cap would have taken next.
-                let mut by_rank = all.clone();
-                by_rank.sort_by_key(|e| seed::sense_cap_key(e, Some(ranks)));
-                for shape in full.difference(&survived) {
-                    let of_shape = |e: &&crate::dcg::lexicon::LexEntry| {
-                        seed::cat_frame(e.item.cat()) == *shape
-                    };
-                    // Prefer a sense the ranker KEPT for this shape — its judgment, merely unreachable
-                    // past the cap (the «screens» case: C0220908 ranked 4th, cap 2).
-                    let ranked_pick = by_rank
-                        .iter()
-                        .filter(of_shape)
-                        .find(|e| e.sense.as_deref().is_some_and(|s| ranks.contains_key(s)))
-                        .and_then(|e| e.sense.clone());
-                    if let Some(sense) = ranked_pick {
-                        promote.insert(sense);
-                        continue;
-                    }
-                    // Otherwise the ranker eliminated EVERY sense of this shape — the «silencing» case,
-                    // where it kept two verb senses and dropped all the nominals. Nothing of its
-                    // judgment survives to promote, so restore the word's senses of the missing shape
-                    // and let the cap (and, if the parse still fails, the widen ladder) choose among
-                    // them. This is the only branch that overrides an elimination, and it fires only
-                    // when that elimination made the word unable to fill any slot it could fill.
-                    promote.extend(
-                        by_rank
-                            .iter()
-                            .filter(of_shape)
-                            .filter_map(|e| e.sense.clone()),
-                    );
-                }
+                promote_lost_frames(&all, ranks, cap, &mut promote);
+            }
+        }
+        // The halves of a hyphenated token, which the ranker ranks as words of their own
+        // (`contextual_sense_ranks`) and the seed reads through `half_entries`.
+        for t in tokens.iter().filter(|t| !t.is_code_literal()) {
+            for half in seed::hyphen_word_halves(t.surface().trim()) {
+                promote_lost_frames(&self.half_candidates(half, scope), ranks, cap, &mut promote);
             }
         }
         if promote.is_empty() {
@@ -1227,8 +1194,10 @@ impl Parser {
         }
         let span_limit = self.lex.span_limit(n);
 
-        // Gather, per over-cap span, its pooled candidate senses (deduped by sense key).
+        // Gather, per over-cap span, its pooled candidate senses (deduped by sense key), and for a
+        // part of a written word, that word (`WordSenses::within`).
         let mut surfaces: Vec<String> = Vec::new();
+        let mut withins: Vec<Option<String>> = Vec::new();
         let mut cands: Vec<Vec<SenseCandidate>> = Vec::new();
         for i in 0..n {
             let last = (i + span_limit).min(n);
@@ -1269,48 +1238,17 @@ impl Parser {
                 // Deliberately NOT measurable with the cap-only instrument: this whole function is
                 // gated on `sense_ranker`, so cap-only never executes it. Its reach was measured
                 // instead as rank-key misses against the tracked recording — see the commit.
-                let surface_all_caps = all_caps_symbol(surface.trim())
-                    || surface
-                        .trim()
-                        .chars()
-                        .skip(1)
-                        .any(|c| c.is_ascii_uppercase())
-                    || surface.trim().chars().any(|c| c.is_ascii_digit());
+                let surface_all_caps = seed::spelled_as_symbol(&surface);
                 for c in self.candidate_lemmas(&surface, lemmatizer) {
                     for e in self.scoped(self.lex.entries_for(&c), scope) {
                         if !surface_all_caps && all_caps_symbol(&e.form) {
                             continue;
                         }
-                        let Some(sense) = e.sense else { continue };
-                        if !seen.insert(sense.clone()) {
-                            continue;
+                        if let Some(c) = self.sense_candidate(&e) {
+                            if seen.insert(c.sense.clone()) {
+                                senses.push(c);
+                            }
                         }
-                        // The gloss the reranker reads. Priority:
-                        //   1. the ENTRY's own `core:description` — the only place a function word
-                        //      can say what it means (its `sem` is an inline λ-term, so it carries
-                        //      no description of its own);
-                        //   2. the `sem` entity's description (WordNet synsets, UMLS concepts);
-                        //   3. the category, as a last resort.
-                        //
-                        // Before (1), a function word rendered as a BLANK LINE and the prompt asked
-                        // the model to choose between `""` and a full NCI definition. It eliminated
-                        // the determiner `each` and the focus particle `alone` — correctly, given
-                        // that we told it nothing. A prompt we built badly, not a model failure.
-                        let gloss = e
-                            .gloss
-                            .clone()
-                            .or_else(|| self.sem_gloss(e.item.sem()))
-                            .unwrap_or_else(|| {
-                                format!(
-                                    "grammatical (function-word) reading; category {}",
-                                    super::pretty_term(e.item.cat())
-                                )
-                            });
-                        senses.push(SenseCandidate {
-                            sense,
-                            gloss,
-                            sem: super::pretty_term(e.item.sem()),
-                        });
                     }
                 }
                 // Rank EVERY polysemous word — not only the ones the cap would truncate.
@@ -1324,6 +1262,32 @@ impl Parser {
                 let _ = cap;
                 if senses.len() > 1 {
                     surfaces.push(surface);
+                    withins.push(None);
+                    cands.push(senses);
+                }
+            }
+        }
+        // The halves of a hyphenated token are words the seed reads (`seed::hyphen_word_halves`):
+        // each half's senses seed a hyphen compound, so each is asked about, with the token it is
+        // part of. Unasked, «Cas9-expressing» seeded every sense of `express`.
+        for t in &tokens {
+            if t.is_code_literal() {
+                continue;
+            }
+            let whole = t.surface().trim();
+            for half in seed::hyphen_word_halves(whole) {
+                let mut senses: Vec<SenseCandidate> = Vec::new();
+                let mut seen: BTreeSet<String> = BTreeSet::new();
+                for e in self.half_candidates(half, scope) {
+                    if let Some(c) = self.sense_candidate(&e) {
+                        if seen.insert(c.sense.clone()) {
+                            senses.push(c);
+                        }
+                    }
+                }
+                if senses.len() > 1 {
+                    surfaces.push(half.to_string());
+                    withins.push(Some(whole.to_string()));
                     cands.push(senses);
                 }
             }
@@ -1334,9 +1298,11 @@ impl Parser {
 
         let words: Vec<WordSenses> = surfaces
             .iter()
+            .zip(&withins)
             .zip(&cands)
-            .map(|(s, c)| WordSenses {
+            .map(|((s, w), c)| WordSenses {
                 surface: s,
+                within: w.as_deref(),
                 candidates: c,
             })
             .collect();
@@ -1361,6 +1327,39 @@ impl Parser {
             }
         }
         Some(map)
+    }
+
+    /// What the ranker is shown for one entry: its sense label, the gloss it reasons over, and what
+    /// the sense denotes. `None` for an entry with no sense of its own.
+    ///
+    /// The gloss the reranker reads. Priority:
+    ///   1. the ENTRY's own `core:description` — the only place a function word
+    ///      can say what it means (its `sem` is an inline λ-term, so it carries
+    ///      no description of its own);
+    ///   2. the `sem` entity's description (WordNet synsets, UMLS concepts);
+    ///   3. the category, as a last resort.
+    ///
+    /// Before (1), a function word rendered as a BLANK LINE and the prompt asked
+    /// the model to choose between `""` and a full NCI definition. It eliminated
+    /// the determiner `each` and the focus particle `alone` — correctly, given
+    /// that we told it nothing. A prompt we built badly, not a model failure.
+    fn sense_candidate(&self, e: &LexEntry) -> Option<SenseCandidate> {
+        let sense = e.sense.clone()?;
+        let gloss = e
+            .gloss
+            .clone()
+            .or_else(|| self.sem_gloss(e.item.sem()))
+            .unwrap_or_else(|| {
+                format!(
+                    "grammatical (function-word) reading; category {}",
+                    super::pretty_term(e.item.cat())
+                )
+            });
+        Some(SenseCandidate {
+            sense,
+            gloss,
+            sem: super::pretty_term(e.item.sem()),
+        })
     }
 
     /// The surrounding sentences for `text` — `context_sentences` on each side, joined. Empty when the
@@ -1522,6 +1521,54 @@ pub(super) fn british_to_american(s_lc: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// For one word's entries `all`, the senses a targeted recovery promotes ([`Parser::recovery_ranks`]):
+/// for every category frame the sense cap removed, the word's highest-ranked sense of that frame —
+/// one the ranker kept if there is one, otherwise every sense of the frame.
+fn promote_lost_frames(
+    all: &[crate::dcg::lexicon::LexEntry],
+    ranks: &BTreeMap<String, u32>,
+    cap: usize,
+    promote: &mut BTreeSet<String>,
+) {
+    if all.len() < 2 {
+        return;
+    }
+    let full: BTreeSet<String> = all.iter().map(|e| seed::cat_frame(e.item.cat())).collect();
+    let mut kept = all.to_vec();
+    seed::apply_sense_cap(&mut kept, Some(ranks), cap);
+    let survived: BTreeSet<String> = kept.iter().map(|e| seed::cat_frame(e.item.cat())).collect();
+    // The highest-RANKED entry of each shape the cut removed. Sorting by the cap's own key
+    // means "highest-ranked" is exactly what the cap would have taken next.
+    let mut by_rank = all.to_vec();
+    by_rank.sort_by_key(|e| seed::sense_cap_key(e, Some(ranks)));
+    for shape in full.difference(&survived) {
+        let of_shape = |e: &&crate::dcg::lexicon::LexEntry| seed::cat_frame(e.item.cat()) == *shape;
+        // Prefer a sense the ranker KEPT for this shape — its judgment, merely unreachable
+        // past the cap (the «screens» case: C0220908 ranked 4th, cap 2).
+        let ranked_pick = by_rank
+            .iter()
+            .filter(of_shape)
+            .find(|e| e.sense.as_deref().is_some_and(|s| ranks.contains_key(s)))
+            .and_then(|e| e.sense.clone());
+        if let Some(sense) = ranked_pick {
+            promote.insert(sense);
+            continue;
+        }
+        // Otherwise the ranker eliminated EVERY sense of this shape — the «silencing» case,
+        // where it kept two verb senses and dropped all the nominals. Nothing of its
+        // judgment survives to promote, so restore the word's senses of the missing shape
+        // and let the cap (and, if the parse still fails, the widen ladder) choose among
+        // them. This is the only branch that overrides an elimination, and it fires only
+        // when that elimination made the word unable to fill any slot it could fill.
+        promote.extend(
+            by_rank
+                .iter()
+                .filter(of_shape)
+                .filter_map(|e| e.sense.clone()),
+        );
+    }
 }
 
 #[cfg(test)]

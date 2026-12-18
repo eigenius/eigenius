@@ -913,6 +913,94 @@ fn noun_left_hyphen_compound_keeps_the_noun() {
     );
 }
 
+/// A left half with two senses, a WordNet noun and a UMLS concept, before the demo adjective
+/// `primary`.
+const TWO_SENSE_HALF_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+namespace fixture   = "urn:eigenius:test:half-fixture";
+class fixture:ZmrWord : lexicon:Entity { }
+class fixture:ZmrGene : lexicon:Entity { }
+resource fixture:e_zmr_wn : lexicon:LexicalEntry {
+    lexicon:form     = "zmr";
+    lexicon:cat      = type_expr( lexicon:cat_n(fixture:ZmrWord, lexicon:sg) );
+    lexicon:sem      = fixture:ZmrWord;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "wn:zmr.n.01";
+}
+resource fixture:e_zmr_umls : lexicon:LexicalEntry {
+    lexicon:form     = "zmr";
+    lexicon:cat      = type_expr( lexicon:cat_n(fixture:ZmrGene, lexicon:sg) );
+    lexicon:sem      = fixture:ZmrGene;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "umls:C9999999";
+}
+"#;
+
+/// The halves of a hyphenated token are words: the ranker is asked about each one, with the token
+/// it is part of, and a sense it eliminates seeds no reading of the compound — as in «MMR-restored»,
+/// where the half `MMR` used to seed the UMLS gene the ranker had rejected.
+#[test]
+fn a_hyphen_half_is_ranked_like_any_word() {
+    type Asked = Arc<std::sync::Mutex<Vec<(String, Option<String>)>>>;
+    struct Recording(Asked, KeepOnly);
+    impl SenseRanker for Recording {
+        fn rank(
+            &self,
+            sentence: &str,
+            context: &str,
+            words: &[WordSenses],
+        ) -> Option<Vec<WordRanking>> {
+            self.0.lock().unwrap().extend(
+                words
+                    .iter()
+                    .map(|w| (w.surface.to_string(), w.within.map(str::to_string))),
+            );
+            self.1.rank(sentence, context, words)
+        }
+    }
+    let readings = |keep: Option<&'static [&'static str]>| {
+        let asked: Asked = Arc::default();
+        let mut index = index_with_fixture(TWO_SENSE_HALF_FIXTURE).with_sense_cap(2);
+        if let Some(keep) = keep {
+            index =
+                index.with_sense_ranker(Box::new(Recording(Arc::clone(&asked), KeepOnly(keep))));
+        }
+        let terms: Vec<String> = index
+            .parse("HeLa is zmr-primary", &PluralS)
+            .iter()
+            .map(|it| pretty_term(it.sem()))
+            .collect();
+        assert!(!terms.is_empty(), "`zmr-primary` parses under {keep:?}");
+        let asked = asked.lock().unwrap().clone();
+        (terms, asked)
+    };
+
+    let (unranked, _) = readings(None);
+    assert!(
+        unranked.iter().any(|t| t.contains("ZmrWord"))
+            && unranked.iter().any(|t| t.contains("ZmrGene")),
+        "without a ranker both senses of the half seed — got {unranked:?}"
+    );
+
+    let (word, asked) = readings(Some(&["wn:zmr.n.01"]));
+    assert!(
+        asked.contains(&("zmr".to_string(), Some("zmr-primary".to_string()))),
+        "the ranker is asked about the half, with its token — asked {asked:?}"
+    );
+    assert!(
+        word.iter()
+            .all(|t| t.contains("ZmrWord") && !t.contains("ZmrGene")),
+        "the eliminated UMLS sense seeds nothing — got {word:?}"
+    );
+
+    let (gene, _) = readings(Some(&["umls:C9999999"]));
+    assert!(
+        gene.iter()
+            .all(|t| t.contains("ZmrGene") && !t.contains("ZmrWord")),
+        "the eliminated WordNet sense seeds nothing — got {gene:?}"
+    );
+}
+
 #[test]
 fn a_bound_prefix_is_never_a_noun() {
     // `pan-essential` once read as «essential for the genus Pan»: the left half was looked up as a
