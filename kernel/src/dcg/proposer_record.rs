@@ -283,15 +283,16 @@ impl ReplayProposer {
             misses: AtomicUsize::new(0),
         })
     }
+}
 
+impl crate::dcg::draw::ReplayTally for ReplayProposer {
     /// Proposals replayed from the recording.
-    pub fn hits(&self) -> usize {
+    fn hits(&self) -> usize {
         self.hits.load(Ordering::Relaxed)
     }
 
-    /// Questions NOT found in the recording (answered empty, fail-closed). **Must be 0** for the
-    /// replay to reproduce the recorded run.
-    pub fn misses(&self) -> usize {
+    /// Questions NOT found in the recording (answered empty, fail-closed).
+    fn misses(&self) -> usize {
         self.misses.load(Ordering::Relaxed)
     }
 }
@@ -318,6 +319,7 @@ mod tests {
     use super::super::parse::{Candidate, HoleInfo, HoleKind};
     use super::super::reading_ranker::DocumentContext;
     use super::*;
+    use crate::dcg::draw::ReplayTally;
     use crate::nbe::term::Exp;
     use crate::ontology::iri::Iri;
 

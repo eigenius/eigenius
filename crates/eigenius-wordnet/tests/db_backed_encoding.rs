@@ -41,6 +41,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use eigenius_kernel::bootstrap::bootstrap_persistent;
+use eigenius_kernel::dcg::draw::ReplayTally;
 use eigenius_kernel::dcg::item::Item;
 use eigenius_kernel::dcg::{
     abbreviation_resources, extract_abbreviations, glossary_resources, ground_abbreviation,
@@ -311,25 +312,6 @@ fn open_head_and_backend(
     }
 }
 
-/// A `SenseRanker` that shares ownership, so the harness can still flush the recording after the
-/// `Parser` has taken its `Box<dyn SenseRanker>`. Only the recording path constructs it.
-#[cfg(feature = "use-llm")]
-struct ArcRanker(std::sync::Arc<dyn eigenius_kernel::dcg::SenseRanker + Send + Sync>);
-#[cfg(feature = "use-llm")]
-impl eigenius_kernel::dcg::SenseRanker for ArcRanker {
-    fn rank(
-        &self,
-        sentence: &str,
-        context: &str,
-        words: &[eigenius_kernel::dcg::WordSenses],
-    ) -> Option<Vec<eigenius_kernel::dcg::WordRanking>> {
-        self.0.rank(sentence, context, words)
-    }
-    fn model(&self) -> Option<String> {
-        self.0.model()
-    }
-}
-
 // The recorder wraps the LIVE ranker, which only exists under `use-llm`. Without the feature there
 // is no LLM to record, so recording is a no-op (a replay still works — it needs no ranker at all).
 #[cfg(feature = "use-llm")]
@@ -446,7 +428,7 @@ fn build_index_over(head: &Arc<Layer>, aug: Option<&LexiconAugmentation>) -> Par
                     std::sync::Arc::new(eigenius_kernel::dcg::RecordingSenseRanker::new(ranker));
                 RANK_RECORDER
                     .with(|slot| *slot.borrow_mut() = Some((std::sync::Arc::clone(&rec), p)));
-                return index.with_sense_ranker(Box::new(ArcRanker(rec)));
+                return index.with_sense_ranker(Box::new(rec));
             }
             eprintln!("contextual reranker: {model} (live)");
             return index.with_sense_ranker(ranker);

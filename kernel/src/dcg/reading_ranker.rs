@@ -265,13 +265,38 @@ impl ReadingRanker for PinReadingRanker {
 pub struct SemPinReadingRanker {
     /// trimmed sentence → exact normalized `sem` term (`correct` row from adjudication ledger).
     pins: BTreeMap<String, String>,
-    /// Optional fallback selector for sentences not yet pinned.
-    fallback: Option<Box<dyn ReadingRanker>>,
+    /// Optional fallback selector for sentences not yet pinned. Thread-safe like every other
+    /// selection arm, so the run can hold this ranker through an `Arc` to read its tally.
+    fallback: Option<Box<dyn ReadingRanker + Send + Sync>>,
+    /// Pinned sentences whose pin selected its reading.
+    hits: AtomicUsize,
+    /// Pinned sentences whose pin matched no candidate, or two: the parse drifted from the reading a
+    /// human verified ([`crate::dcg::draw::ReplayTally`]).
+    misses: AtomicUsize,
 }
 
 impl SemPinReadingRanker {
-    pub fn new(pins: BTreeMap<String, String>, fallback: Option<Box<dyn ReadingRanker>>) -> Self {
-        Self { pins, fallback }
+    pub fn new(
+        pins: BTreeMap<String, String>,
+        fallback: Option<Box<dyn ReadingRanker + Send + Sync>>,
+    ) -> Self {
+        Self {
+            pins,
+            fallback,
+            hits: AtomicUsize::new(0),
+            misses: AtomicUsize::new(0),
+        }
+    }
+}
+
+/// A pin replays a human decision, and a pin that matches no candidate is a miss like any other
+/// replay's: the sentence is cut where a verified reading stood.
+impl crate::dcg::draw::ReplayTally for SemPinReadingRanker {
+    fn hits(&self) -> usize {
+        self.hits.load(Ordering::Relaxed)
+    }
+    fn misses(&self) -> usize {
+        self.misses.load(Ordering::Relaxed)
     }
 }
 
@@ -293,13 +318,20 @@ impl ReadingRanker for SemPinReadingRanker {
                 .map(|(i, _)| i)
                 .collect();
             return match matches.as_slice() {
-                [one] => Some(ReadingSelection {
-                    chosen: *one,
-                    rationale: "pinned reading (sense-resolved reading-adjudications.tsv)"
-                        .to_string(),
-                    runners_up: Vec::new(),
-                }),
-                _ => None, // fail closed on drift (0 matches) or duplicate sem (>=2 matches)
+                [one] => {
+                    self.hits.fetch_add(1, Ordering::Relaxed);
+                    Some(ReadingSelection {
+                        chosen: *one,
+                        rationale: "pinned reading (sense-resolved reading-adjudications.tsv)"
+                            .to_string(),
+                        runners_up: Vec::new(),
+                    })
+                }
+                _ => {
+                    // fail closed on drift (0 matches) or duplicate sem (>=2 matches)
+                    self.misses.fetch_add(1, Ordering::Relaxed);
+                    None
+                }
             };
         }
         self.fallback
@@ -620,15 +652,16 @@ impl ReplayReadingRanker {
             misses: AtomicUsize::new(0),
         })
     }
+}
 
+impl crate::dcg::draw::ReplayTally for ReplayReadingRanker {
     /// Selections replayed from the recording.
-    pub fn hits(&self) -> usize {
+    fn hits(&self) -> usize {
         self.hits.load(Ordering::Relaxed)
     }
 
-    /// Questions NOT found in the recording (abstained). **Must be 0** for the replay to
-    /// reproduce the recorded run.
-    pub fn misses(&self) -> usize {
+    /// Questions NOT found in the recording (abstained).
+    fn misses(&self) -> usize {
         self.misses.load(Ordering::Relaxed)
     }
 }
@@ -1669,6 +1702,7 @@ pub fn first_collision<R: ReadingRanker + ?Sized>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dcg::draw::ReplayTally;
 
     fn cands(n: usize) -> Vec<ReadingCandidate> {
         (0..n)
@@ -2349,5 +2383,30 @@ mod decision_ranker_tests {
         assert_eq!(r_overlay.select(&ctx(), &pool).expect("fallback").chosen, 0);
         let r_strict = SemPinReadingRanker::new(BTreeMap::new(), None);
         assert!(r_strict.select(&ctx(), &pool).is_none());
+    }
+
+    /// A pin replays a human decision: a pin that selects its reading is a hit, a pin that matches
+    /// nothing is a miss, and an unpinned sentence is neither — the fallback answers it.
+    #[test]
+    fn a_drifted_pin_is_a_replay_miss() {
+        use crate::dcg::draw::ReplayTally;
+        let mut c0 = cand("SKEL", "sense zero");
+        c0.sem = "v001(a, b)".to_string();
+        let pool = [c0];
+        let pinned = |sem: &str| {
+            let mut pins = BTreeMap::new();
+            pins.insert(ctx().sentence.trim().to_string(), sem.to_string());
+            SemPinReadingRanker::new(pins, Some(Box::new(CostFirstReadingRanker)))
+        };
+        let held = pinned("v001(a, b)");
+        assert!(held.select(&ctx(), &pool).is_some());
+        assert_eq!((held.hits(), held.misses()), (1, 0));
+        let drifted = pinned("v999(a, b)");
+        assert!(drifted.select(&ctx(), &pool).is_none());
+        assert_eq!((drifted.hits(), drifted.misses()), (0, 1));
+        let unpinned =
+            SemPinReadingRanker::new(BTreeMap::new(), Some(Box::new(CostFirstReadingRanker)));
+        assert!(unpinned.select(&ctx(), &pool).is_some());
+        assert_eq!((unpinned.hits(), unpinned.misses()), (0, 0));
     }
 }

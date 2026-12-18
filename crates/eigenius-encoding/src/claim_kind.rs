@@ -272,13 +272,15 @@ impl ReplayKindClassifier {
             misses: AtomicUsize::new(0),
         })
     }
+}
 
-    pub fn hits(&self) -> usize {
+impl eigenius_kernel::dcg::draw::ReplayTally for ReplayKindClassifier {
+    fn hits(&self) -> usize {
         self.hits.load(Ordering::Relaxed)
     }
 
-    /// Questions not in the recording (answered empty). **Must be 0** for a faithful replay.
-    pub fn misses(&self) -> usize {
+    /// Questions not in the recording (answered empty).
+    fn misses(&self) -> usize {
         self.misses.load(Ordering::Relaxed)
     }
 }
@@ -434,6 +436,7 @@ pub use anthropic::AnthropicKindClassifier;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use eigenius_kernel::dcg::draw::ReplayTally;
 
     #[test]
     fn the_frame_table_marks_hypotheses_and_suggestions() {

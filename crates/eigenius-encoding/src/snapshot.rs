@@ -82,14 +82,15 @@ pub fn open_head_and_backend(
 /// the DocumentPipeline's parser hook can install it ([`crate::pipeline::run`] — the pipeline
 /// builds its own parser over the doc layer; D67 §3).
 ///
-/// In RECORD mode the returned [`Recording`] must be [`Recording::flush`]ed after parsing, or
-/// the run produces no replayable artifact.
+/// In RECORD mode the returned [`SenseRankArm`] must be [`SenseRankArm::flush`]ed after parsing, or
+/// the run produces no replayable artifact; in REPLAY mode its [`SenseRankArm::replay`] tally says
+/// whether the run reproduced the recorded one.
 pub fn build_sense_ranker(
     ranks: &Option<PathBuf>,
 ) -> Result<
     (
         Option<Box<dyn eigenius_kernel::dcg::SenseRanker + Send + Sync>>,
-        Recording,
+        SenseRankArm,
     ),
     String,
 > {
@@ -104,7 +105,7 @@ pub fn build_sense_ranker_with_model(
 ) -> Result<
     (
         Option<Box<dyn eigenius_kernel::dcg::SenseRanker + Send + Sync>>,
-        Recording,
+        SenseRankArm,
     ),
     String,
 > {
@@ -112,23 +113,31 @@ pub fn build_sense_ranker_with_model(
         // Cap-only. Legitimate, but it is a DIFFERENT experiment: with no ranker there is no sense
         // ELIMINATION at all, so the reading set is not the one the pins were verified against.
         eprintln!("contextual reranker: none — cap-only (pins may not match)");
-        return Ok((None, Recording::None));
+        return Ok((None, SenseRankArm::CapOnly));
     };
     if path.exists() && !resume {
-        let replay = ReplaySenseRanker::load(path)
-            .map_err(|e| format!("--ranks {} could not be read: {e}", path.display()))?;
+        let replay = Arc::new(
+            ReplaySenseRanker::load(path)
+                .map_err(|e| format!("--ranks {} could not be read: {e}", path.display()))?,
+        );
         eprintln!(
             "contextual reranker: REPLAY from {} (deterministic, no LLM)",
             path.display()
         );
-        return Ok((Some(Box::new(replay)), Recording::None));
+        return Ok((
+            Some(Box::new(Arc::clone(&replay))),
+            SenseRankArm::Replay(replay),
+        ));
     }
     record(path.clone(), sense_model, resume)
 }
 
 /// The lazy parser over a resumed head: on-demand `lexicon:form` index probes (the only tractable
 /// path at 7.6M resources — an eager full-chain scan OOMs).
-pub fn build_parser(head: &Arc<Layer>, cfg: &ParserConfig) -> Result<(Parser, Recording), String> {
+pub fn build_parser(
+    head: &Arc<Layer>,
+    cfg: &ParserConfig,
+) -> Result<(Parser, SenseRankArm), String> {
     let (ranker, recording) = build_sense_ranker(&cfg.ranks)?;
     let lex = LexicalIndex::build(Arc::clone(head));
     let mut parser = Parser::over(Arc::new(lex), Arc::clone(head))
@@ -140,10 +149,14 @@ pub fn build_parser(head: &Arc<Layer>, cfg: &ParserConfig) -> Result<(Parser, Re
     Ok((parser, recording))
 }
 
-/// A live recording in flight, or nothing. Returned by [`build_parser`] so the caller can write the
-/// artifact after the parse.
-pub enum Recording {
-    None,
+/// The sense-rank arm a run installed, kept so the caller can finish it after the parse: write a live
+/// recording, or read a replay's tally. Returned by [`build_parser`] and [`build_sense_ranker`].
+pub enum SenseRankArm {
+    /// No ranker: the static cap alone.
+    CapOnly,
+    /// A recorded `ranks.json`, replayed.
+    Replay(Arc<ReplaySenseRanker>),
+    /// A live ranker, recording as it answers.
     #[cfg(feature = "use-llm")]
     Live(
         std::sync::Arc<
@@ -153,12 +166,12 @@ pub enum Recording {
     ),
 }
 
-impl Recording {
+impl SenseRankArm {
     /// Write the recording, if this run was recording. Call after the last parse: the artifact is
     /// what makes the run replayable without an LLM.
     pub fn flush(&self) -> Result<(), String> {
         match self {
-            Self::None => Ok(()),
+            Self::CapOnly | Self::Replay(_) => Ok(()),
             #[cfg(feature = "use-llm")]
             Self::Live(rec, path) => {
                 let n = rec
@@ -167,6 +180,15 @@ impl Recording {
                 eprintln!("sense-ranks: recorded {n} rankings → {}", path.display());
                 Ok(())
             }
+        }
+    }
+
+    /// The replay, if this run replayed a recording: its tally is what says whether the run
+    /// reproduced the recorded one.
+    pub fn replay(&self) -> Option<&Arc<ReplaySenseRanker>> {
+        match self {
+            Self::Replay(r) => Some(r),
+            _ => None,
         }
     }
 }
@@ -179,7 +201,7 @@ fn record(
 ) -> Result<
     (
         Option<Box<dyn eigenius_kernel::dcg::SenseRanker + Send + Sync>>,
-        Recording,
+        SenseRankArm,
     ),
     String,
 > {
@@ -220,8 +242,8 @@ fn record(
         }
     );
     let boxed: Box<dyn eigenius_kernel::dcg::SenseRanker + Send + Sync> =
-        Box::new(ArcRanker(std::sync::Arc::clone(&rec)));
-    Ok((Some(boxed), Recording::Live(rec, path)))
+        Box::new(std::sync::Arc::clone(&rec));
+    Ok((Some(boxed), SenseRankArm::Live(rec, path)))
 }
 
 /// **Fail loudly, never silently unranked.** Without `use-llm` there is no live ranker, so a
@@ -235,7 +257,7 @@ fn record(
 ) -> Result<
     (
         Option<Box<dyn eigenius_kernel::dcg::SenseRanker + Send + Sync>>,
-        Recording,
+        SenseRankArm,
     ),
     String,
 > {
@@ -245,30 +267,6 @@ fn record(
          an existing ranks.json. To record: rebuild with --features use-llm.",
         path.display()
     ))
-}
-
-/// Shares ownership of the recorder, so the caller can still flush after the `Parser` has taken its
-/// `Box<dyn SenseRanker>`.
-#[cfg(feature = "use-llm")]
-struct ArcRanker(
-    std::sync::Arc<
-        eigenius_kernel::dcg::RecordingSenseRanker<eigenius_kernel::dcg::LiveSenseRanker>,
-    >,
-);
-
-#[cfg(feature = "use-llm")]
-impl eigenius_kernel::dcg::SenseRanker for ArcRanker {
-    fn rank(
-        &self,
-        sentence: &str,
-        context: &str,
-        words: &[eigenius_kernel::dcg::WordSenses],
-    ) -> Option<Vec<eigenius_kernel::dcg::WordRanking>> {
-        self.0.rank(sentence, context, words)
-    }
-    fn model(&self) -> Option<String> {
-        self.0.model()
-    }
 }
 
 /// Deletes the working copy when the process ends. Held in a thread-local for the life of the run.

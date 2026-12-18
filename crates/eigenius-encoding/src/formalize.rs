@@ -595,7 +595,7 @@ impl Arms {
                         .ok_or("no sense-rank recording and the sense model's API key is unset")?;
                     let a = Arc::new(RecordingSenseRanker::new(live));
                     rec.sense = Some(Arc::clone(&a));
-                    Some(Box::new(ArcSense(a)))
+                    Some(Box::new(a))
                 }
                 #[cfg(not(feature = "use-llm"))]
                 return Err(
@@ -617,7 +617,7 @@ impl Arms {
                         .ok_or("no selection recording and the reading model's API key is unset")?;
                     let a = Arc::new(RecordingReadingRanker::new(live));
                     rec.selection = Some(Arc::clone(&a));
-                    Some(Box::new(ArcSelection(a)))
+                    Some(Box::new(a))
                 }
                 #[cfg(not(feature = "use-llm"))]
                 None // no ranker: ambiguous units stay ambiguous and are recorded as cuts
@@ -638,7 +638,7 @@ impl Arms {
                         .ok_or("no anaphora recording and ANTHROPIC_API_KEY is unset")?;
                     let a = Arc::new(RecordingProposer::new(live));
                     rec.proposer = Some(Arc::clone(&a));
-                    Some(Box::new(ArcProposer(a)))
+                    Some(Box::new(a))
                 }
                 #[cfg(not(feature = "use-llm"))]
                 None // no proposer: open parses stay open and are recorded as cuts
@@ -659,7 +659,7 @@ impl Arms {
                         Some(live) => {
                             let a = Arc::new(crate::RecordingKindClassifier::new(live));
                             rec.kinds = Some(Arc::clone(&a));
-                            Some(Box::new(ArcKinds(a)) as Box<dyn crate::KindClassifier>)
+                            Some(Box::new(a) as Box<dyn crate::KindClassifier>)
                         }
                         None => None,
                     }
@@ -734,76 +734,11 @@ impl Arms {
     }
 }
 
-// ── shared-handle newtypes ──────────────────────────────────────────────────────────────────
-//
 // A live arm is installed on the pipeline AND harvested for its draws after the run, so the
-// recorder needs two owners. The traits take `Box<dyn _>`, and none of them has a blanket impl over
-// `Arc`, so each seam gets a one-line newtype that forwards. (`snapshot.rs` already does this for
-// the sense ranker under the CLI's file-based arm; same shape, four seams.)
+// recorder has two owners: the `Arc` the run keeps, and the `Box<Arc<_>>` the pipeline takes. Every
+// seam's trait forwards through `Arc`.
 #[cfg(feature = "use-llm")]
 use eigenius_kernel::dcg::{RecordingProposer, RecordingReadingRanker, RecordingSenseRanker};
-
-#[cfg(feature = "use-llm")]
-mod arc_handles {
-    use super::*;
-
-    pub(super) struct ArcSense(
-        pub Arc<RecordingSenseRanker<eigenius_kernel::dcg::LiveSenseRanker>>,
-    );
-    impl eigenius_kernel::dcg::SenseRanker for ArcSense {
-        fn rank(
-            &self,
-            sentence: &str,
-            context: &str,
-            words: &[eigenius_kernel::dcg::WordSenses],
-        ) -> Option<Vec<eigenius_kernel::dcg::WordRanking>> {
-            self.0.rank(sentence, context, words)
-        }
-        fn model(&self) -> Option<String> {
-            self.0.model()
-        }
-    }
-
-    pub(super) struct ArcSelection(
-        pub Arc<RecordingReadingRanker<eigenius_kernel::dcg::LiveReadingRanker>>,
-    );
-    impl ReadingRanker for ArcSelection {
-        fn select(
-            &self,
-            ctx: &eigenius_kernel::dcg::DocumentContext,
-            cands: &[eigenius_kernel::dcg::ReadingCandidate],
-        ) -> Option<eigenius_kernel::dcg::ReadingSelection> {
-            self.0.select(ctx, cands)
-        }
-        fn tells_apart(
-            &self,
-            a: &eigenius_kernel::dcg::ReadingCandidate,
-            b: &eigenius_kernel::dcg::ReadingCandidate,
-        ) -> bool {
-            self.0.tells_apart(a, b)
-        }
-    }
-
-    pub(super) struct ArcProposer(
-        pub Arc<RecordingProposer<eigenius_kernel::dcg::resolver_llm::AnthropicProposer>>,
-    );
-    impl Proposer for ArcProposer {
-        fn propose(&self, ctx: &ProposeCtx) -> Proposal {
-            self.0.propose(ctx)
-        }
-    }
-
-    pub(super) struct ArcKinds(
-        pub Arc<crate::RecordingKindClassifier<crate::AnthropicKindClassifier>>,
-    );
-    impl crate::KindClassifier for ArcKinds {
-        fn classify(&self, ordinal: usize, sentence: &str, gloss: &str) -> crate::KindVerdict {
-            self.0.classify(ordinal, sentence, gloss)
-        }
-    }
-}
-#[cfg(feature = "use-llm")]
-use arc_handles::{ArcKinds, ArcProposer, ArcSelection, ArcSense};
 
 #[cfg(test)]
 mod tests {

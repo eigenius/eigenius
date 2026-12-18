@@ -55,11 +55,13 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::emit::DocumentMeta;
 use crate::select::{load_doc_unit_map, load_pins, load_reading_pins};
 use crate::snapshot::{build_sense_ranker_with_model, open_head_and_backend, CELL_BEAM, SENSE_CAP};
 use clap::Parser as ClapParser;
+use eigenius_kernel::dcg::draw::ReplayTally;
 use eigenius_kernel::dcg::{
     AugmentOptions, CostFirstReadingRanker, InProcessPipeline, NoAbbreviationProposer, Parser,
     PinReadingRanker, Proposal, ProposeCtx, Proposer, ReadingRanker, RecordingReadingRanker,
@@ -131,6 +133,13 @@ pub struct Args {
     /// checkpoint files, replaying hits and invoking the live model only on remaining sentences.
     #[arg(long)]
     resume: bool,
+    /// Write the outputs although a replayed decision — a ranks, selections, proposals or kinds
+    /// draw, or a `--reading-pins` pin — did not answer every question it was asked. Without it
+    /// such a run fails before writing them: each miss falls back fail-closed (static sense
+    /// order, an abstention, a cut), so the run is a different experiment from the recorded one.
+    /// For A/B measurements against fixed draws on a changed parser.
+    #[arg(long)]
+    allow_replay_misses: bool,
     /// An anaphora-proposal draw (`proposals.json`) — D64/D67 §3, resolves referent holes
     /// through the discourse loop. **Exists → REPLAY** (deterministic, no LLM); **absent →
     /// RECORD** a live draw into it (needs `use-llm` + a key). Omit ⇒ no anaphora resolves (open
@@ -334,6 +343,8 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
                     .to_string(),
             ),
         };
+    // Every replayed decision this run installs, by name, for the tally once the run is over.
+    let mut replays: Vec<(&'static str, Arc<dyn ReplayTally>)> = Vec::new();
     #[cfg(feature = "use-llm")]
     let mut selection_recording: Option<(
         std::sync::Arc<RecordingReadingRanker<eigenius_kernel::dcg::LiveReadingRanker>>,
@@ -343,96 +354,102 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
         std::sync::Arc<RecordingReadingRanker<CostFirstReadingRanker>>,
         PathBuf,
     )> = None;
-    let ranker: Option<Box<dyn ReadingRanker>> = match (&pins, &args.selections, args.cost_first) {
-        (Some(pins), _, _) => Some(Box::new(PinReadingRanker::new(
-            pins.iter()
-                .map(|(s, p)| (s.clone(), p.skeleton.clone()))
-                .collect(),
-        ))),
-        (None, None, true) => {
-            eprintln!(
-                "selections: CostFirstReadingRanker (deterministic, no LLM){}",
-                args.selections_out
-                    .as_ref()
-                    .map(|p| format!(" — RECORDING to {}", p.display()))
-                    .unwrap_or_default()
-            );
-            let rec = std::sync::Arc::new(RecordingReadingRanker::new(CostFirstReadingRanker));
-            if let Some(out_path) = &args.selections_out {
-                cost_first_recording = Some((std::sync::Arc::clone(&rec), out_path.clone()));
-            }
-            Some(Box::new(rec))
-        }
-        (None, Some(s), false) if s.exists() && !args.resume => {
-            let r =
-                ReplayReadingRanker::load(s).map_err(|e| format!("read {}: {e}", s.display()))?;
-            eprintln!("selections: REPLAY {} (deterministic, no LLM)", s.display());
-            Some(Box::new(r))
-        }
-        (None, None, false) => None,
-        (None, Some(s), false) => {
-            // RECORD (or RESUME) mode — the live ranker answers and the draw is written after generation.
-            #[cfg(feature = "use-llm")]
-            {
-                let live_opt = match args.select_model.as_deref() {
-                    Some(m) if !m.trim().is_empty() => {
-                        use eigenius_kernel::dcg::model_config::{
-                            ModelConfig, DEFAULT_READING_MODEL,
-                        };
-                        eigenius_kernel::dcg::live_reading_ranker(ModelConfig::requested(
-                            m,
-                            DEFAULT_READING_MODEL,
-                            0,
-                        ))
-                    }
-                    _ => eigenius_kernel::dcg::live_reading_ranker_from_env(),
-                };
-                let Some(live) = live_opt else {
-                    return Err(format!(
-                        "--selections {} does not exist (RECORD mode) but the model's API key \
-                         is unset",
-                        s.display()
-                    ));
-                };
-                let model_name = live.model().unwrap_or_default();
-                let rec = std::sync::Arc::new(
-                    RecordingReadingRanker::new(live).with_checkpoint(s.clone()),
-                );
-                let seeded = if args.resume && s.exists() {
-                    rec.load_checkpoint(s)
-                        .map_err(|e| format!("resume --selections {}: {e}", s.display()))?
-                } else {
-                    0
-                };
+    let ranker: Option<Box<dyn ReadingRanker + Send + Sync>> =
+        match (&pins, &args.selections, args.cost_first) {
+            (Some(pins), _, _) => Some(Box::new(PinReadingRanker::new(
+                pins.iter()
+                    .map(|(s, p)| (s.clone(), p.skeleton.clone()))
+                    .collect(),
+            ))),
+            (None, None, true) => {
                 eprintln!(
-                    "selections: live reading ranker, {model_name} — {} to {}{}",
-                    if seeded > 0 { "RESUMING" } else { "RECORDING" },
-                    s.display(),
-                    if seeded > 0 {
-                        format!(" ({seeded} checkpointed selections preloaded)")
-                    } else {
-                        String::new()
-                    }
+                    "selections: CostFirstReadingRanker (deterministic, no LLM){}",
+                    args.selections_out
+                        .as_ref()
+                        .map(|p| format!(" — RECORDING to {}", p.display()))
+                        .unwrap_or_default()
                 );
-                selection_recording = Some((std::sync::Arc::clone(&rec), s.clone()));
+                let rec = std::sync::Arc::new(RecordingReadingRanker::new(CostFirstReadingRanker));
+                if let Some(out_path) = &args.selections_out {
+                    cost_first_recording = Some((std::sync::Arc::clone(&rec), out_path.clone()));
+                }
                 Some(Box::new(rec))
             }
-            #[cfg(not(feature = "use-llm"))]
-            return Err(format!(
-                "--selections {} does not exist, and this binary has no live reading ranker \
+            (None, Some(s), false) if s.exists() && !args.resume => {
+                let r = Arc::new(
+                    ReplayReadingRanker::load(s)
+                        .map_err(|e| format!("read {}: {e}", s.display()))?,
+                );
+                eprintln!("selections: REPLAY {} (deterministic, no LLM)", s.display());
+                replays.push(("selections", r.clone()));
+                Some(Box::new(r))
+            }
+            (None, None, false) => None,
+            (None, Some(s), false) => {
+                // RECORD (or RESUME) mode — the live ranker answers and the draw is written after generation.
+                #[cfg(feature = "use-llm")]
+                {
+                    let live_opt = match args.select_model.as_deref() {
+                        Some(m) if !m.trim().is_empty() => {
+                            use eigenius_kernel::dcg::model_config::{
+                                ModelConfig, DEFAULT_READING_MODEL,
+                            };
+                            eigenius_kernel::dcg::live_reading_ranker(ModelConfig::requested(
+                                m,
+                                DEFAULT_READING_MODEL,
+                                0,
+                            ))
+                        }
+                        _ => eigenius_kernel::dcg::live_reading_ranker_from_env(),
+                    };
+                    let Some(live) = live_opt else {
+                        return Err(format!(
+                            "--selections {} does not exist (RECORD mode) but the model's API key \
+                         is unset",
+                            s.display()
+                        ));
+                    };
+                    let model_name = live.model().unwrap_or_default();
+                    let rec = std::sync::Arc::new(
+                        RecordingReadingRanker::new(live).with_checkpoint(s.clone()),
+                    );
+                    let seeded = if args.resume && s.exists() {
+                        rec.load_checkpoint(s)
+                            .map_err(|e| format!("resume --selections {}: {e}", s.display()))?
+                    } else {
+                        0
+                    };
+                    eprintln!(
+                        "selections: live reading ranker, {model_name} — {} to {}{}",
+                        if seeded > 0 { "RESUMING" } else { "RECORDING" },
+                        s.display(),
+                        if seeded > 0 {
+                            format!(" ({seeded} checkpointed selections preloaded)")
+                        } else {
+                            String::new()
+                        }
+                    );
+                    selection_recording = Some((std::sync::Arc::clone(&rec), s.clone()));
+                    Some(Box::new(rec))
+                }
+                #[cfg(not(feature = "use-llm"))]
+                return Err(format!(
+                    "--selections {} does not exist, and this binary has no live reading ranker \
                  (built without --features use-llm) — to replay, point at an existing \
                  selections.json; to record, rebuild with the feature",
-                s.display()
-            ));
-        }
-        _ => unreachable!("guarded by selection-authority check above"),
-    };
+                    s.display()
+                ));
+            }
+            _ => unreachable!("guarded by selection-authority check above"),
+        };
     let ranker: Option<Box<dyn ReadingRanker>> = match reading_pins {
         Some(rp) => {
             let map: BTreeMap<String, String> = rp.into_iter().map(|(s, p)| (s, p.sem)).collect();
-            Some(Box::new(SemPinReadingRanker::new(map, ranker)))
+            let r = Arc::new(SemPinReadingRanker::new(map, ranker));
+            replays.push(("reading pins", r.clone()));
+            Some(Box::new(r))
         }
-        None => ranker,
+        None => ranker.map(|r| r as Box<dyn ReadingRanker>),
     };
 
     // Anaphora arm (D64/D67 §3), same three-arm discipline as every other recorded stage.
@@ -456,8 +473,11 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
             Box::new(RecencyProposer)
         }
         (Some(p), false) if p.exists() && !args.resume => {
-            let r = ReplayProposer::load(p).map_err(|e| format!("read {}: {e}", p.display()))?;
+            let r = Arc::new(
+                ReplayProposer::load(p).map_err(|e| format!("read {}: {e}", p.display()))?,
+            );
             eprintln!("proposals:  REPLAY {} (deterministic, no LLM)", p.display());
+            replays.push(("proposals", r.clone()));
             Box::new(r)
         }
         (Some(p), false) => {
@@ -584,8 +604,11 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
     // The sense-rank arm, installed through the pipeline's parser hook (the pipeline builds its
     // own parser over the doc layer). Built HERE so its errors surface before any parse and the
     // RECORD arm's artifact can be flushed after.
-    let (sense_ranker, recording) =
+    let (sense_ranker, sense_arm) =
         build_sense_ranker_with_model(&args.ranks, args.sense_model.as_deref(), args.resume)?;
+    if let Some(r) = sense_arm.replay() {
+        replays.push(("ranks", r.clone()));
+    }
     let ranker_slot = RefCell::new(sense_ranker);
     let setup = move |p: Parser| {
         let p = p.with_sense_cap(SENSE_CAP).with_cell_beam(CELL_BEAM);
@@ -604,9 +627,12 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
     let kind_classifier: Option<Box<dyn crate::KindClassifier>> =
         match (&args.kinds, args.land_in_loop) {
             (Some(p), _) if p.exists() && !args.resume => {
-                let r = crate::ReplayKindClassifier::load(p)
-                    .map_err(|e| format!("read {}: {e}", p.display()))?;
+                let r = Arc::new(
+                    crate::ReplayKindClassifier::load(p)
+                        .map_err(|e| format!("read {}: {e}", p.display()))?,
+                );
                 eprintln!("kinds:      REPLAY {} (deterministic, no LLM)", p.display());
+                replays.push(("kinds", r.clone()));
                 Some(Box::new(r))
             }
             (Some(p), _) => {
@@ -771,7 +797,7 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
     };
     // A RECORD run leaves its ranks artifact even if a pin then fails to match below — the
     // recording is exactly what a re-run needs to diagnose the mismatch deterministically.
-    recording.flush()?;
+    sense_arm.flush()?;
     #[cfg(feature = "use-llm")]
     if let Some((rec, path)) = &selection_recording {
         ensure_parent_dir(path)?;
@@ -786,6 +812,29 @@ pub fn run(args: &Args, format: OutputFormat) -> Result<(), String> {
             .write(path)
             .map_err(|e| format!("write {}: {e}", path.display()))?;
         eprintln!("selections: recorded {n} decision(s) → {}", path.display());
+    }
+    // A replay with misses is not a replay (`ReplayTally`). Checked after every recording above
+    // is written, so a paid draw is never lost to the check, and before the outputs below, so
+    // a run that did not reproduce its recording does not leave an artifact that says it did.
+    let mut missed: Vec<String> = Vec::new();
+    for (name, r) in &replays {
+        let (hits, misses) = (r.hits(), r.misses());
+        eprintln!("replay:     {name}: {hits} answered, {misses} missed");
+        if misses > 0 {
+            missed.push(format!("{name} {misses}"));
+        }
+    }
+    if !missed.is_empty() {
+        let tally = missed.join(", ");
+        if !args.allow_replay_misses {
+            return Err(format!(
+                "replay misses ({tally}): the recorded decisions do not answer this run's \
+                 questions (the parser, lexicon, glossary or text changed), so the run does not \
+                 reproduce them. Re-record them, or pass --allow-replay-misses to write this run's \
+                 outputs as a different experiment."
+            ));
+        }
+        eprintln!("replay:     MISSES ({tally}) — written as a different experiment (--allow-replay-misses)");
     }
     if let Some(adj_path) = &args.adjudications_out {
         let n = write_adjudications_tsv(adj_path, &encoding)?;

@@ -105,6 +105,30 @@ impl DrawSeam {
     }
 }
 
+/// What a replayed decision answered: the questions its recording held, and the ones it did not.
+///
+/// **A replay with misses is not a replay.** Each seam answers a miss its own fail-closed way — the
+/// sense ranker falls back to static frequency, which switches its eliminations off; the reading
+/// ranker and the proposer abstain; the kind classifier answers empty; a human pin that matches no
+/// candidate selects nothing — so the run completes, says REPLAY, and measures a different
+/// experiment. A driver keeps every replay it installs behind this trait and reads the tally once
+/// the run is over.
+pub trait ReplayTally {
+    /// Questions the recording answered.
+    fn hits(&self) -> usize;
+    /// Questions it did not. **Must be 0** for the run to reproduce the recorded one.
+    fn misses(&self) -> usize;
+}
+
+impl<T: ReplayTally + ?Sized> ReplayTally for std::sync::Arc<T> {
+    fn hits(&self) -> usize {
+        (**self).hits()
+    }
+    fn misses(&self) -> usize {
+        (**self).misses()
+    }
+}
+
 /// One exchange ready to commit: the replay key the seam computed, and the seam's record.
 ///
 /// The seams produce these (each knows its own key function); this module knows nothing about what

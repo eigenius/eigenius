@@ -26,7 +26,7 @@
 
 use std::sync::Arc;
 
-use eigenius_kernel::dcg::draw::{draw_resources, draws_from_layer, DrawSeam};
+use eigenius_kernel::dcg::draw::{draw_resources, draws_from_layer, DrawSeam, ReplayTally};
 use eigenius_kernel::dcg::sense_ranker::{
     RecordingSenseRanker, ReplaySenseRanker, SenseCandidate, SenseRanker, WordRanking, WordSenses,
 };

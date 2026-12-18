@@ -419,15 +419,16 @@ impl ReplaySenseRanker {
             hits: std::sync::atomic::AtomicUsize::new(0),
         })
     }
+}
 
+impl crate::dcg::draw::ReplayTally for ReplaySenseRanker {
     /// Rankings replayed from the recording.
-    pub fn hits(&self) -> usize {
+    fn hits(&self) -> usize {
         self.hits.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    /// Rankings NOT found in the recording (fell back to seed order). **Must be 0** for the replay
-    /// to reproduce the recorded run.
-    pub fn misses(&self) -> usize {
+    /// Rankings NOT found in the recording (fell back to seed order).
+    fn misses(&self) -> usize {
         self.misses.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
@@ -623,9 +624,26 @@ impl<T: SenseRanker + ?Sized> SenseRanker for Box<T> {
     }
 }
 
+/// Shared ownership, so a driver can still read a recording or a replay after the `Parser` has
+/// taken its `Box<dyn SenseRanker>`.
+impl<T: SenseRanker + ?Sized> SenseRanker for std::sync::Arc<T> {
+    fn rank(
+        &self,
+        sentence: &str,
+        context: &str,
+        words: &[WordSenses],
+    ) -> Option<Vec<WordRanking>> {
+        (**self).rank(sentence, context, words)
+    }
+    fn model(&self) -> Option<String> {
+        (**self).model()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dcg::draw::ReplayTally;
 
     #[test]
     fn identity_ranker_keeps_seed_order() {
