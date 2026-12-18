@@ -95,10 +95,11 @@ struct Args {
     /// gate admits nothing.
     #[arg(long)]
     specialist: Option<PathBuf>,
-    /// Curated atom overrides (`atom-overrides.json`): a hand-maintained `{ "drop": [...], "add": [...] }`
-    /// of `{cui, form, why}` rows adjudicated from PARSE evidence rather than from the D63 alignment
-    /// pipeline. `drop` rows merge into `--drop-atoms`; `add` rows inject a surface UMLS does not carry
-    /// for a concept it should reach. Kept SEPARATE from `drops.json` because `lexicon-align drops`
+    /// Curated atom overrides (`atom-overrides.json`): a hand-maintained
+    /// `{ "drop": [...], "add": [...], "uncountable": [...] }` of `{cui, form, why}` rows adjudicated
+    /// from PARSE evidence rather than from the D63 alignment pipeline. `drop` rows merge into
+    /// `--drop-atoms`; `add` rows inject a surface UMLS does not carry for a concept it should reach;
+    /// `uncountable` rows give a form the mass entry its concept's semantic type withholds. Kept SEPARATE from `drops.json` because `lexicon-align drops`
     /// regenerates that file wholesale and would clobber curated decisions. Absent ⇒ no overrides.
     #[arg(long)]
     atom_overrides: Option<PathBuf>,
@@ -156,15 +157,17 @@ fn load_countability(path: Option<&Path>) -> MassNouns {
     };
     match fs::read_to_string(path) {
         Ok(s) => {
-            let set: MassNouns = s
+            let mut set = MassNouns::new();
+            for lemma in s
                 .lines()
                 .map(str::trim)
                 .filter(|l| !l.is_empty() && !l.starts_with('#'))
-                .map(str::to_lowercase)
-                .collect();
+            {
+                set.insert(lemma.to_lowercase());
+            }
             eprintln!(
                 "countability: {} uncountable lemmas from {}",
-                set.len(),
+                set.lemma_count(),
                 path.display()
             );
             set
@@ -218,31 +221,39 @@ fn load_drops(path: Option<&Path>) -> DropSet {
     }
 }
 
-/// Load the curated override file (`{ "drop": [...], "add": [...] }` of `{cui, form, why}` rows) into
-/// a `(DropSet, AddSet)` pair. Absent/unreadable/malformed ⇒ empty (fail soft, like `load_drops`, so a
-/// missing curation file never blocks an import — the run just reports zero overrides).
-fn load_overrides(path: Option<&Path>) -> (DropSet, AddSet) {
-    #[derive(serde::Deserialize)]
-    struct OverrideRow {
-        cui: String,
-        form: String,
-    }
-    #[derive(serde::Deserialize, Default)]
-    struct Overrides {
-        #[serde(default)]
-        drop: Vec<OverrideRow>,
-        #[serde(default)]
-        add: Vec<OverrideRow>,
-    }
+/// One `{cui, form, why}` row of the curated override file.
+#[derive(serde::Deserialize)]
+struct OverrideRow {
+    cui: String,
+    form: String,
+}
+
+/// The curated override file (`atom-overrides.json`).
+#[derive(serde::Deserialize, Default)]
+struct Overrides {
+    /// Atoms to suppress ([`DropSet`]).
+    #[serde(default)]
+    drop: Vec<OverrideRow>,
+    /// Surfaces to inject ([`AddSet`]).
+    #[serde(default)]
+    add: Vec<OverrideRow>,
+    /// Atoms that are uncountable whatever their concept's semantic type ([`MassNouns`]).
+    #[serde(default)]
+    uncountable: Vec<OverrideRow>,
+}
+
+/// Load the curated override file. Absent/unreadable/malformed ⇒ empty (fail soft, like `load_drops`,
+/// so a missing curation file never blocks an import — the run just reports zero overrides).
+fn load_overrides(path: Option<&Path>) -> Overrides {
     let Some(path) = path else {
-        return (DropSet::new(), AddSet::new());
+        return Overrides::default();
     };
     let Ok(s) = fs::read_to_string(path) else {
         eprintln!(
             "atom-overrides: {} not found — no overrides",
             path.display()
         );
-        return (DropSet::new(), AddSet::new());
+        return Overrides::default();
     };
     let ov: Overrides = serde_json::from_str(&s).unwrap_or_else(|e| {
         eprintln!(
@@ -251,37 +262,37 @@ fn load_overrides(path: Option<&Path>) -> (DropSet, AddSet) {
         );
         Overrides::default()
     });
-    let mut drops = DropSet::new();
-    for r in &ov.drop {
-        drops
-            .entry(r.cui.clone())
-            .or_default()
-            .insert(r.form.clone());
-    }
-    let mut adds = AddSet::new();
-    for r in &ov.add {
-        adds.entry(r.cui.clone())
-            .or_default()
-            .insert(r.form.clone());
-    }
+    let concepts: BTreeSet<&str> = [&ov.drop, &ov.add, &ov.uncountable]
+        .into_iter()
+        .flatten()
+        .map(|r| r.cui.as_str())
+        .collect();
     eprintln!(
-        "atom-overrides: {} drop + {} add across {} concepts from {}",
+        "atom-overrides: {} drop + {} add + {} uncountable across {} concepts from {}",
         ov.drop.len(),
         ov.add.len(),
-        drops.len() + adds.len(),
+        ov.uncountable.len(),
+        concepts.len(),
         path.display()
     );
-    (drops, adds)
+    ov
 }
 
 fn main() -> ExitCode {
     let args = Args::parse();
     let meta = &args.meta_dir;
-    let mass = load_countability(args.countability.as_deref());
+    let mut mass = load_countability(args.countability.as_deref());
     let mut drops = load_drops(args.drop_atoms.as_deref());
-    let (curated_drops, adds) = load_overrides(args.atom_overrides.as_deref());
-    for (cui, forms) in curated_drops {
-        drops.entry(cui).or_default().extend(forms);
+    let mut adds = AddSet::new();
+    let overrides = load_overrides(args.atom_overrides.as_deref());
+    for r in overrides.drop {
+        drops.entry(r.cui).or_default().insert(r.form);
+    }
+    for r in overrides.add {
+        adds.entry(r.cui).or_default().insert(r.form);
+    }
+    for r in overrides.uncountable {
+        mass.curate(r.cui, r.form);
     }
 
     // Small files read whole: SRL-0 allowlist + the name-ranking precedence.

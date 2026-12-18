@@ -1,5 +1,5 @@
 {
-  "_comment": "CURATED atom overrides — hand-maintained, NOT generated. Applied by `umls-import --atom-overrides` alongside the generated `--drop-atoms drops.json`. These decisions come from PARSE evidence: a sentence whose best reading was unreachable, traced to the surface→concept mapping. They are kept OUT of drops.json because `lexicon-align drops` regenerates that file wholesale from candidates+verdicts and would clobber them. `drop` rows suppress a (cui, form) atom; `add` rows inject a surface UMLS does not carry for a concept it should reach. Adds are emitted through the same path as native atoms, so they obey the grammatical/junk/inflection skips and get the same category and mass shim. Every row states WHY, and names the sentence that exposed it.",
+  "_comment": "CURATED atom overrides — hand-maintained, NOT generated. Applied by `umls-import --atom-overrides` alongside the generated `--drop-atoms drops.json`. These decisions come from PARSE evidence: a sentence whose best reading was unreachable, traced to the surface→concept mapping. They are kept OUT of drops.json because `lexicon-align drops` regenerates that file wholesale from candidates+verdicts and would clobber them. `drop` rows suppress a (cui, form) atom; `add` rows inject a surface UMLS does not carry for a concept it should reach; `uncountable` rows let a (cui, form) atom stand without an article where its concept's semantic type does not. Adds are emitted through the same path as native atoms, so they obey the grammatical/junk/inflection skips and get the same category and mass shim. Every row states WHY, and names the sentence that exposed it.",
 
   "drop": [
     {
@@ -29,6 +29,19 @@
       "cui": "C4280020",
       "form": "synthetic lethal",
       "why": "C4280020 «Synthetic Lethality» carries only the nominal atoms «Synthetic Lethality» and «Lethality, Synthetic». The literature writes the ADJECTIVAL «synthetic-lethal» (a synthetic-lethal vulnerability, a synthetic-lethal target), and the right-headed hyphen rule recovers a hyphenated compound by looking up the SPACE-joined form — which is how «microsatellite-stable» reaches C4321493. With zero entries for `synthetic lethal` there is nothing to find, so the head rule fires and the modifier collapses to plain «lethal» a00993885 'of an instrument of certain death; deadly poisons; lethal weapon'. That silently drops «synthetic» from every reading of «These findings show that WRN is a synthetic-lethal vulnerability for MSI cancers.» (all 24) and from both `correct` rows on «DNA repair processes are attractive synthetic-lethal targets». Adding the form makes «synthetic-lethal X» a noun-noun compound over the real concept — compound_kind(X, C4280020) — exactly parallel to the C4321493 microsatellite-stable case."
+    }
+  ],
+
+  "uncountable": [
+    {
+      "cui": "C1522225",
+      "form": "Knockout",
+      "why": "C1522225 «Knock-out» is typed T050 (Experimental Model of Disease), a count type: it names the organism. Its NCI definition starts with the act ('Inactivation of specific genes by homologous recombination'), and prose writes the act without an article. With the count entry only, «MLH1 knockout» could not be an argument: every reading of «CRISPR knockout of MLH1 restored double-strand break induction after WRN silencing.», and of five more sentences of the WRN paper, used the adjective knockout.a.02322512 'very strong or vigorous', which the sense ranker had rejected. The type keeps its count default: lifting it would mark 32 of its 134 concepts uncountable through the preferred name's head, 14 of them «… model». SPECIALIST lists the noun as count only, so it cannot decide this."
+    },
+    {
+      "cui": "C1522225",
+      "form": "Knock-out",
+      "why": "The same word, hyphenated."
     }
   ]
 }

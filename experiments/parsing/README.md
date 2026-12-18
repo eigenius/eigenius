@@ -37,15 +37,16 @@ dropped surface is a WordNet lemma). Regenerate the list with `lexicon-align dro
 [experiments/lexicon-align](../lexicon-align/README.md)).
 
 It also applies the **curated atom overrides** (`experiments/lexicon-align/atom-overrides.json`, via
-`--atom-overrides`): a hand-maintained `{ "drop": [...], "add": [...] }` of `(cui, form)` rows
+`--atom-overrides`): a hand-maintained `{ "drop": [...], "add": [...], "uncountable": [...] }` of `(cui, form)` rows
 adjudicated from **parse evidence** — a sentence whose best reading was unreachable, traced to the
 surface→concept mapping. `drop` suppresses an atom that maps a surface onto a concept it does not
 denote; `add` injects a surface UMLS does not carry for a concept it should reach. Adds are emitted
 through the same path as native atoms, so they obey the grammatical/junk/inflection skips and get the
-same category and mass shim.
+same category and mass shim. `uncountable` lets an atom stand without an article where its concept's
+semantic type does not: `knockout` is typed as a disease model, and «after WRN knockout» names the act.
 
 This file is deliberately **separate from `drops.json`**, which `lexicon-align drops` regenerates
-wholesale from candidates + verdicts and would clobber. Two rows live there today (2026-08-14):
+wholesale from candidates + verdicts and would clobber. Its first rows (2026-08-14):
 dropping the `drug target` atom family from `C0085104` «Drug Delivery Systems» — the only entry for
 that span, so every reading of "WRN is a promising drug target" asserted WRN is a *delivery system* —
 and adding `synthetic lethal` to `C4280020`, without which the hyphen rule found nothing to look up

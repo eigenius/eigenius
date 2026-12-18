@@ -230,10 +230,46 @@ fn concept_description(
     }
 }
 
-/// The mass/uncountable-noun lookup set (lowercased lemmas) — the **shared** `--countability` lexicon
-/// (Wiktionary `Category:English uncountable nouns` ∩ WordNet, `scripts/provision-countability.sh`) the
-/// WordNet importer also consumes. Empty ⇒ no mass shim (count-only, the prior behaviour).
-pub type MassNouns = std::collections::BTreeSet<String>;
+/// The uncountable nouns, from two sources.
+///
+/// - **Lemmas** (lowercased): the **shared** `--countability` lexicon (Wiktionary `Category:English
+///   uncountable nouns` ∩ WordNet, `scripts/provision-countability.sh`) the WordNet importer also
+///   consumes. They mark a concept through its preferred name's head, gated by type
+///   ([`concept_is_mass`]).
+/// - **Curated atoms** (`CUI → { forms }`, exact casing): the `uncountable` rows of the hand-maintained
+///   override file (`--atom-overrides`), the per-lemma override of
+///   `docs/notes/d63-countability-from-subsumption.md` §5. They mark ONE form of ONE concept whatever its
+///   type, for a word whose grammar diverges from its concept's semantic type. `knockout` is C1522225,
+///   typed T050 (Experimental Model of Disease) for the organism, and prose also writes it bare for the
+///   act: «after WRN knockout».
+///
+/// Both empty ⇒ only the inherently-mass semantic types are marked.
+#[derive(Debug, Clone, Default)]
+pub struct MassNouns {
+    lemmas: BTreeSet<String>,
+    curated: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl MassNouns {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Add an uncountable lemma (lowercased).
+    pub fn insert(&mut self, lemma: String) {
+        self.lemmas.insert(lemma);
+    }
+
+    /// Mark one form of one concept uncountable.
+    pub fn curate(&mut self, cui: String, form: String) {
+        self.curated.entry(cui).or_default().insert(form);
+    }
+
+    /// How many uncountable lemmas there are.
+    pub fn lemma_count(&self) -> usize {
+        self.lemmas.len()
+    }
+}
 
 /// UMLS semantic types that are **inherently mass (uncountable)** — mass *regardless of the
 /// preferred-name head* — by BRANCH of the Semantic Network tree (STN positions in `MRSTY.RRF`;
@@ -333,11 +369,21 @@ const NAMED_CONDITION_TUIS: &[&str] = &[
 /// whose term is a proper name of a kind ([`concept_is_named_condition`], D70). A concept can have
 /// both, either, or neither.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-struct BareEntries {
-    /// Additive `cat_n(C, mass)` — the RC-1 uncountable shim.
+struct BareEntries<'a> {
+    /// Additive `cat_n(C, mass)` on every form — the RC-1 uncountable shim.
     mass: bool,
+    /// The forms curated as uncountable, which get `cat_n(C, mass)` where the concept does not
+    /// ([`MassNouns`]).
+    mass_forms: Option<&'a BTreeSet<String>>,
     /// Additive `cat_n(C, name)` — the D70 named-condition shim.
     name: bool,
+}
+
+impl BareEntries<'_> {
+    /// Whether `form` gets the additive mass entry.
+    fn is_mass(&self, form: &str) -> bool {
+        self.mass || self.mass_forms.is_some_and(|fs| fs.contains(form))
+    }
 }
 
 /// Whether a concept is a named condition ⇒ gets the additive `name` entry ([`NAMED_CONDITION_TUIS`]).
@@ -356,7 +402,7 @@ fn head_is_uncountable(preferred_name: &str, mass: &MassNouns) -> bool {
             w.trim_matches(|c: char| !c.is_alphanumeric())
                 .to_lowercase()
         })
-        .map(|head| mass.contains(&head))
+        .map(|head| mass.lemmas.contains(&head))
         .unwrap_or(false)
 }
 
@@ -566,7 +612,7 @@ fn push_entries(
     cui: &str,
     forms: &[String],
     named_tui: Option<&str>,
-    bare: BareEntries,
+    bare: BareEntries<'_>,
     drops: &DropSet,
     rep: &mut Report,
 ) {
@@ -615,7 +661,7 @@ fn push_entries(
         }
         emit_entry(buf, cui, i, COUNT_SUFFIX, form, &cat, &sem_type);
         rep.entries += 1;
-        if bare.mass && named_tui.is_none() {
+        if bare.is_mass(form) && named_tui.is_none() {
             emit_entry(buf, cui, i, MASS_SUFFIX, form, &mass_cat, "Set");
             rep.entries += 1;
             rep.mass_entries += 1;
@@ -688,6 +734,7 @@ pub fn render_concept_block(
     // process/function (T044 Molecular Function for `methylation`), gets an additive `mass` entry.
     let bare = BareEntries {
         mass: concept_is_mass(&c.preferred_name, &c.tuis, mass),
+        mass_forms: mass.curated.get(&c.cui),
         // D70: a named condition ALSO gets a bare-standing `name` entry — independent of `mass`, so a
         // mass-typed disease keeps both.
         name: concept_is_named_condition(&c.tuis),
@@ -1622,6 +1669,52 @@ mod tests {
             "T191 with uncountable head 'cancer' stays mass via head-inheritance"
         );
         assert!(doc.contains("lexicon:cat_n(umlscui:C1333990, lexicon:mass)"));
+    }
+
+    #[test]
+    fn a_curated_form_is_uncountable_where_its_type_is_count() {
+        // `knockout` (C1522225, T050 ∈ COUNT_VETO_TUIS) is count by type even though the word is in the
+        // shared uncountable list. A curated row marks that one form; the concept's other forms and a
+        // sibling concept of the type keep the count default.
+        let concept = |cui: &str, name: &str, forms: &[&str]| Concept {
+            cui: cui.to_string(),
+            tuis: vec!["T050".to_string()],
+            preferred_name: name.to_string(),
+            forms: forms.iter().map(|f| f.to_string()).collect(),
+            definition: None,
+            symbol: None,
+        };
+        let subset = Subset {
+            semantic_types: vec![SemanticType {
+                tui: "T050".to_string(),
+                name: "Experimental Model of Disease".to_string(),
+            }],
+            concepts: vec![
+                concept("C1522225", "Knock-out", &["Knock-out", "Knockout"]),
+                concept("C0000001", "Mouse Model", &["Mouse Model"]),
+            ],
+        };
+        let mut mass = MassNouns::new();
+        mass.insert("knockout".to_string());
+        mass.insert("model".to_string());
+        let render = |mass: &MassNouns| {
+            render_document(
+                &subset,
+                "2026AA",
+                mass,
+                &DropSet::new(),
+                &AddSet::new(),
+                &AttestedForms::default(),
+            )
+        };
+        assert_eq!(render(&mass).1.mass_entries, 0, "the type's count default");
+
+        mass.curate("C1522225".to_string(), "Knockout".to_string());
+        let (doc, rep) = render(&mass);
+        assert_eq!(rep.mass_entries, 1);
+        assert_eq!(rep.entries, 4, "three count entries + the curated mass one");
+        assert!(doc.contains("resource umlscui:e_C1522225_1_mass : lexicon:LexicalEntry {"));
+        assert!(doc.contains("lexicon:cat_n(umlscui:C1522225, lexicon:mass)"));
     }
 
     #[test]
