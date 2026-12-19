@@ -2949,32 +2949,6 @@ impl Parser {
                 }
             }
         }
-        // Zero-derived deverbal singular noun (`that parse`): any imported base-form verb token with no
-        // nominal reading receives a fallback `cat_n(Entity, sg)` entry.
-        if has_imported_entry
-            && !s_lc.contains(' ')
-            && !s_lc.ends_with('s')
-            && !s_lc.ends_with("ed")
-            && !s_lc.ends_with("ing")
-            && has_verb_item(out)
-            && !out.iter().any(|it| is_ctor(it.cat(), "cat_n").is_some())
-        {
-            if let (Some(cat_decl), Some(num_decl), Ok(ent_iri)) = (
-                inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Cat"),
-                inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Num"),
-                Iri::parse("urn:eigenius:lexicon:Entity"),
-            ) {
-                let sg = Exp::InductiveCtor(num_decl, "sg".into(), Vec::new());
-                let ent_cls = Exp::EigonClass(ent_iri);
-                let n_cat = Exp::InductiveCtor(cat_decl, "cat_n".into(), vec![ent_cls.clone(), sg]);
-                out.push(Item::from_parts(
-                    n_cat,
-                    ent_cls,
-                    Combinator::Other,
-                    Cost::from_sense_rank(6),
-                ));
-            }
-        }
         // Imported concept / identifier / acronym nominal completion:
         // (1) If an imported concept seeds only `cat_np(Entity, sg)` (no `cat_n`), emit a `cat_n`
         //     sibling so it can compose with determiners and compound modifiers.
