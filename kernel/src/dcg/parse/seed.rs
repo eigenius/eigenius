@@ -65,27 +65,29 @@ impl Parser {
     /// ranking to apply.
     fn ranker_kept_a_sense(
         &self,
-        candidates: &BTreeSet<String>,
+        candidates: &BTreeMap<String, LemmaSource>,
         scope: Option<&[Iri]>,
         of_kind: impl Fn(&LexEntry) -> bool,
         ranks: &BTreeMap<String, u32>,
     ) -> bool {
-        candidates.iter().any(|c| {
-            self.scoped(self.lex.entries_for(c), scope)
+        candidates.iter().any(|(c, source)| {
+            self.scoped(self.entries_through(c, source), scope)
                 .iter()
                 .any(|e| of_kind(e) && is_ranked(e, ranks))
         })
     }
 
-    /// The entries of the form `c` that the ranker did not eliminate. What a rule restores after the
-    /// sense cap crowded it out comes from here, so that no rule undoes an elimination.
+    /// The entries of the form `c`, reached through `source`, that the ranker did not eliminate.
+    /// What a rule restores after the sense cap crowded it out comes from here, so that no rule
+    /// undoes an elimination or restores a part of speech the surface is no form of.
     fn entries_not_eliminated(
         &self,
         c: &str,
+        source: &LemmaSource,
         scope: Option<&[Iri]>,
         ranked: Option<&BTreeMap<String, u32>>,
     ) -> Vec<LexEntry> {
-        let mut entries = self.scoped(self.lex.entries_for(c), scope);
+        let mut entries = self.scoped(self.entries_through(c, source), scope);
         if let Some(r) = ranked {
             entries.retain(|e| !is_eliminated(e, r));
         }
@@ -266,14 +268,17 @@ impl Parser {
             .entries_for(&s_lc)
             .iter()
             .any(|e| is_wordnet_sense_of_pos(e.sense.as_deref(), "v"));
+        // These two ask what the word's FAMILY is to WordNet, over every candidate's entries — not
+        // which entries are readings of the surface ([`Self::entries_through`]). `sequencing` is no
+        // WordNet noun, but `sequence` is, and that keeps UMLS's noun «Sequencing» on the surface.
         let candidates_have_wn_verb = surface_has_wn_verb
-            || candidates.iter().any(|c| {
+            || candidates.keys().any(|c| {
                 self.lex
                     .entries_for(c)
                     .iter()
                     .any(|e| is_wordnet_sense_of_pos(e.sense.as_deref(), "v"))
             });
-        let candidates_have_wn_noun = candidates.iter().any(|c| {
+        let candidates_have_wn_noun = candidates.keys().any(|c| {
             self.lex
                 .entries_for(c)
                 .iter()
@@ -312,12 +317,14 @@ impl Parser {
             && !ranker_rejects_wordnet
             && (candidates_have_wn_verb || surface_is_participle_of_added_verb);
         let has_imported_entry = !has_closed(&s_lc)
-            && candidates
-                .iter()
-                .any(|c| self.lex.entries_for(c).iter().any(is_open_class_entry));
+            && candidates.iter().any(|(c, source)| {
+                self.entries_through(c, source)
+                    .iter()
+                    .any(is_open_class_entry)
+            });
         let mut out = Vec::new();
-        for c in &candidates {
-            let mut entries = self.scoped(self.lex.entries_for(c), scope);
+        for (c, source) in &candidates {
+            let mut entries = self.scoped(self.entries_through(c, source), scope);
             if !surface_all_caps {
                 entries.retain(|e| !super::all_caps_symbol(&e.form));
             }
@@ -386,7 +393,9 @@ impl Parser {
             // "the candidate was reduced". The importer emits base + gerund/passive participles only,
             // so a PAST-tense surface (`affected`, `ran`) is reachable ONLY through its lemma's finite
             // entry; dropping on any reduction would gap every past-tense verb.
-            if crate::dcg::regular_plural_stem(&s_lc).as_deref() == Some(c.as_str()) {
+            let is_plural_stem =
+                crate::dcg::regular_plural_stem(&s_lc).as_deref() == Some(c.as_str());
+            if is_plural_stem {
                 entries.retain(|e| !has_plural_finite_subject(e.item.cat()));
             }
             if entries.is_empty() {
@@ -490,7 +499,13 @@ impl Parser {
                         entries.retain(|e| !is_eliminated(e, r));
                     }
                 }
+                let before_cap = entries.clone();
                 apply_sense_cap(&mut entries, ranks, cap);
+                // The `-s` stem's verb entries are base forms, no reading of the surface: the
+                // filter above already took its finite ones.
+                if !is_plural_stem {
+                    keep_a_verb_sense(&mut entries, &before_cap, ranked);
+                }
             }
             // **Collapse entries that denote the SAME concept — AFTER the cap** (D63 cross-lexicon
             // unification, `docs/notes/d63-wordnet-umls-concept-unification.md`). Structural `Exp`
@@ -531,19 +546,12 @@ impl Parser {
             // cap truncates by a criterion (emission order) that carries no linguistic content. See the
             // long note above for two fixes already measured and rejected; this is the same shape.
             dedup_same_concept(&mut entries);
-            // Morphological number (D63 §5.1, the Slice-1 deferral): a surface
-            // that morphology *reduced* to this lemma was inflected (plural,
-            // for nouns); a surface equal to the lemma is singular. Refine the
-            // common noun's underspecified `num_any` to that number so
-            // determiner/noun agreement (`every gene` ✓ / `every genes` ✗)
-            // bites at composition.
-            let is_amer_same_num = super::british_to_american(&s_lc).as_deref() == Some(c.as_str())
-                && !s_lc.ends_with('s');
-            let num = if *c == s_lc || is_amer_same_num {
-                "sg"
-            } else {
-                "pl"
-            };
+            // Morphological number (D63 §5.1, the Slice-1 deferral): a surface that spells the lemma
+            // is singular; one morphology REDUCED to it was inflected, and a noun among its entries
+            // got there by a noun reduction ([`Self::entries_through`]), so it is plural. Refine the
+            // common noun's underspecified `num_any` to that number so determiner/noun agreement
+            // (`every gene` ✓ / `every genes` ✗) bites at composition.
+            let num = if source.spelled { "sg" } else { "pl" };
             // Simple-past verb forms whose surface differs from the past participle (`showed` vs
             // `shown`, `began` vs `begun`, `ran` vs `run`, `went` vs `gone`) are not emitted as
             // separate `fpast` entries by the WordNet importer (`head_pps` carries only the
@@ -551,11 +559,10 @@ impl Parser {
             // lemma `c`, whose finite entry (`_fp`) carries a `pl` subject slot (`6-agr`). Relax
             // that finite subject slot to `num_any` (= `cat_fin_past`) so singular subjects
             // ("The study showed…", "The study began…") compose with simple-past verbs.
-            let is_past_reduction = *c != s_lc
-                && !is_amer_same_num
+            let is_past_reduction = !source.spelled
+                && source.reduced.contains(&Pos::Verb)
                 && !s_lc.ends_with("ing")
                 && !s_lc.ends_with('s')
-                && crate::dcg::regular_plural_stem(&s_lc).as_deref() != Some(c.as_str())
                 && (!surface_has_wn_verb || s_lc.ends_with("ed"));
             out.extend(entries.iter().map(|e| {
                 let it = with_noun_num(&e.item, num);
@@ -1895,53 +1902,11 @@ impl Parser {
         }
         let cands = self.candidate_lemmas(surface, lemmatizer);
         let has_verb_item = |items: &[Item]| items.iter().any(|it| is_verbal_cat(it.cat()));
-        // Verb surfaces whose own entries the steps above did not seed. Each recovers an entry of the
-        // surface's OWN lemma or stem. A verb the lexicon does not hold seeds nothing, so
-        // [`Self::has_token`] reports it missing; lending it another verb's entry would encode a
-        // claim the sentence does not make.
-        // (a) If a British-normalized, base-form, or inflected verb surface (`carry`, `summarise`,
-        //     `summarised`, `labelled`, `labelling`, `matched`) had its verb senses crowded out by
-        //     nominal/adjectival senses in `apply_sense_cap`, recover the top verb sense from its
-        //     candidate lemmas.
-        let surface_has_verb = self
-            .lex
-            .entries_for(s_lc)
-            .iter()
-            .any(|e| is_verb_sense(e.sense.as_deref()));
-        if !has_verb_item(out)
-            && (surface_has_verb
-                || super::british_to_american(s_lc).is_some()
-                || s_lc.ends_with("ed")
-                || s_lc.ends_with("ing"))
-        {
-            for c in &cands {
-                if crate::dcg::regular_plural_stem(s_lc).as_deref() == Some(c.as_str()) {
-                    continue;
-                }
-                let verbs: Vec<LexEntry> = self
-                    .entries_not_eliminated(c, scope, ranked)
-                    .into_iter()
-                    .filter(|e| is_verb_sense(e.sense.as_deref()))
-                    .collect();
-                if let Some(best_sense) = verbs
-                    .iter()
-                    .min_by_key(|e| sense_cap_key(e, ranked))
-                    .and_then(|e| e.sense.clone())
-                {
-                    for e in verbs {
-                        if e.sense.as_deref() == Some(best_sense.as_str()) {
-                            out.push(if s_lc.ends_with("ed") {
-                                with_past_verb_num(&e.item)
-                            } else {
-                                e.item
-                            });
-                        }
-                    }
-                }
-            }
-        }
-        // (b) Productive `un-`/`mis-` + `-ed` participial verb/adjective stems (`unannotated`,
-        //     `misannotated`): seed the stem's `pss` passive-participle entries if the stem resolves.
+        // A productive `un-`/`mis-` + `-ed` participle (`unannotated`, `misannotated`) whose own
+        // entries the steps above did not seed takes its STEM's `pss` passive-participle entries, if
+        // the stem resolves. A verb the lexicon does not hold seeds nothing, so [`Self::has_token`]
+        // reports it missing; lending it another verb's entry would encode a claim the sentence does
+        // not make. (A verb sense the sense cap crowded out is kept by [`keep_a_verb_sense`].)
         if !has_verb_item(out) && s_lc.ends_with("ed") {
             if let Some(stem) = s_lc.strip_prefix("un").or_else(|| s_lc.strip_prefix("mis")) {
                 if stem.len() >= 6
@@ -2183,8 +2148,8 @@ impl Parser {
                 let min_stem = if prefix.ends_with('-') { 3 } else { 4 };
                 if stem.len() >= min_stem && (prefix.ends_with('-') || out.is_empty()) {
                     let stem_cands = self.candidate_lemmas(stem, lemmatizer);
-                    for c in &stem_cands {
-                        for e in self.scoped(self.lex.entries_for(c), scope) {
+                    for (c, source) in &stem_cands {
+                        for e in self.scoped(self.entries_through(c, source), scope) {
                             if is_ctor(e.item.cat(), "cat_n").is_none()
                                 && is_ctor(e.item.cat(), "cat_np").is_none()
                                 && !is_adjective_cat(e.item.cat())
@@ -2199,9 +2164,9 @@ impl Parser {
                                 || is_ctor(it.cat(), "cat_np").is_some()
                         })
                     {
-                        for c in &stem_cands {
-                            let num = if *c == stem { "sg" } else { "pl" };
-                            for e in self.scoped(self.lex.entries_for(c), scope) {
+                        for (c, source) in &stem_cands {
+                            let num = if source.spelled { "sg" } else { "pl" };
+                            for e in self.scoped(self.entries_through(c, source), scope) {
                                 if is_ctor(e.item.cat(), "cat_n").is_some() {
                                     out.push(with_noun_num(&e.item, num));
                                 }
@@ -2289,8 +2254,8 @@ impl Parser {
         //     `ambiguous`, `harmless`, `silent`, `neutral`, `deleterious`), restore the top adjective
         //     sense and its `cat_measure` sibling.
         if !out.iter().any(|it| is_adjective_cat(it.cat())) {
-            for c in &cands {
-                let lex_entries = self.entries_not_eliminated(c, scope, ranked);
+            for (c, source) in &cands {
+                let lex_entries = self.entries_not_eliminated(c, source, scope, ranked);
                 if let Some(adj_e) = lex_entries
                     .iter()
                     .filter(|e| is_adjective_cat(e.item.cat()))
@@ -2319,8 +2284,8 @@ impl Parser {
             })
         };
         if !out.iter().any(|it| is_cmp_adj(it.cat())) {
-            for c in &cands {
-                let lex_entries = self.entries_not_eliminated(c, scope, ranked);
+            for (c, source) in &cands {
+                let lex_entries = self.entries_not_eliminated(c, source, scope, ranked);
                 if let Some(cmp_e) = lex_entries
                     .iter()
                     .filter(|e| is_cmp_adj(e.item.cat()))
@@ -2381,8 +2346,8 @@ impl Parser {
             .iter()
             .any(|it| !super::super::category::nonfinite_bwd_adverb_cats(it.cat()).is_empty())
         {
-            for c in &cands {
-                let lex_entries = self.entries_not_eliminated(c, scope, ranked);
+            for (c, source) in &cands {
+                let lex_entries = self.entries_not_eliminated(c, source, scope, ranked);
                 if let Some(adv_e) = lex_entries
                     .iter()
                     .filter(|e| is_wordnet_sense_of_pos(e.sense.as_deref(), "r"))
@@ -5314,6 +5279,46 @@ pub(super) fn dedup_same_concept(entries: &mut FormEntries) {
     });
 }
 
+/// **The sense cap keeps a verb sense of a lemma that has one** (`kept` is what [`apply_sense_cap`]
+/// left of `all`). Where the cap took every verb sense, the lemma's best one by the cap's key that
+/// the ranker did not eliminate is restored, in every category it has.
+///
+/// The cap orders a word's senses by frequency, and a participle's own adjective and noun senses
+/// (`limited`: seven adjectives and «a limited express train») come first, so a cap of two left
+/// `can be limited by toxicity` no passive, only the adjective. This was a rescue over the whole
+/// surface, firing only where no lemma seeded a verb at all; once `limited` reached its lemma
+/// `limit` only as a verb ([`super::Parser::entries_through`]), the lemma's verb entries
+/// suppressed it and the participle under `limited` never returned. The cap is per lemma, so what
+/// it crowds out is restored per lemma. A filter's removal is not the cap's and stays removed: a
+/// modal surface keeps its closed-class verb and none of the open-class `can`.
+pub(super) fn keep_a_verb_sense(
+    kept: &mut Vec<LexEntry>,
+    all: &[LexEntry],
+    ranked: Option<&BTreeMap<String, u32>>,
+) {
+    let is_verb = |e: &LexEntry| is_verb_sense(e.sense.as_deref());
+    if kept.iter().any(is_verb) {
+        return;
+    }
+    let verbs: Vec<&LexEntry> = all
+        .iter()
+        .filter(|e| is_verb(e) && ranked.is_none_or(|r| !is_eliminated(e, r)))
+        .collect();
+    let Some(best) = verbs
+        .iter()
+        .min_by_key(|e| sense_cap_key(e, ranked))
+        .and_then(|e| e.sense.clone())
+    else {
+        return;
+    };
+    kept.extend(
+        verbs
+            .into_iter()
+            .filter(|e| e.sense.as_deref() == Some(best.as_str()))
+            .cloned(),
+    );
+}
+
 /// The sense cap as the seed applies it: how many of `entries` survive, and which.
 ///
 /// Exposed so the widen ladder can ask what a word is left with WITHOUT re-deriving the rule
@@ -5625,6 +5630,44 @@ fn is_verb_sense(sense: Option<&str>) -> bool {
 
 fn is_wordnet_noun_sense(sense: Option<&str>) -> bool {
     is_wordnet_sense_of_pos(sense, "n")
+}
+
+/// The part of speech of an open-class entry, the key a surface's morphological reduction admits
+/// it under ([`LemmaSource`]): its WordNet synset's, a verb WordNet lacks
+/// ([`crate::dcg::verb_sense_key`]), and otherwise its category's — a common noun or a name, a
+/// predicative adjective, a verb. `None` for the closed class, which lists its own forms, and for
+/// an open-class category that is none of these.
+pub(super) fn open_class_pos(e: &LexEntry) -> Option<Pos> {
+    if !is_open_class_entry(e) {
+        return None;
+    }
+    let sense = e.sense.as_deref();
+    for (tag, pos) in [
+        ("n", Pos::Noun),
+        ("v", Pos::Verb),
+        ("a", Pos::Adj),
+        ("r", Pos::Adv),
+    ] {
+        if is_wordnet_sense_of_pos(sense, tag) {
+            return Some(pos);
+        }
+    }
+    if is_verb_sense(sense) {
+        return Some(Pos::Verb);
+    }
+    let cat = e.item.cat();
+    let head = std::iter::successors(Some(cat), |c| slash_parts(c, "fwd").map(|(_, res, _)| res))
+        .last()
+        .unwrap_or(cat);
+    if is_ctor(head, "cat_n").is_some() || is_ctor(head, "cat_np").is_some() {
+        Some(Pos::Noun)
+    } else if is_adjective_cat(cat) {
+        Some(Pos::Adj)
+    } else if is_verbal_cat(cat) {
+        Some(Pos::Verb)
+    } else {
+        None
+    }
 }
 
 /// Whether `sense` is a WordNet sense key of part of speech `pos` — `wn:<lemma>.<pos>.<offset>`,

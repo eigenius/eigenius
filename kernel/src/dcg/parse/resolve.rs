@@ -793,7 +793,7 @@ impl Parser {
             self.walk_candidates(ty, &vb, &mut out, &mut seen);
         }
         for tok in self.tokenize(sentence) {
-            for lemma in self.candidate_lemmas(tok.surface(), lemmatizer) {
+            for lemma in self.candidate_lemmas(tok.surface(), lemmatizer).into_keys() {
                 for nom in derived_nominal_forms(&lemma) {
                     for e in self.scoped(self.lex.entries_for(&nom), None) {
                         if let Some([cls, _]) =
@@ -847,8 +847,8 @@ impl Parser {
         }
         if !committed_classes.is_empty() {
             for tok in self.tokenize(sentence) {
-                for lemma in self.candidate_lemmas(tok.surface(), lemmatizer) {
-                    let entries = self.scoped(self.lex.entries_for(&lemma), None);
+                for (lemma, source) in self.candidate_lemmas(tok.surface(), lemmatizer) {
+                    let entries = self.scoped(self.entries_through(&lemma, &source), None);
                     let lemma_committed = entries.iter().any(|e| {
                         let Some([cls, _]) = super::super::category::is_ctor(e.item.cat(), "cat_n")
                         else {

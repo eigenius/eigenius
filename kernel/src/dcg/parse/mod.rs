@@ -528,7 +528,7 @@ impl Parser {
         if self
             .candidate_lemmas(surface, lemmatizer)
             .iter()
-            .any(|c| !self.lex.entries_for(c).is_empty())
+            .any(|(c, source)| !self.entries_through(c, source).is_empty())
         {
             return true;
         }
@@ -553,8 +553,8 @@ impl Parser {
     ) -> Vec<(bool, String, String)> {
         let mut out = Vec::new();
         let mut seen: BTreeSet<(bool, String, String)> = BTreeSet::new();
-        for cand in self.candidate_lemmas(surface, lemmatizer) {
-            for e in self.scoped(self.lex.entries_for(&cand), None) {
+        for (cand, source) in self.candidate_lemmas(surface, lemmatizer) {
+            for e in self.scoped(self.entries_through(&cand, &source), None) {
                 let row = (
                     e.in_lexicon.is_none(),
                     super::pretty_term(e.item.cat()),
@@ -604,8 +604,8 @@ impl Parser {
     ) -> Vec<(String, String, String)> {
         let mut out = Vec::new();
         let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
-        for cand in self.candidate_lemmas(surface, lemmatizer) {
-            for e in self.scoped(self.lex.entries_for(&cand), None) {
+        for (cand, source) in self.candidate_lemmas(surface, lemmatizer) {
+            for e in self.scoped(self.entries_through(&cand, &source), None) {
                 if !is_adjective_cat(e.item.cat()) {
                     continue;
                 }
@@ -647,24 +647,35 @@ impl Parser {
             .collect()
     }
 
-    /// Every candidate lemma string for a surface: the raw lowercased surface plus every lemma the
-    /// [`Lemmatizer`] yields across all parts of speech, de-duplicated. The shared seam used by
-    /// both [`Self::lookup_span`] (seeding) and [`Self::contextual_sense_ranks`] (the rerank
-    /// pre-pass), so the two see exactly the same candidate set.
-    fn candidate_lemmas(&self, surface: &str, lemmatizer: &dyn Lemmatizer) -> BTreeSet<String> {
-        let mut candidates: BTreeSet<String> = BTreeSet::new();
+    /// Every candidate lemma for a surface, with how the surface reaches it: the raw lowercased
+    /// surface plus every lemma the [`Lemmatizer`] yields in each part of speech, de-duplicated. The
+    /// shared seam used by [`Self::lookup_span`] (seeding), [`Self::contextual_sense_ranks`] (the
+    /// rerank pre-pass) and the OOV check, so all three see exactly the same candidate set; read a
+    /// candidate's entries through [`Self::entries_through`], which applies its [`LemmaSource`].
+    fn candidate_lemmas(
+        &self,
+        surface: &str,
+        lemmatizer: &dyn Lemmatizer,
+    ) -> BTreeMap<String, LemmaSource> {
+        let mut candidates: BTreeMap<String, LemmaSource> = BTreeMap::new();
+        let spelled = |candidates: &mut BTreeMap<String, LemmaSource>, lemma: String| {
+            candidates.entry(lemma).or_default().spelled = true;
+        };
+        let reduced = |candidates: &mut BTreeMap<String, LemmaSource>, lemma: String, pos: Pos| {
+            candidates.entry(lemma).or_default().reduced.insert(pos);
+        };
         let trimmed = surface.trim();
-        candidates.insert(trimmed.to_lowercase());
+        spelled(&mut candidates, trimmed.to_lowercase());
         if let Some(stem) = trimmed
             .strip_suffix('s')
             .filter(|st| st.len() >= 2 && all_caps_symbol(st))
         {
-            candidates.insert(stem.to_lowercase());
+            reduced(&mut candidates, stem.to_lowercase(), Pos::Noun);
             return candidates;
         }
         for pos in [Pos::Noun, Pos::Verb, Pos::Adj, Pos::Adv] {
             for lemma in lemmatizer.lemmas(surface, pos) {
-                candidates.insert(lemma.trim().to_lowercase());
+                reduced(&mut candidates, lemma.trim().to_lowercase(), pos);
             }
         }
         if let Some(amer) = british_to_american(&trimmed.to_lowercase()) {
@@ -678,12 +689,12 @@ impl Parser {
                             .any(|l| !self.lex.entries_for(&l.trim().to_lowercase()).is_empty())
                     });
             if amer_resolves {
-                candidates.insert(amer.clone());
                 for pos in [Pos::Noun, Pos::Verb, Pos::Adj, Pos::Adv] {
                     for lemma in lemmatizer.lemmas(&amer, pos) {
-                        candidates.insert(lemma.trim().to_lowercase());
+                        reduced(&mut candidates, lemma.trim().to_lowercase(), pos);
                     }
                 }
+                spelled(&mut candidates, amer);
             }
         }
         // **Hyphen-joined multiword** (D69 §7h): a hyphenated surface whose SPACE form is a real
@@ -697,7 +708,7 @@ impl Parser {
         if surface.contains('-') {
             let spaced = surface.trim().to_lowercase().replace('-', " ");
             if !self.lex.entries_for(&spaced).is_empty() {
-                candidates.insert(spaced);
+                spelled(&mut candidates, spaced);
             }
         }
         // Domain-plural fallback (D63 §5.1, [`Lemmatizer::regular_plural_stem`]): a DOMAIN-lexicon plural
@@ -705,10 +716,27 @@ impl Parser {
         // singular stem here, so a real entry for that singular is offered a PLURAL reading (stem ≠
         // surface ⇒ pl in [`Self::lookup_span`]) and takes the bare-plural kind shift. `None` under a
         // no-morphology lemmatizer, so `Identity`-based demo parses are unaffected.
+        // The `-s` detachment is the noun plural and the verb's third person singular alike
+        // (`immunoblots`, a verb WordNet lacks, reaches its verb only through this stem).
         if let Some(stem) = lemmatizer.regular_plural_stem(surface) {
-            candidates.insert(stem.trim().to_lowercase());
+            let stem = stem.trim().to_lowercase();
+            reduced(&mut candidates, stem.clone(), Pos::Noun);
+            reduced(&mut candidates, stem, Pos::Verb);
         }
         candidates
+    }
+
+    /// The entries of `lemma` that are readings of a surface reaching it through `source`: all of
+    /// them where the surface spells the lemma, and otherwise those of a part of speech morphology
+    /// reduced the surface under. `plotted` reduces to `plot` as a verb only, so the noun `plot` is
+    /// not among them — it would be seeded as a PLURAL noun (the surface differs from the lemma),
+    /// reading `Plotted` as «plots».
+    fn entries_through(&self, lemma: &str, source: &LemmaSource) -> FormEntries {
+        let mut entries = self.lex.entries_for(lemma);
+        if !source.spelled {
+            entries.retain(|e| seed::open_class_pos(e).is_none_or(|p| source.reduced.contains(&p)));
+        }
+        entries
     }
 
     /// Parse prose into the forest of typed sentence parses: every full-span `S`
@@ -1062,8 +1090,8 @@ impl Parser {
             for j in i..last {
                 let surface = join_surfaces(&tokens[i..=j]).to_lowercase();
                 let mut all: Vec<crate::dcg::lexicon::LexEntry> = Vec::new();
-                for cand in self.candidate_lemmas(&surface, lemmatizer) {
-                    all.extend(self.scoped(self.lex.entries_for(&cand), scope));
+                for (cand, source) in self.candidate_lemmas(&surface, lemmatizer) {
+                    all.extend(self.scoped(self.entries_through(&cand, &source), scope));
                 }
                 promote_lost_frames(&all, ranks, cap, &mut promote);
             }
@@ -1239,8 +1267,8 @@ impl Parser {
                 // gated on `sense_ranker`, so cap-only never executes it. Its reach was measured
                 // instead as rank-key misses against the tracked recording — see the commit.
                 let surface_all_caps = seed::spelled_as_symbol(&surface);
-                for c in self.candidate_lemmas(&surface, lemmatizer) {
-                    for e in self.scoped(self.lex.entries_for(&c), scope) {
+                for (c, source) in self.candidate_lemmas(&surface, lemmatizer) {
+                    for e in self.scoped(self.entries_through(&c, &source), scope) {
                         if !surface_all_caps && all_caps_symbol(&e.form) {
                             continue;
                         }
@@ -1497,6 +1525,19 @@ pub fn all_caps_symbol(s: &str) -> bool {
         saw_upper |= c.is_uppercase();
     }
     saw_upper
+}
+
+/// How a surface reaches a candidate lemma ([`Parser::candidate_lemmas`]). A lemma keeps the part
+/// of speech it was reduced under: `plotted` is a form of the verb `plot` and of no noun.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct LemmaSource {
+    /// The surface SPELLS the lemma — itself, its American spelling, or its hyphen-as-space form.
+    /// Uninflected: every entry of the lemma is a reading, and a noun is singular.
+    pub(super) spelled: bool,
+    /// The parts of speech under which morphology reduced the surface to the lemma. Where the
+    /// surface does not spell it, only an open-class entry of one of these is a reading, and a noun
+    /// among them is plural.
+    pub(super) reduced: BTreeSet<Pos>,
 }
 
 /// Systematic British-to-American orthographic suffix normalization (`-ise` → `-ize`,

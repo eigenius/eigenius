@@ -1001,6 +1001,165 @@ fn a_hyphen_half_is_ranked_like_any_word() {
     );
 }
 
+const NOUN_ONLY_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+namespace fixture   = "urn:eigenius:test:pos-fixture";
+class fixture:Zplot : lexicon:Entity { }
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+resource fixture:e_zplot_n : lexicon:LexicalEntry {
+    lexicon:form       = "zplot";
+    lexicon:cat        = type_expr( lexicon:cat_n(fixture:Zplot, lexicon:num_any) );
+    lexicon:sem        = fixture:Zplot;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:zplot.n.01";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// `zlimited`, as WordNet has `limited`: two adjectives and a noun of its own, and the passive
+/// participle of `zlimit` ranked after them. `zlimit` has its base and finite verb entries. `can`
+/// has an open-class verb beside the closed-class modal.
+const CROWDED_PARTICIPLE_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+axiom lexicon:zlimit_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_zlimit_bse : lexicon:LexicalEntry {
+    lexicon:form       = "zlimit";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:zlimit_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zlimit.v.00000011";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_zlimit_fin : lexicon:LexicalEntry {
+    lexicon:form       = "zlimit";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:pl)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:zlimit_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zlimit.v.00000011";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_zlimited_pss : lexicon:LexicalEntry {
+    lexicon:form       = "zlimited";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:zlimit_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zlimit.v.00000011";
+    lexicon:sense_rank = 2;
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+axiom lexicon:zlimited_few : lexicon:Entity -> Prop
+resource lexicon:e_zlimited_a1 : lexicon:LexicalEntry {
+    lexicon:form       = "zlimited";
+    lexicon:cat        = type_expr( lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:adj), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:zlimited_few;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zlimited.a.00000012";
+    lexicon:sense_rank = 0;
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_zlimited_n : lexicon:LexicalEntry {
+    lexicon:form       = "zlimited";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:CellLine, lexicon:num_any) );
+    lexicon:sem        = lexicon:CellLine;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:zlimited.n.00000013";
+    lexicon:sense_rank = 0;
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+axiom lexicon:can_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_can_v : lexicon:LexicalEntry {
+    lexicon:form       = "can";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:can_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:can.v.00000014";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// The sense cap keeps a verb sense of each form that has one. `zlimited` keeps its adjective and
+/// noun under a cap of two, and its lemma `zlimit` seeds verb entries, but the passive needs the
+/// participle under `zlimited` itself.
+#[test]
+fn a_participle_crowded_out_by_its_adjectives_keeps_its_verb() {
+    use eigenius_kernel::dcg::{Lemmatizer, Pos};
+    struct ByPos;
+    impl Lemmatizer for ByPos {
+        fn lemmas(&self, surface: &str, pos: Pos) -> Vec<String> {
+            match (surface, pos) {
+                ("zlimited", Pos::Verb) => vec!["zlimit".into()],
+                ("zlimited", Pos::Adj) => vec!["zlimited".into()],
+                _ => Vec::new(),
+            }
+        }
+    }
+    let index = index_with_fixture(CROWDED_PARTICIPLE_FIXTURE).with_sense_cap(2);
+    let sems: Vec<String> = index
+        .parse("BRCA1 is zlimited by HeLa", &ByPos)
+        .iter()
+        .map(|it| pretty_term(it.sem()))
+        .collect();
+    assert!(
+        sems.iter().any(|s| s.contains("zlimit_rel")),
+        "the passive: {sems:?}"
+    );
+    // What a filter removed is not the cap's to restore: the modal is no open-class verb.
+    let modal: Vec<String> = index_with_fixture(CROWDED_PARTICIPLE_FIXTURE)
+        .with_sense_cap(1)
+        .parse("HeLa can affect BRCA1", &Identity)
+        .iter()
+        .map(|it| pretty_term(it.sem()))
+        .collect();
+    assert!(!modal.is_empty());
+    assert!(modal.iter().all(|s| !s.contains("can_rel")), "{modal:?}");
+}
+
+/// A lemma keeps the part of speech morphology reduced the surface under. `zplotted` reduces to
+/// `zplot` as a verb, so the noun `zplot` is no reading of it — seeded, it would be a plural noun
+/// (the surface differs from the lemma), as `Plotted` was read «plots».
+#[test]
+fn a_verb_reduction_seeds_no_noun() {
+    use eigenius_kernel::dcg::{Lemmatizer, Pos};
+    struct ByPos;
+    impl Lemmatizer for ByPos {
+        fn lemmas(&self, surface: &str, pos: Pos) -> Vec<String> {
+            match (surface, pos) {
+                ("zplots", Pos::Noun | Pos::Verb) | ("zplotted", Pos::Verb) => vec!["zplot".into()],
+                _ => Vec::new(),
+            }
+        }
+    }
+    let index = index_with_fixture(NOUN_ONLY_FIXTURE);
+    let mentions_zplot = |text: &str| {
+        index
+            .parse(text, &ByPos)
+            .iter()
+            .any(|it| pretty_term(it.sem()).contains("Zplot"))
+    };
+    assert!(
+        mentions_zplot("HeLa affects the zplots"),
+        "a noun reduction seeds the plural noun"
+    );
+    assert!(
+        !mentions_zplot("HeLa affects the zplotted"),
+        "a verb reduction seeds no noun"
+    );
+    assert!(index.has_token("zplots", &ByPos));
+    assert!(
+        !index.has_token("zplotted", &ByPos),
+        "a surface whose lemma has no entry of its part of speech is unknown"
+    );
+}
+
 #[test]
 fn a_bound_prefix_is_never_a_noun() {
     // `pan-essential` once read as «essential for the genus Pan»: the left half was looked up as a
