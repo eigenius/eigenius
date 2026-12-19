@@ -25,6 +25,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use super::pretty_term;
+use super::reading_ranker::ContextView;
 use super::{Proposal, ProposeCtx, Proposer};
 
 /// The model's structured reply: candidate indices, most-likely antecedent first, plus the
@@ -110,14 +111,16 @@ impl AnthropicProposer {
 }
 
 impl Proposer for AnthropicProposer {
+    fn context_view(&self) -> ContextView {
+        ContextView::Window
+    }
+
     fn propose(&self, ctx: &ProposeCtx) -> Proposal {
         if ctx.candidates.is_empty() {
             return Proposal::default();
         }
-        const MAX_DOC_PROMPT_BYTES: usize = 12_000;
-        const DOC_HALF_WINDOW: usize = 2_500;
-        const MAX_PRIOR_PROMPT: usize = 40;
         const MAX_CANDIDATES_PROMPT: usize = 60;
+        let shown = self.context_view().shown(ctx.doc);
 
         let candidate_list = ctx
             .candidates
@@ -129,34 +132,17 @@ impl Proposer for AnthropicProposer {
             .join("\n");
         // Prior selections — the discourse the referent must be consistent with (same block the
         // reading ranker presents).
-        let prior_slice = if ctx.doc.prior_selections.len() > MAX_PRIOR_PROMPT {
-            &ctx.doc.prior_selections[ctx.doc.prior_selections.len() - MAX_PRIOR_PROMPT..]
-        } else {
-            ctx.doc.prior_selections
-        };
         let mut prior_block = String::new();
-        if !prior_slice.is_empty() {
+        if !shown.prior_selections.is_empty() {
             prior_block
                 .push_str("Readings already selected for earlier sentences (the discourse):\n");
-            for p in prior_slice {
+            for p in shown.prior_selections {
                 prior_block.push_str(&format!("  sentence {}: \"{}\"\n", p.ordinal, p.gloss));
             }
             prior_block.push('\n');
         }
-        let doc_trimmed = ctx.doc.document.trim();
         let sent_trimmed = ctx.doc.sentence.trim();
-        let doc_window = if doc_trimmed.len() <= MAX_DOC_PROMPT_BYTES {
-            doc_trimmed
-        } else if let Some(pos) = doc_trimmed.find(sent_trimmed) {
-            let start = doc_trimmed.floor_char_boundary(pos.saturating_sub(DOC_HALF_WINDOW));
-            let end = doc_trimmed.ceil_char_boundary(
-                (pos + sent_trimmed.len() + DOC_HALF_WINDOW).min(doc_trimmed.len()),
-            );
-            doc_trimmed[start..end].trim()
-        } else {
-            let end = doc_trimmed.floor_char_boundary(DOC_HALF_WINDOW * 2);
-            doc_trimmed[..end].trim()
-        };
+        let doc_window = shown.document;
         let instructions = format!(
             "A parser is resolving an anaphor (a pronoun, possessor, or demonstrative like \
              \"these X\") to its antecedent in the document below.\n\n\

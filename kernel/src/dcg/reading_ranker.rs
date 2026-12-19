@@ -132,6 +132,82 @@ pub struct DocumentContext<'a> {
     pub concepts: &'a [ConceptNote],
 }
 
+/// What a prompt shows of a [`DocumentContext`]: the part of a question its answer can depend on,
+/// and so the part a recorded answer is keyed by ([`SelectionRecord`],
+/// [`super::proposer_record::ProposalRecord`]). Keyed on the whole document and every prior
+/// selection instead, one changed selection early in a report changed the key of every later
+/// question, though the prompt showed only the forty most recent.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ContextView {
+    /// The whole document and every prior selection.
+    #[default]
+    Whole,
+    /// A window of the document around the sentence, and the most recent prior selections: a
+    /// prompt that stays one size over a multi-hundred-sentence report.
+    Window,
+}
+
+/// The part of a [`DocumentContext`] a prompt shows ([`ContextView::shown`]).
+pub struct ShownContext<'a> {
+    pub document: &'a str,
+    pub prior_selections: &'a [PriorSelection],
+}
+
+impl ContextView {
+    /// A document up to this size is shown whole under [`ContextView::Window`].
+    const MAX_DOC_PROMPT_BYTES: usize = 12_000;
+    /// How much of a longer document is shown on each side of the sentence.
+    const DOC_HALF_WINDOW: usize = 2_500;
+    /// How many of the most recent prior selections are shown.
+    const MAX_PRIOR_PROMPT: usize = 40;
+
+    /// The document text and the prior selections a prompt under this view shows.
+    pub fn shown<'a>(self, ctx: &DocumentContext<'a>) -> ShownContext<'a> {
+        match self {
+            ContextView::Whole => ShownContext {
+                document: ctx.document,
+                prior_selections: ctx.prior_selections,
+            },
+            ContextView::Window => {
+                let doc = ctx.document.trim();
+                let document = if doc.len() <= Self::MAX_DOC_PROMPT_BYTES {
+                    doc
+                } else {
+                    let needle = ctx.sentence.trim();
+                    match doc.find(needle) {
+                        Some(pos) => {
+                            let start =
+                                doc.floor_char_boundary(pos.saturating_sub(Self::DOC_HALF_WINDOW));
+                            let end = doc.ceil_char_boundary(
+                                (pos + needle.len() + Self::DOC_HALF_WINDOW).min(doc.len()),
+                            );
+                            doc[start..end].trim()
+                        }
+                        None => doc[..doc.floor_char_boundary(Self::DOC_HALF_WINDOW * 2)].trim(),
+                    }
+                };
+                let prior = ctx.prior_selections;
+                ShownContext {
+                    document,
+                    prior_selections: &prior[prior.len().saturating_sub(Self::MAX_PRIOR_PROMPT)..],
+                }
+            }
+        }
+    }
+}
+
 /// A ranker's answer: the chosen candidate plus the audit trail the caller records.
 #[derive(Clone, Debug)]
 pub struct ReadingSelection {
@@ -161,6 +237,12 @@ pub trait ReadingRanker {
         None
     }
 
+    /// What this ranker's prompt shows of the document context — what a recorded answer of it is
+    /// keyed by.
+    fn context_view(&self) -> ContextView {
+        ContextView::Whole
+    }
+
     /// Whether this ranker's presentation tells `a` and `b` apart (D69 §3) — two candidates it
     /// cannot tell apart cannot be put to it. By default the two-call presentation (eigenius#59):
     /// a reading's gloss and its grammatical analysis, which separates readings one gloss conflates —
@@ -186,6 +268,9 @@ impl<T: ReadingRanker + ?Sized> ReadingRanker for Box<T> {
     fn model(&self) -> Option<String> {
         (**self).model()
     }
+    fn context_view(&self) -> ContextView {
+        (**self).context_view()
+    }
     fn tells_apart(&self, a: &ReadingCandidate, b: &ReadingCandidate) -> bool {
         (**self).tells_apart(a, b)
     }
@@ -201,6 +286,9 @@ impl<T: ReadingRanker + ?Sized> ReadingRanker for std::sync::Arc<T> {
     }
     fn model(&self) -> Option<String> {
         (**self).model()
+    }
+    fn context_view(&self) -> ContextView {
+        (**self).context_view()
     }
     fn tells_apart(&self, a: &ReadingCandidate, b: &ReadingCandidate) -> bool {
         (**self).tells_apart(a, b)
@@ -380,15 +468,26 @@ impl ReadingRanker for CostFirstReadingRanker {
 
 /// A recorded selection: the exact question put to the ranker, and the answer it gave.
 ///
-/// The document is stored as its SHA-256 (hex) rather than verbatim — the surrounding text is
-/// part of the KEY (a changed document must MISS), but repeating the full page in every record
-/// would bloat a committed recording without adding information the run directory doesn't already
-/// hold. Everything else the model saw — sentence, prior-selection glosses, candidate skeletons,
-/// glosses, and sems — is recorded verbatim.
+/// The record holds what the ranker's prompt SHOWED ([`ContextView`]): the document text and the
+/// prior selections it showed, so a change outside them is no change of question. The shown
+/// document is keyed by its SHA-256 (hex). Under [`ContextView::Whole`] it is the whole page, not
+/// repeated in every record — the run directory holds it; under [`ContextView::Window`] the window
+/// is recorded verbatim as well, since nothing else holds it. Everything else the model saw —
+/// sentence, prior-selection glosses, candidate skeletons, glosses, and sems — is recorded
+/// verbatim.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SelectionRecord {
     pub sentence: String,
+    /// What the ranker's prompt showed of the context. Absent in records made before it was kept,
+    /// which were keyed on the whole document.
+    #[serde(default)]
+    pub view: ContextView,
+    /// SHA-256 of the document text the prompt showed.
     pub document_sha256: String,
+    /// The document window the prompt showed, under [`ContextView::Window`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_window: Option<String>,
+    /// The prior selections the prompt showed.
     #[serde(default)]
     pub prior_selections: Vec<PriorSelection>,
     pub candidates: Vec<RecordedCandidate>,
@@ -422,9 +521,9 @@ fn document_sha(document: &str) -> String {
 }
 
 /// The lookup key for a selection: everything that was part of the question. The same sentence
-/// with a different surrounding document, different prior selections, or a different candidate
-/// set (skeletons, glosses, OR sems — all three are presented to the model) is a different
-/// question and must MISS rather than silently replay a stale answer.
+/// with a different shown document, different shown prior selections ([`ContextView`]), or a
+/// different candidate set (skeletons, glosses, OR sems — all three are presented to the model) is
+/// a different question and must MISS rather than silently replay a stale answer.
 fn selection_key(
     sentence: &str,
     document_sha256: &str,
@@ -545,8 +644,11 @@ impl<R: ReadingRanker> ReadingRanker for RecordingReadingRanker<R> {
         candidates: &[ReadingCandidate],
     ) -> Option<ReadingSelection> {
         let recorded = recorded_candidates(candidates);
-        let sha = document_sha(ctx.document);
-        let key = selection_key(ctx.sentence, &sha, ctx.prior_selections, &recorded);
+        let view = self.inner.context_view();
+        let shown = view.shown(ctx);
+        let sha = document_sha(shown.document);
+        let key = selection_key(ctx.sentence, &sha, shown.prior_selections, &recorded);
+        let document_window = (view == ContextView::Window).then(|| shown.document.to_string());
         if let Some(existing) = self.log.lock().expect("selection log").get(&key) {
             return if existing.abstained {
                 None
@@ -563,8 +665,10 @@ impl<R: ReadingRanker> ReadingRanker for RecordingReadingRanker<R> {
         let record = match &selection {
             Some(s) => SelectionRecord {
                 sentence: ctx.sentence.to_string(),
+                view,
                 document_sha256: sha,
-                prior_selections: ctx.prior_selections.to_vec(),
+                document_window,
+                prior_selections: shown.prior_selections.to_vec(),
                 candidates: recorded,
                 abstained: false,
                 chosen: s.chosen,
@@ -574,8 +678,10 @@ impl<R: ReadingRanker> ReadingRanker for RecordingReadingRanker<R> {
             },
             None => SelectionRecord {
                 sentence: ctx.sentence.to_string(),
+                view,
                 document_sha256: sha,
-                prior_selections: ctx.prior_selections.to_vec(),
+                document_window,
+                prior_selections: shown.prior_selections.to_vec(),
                 candidates: recorded,
                 abstained: true,
                 chosen: 0,
@@ -601,6 +707,14 @@ impl<R: ReadingRanker> ReadingRanker for RecordingReadingRanker<R> {
         selection
     }
 
+    fn model(&self) -> Option<String> {
+        self.inner.model()
+    }
+
+    fn context_view(&self) -> ContextView {
+        self.inner.context_view()
+    }
+
     fn tells_apart(&self, a: &ReadingCandidate, b: &ReadingCandidate) -> bool {
         self.inner.tells_apart(a, b)
     }
@@ -614,6 +728,8 @@ impl<R: ReadingRanker> ReadingRanker for RecordingReadingRanker<R> {
 /// changed under the recording, and the run is a different experiment.
 pub struct ReplayReadingRanker {
     by_key: BTreeMap<String, SelectionRecord>,
+    /// The views the recording's questions were put under: a live question is keyed under each.
+    views: std::collections::BTreeSet<ContextView>,
     hits: AtomicUsize,
     misses: AtomicUsize,
 }
@@ -641,13 +757,16 @@ impl ReplayReadingRanker {
         let records: Vec<SelectionRecord> = serde_json::from_str(text)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         let mut by_key = BTreeMap::new();
+        let mut views = std::collections::BTreeSet::new();
         for r in records {
             // The key comes from the recorded question, so it matches what `select` computes.
+            views.insert(r.view);
             let k = record_key(&r);
             by_key.insert(k, r);
         }
         Ok(Self {
             by_key,
+            views,
             hits: AtomicUsize::new(0),
             misses: AtomicUsize::new(0),
         })
@@ -673,9 +792,17 @@ impl ReadingRanker for ReplayReadingRanker {
         candidates: &[ReadingCandidate],
     ) -> Option<ReadingSelection> {
         let recorded = recorded_candidates(candidates);
-        let sha = document_sha(ctx.document);
-        let key = selection_key(ctx.sentence, &sha, ctx.prior_selections, &recorded);
-        match self.by_key.get(&key) {
+        let found = self.views.iter().find_map(|view| {
+            let shown = view.shown(ctx);
+            let sha = document_sha(shown.document);
+            self.by_key.get(&selection_key(
+                ctx.sentence,
+                &sha,
+                shown.prior_selections,
+                &recorded,
+            ))
+        });
+        match found {
             Some(r) => {
                 self.hits.fetch_add(1, Ordering::Relaxed);
                 if r.abstained {
@@ -997,6 +1124,10 @@ impl<D: Decider> ReadingRanker for DecisionReadingRanker<D> {
         Some(self.decider.model().to_string())
     }
 
+    fn context_view(&self) -> ContextView {
+        ContextView::Window
+    }
+
     fn select(
         &self,
         ctx: &DocumentContext,
@@ -1066,46 +1197,18 @@ impl<D: Decider> ReadingRanker for DecisionReadingRanker<D> {
 }
 
 /// What every decision of a sentence is about: the document, the readings already selected for
-/// earlier sentences, and the sentence — named as the questions refer to them. For multi-hundred-
-/// sentence reports (`> 12 KB` or `> 40` prior selections), bounds the rendered prompt window
-/// around the target sentence and the 40 most recent selections so per-sentence prompt size stays
-/// O(1) while [`SelectionRecord`] replay keys remain exact.
+/// earlier sentences, and the sentence — named as the questions refer to them, under
+/// [`ContextView::Window`], so the per-sentence prompt stays one size over a multi-hundred-sentence
+/// report.
 fn context_parts(ctx: &DocumentContext) -> Vec<(String, String)> {
-    const MAX_DOC_PROMPT_BYTES: usize = 12_000;
-    const DOC_HALF_WINDOW: usize = 2_500;
-    const MAX_PRIOR_PROMPT: usize = 40;
-
-    let doc_trimmed = ctx.document.trim();
-    let doc_text = if doc_trimmed.len() <= MAX_DOC_PROMPT_BYTES {
-        doc_trimmed.to_string()
-    } else {
-        let needle = ctx.sentence.trim();
-        match doc_trimmed.find(needle) {
-            Some(pos) => {
-                let start = doc_trimmed.floor_char_boundary(pos.saturating_sub(DOC_HALF_WINDOW));
-                let end = doc_trimmed.ceil_char_boundary(
-                    (pos + needle.len() + DOC_HALF_WINDOW).min(doc_trimmed.len()),
-                );
-                doc_trimmed[start..end].trim().to_string()
-            }
-            None => {
-                let end = doc_trimmed.floor_char_boundary(DOC_HALF_WINDOW * 2);
-                doc_trimmed[..end].trim().to_string()
-            }
-        }
-    };
-
-    let prior_slice = if ctx.prior_selections.len() > MAX_PRIOR_PROMPT {
-        &ctx.prior_selections[ctx.prior_selections.len() - MAX_PRIOR_PROMPT..]
-    } else {
-        ctx.prior_selections
-    };
-    let prior: Vec<String> = prior_slice
+    let shown = ContextView::Window.shown(ctx);
+    let prior: Vec<String> = shown
+        .prior_selections
         .iter()
         .map(|p| format!("sentence {}: \"{}\"", p.ordinal, p.gloss))
         .collect();
     vec![
-        (DOCUMENT.into(), doc_text),
+        (DOCUMENT.into(), shown.document.to_string()),
         (EARLIER.into(), prior.join("\n")),
         (SENTENCE.into(), ctx.sentence.trim().to_string()),
     ]
@@ -1959,6 +2062,72 @@ mod tests {
         // The recorded question still replays.
         assert!(replay.select(&ctx("Doc A.", "Doc A.", &[]), &c).is_some());
         assert_eq!(replay.hits(), 1);
+    }
+
+    /// A recorded answer is keyed by what the prompt SHOWED. Under the window view, a prior selection
+    /// older than the forty shown, or document text outside the window, is no part of the question:
+    /// keyed on the whole context, one changed early selection made every later question miss.
+    #[test]
+    fn a_windowed_question_is_keyed_by_what_it_showed() {
+        struct Windowed;
+        impl ReadingRanker for Windowed {
+            fn select(
+                &self,
+                ctx: &DocumentContext,
+                c: &[ReadingCandidate],
+            ) -> Option<ReadingSelection> {
+                LastRanker.select(ctx, c)
+            }
+            fn context_view(&self) -> ContextView {
+                ContextView::Window
+            }
+        }
+        // The opening sentence lies more than 2,500 bytes before the target, outside the window.
+        let filler = "word ".repeat(2_000);
+        let sentence = "The target sentence.";
+        let document = format!("An opening. {filler}{sentence} {filler}");
+        let priors = |first: &str| -> Vec<PriorSelection> {
+            (0..50)
+                .map(|ordinal| PriorSelection {
+                    ordinal,
+                    gloss: if ordinal == 0 {
+                        first.to_string()
+                    } else {
+                        format!("gloss {ordinal}")
+                    },
+                })
+                .collect()
+        };
+        let c = cands(2);
+        let rec = RecordingReadingRanker::new(Windowed);
+        rec.select(&ctx(&document, sentence, &priors("first")), &c)
+            .unwrap();
+        let dir = std::env::temp_dir().join("eigenius-selection-replay-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("selections-window.json");
+        rec.write(&path).unwrap();
+        let json = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            json.contains("\"view\": \"window\"") && json.contains("\"document_window\""),
+            "the record keeps its view and the window it showed"
+        );
+        let replay = ReplayReadingRanker::load(&path).unwrap();
+
+        // The first selection is not among the forty shown; the opening of the document is outside
+        // the window.
+        let edited = format!("A changed one. {filler}{sentence} {filler}");
+        assert!(replay
+            .select(&ctx(&edited, sentence, &priors("changed")), &c)
+            .is_some());
+        assert_eq!(replay.hits(), 1);
+
+        // A shown prior selection is part of the question.
+        let mut shown_changed = priors("first");
+        shown_changed[49].gloss = "changed".to_string();
+        assert!(replay
+            .select(&ctx(&document, sentence, &shown_changed), &c)
+            .is_none());
+        assert_eq!(replay.misses(), 1);
     }
 }
 

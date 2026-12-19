@@ -1712,17 +1712,29 @@ impl Proposal {
 /// production orchestrator bridge — all behind this one trait, so the algorithm is impl-agnostic.
 pub trait Proposer {
     fn propose(&self, ctx: &ProposeCtx) -> Proposal;
+
+    /// What this proposer's prompt shows of the document context — what a recorded answer of it
+    /// is keyed by ([`crate::dcg::proposer_record::ProposalRecord`]).
+    fn context_view(&self) -> crate::dcg::reading_ranker::ContextView {
+        crate::dcg::reading_ranker::ContextView::Whole
+    }
 }
 
 impl<T: Proposer + ?Sized> Proposer for Box<T> {
     fn propose(&self, ctx: &ProposeCtx) -> Proposal {
         (**self).propose(ctx)
     }
+    fn context_view(&self) -> crate::dcg::reading_ranker::ContextView {
+        (**self).context_view()
+    }
 }
 
 impl<T: Proposer + ?Sized> Proposer for std::sync::Arc<T> {
     fn propose(&self, ctx: &ProposeCtx) -> Proposal {
         (**self).propose(ctx)
+    }
+    fn context_view(&self) -> crate::dcg::reading_ranker::ContextView {
+        (**self).context_view()
     }
 }
 

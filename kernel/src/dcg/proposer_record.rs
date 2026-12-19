@@ -18,9 +18,9 @@
 //! store; recording turns it from an uncontrolled input into a recorded one, and a replay with
 //! 0 misses IS the recorded experiment.
 //!
-//! The key covers everything the proposer was asked: the sentence, the surrounding document
-//! (as SHA-256 — part of the key, not repeated verbatim per record), the prior-selection
-//! glosses, the HOLE (var + pretty type + kind), and the PRESENTED candidates (stable key +
+//! The key covers everything the proposer was asked: the sentence, the document text and the
+//! prior-selection glosses its prompt SHOWED ([`ContextView`]; the document as SHA-256, and
+//! verbatim as well under [`ContextView::Window`], since nothing else holds the window), the HOLE (var + pretty type + kind), and the PRESENTED candidates (stable key +
 //! surface — the §2.4 type pre-filter runs before presentation, so the recorded question is the
 //! filtered one). A changed document, a changed upstream selection, a differently-typed hole, or
 //! a different candidate set is a different question and must MISS rather than silently replay a
@@ -37,7 +37,7 @@ use sha2::{Digest, Sha256};
 
 use super::parse::{Proposal, ProposeCtx, Proposer};
 use super::pretty::pretty_term;
-use super::reading_ranker::PriorSelection;
+use super::reading_ranker::{ContextView, PriorSelection};
 
 /// One candidate as presented — its stable identity ([`super::parse::Candidate::key`]) and its
 /// surface form. Both are part of the question: a same-key candidate with a changed surface was
@@ -54,7 +54,16 @@ pub struct RecordedProposalCandidate {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ProposalRecord {
     pub sentence: String,
+    /// What the proposer's prompt showed of the context. Absent in records made before it was
+    /// kept, which were keyed on the whole document.
+    #[serde(default)]
+    pub view: ContextView,
+    /// SHA-256 of the document text the prompt showed.
     pub document_sha256: String,
+    /// The document window the prompt showed, under [`ContextView::Window`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_window: Option<String>,
+    /// The prior selections the prompt showed.
     #[serde(default)]
     pub prior_selections: Vec<PriorSelection>,
     pub hole_var: String,
@@ -115,11 +124,17 @@ fn recorded_candidates(ctx: &ProposeCtx) -> Vec<RecordedProposalCandidate> {
         .collect()
 }
 
-fn ctx_key(ctx: &ProposeCtx, candidates: &[RecordedProposalCandidate]) -> String {
+/// The key of a live question put under `view`.
+fn ctx_key(
+    ctx: &ProposeCtx,
+    view: ContextView,
+    candidates: &[RecordedProposalCandidate],
+) -> String {
+    let shown = view.shown(ctx.doc);
     proposal_key(
         ctx.doc.sentence,
-        &document_sha(ctx.doc.document),
-        ctx.doc.prior_selections,
+        &document_sha(shown.document),
+        shown.prior_selections,
         &ctx.hole.var,
         &pretty_term(&ctx.hole.ty),
         &format!("{:?}", ctx.hole.kind),
@@ -204,15 +219,19 @@ impl<P: Proposer> RecordingProposer<P> {
 impl<P: Proposer> Proposer for RecordingProposer<P> {
     fn propose(&self, ctx: &ProposeCtx) -> Proposal {
         let candidates = recorded_candidates(ctx);
-        let key = ctx_key(ctx, &candidates);
+        let view = self.inner.context_view();
+        let key = ctx_key(ctx, view, &candidates);
         if let Some(r) = self.log.lock().expect("proposal log").get(&key) {
             return r.proposal.clone(); // memoized — same question, same answer (module doc)
         }
         let proposal = self.inner.propose(ctx);
+        let shown = view.shown(ctx.doc);
         let record = ProposalRecord {
             sentence: ctx.doc.sentence.to_string(),
-            document_sha256: document_sha(ctx.doc.document),
-            prior_selections: ctx.doc.prior_selections.to_vec(),
+            view,
+            document_sha256: document_sha(shown.document),
+            document_window: (view == ContextView::Window).then(|| shown.document.to_string()),
+            prior_selections: shown.prior_selections.to_vec(),
             hole_var: ctx.hole.var.clone(),
             hole_ty: pretty_term(&ctx.hole.ty),
             hole_kind: format!("{:?}", ctx.hole.kind),
@@ -235,6 +254,10 @@ impl<P: Proposer> Proposer for RecordingProposer<P> {
         }
         proposal
     }
+
+    fn context_view(&self) -> ContextView {
+        self.inner.context_view()
+    }
 }
 
 /// **Replay** proposals recorded by [`RecordingProposer`] — no LLM, no network, deterministic.
@@ -243,6 +266,8 @@ impl<P: Proposer> Proposer for RecordingProposer<P> {
 /// replay to be a faithful reproduction of the recorded run.
 pub struct ReplayProposer {
     by_key: BTreeMap<String, ProposalRecord>,
+    /// The views the recording's questions were put under: a live question is keyed under each.
+    views: std::collections::BTreeSet<ContextView>,
     hits: AtomicUsize,
     misses: AtomicUsize,
 }
@@ -273,12 +298,15 @@ impl ReplayProposer {
         let records: Vec<ProposalRecord> = serde_json::from_str(text)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         let mut by_key = BTreeMap::new();
+        let mut views = std::collections::BTreeSet::new();
         for r in records {
+            views.insert(r.view);
             let k = record_key(&r);
             by_key.insert(k, r);
         }
         Ok(Self {
             by_key,
+            views,
             hits: AtomicUsize::new(0),
             misses: AtomicUsize::new(0),
         })
@@ -300,8 +328,11 @@ impl crate::dcg::draw::ReplayTally for ReplayProposer {
 impl Proposer for ReplayProposer {
     fn propose(&self, ctx: &ProposeCtx) -> Proposal {
         let candidates = recorded_candidates(ctx);
-        let key = ctx_key(ctx, &candidates);
-        match self.by_key.get(&key) {
+        let found = self
+            .views
+            .iter()
+            .find_map(|&view| self.by_key.get(&ctx_key(ctx, view, &candidates)));
+        match found {
             Some(r) => {
                 self.hits.fetch_add(1, Ordering::Relaxed);
                 r.proposal.clone()
@@ -393,6 +424,45 @@ mod tests {
         assert_eq!(got.confidence, live.confidence);
         assert_eq!(replay.hits(), 1);
         assert_eq!(replay.misses(), 0, "a faithful replay misses nothing");
+    }
+
+    /// A proposal is keyed by what the proposer's prompt showed: under the window view, document
+    /// text outside the window is no part of the question.
+    #[test]
+    fn a_windowed_proposal_is_keyed_by_what_it_showed() {
+        struct Windowed;
+        impl Proposer for Windowed {
+            fn propose(&self, ctx: &ProposeCtx) -> Proposal {
+                Last.propose(ctx)
+            }
+            fn context_view(&self) -> ContextView {
+                ContextView::Window
+            }
+        }
+        // The opening sentence lies more than 2,500 bytes before the target, outside the window.
+        let filler = "word ".repeat(2_000);
+        let sentence = "The target sentence.";
+        let document = format!("An opening. {filler}{sentence} {filler}");
+        let edited = format!("A changed one. {filler}{sentence} {filler}");
+        let (c, h) = (cands(2), hole());
+        let rec = RecordingProposer::new(Windowed);
+        rec.propose(&ProposeCtx {
+            doc: &doc(&document, sentence),
+            hole: &h,
+            candidates: &c,
+        });
+        let dir = std::env::temp_dir().join("eigenius-proposal-replay-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("proposals-window.json");
+        rec.write(&path).unwrap();
+        let replay = ReplayProposer::load(&path).unwrap();
+        let got = replay.propose(&ProposeCtx {
+            doc: &doc(&edited, sentence),
+            hole: &h,
+            candidates: &c,
+        });
+        assert_eq!(got.ranked, vec![1, 0]);
+        assert_eq!((replay.hits(), replay.misses()), (1, 0));
     }
 
     #[test]
