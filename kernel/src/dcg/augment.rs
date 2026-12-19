@@ -37,9 +37,7 @@ use crate::query::text::analyzer::registry::analyzer_for;
 use crate::query::text::search::run_text_search;
 
 use super::abbrev::{extract_abbreviations_with, AbbreviationProposer};
-use super::glossary::{
-    abbreviation_resources, glossary_resources, ground_abbreviation, AbbreviationBinding,
-};
+use super::glossary::{abbreviation_resources, ground_definitions, AbbreviationBinding};
 use super::lemmatizer::Lemmatizer;
 use super::parse::Parser;
 use super::segment::segment_sentences;
@@ -213,6 +211,34 @@ pub fn augment_document_only(
     proposer: &dyn AbbreviationProposer,
     lemmatizer: &dyn Lemmatizer,
 ) -> LexiconAugmentation {
+    document_only_after(
+        base,
+        &LexiconAugmentation::default(),
+        document,
+        proposer,
+        lemmatizer,
+    )
+}
+
+/// A parser over `base` that also seeds what `prior` adds — the lexicon as a later stage reads it.
+fn parser_after(base: &Arc<Layer>, prior: &LexiconAugmentation) -> Parser {
+    if prior.added.is_empty() {
+        return Parser::build(Arc::clone(base));
+    }
+    let lex =
+        super::lexicon::LexicalIndex::build(Arc::clone(base)).with_document_augmentation(prior);
+    Parser::over(Arc::new(lex), Arc::clone(base))
+}
+
+/// [`augment_document_only`] after an earlier stage's `prior` augmentation: a word `prior` supplies
+/// is no gap.
+fn document_only_after(
+    base: &Arc<Layer>,
+    prior: &LexiconAugmentation,
+    document: &str,
+    proposer: &dyn AbbreviationProposer,
+    lemmatizer: &dyn Lemmatizer,
+) -> LexiconAugmentation {
     let Ok(entry_class) = Iri::parse(LEXICAL_ENTRY) else {
         return LexiconAugmentation::default();
     };
@@ -223,12 +249,12 @@ pub fn augment_document_only(
     let mut added = Vec::new();
     let mut supporting = Vec::new();
     let mut known: BTreeSet<String> = BTreeSet::new();
-    for d in &defs {
-        let grounded_to = ground_abbreviation(base, &d.short_form, &d.long_form, &d.context);
-        let (entries, extra): (Vec<Resource>, Vec<Resource>) =
-            glossary_resources(base, std::slice::from_ref(d))
-                .into_iter()
-                .partition(|r| r.is_instance_of(&entry_class));
+    for (d, grounding) in ground_definitions(base, &defs) {
+        let grounded_to = grounding.grounded.then_some(grounding.concept);
+        let (entries, extra): (Vec<Resource>, Vec<Resource>) = grounding
+            .resources
+            .into_iter()
+            .partition(|r| r.is_instance_of(&entry_class));
         supporting.extend(extra);
         for proposed in entries {
             added.push(LexicalBinding {
@@ -251,7 +277,7 @@ pub fn augment_document_only(
     // (D95); a digit-initial token that is not a numeral (`53BP1`) is a word, and is reported. `LexiconBacked`/`LlmBacked` (Phase 2/3) would try to ground
     // these; `DocumentOnly` reports them as-is. Each gap carries the sentence it occurs in as `context` —
     // the window a `CategoryProposer` reads to infer the OOV's expected category (§6a, the (B) step).
-    let index = Parser::build(Arc::clone(base));
+    let index = parser_after(base, prior);
     let sentences = segment_sentences(document);
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut missing_oov = Vec::new();
@@ -480,7 +506,27 @@ pub fn augment_lexicon_backed(
     category_proposer: &dyn CategoryProposer,
     lemmatizer: &dyn Lemmatizer,
 ) -> LexiconAugmentation {
-    let mut aug = augment_document_only(base, document, proposer, lemmatizer);
+    lexicon_backed_after(
+        base,
+        &LexiconAugmentation::default(),
+        document,
+        proposer,
+        category_proposer,
+        lemmatizer,
+    )
+}
+
+/// [`augment_lexicon_backed`] after an earlier stage's `prior` augmentation: a word `prior` supplies
+/// is no gap, so retrieval does not ground it a second time.
+fn lexicon_backed_after(
+    base: &Arc<Layer>,
+    prior: &LexiconAugmentation,
+    document: &str,
+    proposer: &dyn AbbreviationProposer,
+    category_proposer: &dyn CategoryProposer,
+    lemmatizer: &dyn Lemmatizer,
+) -> LexiconAugmentation {
+    let mut aug = document_only_after(base, prior, document, proposer, lemmatizer);
     let Ok(entry_class) = Iri::parse(LEXICAL_ENTRY) else {
         return aug;
     };
@@ -567,27 +613,11 @@ pub fn augment_full_glossary(
         fallback_augmentation, named_entity_augmentation, notation_augmentation,
         oov_name_augmentation, SegmentedDocument,
     };
-    use super::parse::Parser;
-
-    let mut first = augment_lexicon_backed(base, document, proposer, category_proposer, lemmatizer);
-    let seg_doc = SegmentedDocument::new(document, units);
-    let oov: BTreeSet<String> = {
-        let probe = Parser::build(Arc::clone(base));
-        let mut set = BTreeSet::new();
-        for unit in seg_doc.units() {
-            for w in probe.unknown_words(unit, lemmatizer) {
-                set.insert(w.to_lowercase());
-                set.insert(w);
-            }
-        }
-        set
-    };
-
-    let mut aug = LexiconAugmentation {
-        added: Vec::new(),
-        supporting: Vec::new(),
-        missing_oov: std::mem::take(&mut first.missing_oov),
-    };
+    // Each stage reads the lexicon as the stages before it extend it. The glossary source comes
+    // first: read against `base` alone, `sgRNA`, which it defines, was an unknown word to every later
+    // stage — minted again as the individual `ni_sgrna` from its recurrence, while retrieval grounded
+    // `sgRNAs` to the concept it had given `Cas9`.
+    let mut aug = LexiconAugmentation::default();
     let mut seen_ids: BTreeSet<Iri> = BTreeSet::new();
     let mut seen_supporting: BTreeMap<Iri, PropertyMapSig> = BTreeMap::new();
     let mut seen_triples: BTreeSet<(String, String, String)> = BTreeSet::new();
@@ -602,6 +632,15 @@ pub fn augment_full_glossary(
             &mut seen_triples,
         );
     }
+    let mut first = lexicon_backed_after(
+        base,
+        &aug,
+        document,
+        proposer,
+        category_proposer,
+        lemmatizer,
+    );
+    let missing_oov = std::mem::take(&mut first.missing_oov);
     merge_augmentation_batch(
         &mut aug,
         first,
@@ -610,6 +649,19 @@ pub fn augment_full_glossary(
         &mut seen_supporting,
         &mut seen_triples,
     );
+    aug.missing_oov = missing_oov;
+    let seg_doc = SegmentedDocument::new(document, units);
+    let oov: BTreeSet<String> = {
+        let probe = parser_after(base, &aug);
+        let mut set = BTreeSet::new();
+        for unit in seg_doc.units() {
+            for w in probe.unknown_words(unit, lemmatizer) {
+                set.insert(w.to_lowercase());
+                set.insert(w);
+            }
+        }
+        set
+    };
     for next in [
         named_entity_augmentation(base, &seg_doc),
         notation_augmentation(base, &seg_doc, &oov),

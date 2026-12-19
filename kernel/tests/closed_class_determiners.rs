@@ -6868,6 +6868,109 @@ fn abbreviation_pipeline_end_to_end() {
     );
 }
 
+/// A plural abbreviation is the acronym with a lower-case `-s`.
+#[test]
+fn a_plural_abbreviation_ends_in_a_lower_case_s() {
+    use eigenius_kernel::dcg::plural_abbreviation_stem;
+    assert_eq!(plural_abbreviation_stem("sgRNAs"), Some("sgRNA"));
+    assert_eq!(plural_abbreviation_stem("DSBs"), Some("DSB"));
+    assert_eq!(plural_abbreviation_stem("NGS"), None);
+    assert_eq!(plural_abbreviation_stem("indels"), None);
+    assert_eq!(plural_abbreviation_stem("p53s"), None);
+}
+
+/// A plural definition names the concept its singular definition names, in the plural. The WRN
+/// glossary defines `single guide RNA (sgRNA)` and `single guide RNAs (sgRNAs)`; grounded on its
+/// own, the plural long form missed the lexicon and minted `doc:class_sgrnas` beside the singular's
+/// UMLS concept.
+#[test]
+fn a_plural_definition_names_its_singulars_concept() {
+    use eigenius_kernel::dcg::ground_definitions;
+    let (demo_layer, _) = index_over_bootstrap();
+    let def = |short: &str, long: &str| AbbrDef {
+        short_form: short.to_string(),
+        long_form: long.to_string(),
+        context: format!("the {long}"),
+    };
+    let concepts = |defs: &[AbbrDef]| -> Vec<(String, String, usize)> {
+        ground_definitions(&demo_layer, defs)
+            .into_iter()
+            .map(|(d, g)| {
+                (
+                    d.short_form.clone(),
+                    g.concept.as_str().to_string(),
+                    g.resources.len(),
+                )
+            })
+            .collect()
+    };
+
+    // Grounded: the plural is listed first and still finds the singular's concept.
+    let grounded = concepts(&[def("GNs", "genes"), def("GN", "gene")]);
+    assert_eq!(
+        grounded[0].1, grounded[1].1,
+        "one concept — got {grounded:?}"
+    );
+    let defs = [def("GNs", "genes"), def("GN", "gene")];
+    let mut b = LayerBuilder::new("doc-glossary", Some(Arc::clone(&demo_layer)));
+    for r in glossary_resources(&demo_layer, &defs) {
+        b.add_resource(r).expect("add glossary resource");
+    }
+    let parser = Parser::build(Arc::new(b.build(LayerStorage::in_memory())));
+    assert!(
+        !parser.parse("HeLa affects two GNs", &Identity).is_empty(),
+        "the plural abbreviation is a plural noun"
+    );
+
+    // Ungrounded: one fresh class, minted for the singular, and named by both.
+    let fresh = concepts(&[def("ZQRs", "zorqs"), def("ZQR", "zorq")]);
+    assert_eq!(fresh[0].1, "urn:eigenius:doc:class_zqr", "got {fresh:?}");
+    assert_eq!(fresh[1].1, "urn:eigenius:doc:class_zqr", "got {fresh:?}");
+    assert_eq!(
+        fresh.iter().map(|(_, _, n)| n).sum::<usize>(),
+        3,
+        "two alias entries and one fresh class — got {fresh:?}"
+    );
+}
+
+/// The augmentation stages compose: a word the glossary source defines is no unknown word to the
+/// stages after it. Read against the base lexicon alone, `sgRNA` — defined in the WRN glossary — was
+/// minted again as the individual `ni_sgrna` from its recurrence in the text.
+#[test]
+fn a_glossary_definition_is_no_unknown_word_to_later_stages() {
+    use eigenius_kernel::dcg::{augment_full_glossary, NominalCategoryProposer};
+    let (demo_layer, _) = index_over_bootstrap();
+    let units = vec![
+        "HeLa affects ZQR.".to_string(),
+        "ZQR affects BRCA1.".to_string(),
+    ];
+    let aug = augment_full_glossary(
+        &demo_layer,
+        &units.join(" "),
+        units.clone(),
+        Some("This study examines the zeta quorum regulator (ZQR)."),
+        &NoAbbreviationProposer,
+        &NominalCategoryProposer,
+        &Identity,
+    );
+    let sems: Vec<String> = aug
+        .resources()
+        .iter()
+        .filter_map(|r| {
+            r.get(&Iri::parse("urn:eigenius:lexicon:sem").unwrap())
+                .map(|v| format!("{v:?}"))
+        })
+        .collect();
+    assert!(
+        sems.iter().any(|s| s.contains("class_zqr")),
+        "the glossary entry — got {sems:?}"
+    );
+    assert!(
+        !sems.iter().any(|s| s.contains("ni_zqr")),
+        "no individual minted for a defined abbreviation — got {sems:?}"
+    );
+}
+
 /// eigenius#59 — every reading carries its DERIVATION: which tokens each constituent spans, recorded
 /// by the chart drivers. Its root spans the whole sentence and every constituent's children lie
 /// inside it, in order — on the packed path, the unpacked one, and through pied-piping, coordination,

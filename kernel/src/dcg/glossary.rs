@@ -42,7 +42,7 @@
 use super::abbrev::{
     extract_abbreviations_with, AbbrDef, AbbreviationProposer, NoAbbreviationProposer,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::augment::{LexicalBinding, LexiconAugmentation, Provenance, ResolutionMethod};
@@ -349,13 +349,16 @@ pub fn abbreviation_resources(
         let cat = Exp::InductiveCtor(cat_decl, "cat_np".into(), vec![sty, sg]);
         (cat, Value::iri(&concept.clone()))
     } else {
-        // Common-noun alias whose sem IS the class; number class from the long form's head noun.
+        // Common-noun alias whose sem IS the class. A plural abbreviation (`sgRNAs`) is plural;
+        // otherwise the number class comes from the long form's head noun.
         let head = binding
             .long_form
             .split_whitespace()
             .last()
             .unwrap_or(binding.long_form);
-        let num_name = if form_is_mass(layer, head) {
+        let num_name = if plural_abbreviation_stem(binding.abbr).is_some() {
+            "pl"
+        } else if form_is_mass(layer, head) {
             "mass"
         } else {
             "num_any"
@@ -406,15 +409,23 @@ pub fn abbreviation_resources(
         );
     }
 
-    let mut out = vec![e.clone()];
+    Some(with_token_form(e, binding.abbr, binding.doc_ns, &key))
+}
+
+/// `entry`, and — when the parser tokenizes `form` differently from how it is written — a copy
+/// keyed by the tokenized surface (`e_<key>_tok`, sense `doc:<key>_tok`), since the parser matches a
+/// multiword entry by joining its own tokens.
+fn with_token_form(entry: Resource, form: &str, doc_ns: &str, key: &str) -> Vec<Resource> {
+    let p = |s: &str| Iri::parse(s).expect("valid well-known iri");
+    let mut out = vec![entry.clone()];
     let tok_surface = super::preprocess::join_surfaces(&super::preprocess::tokenize(
-        binding.abbr,
+        form,
         &super::quantity::ProseUnits::none(),
     ));
     let tok_trimmed = tok_surface.trim();
-    if !tok_trimmed.is_empty() && !tok_trimmed.eq_ignore_ascii_case(binding.abbr.trim()) {
-        if let Ok(tok_iri) = Iri::parse(&format!("{}:e_{key}_tok", binding.doc_ns)) {
-            let mut e_tok = e;
+    if !tok_trimmed.is_empty() && !tok_trimmed.eq_ignore_ascii_case(form.trim()) {
+        if let Ok(tok_iri) = Iri::parse(&format!("{doc_ns}:e_{key}_tok")) {
+            let mut e_tok = entry;
             e_tok.set_id(Some(tok_iri));
             e_tok.set(
                 p("urn:eigenius:lexicon:form"),
@@ -427,64 +438,164 @@ pub fn abbreviation_resources(
             out.push(e_tok);
         }
     }
-
-    Some(out)
+    out
 }
 
-/// The full document glossary for a set of extracted definitions: for each, **ground** the
-/// abbreviation ([`ground_abbreviation`]) and **emit** its alias `lexicon:LexicalEntry`
+/// The singular of a PLURAL abbreviation — an acronym with the plural `-s` in lower case (`sgRNAs`,
+/// `DSBs`, `shRNAs`) — or `None`. The stem ends in a capital or a digit and has a capital, so the
+/// lower-case `s` is no letter of the acronym.
+pub fn plural_abbreviation_stem(short: &str) -> Option<&str> {
+    let stem = short.trim().strip_suffix('s')?;
+    let last = stem.chars().last()?;
+    ((last.is_uppercase() || last.is_ascii_digit()) && stem.chars().any(char::is_uppercase))
+        .then_some(stem)
+}
+
+/// `phrase` with its last word singular (`single guide RNAs` → `single guide RNA`), or `None` when
+/// that word is no regular plural ([`super::regular_plural_stem`]).
+fn singular_head(phrase: &str) -> Option<String> {
+    let phrase = phrase.trim();
+    let (rest, last) = match phrase.rsplit_once(' ') {
+        Some((rest, last)) => (Some(rest), last),
+        None => (None, phrase),
+    };
+    let stem = super::regular_plural_stem(last)?;
+    // The stem is lower-cased; keep the word's own spelling where the stem is a prefix of it.
+    let head = if last.to_lowercase().starts_with(&stem) {
+        last[..stem.len()].to_string()
+    } else {
+        stem
+    };
+    Some(match rest {
+        Some(rest) => format!("{rest} {head}"),
+        None => head,
+    })
+}
+
+/// The fresh document-local class for an abbreviation no concept grounds (§7-3), rooted at Entity.
+fn fresh_class(short_form: &str, long_form: &str) -> Option<(Iri, Resource)> {
+    let local = format!("class_{}", slug(short_form));
+    let ci = Iri::parse(&format!("urn:eigenius:doc:{local}")).ok()?;
+    let p = |s: &str| Iri::parse(s).expect("valid well-known iri");
+    let mut cls = Resource::new(ci.clone());
+    cls.set(p(wk::IS_A), Value::Array(vec![Value::iri(&p(wk::CLASS))]));
+    cls.set(p(wk::SHORT_NAME), Value::String(local));
+    cls.set(
+        p(wk::PARENT_CLASSES),
+        Value::Array(vec![Value::String(
+            p("urn:eigenius:lexicon:Entity").as_str().to_string(),
+        )]),
+    );
+    cls.set(
+        p(wk::DESCRIPTION),
+        Value::String(format!(
+            "Fresh document-local class for the ungrounded abbreviation {short_form} \
+             ({long_form:?}). Minted by the abbreviation-definition preprocessor — no matching \
+             concept found (§7-3)."
+        )),
+    );
+    Some((ci, cls))
+}
+
+/// One extracted definition, grounded ([`ground_definitions`]).
+pub struct GroundedDefinition {
+    /// The concept the abbreviation names.
+    pub concept: Iri,
+    /// Whether the concept is the lexicon's; `false` for the fresh document-local class minted on a
+    /// grounding miss.
+    pub grounded: bool,
+    /// What to commit: the abbreviation's alias entries ([`abbreviation_resources`]), and the fresh
+    /// class where one was minted. Empty where the entry could not be built.
+    pub resources: Vec<Resource>,
+}
+
+/// Ground every definition one document makes, each paired with its result, in `defs` order (a
+/// definition neither grounded nor minted is left out): **ground** the abbreviation
+/// ([`ground_abbreviation`]) and **emit** its alias `lexicon:LexicalEntry`
 /// ([`abbreviation_resources`]); on a grounding **miss**, mint a fresh document-local class
 /// `doc:class_<abbr> : lexicon:Entity` and bind to it (§7-3) — so the abbreviation still parses
-/// (ungrounded but Entity-typed) rather than being dropped. Returns every resource to commit into the
-/// document's chained glossary layer.
-pub fn glossary_resources(layer: &Arc<Layer>, defs: &[AbbrDef]) -> Vec<Resource> {
-    let mut out = Vec::new();
-    for d in defs {
+/// (ungrounded but Entity-typed) rather than being dropped.
+///
+/// A PLURAL definition (`single guide RNAs (sgRNAs)`, [`plural_abbreviation_stem`]) names the concept
+/// its singular names: the singular definition's in the same document (`single guide RNA (sgRNA)`),
+/// or else the concept its singular long form grounds to, or else a fresh class minted for the
+/// singular. Grounded on its own, the plural long form missed the lexicon and minted
+/// `doc:class_sgrnas` beside the singular's UMLS concept — two kinds for one. Singular definitions
+/// are therefore grounded first.
+pub fn ground_definitions<'d>(
+    layer: &Arc<Layer>,
+    defs: &'d [AbbrDef],
+) -> Vec<(&'d AbbrDef, GroundedDefinition)> {
+    let plural = |d: &AbbrDef| plural_abbreviation_stem(&d.short_form).is_some();
+    let order = (0..defs.len())
+        .filter(|&i| !plural(&defs[i]))
+        .chain((0..defs.len()).filter(|&i| plural(&defs[i])));
+    // Each singular short form's concept, and whether the lexicon grounds it.
+    let mut named: BTreeMap<String, (Iri, bool)> = BTreeMap::new();
+    let mut out: Vec<Option<GroundedDefinition>> = (0..defs.len()).map(|_| None).collect();
+    for i in order {
+        let d = &defs[i];
+        let (short, long, context) = match plural_abbreviation_stem(&d.short_form) {
+            Some(stem) => (
+                stem.to_string(),
+                singular_head(&d.long_form).unwrap_or_else(|| d.long_form.clone()),
+                singular_head(&d.context).unwrap_or_else(|| d.context.clone()),
+            ),
+            None => (
+                d.short_form.trim().to_string(),
+                d.long_form.clone(),
+                d.context.clone(),
+            ),
+        };
         let mut extra = Vec::new();
-        let concept_iri = match ground_abbreviation(layer, &d.short_form, &d.long_form, &d.context)
+        let (concept, grounded) = match named
+            .get(&short)
+            .cloned()
+            .or_else(|| ground_abbreviation(layer, &short, &long, &context).map(|c| (c, true)))
         {
-            Some(c) => c.to_string(),
+            Some(found) => found,
             None => {
-                // Grounding miss → a fresh doc-local class rooted at Entity (Declared, ungrounded).
-                let local = format!("class_{}", slug(&d.short_form));
-                let fresh = format!("urn:eigenius:doc:{local}");
-                if let Ok(ci) = Iri::parse(&fresh) {
-                    let p = |s: &str| Iri::parse(s).expect("valid well-known iri");
-                    let mut cls = Resource::new(ci);
-                    cls.set(p(wk::IS_A), Value::Array(vec![Value::iri(&p(wk::CLASS))]));
-                    cls.set(p(wk::SHORT_NAME), Value::String(local));
-                    cls.set(
-                        p(wk::PARENT_CLASSES),
-                        Value::Array(vec![Value::String(
-                            p("urn:eigenius:lexicon:Entity").as_str().to_string(),
-                        )]),
-                    );
-                    cls.set(
-                        p(wk::DESCRIPTION),
-                        Value::String(format!(
-                            "Fresh document-local class for the ungrounded abbreviation {} ({:?}). \
-                             Minted by the abbreviation-definition preprocessor — no matching concept \
-                             found (§7-3).",
-                            d.short_form, d.long_form
-                        )),
-                    );
-                    extra.push(cls);
-                }
-                fresh
+                let Some((ci, cls)) = fresh_class(&short, &long) else {
+                    continue;
+                };
+                extra.push(cls);
+                (ci, false)
             }
         };
         let binding = AbbreviationBinding {
             abbr: &d.short_form,
             long_form: &d.long_form,
-            concept_iri: &concept_iri,
+            concept_iri: concept.as_str(),
             doc_ns: "urn:eigenius:doc",
         };
-        if let Some(rs) = abbreviation_resources(layer, &binding) {
-            out.append(&mut extra);
-            out.extend(rs);
-        }
+        let resources = match abbreviation_resources(layer, &binding) {
+            Some(rs) => {
+                named
+                    .entry(short)
+                    .or_insert_with(|| (concept.clone(), grounded));
+                extra.into_iter().chain(rs).collect()
+            }
+            None => Vec::new(),
+        };
+        out[i] = Some(GroundedDefinition {
+            concept,
+            grounded,
+            resources,
+        });
     }
-    out
+    defs.iter()
+        .zip(out)
+        .filter_map(|(d, g)| g.map(|g| (d, g)))
+        .collect()
+}
+
+/// The full document glossary for a set of extracted definitions ([`ground_definitions`]): every
+/// resource to commit into the document's chained glossary layer.
+pub fn glossary_resources(layer: &Arc<Layer>, defs: &[AbbrDef]) -> Vec<Resource> {
+    ground_definitions(layer, defs)
+        .into_iter()
+        .flat_map(|(_, g)| g.resources)
+        .collect()
 }
 
 // ── Stage A: named-entity source (D63 `d63-named-entity-glossary-source.md`) ──────
