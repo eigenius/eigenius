@@ -825,8 +825,8 @@ fn negate(prop: Exp, layer: &Arc<Layer>) -> Option<Exp> {
 
 /// Coordinate two NPs into a **contrastive `but not` group** `cat_group(C, conn_but_not, pl)`
 /// (D62 §2 #8): `[O₁] but not [O₂]`. Binary (no n-ary chaining) — the second member is the
-/// negated/elided one. The shared predicate is applied downstream by [`distribute`] /
-/// [`distribute_object`], which negate every member after the first. `None` unless both sides are
+/// negated/elided one. The shared predicate is applied downstream by [`distribute`], which negates
+/// every member after the first. `None` unless both sides are
 /// `cat_np` sharing a common supertype.
 pub fn coordinate_but_not(
     l_cat: &Exp,
@@ -863,7 +863,7 @@ pub fn coordinate_but_not(
 /// designator `dᵢ` becomes the individual the classifier + that name picks out,
 /// `the(Σx:classifier. named(x, dᵢ)).1`, and the result is a group of those at the classifier's base
 /// class. The group then rides the existing distributive-subject / distributive-object machinery
-/// unmodified (`distribute` / `distribute_object`), so "the genes BRCA1 and MSH2 affect cells" ⟿
+/// unmodified ([`distribute`]), so "the genes BRCA1 and MSH2 affect cells" ⟿
 /// `affect(cells, the(Σx:gene. named(x, brca1)).1) ∧ affect(cells, the(Σx:gene. named(x, msh2)).1)`.
 ///
 /// **It used to pass the group through unchanged (until 2026-07-26), and that dropped the classifier.**
@@ -1051,124 +1051,82 @@ fn fold_conn(op: &Iri, preds: Vec<Exp>) -> Option<Exp> {
     Some(acc)
 }
 
-/// The **distributive subject** reading: a group meeting a one-place predicate `P`
-/// maps `P` over the members and folds with the group's connective (D63 §8.4
-/// Phase 6) — `P(m₀) ⊕ P(m₁) ⊕ …` (⊕ = ∧ for `and`, ∨ for `or`). The members are
-/// statically known (a literal coordination), so the map/fold is computed here,
-/// yielding the bare connective chain (no `List`/`Reduce` residue). `None` for an
-/// ill-formed group or an unresolvable connective.
+/// The **distributive** reading (D63 §8.4 Phase 6): a functor `F` meeting a group, on either side —
+/// a VP after a group subject, a verb or preposition before a group object — maps `F` over the
+/// members and folds with the group's connective: `F(m₀) ⊕ F(m₁) ⊕ …` (⊕ = ∧ for `and`, ∨ for `or`;
+/// `a but not b` keeps the first member affirmative and negates the rest, ∧-folded, D62 §2 #8). The
+/// members are statically known (a literal coordination), so the map/fold is computed here, yielding
+/// the bare connective chain (no `List`/`Reduce` residue).
+///
+/// `result_cat` is the category the distribution yields, and the fold is lifted pointwise to its
+/// denotation ([`lifted_fold`]): a clause gives `V(m₀) ⊕ V(m₁)`, a VP `λs. V(m₀)(s) ⊕ V(m₁)(s)`, a
+/// VP-adjunct `λV.λs. P(m₀)(V)(s) ⊕ …`, a ditransitive's first object `λo.λs. V(m₀)(o)(s) ⊕ …`.
+/// `None` for an ill-formed group, an unresolvable connective, or a result that does not end in
+/// `Prop`.
 pub fn distribute(
     group_cat: &Exp,
     group_sem: &Exp,
-    pred_sem: &Exp,
+    functor_sem: &Exp,
+    result_cat: &Exp,
     layer: &Arc<Layer>,
     rctx: super::RightContext,
 ) -> Option<Exp> {
-    let members = group_members(group_sem)?;
-    // Contrastive `but not` (D62 §2 #8): `P(m₀) ∧ ¬P(m₁) ∧ …` — first positive, rest negated,
-    // ∧-folded. Otherwise the symmetric `conn_and`/`conn_or` fold.
+    let denote = denote_cat(result_cat).ok()?;
+    let apps: Vec<Exp> = group_members(group_sem)?
+        .into_iter()
+        .map(|m| Exp::App(Arc::new(functor_sem.clone()), Arc::new(m)))
+        .collect();
     if group_conn_name(group_cat) == Some("conn_but_not") {
         let and = inductive_iri(layer, "urn:eigenius:logic:And")?;
-        let preds = but_not_preds(
-            members,
-            |m| Exp::App(Arc::new(pred_sem.clone()), Arc::new(m)),
-            layer,
-        )?;
-        return fold_conn(&and, preds);
+        let fold = |props: Vec<Exp>| fold_conn(&and, negate_after_first(props, layer)?);
+        return lifted_fold(&denote, apps, &fold, 0);
     }
     let op = inductive_iri(layer, group_conn_op(group_cat, rctx)?)?;
-    let preds = members
-        .into_iter()
-        .map(|m| Exp::App(Arc::new(pred_sem.clone()), Arc::new(m)))
-        .collect();
-    fold_conn(&op, preds)
+    lifted_fold(&denote, apps, &|props| fold_conn(&op, props), 0)
 }
 
-/// Apply `mk` to each group member, negating every member AFTER the first — the `conn_but_not`
-/// distribution (D62 §2 #8). `mk` builds the affirmative predicate-application for a member.
-fn but_not_preds(
-    members: Vec<Exp>,
-    mk: impl Fn(Exp) -> Exp,
-    layer: &Arc<Layer>,
-) -> Option<Vec<Exp>> {
-    members
+/// Fold `apps` — each of type `denote` — pointwise: at `Prop` with `fold`; at an arrow, apply every
+/// one to a fresh binder and recurse under it. The Partee & Rooth lift of [`generalized_coord`],
+/// built flat over all the terms at once, so the result carries one binder per argument of
+/// `denote` and no β-redex.
+///
+/// The binders come from the denotation and from nothing else. The distributive builders used to
+/// write them by hand — none for a subject, one for a verb's object, two for a VP-adjunct
+/// preposition's — while the rule calling them accepts any functor over a group. A ditransitive
+/// participle `((S[pss]\NP)/NP)/NP` meeting a group therefore got a one-binder VP sem under a
+/// two-argument category, and every reading built on it failed at the gate (`And` over-applied): on
+/// «CCLE collected cell line SW837, cell line KM12 and cell line SW48.» they took the whole classify
+/// budget (2048 readings over 9 structures) and the sentence was cut. `None` when `denote` does not
+/// end in `Prop`: an NP-valued result has no connective to lift.
+fn lifted_fold(
+    denote: &Exp,
+    apps: Vec<Exp>,
+    fold: &dyn Fn(Vec<Exp>) -> Option<Exp>,
+    depth: usize,
+) -> Option<Exp> {
+    match denote {
+        Exp::Sort(l) if l.is_nat(0) => fold(apps),
+        Exp::Arrow(_, cod) | Exp::Pi(_, _, cod) => {
+            let var = format!("DIST#{depth}");
+            let arg = Exp::Var(var.clone());
+            let apps = apps
+                .into_iter()
+                .map(|f| Exp::App(Arc::new(f), Arc::new(arg.clone())))
+                .collect();
+            let body = lifted_fold(cod, apps, fold, depth + 1)?;
+            Some(Exp::Lam(Patt::Var(var), Arc::new(body)))
+        }
+        _ => None,
+    }
+}
+
+/// Negate every proposition AFTER the first — the `conn_but_not` distribution (D62 §2 #8).
+fn negate_after_first(props: Vec<Exp>, layer: &Arc<Layer>) -> Option<Vec<Exp>> {
+    props
         .into_iter()
         .enumerate()
-        .map(|(idx, m)| {
-            let p = mk(m);
-            if idx == 0 {
-                Some(p)
-            } else {
-                negate(p, layer)
-            }
-        })
+        .map(|(idx, p)| if idx == 0 { Some(p) } else { negate(p, layer) })
         .collect()
-}
-
-/// The **distributive object** reading: a transitive verb `V : obj → subj → Prop`
-/// (object-first) applied to a group object yields a VP `λs. V(m₀, s) ⊕ V(m₁, s) ⊕
-/// …` — the predicate distributed over the object members and folded with the
-/// group's connective (D63 §8.4 Phase 6). `None` for an ill-formed group or an
-/// unresolvable connective.
-pub fn distribute_object(
-    group_cat: &Exp,
-    group_sem: &Exp,
-    tv_sem: &Exp,
-    layer: &Arc<Layer>,
-    rctx: super::RightContext,
-) -> Option<Exp> {
-    let members = group_members(group_sem)?;
-    let s = Exp::Var("DIST#subj".into());
-    let mk = |m: Exp| {
-        Exp::App(
-            Arc::new(Exp::App(Arc::new(tv_sem.clone()), Arc::new(m))),
-            Arc::new(s.clone()),
-        )
-    };
-    // Contrastive `but not` (D62 §2 #8): `V(m₀,s) ∧ ¬V(m₁,s) ∧ …`. Otherwise the symmetric fold.
-    let body = if group_conn_name(group_cat) == Some("conn_but_not") {
-        let and = inductive_iri(layer, "urn:eigenius:logic:And")?;
-        fold_conn(&and, but_not_preds(members, mk, layer)?)?
-    } else {
-        let op = inductive_iri(layer, group_conn_op(group_cat, rctx)?)?;
-        fold_conn(&op, members.into_iter().map(mk).collect())?
-    };
-    Some(Exp::Lam(Patt::Var("DIST#subj".into()), Arc::new(body)))
-}
-
-/// The **distributive VP-adjunct object** reading: a VP-adjunct preposition
-/// `P : obj → (subj → Prop) → subj → Prop` applied to a group object yields a
-/// VP-adjunct `λV. λs. P(m₀)(V)(s) ⊕ P(m₁)(V)(s) ⊕ …`.
-pub fn distribute_vpadjunct_object(
-    group_cat: &Exp,
-    group_sem: &Exp,
-    prep_sem: &Exp,
-    layer: &Arc<Layer>,
-    rctx: super::RightContext,
-) -> Option<Exp> {
-    let members = group_members(group_sem)?;
-    let v = Exp::Var("DIST#V".into());
-    let s = Exp::Var("DIST#subj".into());
-    let mk = |m: Exp| {
-        Exp::App(
-            Arc::new(Exp::App(
-                Arc::new(Exp::App(Arc::new(prep_sem.clone()), Arc::new(m))),
-                Arc::new(v.clone()),
-            )),
-            Arc::new(s.clone()),
-        )
-    };
-    let body = if group_conn_name(group_cat) == Some("conn_but_not") {
-        let and = inductive_iri(layer, "urn:eigenius:logic:And")?;
-        fold_conn(&and, but_not_preds(members, mk, layer)?)?
-    } else {
-        let op = inductive_iri(layer, group_conn_op(group_cat, rctx)?)?;
-        fold_conn(&op, members.into_iter().map(mk).collect())?
-    };
-    Some(Exp::Lam(
-        Patt::Var("DIST#V".into()),
-        Arc::new(Exp::Lam(Patt::Var("DIST#subj".into()), Arc::new(body))),
-    ))
 }
 
 /// The **reciprocal** reading "[group] V each other" (D63 §8.4 Phase 6): the
@@ -1197,6 +1155,7 @@ pub fn reciprocate(
     // reciprocal sentence's category is that inner `S`.
     let (_m, vp, _obj) = slash_parts(tv_cat, "fwd")?;
     let (_vm, result, _subj) = slash_parts(vp, "bwd")?;
+    let denote = denote_cat(result).ok()?;
     let and = inductive_iri(layer, "urn:eigenius:logic:And")?;
     let mut preds = Vec::new();
     for (i, subj) in members.iter().enumerate() {
@@ -1211,7 +1170,7 @@ pub fn reciprocate(
             ));
         }
     }
-    let sem = fold_conn(&and, preds)?;
+    let sem = lifted_fold(&denote, preds, &|props| fold_conn(&and, props), 0)?;
     Some((result.clone(), sem))
 }
 

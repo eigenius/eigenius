@@ -723,6 +723,11 @@ impl Parser {
             reduced(&mut candidates, stem.clone(), Pos::Noun);
             reduced(&mut candidates, stem, Pos::Verb);
         }
+        if written_in_mixed_case(trimmed) {
+            for source in candidates.values_mut() {
+                source.written = Some(trimmed.to_string());
+            }
+        }
         candidates
     }
 
@@ -733,6 +738,17 @@ impl Parser {
     /// reading `Plotted` as «plots».
     fn entries_through(&self, lemma: &str, source: &LemmaSource) -> FormEntries {
         let mut entries = self.lex.entries_for(lemma);
+        if let Some(written) = &source.written {
+            let mixed: Vec<&str> = words_of(written)
+                .filter(|w| written_in_mixed_case(w))
+                .collect();
+            entries.retain(|e| {
+                let form: Vec<&str> = words_of(&e.form).collect();
+                mixed
+                    .iter()
+                    .all(|w| form.iter().any(|f| spells_as_written(w, f)))
+            });
+        }
         if !source.spelled {
             entries.retain(|e| seed::open_class_pos(e).is_none_or(|p| source.reduced.contains(&p)));
         }
@@ -1538,6 +1554,44 @@ pub(super) struct LemmaSource {
     /// surface does not spell it, only an open-class entry of one of these is a reading, and a noun
     /// among them is plural.
     pub(super) reduced: BTreeSet<Pos>,
+    /// The surface as written, where its letter case is spelling ([`written_in_mixed_case`]): an
+    /// entry is a reading of it only if its form spells each mixed-case word of the surface, case
+    /// included ([`spells_as_written`]). The other words match as any word does: «cDNA libraries»
+    /// reaches the entry «cDNA library», and «mRNA sequencing» the entry «mRNA Sequencing».
+    pub(super) written: Option<String>,
+}
+
+/// Whether `surface` has a capital right after a small letter (`EnVision`, `edgeR`, `HeLa`, `mRNA`).
+/// No English word is written so, so the case is the word's spelling, not its position: `EnVision`
+/// (a plate reader) is not the verb `envision`, `edgeR` (an R package) not an `edger`, `HeLa` not
+/// the goddess `Hela`. Such a surface reaches only entries spelled as it is ([`LemmaSource::written`]);
+/// one with none is unknown, and the document glossary names it. A capital opening a word, or a word
+/// in capitals throughout, says nothing about the word.
+pub(super) fn written_in_mixed_case(surface: &str) -> bool {
+    surface
+        .chars()
+        .zip(surface.chars().skip(1))
+        .any(|(a, b)| a.is_lowercase() && b.is_uppercase())
+}
+
+/// The words of a surface or a form, split at spaces and hyphens: «CellTiter-Glo» is two.
+fn words_of(s: &str) -> impl Iterator<Item = &str> {
+    s.split(|c: char| c.is_whitespace() || c == '-')
+        .filter(|w| !w.is_empty())
+}
+
+/// Whether the form word `f` spells the written word `w`, letter case included: the same word, or
+/// `w` its plural («shRNAs» of «shRNA»).
+///
+/// Word by word, because the case is spelling only in the mixed-case word. Comparing the whole
+/// written span with the form lost every multiword entry whose OTHER words differ — by inflection
+/// («cDNA libraries» is no prefix of «cDNA library») or by the source's capitals («mRNA Sequencing»
+/// in UMLS) — and with them the recorded readings of «Duplicate cDNA libraries were sequenced on an
+/// Illumina NextSeq 500 instrument at DFCI.» and «The mRNA sequencing experiment was performed once
+/// with two biological replicates.».
+fn spells_as_written(w: &str, f: &str) -> bool {
+    w.strip_prefix(f)
+        .is_some_and(|rest| matches!(rest, "" | "s" | "es"))
 }
 
 /// Systematic British-to-American orthographic suffix normalization (`-ise` → `-ize`,

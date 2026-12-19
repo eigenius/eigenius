@@ -58,7 +58,7 @@ resource fixture:genes_n : lexicon:LexicalEntry {
     lexicon:sense    = "fixture_genes";
 }
 resource fixture:hela_np : lexicon:LexicalEntry {
-    lexicon:form     = "hela";
+    lexicon:form     = "HeLa";
     lexicon:cat      = type_expr( lexicon:cat_np(lexicon:Entity, lexicon:sg) );
     lexicon:sem      = fixture:hela;
     lexicon:sem_type = type_expr( lexicon:Entity );

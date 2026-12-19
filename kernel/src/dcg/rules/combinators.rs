@@ -36,9 +36,7 @@ use super::super::category::{
 };
 use super::super::item::{CategoryPayload, Combinator, Cost, Item, COMPOUND_STEP_PENALTY};
 use super::super::pretty::pretty_term;
-use super::super::rules::constructions::{
-    distribute, distribute_object, distribute_vpadjunct_object,
-};
+use super::super::rules::constructions::distribute;
 
 /// Combine two adjacent constituents (the CKY step). Combinability is decided **sem-blind** by
 /// [`combinable`] (it receives only [`CategoryPayload`]s — the compile-time form of the packed-forest
@@ -3526,7 +3524,7 @@ fn build_tv_cp_comp(_binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<La
 }
 
 /// Coordination/distributive rules — the packed-forest **carve-out** (Harper 1994 pitfall): these
-/// DECIDE on the sem (`distribute`/`distribute_object` read the group's `cons/nil` list via
+/// DECIDE on the sem (`distribute` reads the group's `cons/nil` list via
 /// `group_members`), so unlike [`combinable`] they are not sem-blind and are never packed by
 /// `(cat_shape, ENF-prov)`. Tried only after [`combinable`] returns `None` (the group categories
 /// never match a sem-blind rule, so ordering is preserved).
@@ -3544,7 +3542,8 @@ fn apply_group(
         let num_agrees =
             matches!(is_ctor(slot, "cat_np"), Some([_, snum]) if feat_meets(gnum, snum));
         if num_agrees && group_member_fits(slot, c, layer) {
-            if let Some(sem) = distribute(left.cat(), left.sem(), right.sem(), layer, rctx) {
+            if let Some(sem) = distribute(left.cat(), left.sem(), right.sem(), result, layer, rctx)
+            {
                 return Some(Item::from_parts(
                     result.clone(),
                     sem,
@@ -3571,7 +3570,7 @@ fn apply_group(
                         Arc::new(Exp::Var(o_var.into())),
                     );
                     if let Some(dist_body) =
-                        distribute(left.cat(), left.sem(), &vp_sem, layer, rctx)
+                        distribute(left.cat(), left.sem(), &vp_sem, result, layer, rctx)
                     {
                         if let Exp::InductiveCtor(cat_decl, _, _) = right.cat() {
                             let res_cat = Exp::InductiveCtor(
@@ -3598,12 +3597,8 @@ fn apply_group(
         is_ctor(right.cat(), "cat_group"),
     ) {
         if group_member_fits(slot, c, layer) {
-            let sem_opt = if super::super::category::is_vp_adjunct_prep(left.cat()) {
-                distribute_vpadjunct_object(right.cat(), right.sem(), left.sem(), layer, rctx)
-            } else {
-                distribute_object(right.cat(), right.sem(), left.sem(), layer, rctx)
-            };
-            if let Some(sem) = sem_opt {
+            if let Some(sem) = distribute(right.cat(), right.sem(), left.sem(), result, layer, rctx)
+            {
                 return Some(Item::from_parts(
                     result.clone(),
                     sem,

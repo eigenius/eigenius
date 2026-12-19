@@ -980,30 +980,32 @@ pub fn verbalize(sem: &Exp, vb: &Vb) -> String {
             // the variables the count and the universal bind.
             ("prep_per", 3) => return format!("per {}", bare_np(args[0], vb)),
             // A period (D95 slice 8b): `every_period(x, u, q)` reads `x every 259200 s`; the
-            // adverbial `adv_every_period(u, q, V, s)` reads the same, its subject last and
-            // the predicate it modifies rendered by the clause.
+            // adverbial `adv_every_period(u, q, V, s)` reads the same, its subject last, and in
+            // the expanded register names the predication it times ([`timed_predicate`]).
             ("every_period", 3) | ("adv_every_period", 4) => {
-                let (subj, unit, q) = if local == "every_period" {
-                    (args[0], args[1], args[2])
+                let (subj, unit, q, pred) = if local == "every_period" {
+                    (args[0], args[1], args[2], None)
                 } else {
-                    (args[3], args[0], args[1])
+                    (args[3], args[0], args[1], Some(args[2]))
                 };
                 let subj = verbalize(subj, vb);
                 let q = quantity_text(q, unit);
+                let timed = timed_predicate(pred, vb);
                 return if subj.is_empty() {
-                    format!("every {q}")
+                    format!("every {q}{timed}")
                 } else {
-                    format!("{subj} every {q}")
+                    format!("{subj} every {q}{timed}")
                 };
             }
             // An offset (D95 slice 8a): `prep_after_offset(x, y, u, q)` reads `x 259200 s after y`;
-            // the adverbial `adv_after_offset(y, u, q, V, s)` reads the same, its subject last.
+            // the adverbial `adv_after_offset(y, u, q, V, s)` reads the same, its subject last, and
+            // in the expanded register names the predication it times ([`timed_predicate`]).
             ("prep_after_offset" | "prep_before_offset", 4)
             | ("adv_after_offset" | "adv_before_offset", 5) => {
-                let (subj, y, unit, q) = if local.starts_with("prep_") {
-                    (args[0], args[1], args[2], args[3])
+                let (subj, y, unit, q, pred) = if local.starts_with("prep_") {
+                    (args[0], args[1], args[2], args[3], None)
                 } else {
-                    (args[4], args[0], args[1], args[2])
+                    (args[4], args[0], args[1], args[2], Some(args[3]))
                 };
                 let subj = verbalize(subj, vb);
                 let p = if local.ends_with("after_offset") {
@@ -1011,7 +1013,12 @@ pub fn verbalize(sem: &Exp, vb: &Vb) -> String {
                 } else {
                     "before"
                 };
-                let tail = format!("{} {p} {}", quantity_text(q, unit), verbalize(y, vb));
+                let tail = format!(
+                    "{} {p} {}{}",
+                    quantity_text(q, unit),
+                    verbalize(y, vb),
+                    timed_predicate(pred, vb)
+                );
                 return if subj.is_empty() {
                     tail
                 } else {
@@ -1196,6 +1203,26 @@ fn apply_pred(pred: &Exp, subj: &Exp) -> Exp {
     match pred {
         Exp::Lam(Patt::Var(v), body) => subst_var(body, v, subj),
         _ => Exp::App(Arc::new(pred.clone()), Arc::new(subj.clone())),
+    }
+}
+
+/// What an adverbial offset or period times, in the expanded register: ` [it «stain»]` for
+/// `adv_after_offset(y, u, q, V, s)` — `V` applied to the anaphor. Empty in the surface register and
+/// for the noun-attached `prep_` relation (`pred` is `None`).
+///
+/// Without it the adverbial and the noun-attached reading render alike, though they say different
+/// things: `And(stain(X), adv_after_offset(T, …, stain, X))` dates the STAINING 7 days after the
+/// transduction, `And(stain(X), prep_after_offset(X, T, …))` dates X. Both read «X «stain» and X
+/// 604800 s after T», and on «Extended Data Figure 4c shows Annexin V and propidium iodide staining 7
+/// days after sgRNA transduction.» the ranker abstained on the pair (D69) and the sentence was cut.
+/// The general `adv_X` arm needs this only for a compound predicate, since [`verb_pp`] merges a
+/// simple one into its clause; an offset or a period is never merged, so it always needs it.
+fn timed_predicate(pred: Option<&Exp>, vb: &Vb) -> String {
+    match pred {
+        Some(pred) if vb.register == Register::Expanded => {
+            format!(" [{}]", verbalize(&apply_pred(pred, &anaphor_atom()), vb))
+        }
+        _ => String::new(),
     }
 }
 
@@ -2489,6 +2516,55 @@ mod register_tests {
                 &surface
             ),
             "hela every 6203/20 K"
+        );
+        // In the expanded register an adverbial offset or period names the predication it times,
+        // so it no longer reads like its noun-attached `prep_` sibling (D69).
+        let expanded = Vb::expanded(&names, &l);
+        let stain = || Exp::EigonAxiom(Iri::parse("urn:eigenius:lexicon:stain").expect("iri"));
+        let transduction =
+            || Exp::EigonAxiom(Iri::parse("urn:eigenius:lexicon:transduction").expect("iri"));
+        let offset_adv = Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(app3(
+                    "urn:eigenius:ontology:adv_after_offset",
+                    transduction(),
+                )),
+                Arc::new(stain()),
+            )),
+            Arc::new(hela()),
+        );
+        let offset_prep = Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(app2(
+                    "urn:eigenius:ontology:prep_after_offset",
+                    hela(),
+                    transduction(),
+                )),
+                Arc::new(kelvin.clone()),
+            )),
+            Arc::new(q.clone()),
+        );
+        assert_eq!(
+            verbalize(&offset_adv, &surface),
+            verbalize(&offset_prep, &surface),
+            "the surface register reads both as the source sentence does"
+        );
+        let (adv_e, prep_e) = (
+            verbalize(&offset_adv, &expanded),
+            verbalize(&offset_prep, &expanded),
+        );
+        assert_ne!(adv_e, prep_e, "the chooser's register tells them apart");
+        assert!(
+            adv_e.ends_with(']') && adv_e.contains("stain"),
+            "the adverbial names what it times: {adv_e}"
+        );
+        assert!(
+            verbalize(
+                &adv4("urn:eigenius:ontology:adv_every_period", hela()),
+                &expanded
+            )
+            .ends_with(']'),
+            "so does the adverbial period"
         );
         let medium = sig(
             cls("urn:eigenius:lexicon:Medium"),

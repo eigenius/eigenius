@@ -322,8 +322,6 @@ fn ground_via_form_index(
 ) -> Option<(Iri, f32)> {
     let form_prop = Iri::parse("urn:eigenius:lexicon:form").ok()?;
     let sem_prop = Iri::parse("urn:eigenius:lexicon:sem").ok()?;
-    let axiom_class = Iri::parse(AXIOM_CLASS).ok()?;
-    let want_axiom = matches!(expected, ExpectedCat::Verb | ExpectedCat::Adjective);
     let active = resolve_active_text_indexes(head);
     let idx = active.iter().find(|a| a.target_property == form_prop)?;
     let analyzer = analyzer_for(&idx.analyzer)?;
@@ -357,11 +355,7 @@ fn ground_via_form_index(
             },
             _ => continue,
         };
-        let is_axiom = head
-            .resolve(&concept)
-            .map(|r| r.is_instance_of(&axiom_class))
-            .unwrap_or(false);
-        if is_axiom != want_axiom {
+        if !denotation_fits(head, &concept, expected) {
             continue;
         }
         *by_concept.entry(concept).or_default() += h.score;
@@ -378,6 +372,36 @@ fn ground_via_form_index(
 /// denotation — a verb/adjective sense — which a nominal OOV must not ground to).
 const DESCRIPTION: &str = "urn:eigenius:core:description";
 const AXIOM_CLASS: &str = "urn:eigenius:eigentt:Axiom";
+/// The type every noun phrase ranges over.
+const ENTITY: &str = "urn:eigenius:lexicon:Entity";
+
+/// Whether `concept` is a denotation of the kind `expected` asks for: a verb or adjective grounds to
+/// a predicate (an `eigentt:Axiom`), a nominal to a class under `lexicon:Entity` or an individual of
+/// one, the only things a noun phrase's argument slot takes.
+///
+/// A description or form hit can be any resource the layer holds, and a nominal grounded to one
+/// outside `Entity` is an entry no sentence can use. On the WRN prose, `CellTiter-Glo` reached the
+/// pseudo-partitive `of` (a lexical entry, through its example «300 µl of CellTiter-Glo»),
+/// `typical-lineage` the comparative marker, `DepMap` the citation «[31] Broad DepMap Achilles
+/// (2018)», `PNA-FISH` a paragraph of the paper and `GitHub` a notebook cell type.
+fn denotation_fits(head: &Layer, concept: &Iri, expected: ExpectedCat) -> bool {
+    let (Ok(axiom_class), Ok(entity)) = (Iri::parse(AXIOM_CLASS), Iri::parse(ENTITY)) else {
+        return false;
+    };
+    let resolved = head.resolve(concept);
+    let is_axiom = resolved
+        .as_ref()
+        .is_some_and(|r| r.is_instance_of(&axiom_class));
+    match expected {
+        ExpectedCat::Verb | ExpectedCat::Adjective => is_axiom,
+        ExpectedCat::Nominal => {
+            !is_axiom
+                && (head.is_subclass_of(concept, &entity)
+                    || resolved
+                        .is_some_and(|r| r.is_a().iter().any(|t| head.is_subclass_of(t, &entity))))
+        }
+    }
+}
 
 /// Ground `surface` against the committed lexicon's **concept `core:description` text index** (§6a
 /// index c) — the SECONDARY recall path, tried when [`ground_via_form_index`] misses (a query term in a
@@ -395,7 +419,6 @@ fn ground_via_description_index(
     expected: ExpectedCat,
 ) -> Option<(Iri, f32)> {
     let desc_prop = Iri::parse(DESCRIPTION).ok()?;
-    let axiom_class = Iri::parse(AXIOM_CLASS).ok()?;
     let active = resolve_active_text_indexes(head);
     let idx = active.iter().find(|a| a.target_property == desc_prop)?;
     let analyzer = analyzer_for(&idx.analyzer)?;
@@ -418,14 +441,10 @@ fn ground_via_description_index(
     // A description hit is the concept itself. Keep only hits whose kind matches `expected`: nominal ⇒
     // non-axiom (a class/instance); verb/adjective ⇒ an `eigentt:Axiom` (a predicate denotation). Rank
     // by score (one description ⇒ one hit per concept); confidence is the top hit's share of the total.
-    let want_axiom = matches!(expected, ExpectedCat::Verb | ExpectedCat::Adjective);
     let mut best: Option<(Iri, f32)> = None;
     let mut total = 0.0f32;
     for h in &hits {
-        let Some(concept) = head.resolve(&h.subject) else {
-            continue;
-        };
-        if concept.is_instance_of(&axiom_class) != want_axiom {
+        if !denotation_fits(head, &h.subject, expected) {
             continue;
         }
         total += h.score;

@@ -1020,6 +1020,77 @@ resource fixture:e_zplot_n : lexicon:LexicalEntry {
 }
 "#;
 
+/// `zenvision`, a verb as WordNet has `envision`; `zRNA`, a noun stored with its capitals, as
+/// `mRNA` is.
+const MIXED_CASE_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+axiom lexicon:zenvision_rel : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_zenvision : lexicon:LexicalEntry {
+    lexicon:form       = "zenvision";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:zenvision_rel;
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "wn:zenvision.v.00000021";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_zrna : lexicon:LexicalEntry {
+    lexicon:form       = "zRNA";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:CellLine, lexicon:num_any) );
+    lexicon:sem        = lexicon:CellLine;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:zRNA.n.00000022";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_zrna_zlibrary : lexicon:LexicalEntry {
+    lexicon:form       = "zRNA Zlibrary";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:Gene, lexicon:num_any) );
+    lexicon:sem        = lexicon:Gene;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "wn:zRNA_zlibrary.n.00000023";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// A capital after a small letter is spelling: `ZenVision` (a plate reader's name) is not the verb
+/// `zenvision`, so it is unknown, and the glossary names it; `zRNA` reaches the entry spelled so.
+/// Only the mixed-case word is held to its spelling: the plural «zRNA zlibraries» reaches the entry
+/// «zRNA Zlibrary», whose other word is neither inflected nor capitalized as written.
+#[test]
+fn a_mixed_case_word_reaches_only_its_own_spelling() {
+    use eigenius_kernel::dcg::{Lemmatizer, Pos};
+    let index = index_with_fixture(MIXED_CASE_FIXTURE);
+    assert!(index.has_token("zenvision", &Identity));
+    assert!(
+        index.has_token("Zenvision", &Identity),
+        "an opening capital is position"
+    );
+    assert!(!index.has_token("ZenVision", &Identity));
+    assert!(index.has_token("zRNA", &Identity));
+    assert!(!index.parse("HeLa affects the zRNA", &Identity).is_empty());
+
+    struct Plural;
+    impl Lemmatizer for Plural {
+        fn lemmas(&self, surface: &str, pos: Pos) -> Vec<String> {
+            match (surface.to_lowercase().as_str(), pos) {
+                ("zrna zlibraries", Pos::Noun) => vec!["zrna zlibrary".into()],
+                _ => Vec::new(),
+            }
+        }
+    }
+    assert!(
+        index
+            .parse("HeLa affects the zRNA zlibraries", &Plural)
+            .iter()
+            .any(|it| pretty_term(it.sem()).contains("Gene")),
+        "the multiword entry is a reading of its plural"
+    );
+}
+
 /// `zlimited`, as WordNet has `limited`: two adjectives and a noun of its own, and the passive
 /// participle of `zlimit` ranked after them. `zlimit` has its base and finite verb entries. `can`
 /// has an open-class verb beside the closed-class modal.
@@ -1632,7 +1703,7 @@ fn comma_list_inherits_the_final_connective() {
         assert!(!ps.is_empty(), "expected a parse: {s:?}");
         pretty_term(ps[0].sem())
     };
-    // NP-group path (object position → distribute_object over the group).
+    // NP-group path (object position → distribute over the group).
     assert!(
         sem("HeLa affects BRCA1, BRCA1 and BRCA1").starts_with("And(And("),
         "comma-AND NP list folds all-∧"
@@ -1683,7 +1754,7 @@ fn close_apposition_subject_and_object() {
     // Baselines that must already close (isolate the apposition from its parts).
     closes("the genes affect HeLa"); //          GQ subject
     closes("BRCA1 and BRCA1 affect HeLa"); //     bare group subject (distribute)
-    closes("HeLa affects BRCA1 and BRCA1"); //    bare group object (distribute_object)
+    closes("HeLa affects BRCA1 and BRCA1"); //    bare group object (distribute)
 
     // Apposition — SUBJECT and OBJECT position.
     closes("HeLa affects the genes BRCA1 and BRCA1"); // OBJECT apposition
@@ -4778,6 +4849,56 @@ fn lexicon_backed_augmentation_grounds_nominal_oov_to_class_not_axiom() {
     );
 }
 
+/// A closed-class entry whose description quotes a reagent, as `of_amount_volume` quotes «300 µl of
+/// CellTiter-Glo». No domain concept mentions the reagent.
+const QUOTED_IN_A_GLOSS_FIXTURE: &str = r#"
+namespace core      = "urn:eigenius:core";
+namespace demo      = "urn:eigenius:demo";
+namespace lexicon   = "urn:eigenius:lexicon";
+resource demo:of_volume : lexicon:LexicalEntry {
+    core:description = "grammatical: pseudo-partitive of, a volume ('300 ul of Zeltiterglo')";
+    lexicon:form     = "of";
+    lexicon:cat      = type_expr( lexicon:cat_n(lexicon:Entity, lexicon:num_any) );
+    lexicon:sem      = lexicon:Entity;
+    lexicon:sem_type = type_expr( Set );
+}
+"#;
+
+/// A nominal denotes a class under `lexicon:Entity` or an individual of one: a lexical entry whose
+/// description quotes the word is no grounding for it.
+#[test]
+fn lexicon_backed_augmentation_grounds_no_nominal_outside_entity() {
+    use eigenius_kernel::dcg::{augment_lexicon_backed, NominalCategoryProposer};
+    let ctx = testing::bootstrap_context();
+    let storage = ctx.head().storage().clone();
+    let demo = esl::compile(DEMO, ctx.head()).expect("demo compiles");
+    let mut b = LayerBuilder::new("demo", Some(Arc::clone(ctx.head())));
+    for r in demo {
+        b.add_resource(r).expect("add demo");
+    }
+    let demo_layer = Arc::new(b.build(storage.clone()));
+    let fix = esl::compile(QUOTED_IN_A_GLOSS_FIXTURE, &demo_layer).expect("fixture compiles");
+    let mut b2 = LayerBuilder::new("fixture", Some(Arc::clone(&demo_layer)));
+    for r in fix {
+        b2.add_resource(r).expect("add fixture");
+    }
+    let base = Arc::new(b2.build(storage));
+    let aug = augment_lexicon_backed(
+        &base,
+        "Zeltiterglo affects HeLa.",
+        &NoAbbreviationProposer,
+        &NominalCategoryProposer,
+        &Identity,
+    );
+    let grounded: Vec<_> = aug
+        .added
+        .iter()
+        .filter(|b| b.provenance.surface.to_lowercase() == "zeltiterglo")
+        .map(|b| b.provenance.grounded_to.clone())
+        .collect();
+    assert!(grounded.is_empty(), "{grounded:?}");
+}
+
 #[test]
 fn lexicon_backed_augmentation_grounds_verb_oov_to_axiom_with_verb_cat() {
     use eigenius_kernel::dcg::{augment_lexicon_backed, CategoryProposer, ExpectedCat};
@@ -5612,6 +5733,68 @@ fn distributive_object_coordination_parses() {
         Some(2),
         "two object members ⇒ two conjuncts"
     );
+}
+
+/// A ditransitive `((S\NP)/NP)/NP` — sem `zhand_rel(first object)(second object)(subject)`.
+const DITRANSITIVE_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+axiom lexicon:zhand_rel : lexicon:Entity -> lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_zhands : lexicon:LexicalEntry {
+    lexicon:form     = "zhands";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:sg)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem      = lexicon:zhand_rel;
+    lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense    = "wn:zhand.v.01";
+}
+"#;
+
+#[test]
+fn a_group_distributes_over_a_functor_of_any_arity() {
+    // A group as the FIRST of two objects: «HeLa zhands BRCA1 and MSH2 HeLa.» The verb applied to
+    // the group still wants its second object, so the distribution is `λo.λs. zhand(BRCA1)(o)(s) ∧
+    // zhand(MSH2)(o)(s)` — two binders, because ⟦(S\NP)/NP⟧ has two arguments. The builder used to
+    // write one binder (the subject's) whatever the functor, so this item's sem took one argument
+    // under a two-argument category and every reading over it failed the gate.
+    let index = index_with_fixture(DITRANSITIVE_FIXTURE);
+    let (closed, open) = index.parse_open("HeLa zhands BRCA1 and MSH2 HeLa", &Identity);
+    assert!(open.is_empty(), "no hole to resolve");
+    let distributed: Vec<_> = closed
+        .iter()
+        .filter_map(|it| and_conjuncts(it.sem()))
+        .filter(|cs| cs.len() == 2)
+        .collect();
+    assert_eq!(
+        distributed.len(),
+        1,
+        "one reading distributes the ditransitive over the group; closed readings: {:?}",
+        closed.iter().map(|it| it.sem()).collect::<Vec<_>>()
+    );
+    // Each conjunct is `zhand_rel(member)(HeLa)(HeLa)`: the group member first, then the second
+    // object and the subject the lift threaded through.
+    let iri_of = |e: &Exp| match e {
+        Exp::EigonResource(r) => r.id().map(|i| i.local_name().to_string()),
+        Exp::EigonAxiom(i) => Some(i.local_name().to_string()),
+        _ => None,
+    };
+    let spine = |e: &Exp| -> Vec<Option<String>> {
+        let mut args = Vec::new();
+        let mut head = e;
+        while let Exp::App(f, a) = head {
+            args.push(iri_of(a));
+            head = f;
+        }
+        args.push(iri_of(head));
+        args.reverse();
+        args
+    };
+    let got: Vec<Vec<Option<String>>> = distributed[0].iter().map(spine).collect();
+    let want = |member: &str| {
+        ["zhand_rel", member, "hela", "hela"]
+            .iter()
+            .map(|s| Some(s.to_string()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(got, vec![want("brca1"), want("msh2")]);
 }
 
 #[test]
