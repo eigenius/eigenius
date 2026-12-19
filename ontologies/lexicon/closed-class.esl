@@ -1306,6 +1306,66 @@ resource lexicon:while_subord_fronted : lexicon:LexicalEntry {
     lexicon:sem_type = type_expr( Prop -> Prop -> Prop );
     lexicon:sense    = "while";
 }
+// `while` over a GERUND VP that shares the main clause's subject: «Two-way ANOVA tested differences
+// between WRN guides and negative controls while modeling individual guide effects» — the ANOVA does
+// the modeling. The relation is the clausal `while`'s, between the two predications of one subject,
+// so the subordinate predication is as factive as a finite one. In the finiteness variants of the VP
+// it modifies, as the VP-adjunct prepositions have them.
+resource lexicon:while_ger_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (G : lexicon:Entity -> Prop) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:While(V(s), G(s), lexicon:hypothesis_of(V(s)), lexicon:hypothesis_of(G(s)))
+          : (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:while_ger : lexicon:LexicalEntry {
+    core:description = "grammatical: subordinator over a gerund VP sharing the subject ('tested the guides while modeling their effects').";
+    lexicon:form     = "while";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
+    lexicon:sem      = lexicon:while_ger_sem;
+    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
+    lexicon:sense    = "while";
+}
+resource lexicon:while_ger_bse : lexicon:LexicalEntry {
+    core:description = "grammatical: subordinator over a gerund VP sharing the subject ('tested the guides while modeling their effects').";
+    lexicon:form     = "while";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
+    lexicon:sem      = lexicon:while_ger_sem;
+    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
+    lexicon:sense    = "while";
+}
+resource lexicon:while_ger_inf : lexicon:LexicalEntry {
+    core:description = "grammatical: subordinator over a gerund VP sharing the subject ('tested the guides while modeling their effects').";
+    lexicon:form     = "while";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:inf), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:inf), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
+    lexicon:sem      = lexicon:while_ger_sem;
+    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
+    lexicon:sense    = "while";
+}
+resource lexicon:while_ger_ger : lexicon:LexicalEntry {
+    core:description = "grammatical: subordinator over a gerund VP sharing the subject ('tested the guides while modeling their effects').";
+    lexicon:form     = "while";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
+    lexicon:sem      = lexicon:while_ger_sem;
+    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
+    lexicon:sense    = "while";
+}
+resource lexicon:while_ger_pss : lexicon:LexicalEntry {
+    core:description = "grammatical: subordinator over a gerund VP sharing the subject ('tested the guides while modeling their effects').";
+    lexicon:form     = "while";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pss), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
+    lexicon:sem      = lexicon:while_ger_sem;
+    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
+    lexicon:sense    = "while";
+}
+resource lexicon:while_ger_pass : lexicon:LexicalEntry {
+    core:description = "grammatical: subordinator over a gerund VP sharing the subject ('tested the guides while modeling their effects').";
+    lexicon:form     = "while";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pass), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:pass), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
+    lexicon:sem      = lexicon:while_ger_sem;
+    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
+    lexicon:sense    = "while";
+}
 resource lexicon:though_subord_fronted : lexicon:LexicalEntry {
     core:description = "grammatical: FRONTED subordinator ('though the assay works, the study fails').";
     lexicon:form     = "though";

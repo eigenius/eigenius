@@ -13,7 +13,7 @@
 // limitations under the License.
 
 //! **Adjuncts of a VP** that the closed class gained for the WRN methods: `according to` over an
-//! NP. Snapshot-free.
+//! NP, and `while` over a gerund VP that shares the main clause's subject. Snapshot-free.
 
 use std::sync::Arc;
 
@@ -27,9 +27,11 @@ namespace fixture = "urn:eigenius:fixture";
 
 class fixture:Assay : lexicon:Entity { }
 class fixture:Gene : lexicon:Entity { }
+class fixture:Effect : lexicon:Entity { }
 class fixture:Protocol : lexicon:Entity { }
 
 axiom fixture:test  : lexicon:Entity -> lexicon:Entity -> Prop
+axiom fixture:model : lexicon:Entity -> lexicon:Entity -> Prop
 
 resource fixture:assay_sg : lexicon:LexicalEntry {
     lexicon:form     = "assay";
@@ -45,6 +47,13 @@ resource fixture:gene_sg : lexicon:LexicalEntry {
     lexicon:sem_type = type_expr( Set );
     lexicon:sense    = "fixture_gene";
 }
+resource fixture:effect_sg : lexicon:LexicalEntry {
+    lexicon:form     = "effect";
+    lexicon:cat      = type_expr( lexicon:cat_n(fixture:Effect, lexicon:sg) );
+    lexicon:sem      = fixture:Effect;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "fixture_effect";
+}
 resource fixture:protocol_sg : lexicon:LexicalEntry {
     lexicon:form     = "protocol";
     lexicon:cat      = type_expr( lexicon:cat_n(fixture:Protocol, lexicon:sg) );
@@ -58,6 +67,13 @@ resource fixture:tested_fin : lexicon:LexicalEntry {
     lexicon:sem      = fixture:test;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "fixture_test";
+}
+resource fixture:modeling_ger : lexicon:LexicalEntry {
+    lexicon:form     = "modeling";
+    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:ger), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem      = fixture:model;
+    lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense    = "fixture_model";
 }
 "#;
 
@@ -90,4 +106,43 @@ fn according_to_modifies_a_vp() {
             && r.contains("test")),
         "expected the VP adjunct; got {readings:#?}"
     );
+}
+
+/// `while` takes a gerund VP whose subject is the main clause's: «Two-way ANOVA tested differences
+/// … while modeling individual guide effects» had a forced cut before `while`, which took only a
+/// finite clause. `While` is factive, so the reading stays OPEN on one proof obligation per clause —
+/// the same as the finite subordinator's.
+#[test]
+fn while_takes_a_gerund_vp_sharing_the_subject() {
+    use eigenius_kernel::dcg::HoleKind;
+    let (closed, open) = parser().parse_open(
+        "The assay tested the gene while modeling the effect.",
+        &Identity,
+    );
+    assert!(closed.is_empty(), "a factive clause cannot close");
+    let reading = open
+        .iter()
+        .find(|p| {
+            let sem = pretty_term(p.item.sem());
+            sem.contains("While") && sem.contains("test") && sem.contains("model")
+        })
+        .unwrap_or_else(|| {
+            panic!(
+                "expected `while` over the gerund VP; got {:#?}",
+                open.iter()
+                    .map(|p| pretty_term(p.item.sem()))
+                    .collect::<Vec<_>>()
+            )
+        });
+    let sem = pretty_term(reading.item.sem());
+    assert!(
+        sem.contains("model(the(Effect), the(Assay))"),
+        "the gerund's subject is the main clause's: {sem}"
+    );
+    let proofs = reading
+        .holes
+        .iter()
+        .filter(|h| h.kind == HoleKind::ProofObligation)
+        .count();
+    assert_eq!(proofs, 2, "one obligation per clause: {sem}");
 }
