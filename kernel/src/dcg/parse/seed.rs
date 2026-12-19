@@ -4294,15 +4294,27 @@ impl Parser {
                 row[imp_idx].extend(imp_items);
             }
         }
-        // Nominal pro-form / modifier `one` (`the clean one`, `the wrong one`, `the one place`):
-        // gated to positions preceded by a determiner in the sentence so `"one cell"` is unaffected.
+        // Nominal pro-form / modifier `one` (`the clean one`, `a benign one`, `the one place`): only
+        // where a determiner introduces it — directly, or across the adjectives between them. A
+        // determiner anywhere earlier in the sentence is no evidence: `Panels a through d show
+        // representative data from one experiment` read `one` as «an entity».
+        let introduced_by_determiner = |chart: &Chart, i: usize| {
+            for k in (0..i).rev() {
+                if chart[k][k]
+                    .iter()
+                    .any(|it| is_ctor(it.cat(), "cat_forall").is_some())
+                {
+                    return true;
+                }
+                if !chart[k][k].iter().any(|it| is_adjective_cat(it.cat())) {
+                    return false;
+                }
+            }
+            false
+        };
         for i in 1..n {
             if tokens[i].surface().eq_ignore_ascii_case("one")
-                && (0..i).any(|k| {
-                    chart[k][k]
-                        .iter()
-                        .any(|it| is_ctor(it.cat(), "cat_forall").is_some())
-                })
+                && introduced_by_determiner(&chart, i)
             {
                 if let (Some(cat_decl), Some(num_decl), Ok(ent_iri), Some(false_iri)) = (
                     inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Cat"),
@@ -5808,6 +5820,48 @@ mod governed_relational_tests {
         assert!(!is_wordnet_noun_sense(None));
         assert!(!is_wordnet_noun_sense(Some("wn:variant")));
         assert!(!is_wordnet_noun_sense(Some("")));
+    }
+}
+
+#[cfg(test)]
+mod pro_form_one_tests {
+    use super::*;
+    use crate::layer::{LayerBuilder, LayerStorage};
+
+    fn demo_parser() -> Parser {
+        let ctx = crate::testing::bootstrap_context();
+        let demo = include_str!("../../../../experiments/lexicon/lexicon.esl");
+        let resources = crate::esl::compile(demo, ctx.head()).expect("the demo lexicon compiles");
+        let mut builder = LayerBuilder::new("demo", Some(Arc::clone(ctx.head())));
+        for resource in resources {
+            builder.add_resource(resource).expect("add a resource");
+        }
+        Parser::build(Arc::new(builder.build(LayerStorage::in_memory())))
+    }
+
+    /// Whether `one` in `text` is seeded as the pro-form — its vacuous modifier reading.
+    fn one_is_pro_form(parser: &Parser, text: &str) -> bool {
+        let tokens = parser.tokenize(text);
+        let i = tokens
+            .iter()
+            .position(|t| t.surface() == "one")
+            .expect("the text has `one`");
+        let identity = super::super::super::lemmatizer::Identity;
+        let (chart, _) = parser.seed_leaves(&tokens, &identity, None, None, None, None);
+        chart[i][i]
+            .iter()
+            .any(|it| matches!(it.sem(), Exp::Lam(Patt::Var(x), _) if x == "__one_x"))
+    }
+
+    /// A determiner introduces the pro-form `one`, directly or across adjectives. One earlier in the
+    /// sentence does not: «Panels a through d show representative data from one experiment» read
+    /// `one` as «an entity» because the letter `a` was a determiner.
+    #[test]
+    fn a_determiner_introduces_the_pro_form_one() {
+        let parser = demo_parser();
+        assert!(one_is_pro_form(&parser, "HeLa affects the one"));
+        assert!(one_is_pro_form(&parser, "HeLa affects the large one"));
+        assert!(!one_is_pro_form(&parser, "The gene affects one cell line"));
     }
 }
 
