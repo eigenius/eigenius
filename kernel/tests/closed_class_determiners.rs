@@ -3291,6 +3291,75 @@ fn sortal_plus_proper_name_is_a_named_individual() {
     );
 }
 
+/// Three words the lexicon has only as a class, alike except for their spelling.
+const CLASS_DESIGNATOR_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+resource lexicon:test_lexicon : lexicon:Lexicon {
+    lexicon:source   = "test";
+    lexicon:language = "en";
+    lexicon:domain   = "test";
+}
+class lexicon:Km12Test : lexicon:Entity {
+    description = "A concept written as an identifier, like UMLS's KM12 (C3898645).";
+}
+class lexicon:RnaTest : lexicon:Entity {
+    description = "A concept written as an acronym.";
+}
+class lexicon:PanelTest : lexicon:Entity {
+    description = "A concept written digit first, like UMLS's 4c (C5575819).";
+}
+resource lexicon:e_km12_test : lexicon:LexicalEntry {
+    lexicon:form       = "KM12";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:Km12Test, lexicon:num_any) );
+    lexicon:sem        = lexicon:Km12Test;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "umls:C0000001";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_rna_test : lexicon:LexicalEntry {
+    lexicon:form       = "RNA";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:RnaTest, lexicon:num_any) );
+    lexicon:sem        = lexicon:RnaTest;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "umls:C0000002";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_panel_test : lexicon:LexicalEntry {
+    lexicon:form       = "4c";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:PanelTest, lexicon:num_any) );
+    lexicon:sem        = lexicon:PanelTest;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "umls:C0000003";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+"#;
+
+/// A classifier noun before a word the lexicon has only as a class names an individual when the word
+/// is written as an identifier: a letter, then letters and digits with at least one digit. UMLS has
+/// «KM12» only as a concept, and "cell line KM12" is the cell line named KM12,
+/// `the(Σx:CellLine. named(x, kind_of(KM12))).1`. The name is the word's own denotation, so the
+/// reading adds no second sense of the word. An acronym is no name («RNA» in "guide RNA" names no
+/// guide), and neither is a word written digit first (the panel label «4c»). The three fixture words
+/// differ only in spelling, so the KM12 case is the control for the other two.
+#[test]
+fn a_class_word_written_as_an_identifier_names_after_a_classifier() {
+    let index = index_with_fixture(CLASS_DESIGNATOR_FIXTURE);
+    let names = |sentence: &str, class: &str| {
+        let closed = index.parse(sentence, &Identity);
+        let sems: Vec<String> = closed.iter().map(|it| pretty_term(it.sem())).collect();
+        let named = sems.iter().any(|s| {
+            s.contains("the(") && s.contains("named(") && s.contains(&format!("kind_of({class})"))
+        });
+        (named, sems)
+    };
+    let (named, sems) = names("cell line KM12 affects HeLa", "Km12Test");
+    assert!(named, "the cell line named KM12, got: {sems:#?}");
+    let (named, sems) = names("cell line RNA affects HeLa", "RnaTest");
+    assert!(!named, "an acronym class names nothing, got: {sems:#?}");
+    let (named, sems) = names("cell line 4c affects HeLa", "PanelTest");
+    assert!(!named, "a digit-first class names nothing, got: {sems:#?}");
+}
+
 /// D63 §8.5 — **stacked attributive adjectives** (`synthetic lethal vulnerability`). Refining an
 /// already-refined noun conjoins over the **same base** (`Σx:Base. P(x) ∧ adj(x)`) rather than nesting
 /// (`Σy:Σ. adj(y)`, which applied the adjective to the Σ *pair* — ill-typed, so stacked adjectives

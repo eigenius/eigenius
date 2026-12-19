@@ -3095,19 +3095,20 @@ impl Parser {
                             ));
                         }
                     }
+                    let names_a_class = matches!(
+                        &base_entity_sem,
+                        Exp::App(f, _)
+                            if matches!(
+                                f.as_ref(),
+                                Exp::EigonAxiom(i)
+                                    if i.as_str() == "urn:eigenius:ontology:kind_of"
+                            )
+                    );
                     if !trimmed.contains(' ')
                         && trimmed
                             .chars()
                             .any(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-                        && !matches!(
-                            &base_entity_sem,
-                            Exp::App(f, _)
-                                if matches!(
-                                    f.as_ref(),
-                                    Exp::EigonAxiom(i)
-                                        if i.as_str() == "urn:eigenius:ontology:kind_of"
-                                )
-                        )
+                        && (!names_a_class || written_as_identifier(trimmed))
                         && !out.iter().any(|it| {
                             matches!(
                                 is_ctor(it.cat(), "cat_np"),
@@ -5263,6 +5264,20 @@ pub(super) fn dedup_same_concept(entries: &mut FormEntries) {
         i += 1;
         keep
     });
+}
+
+/// Whether `surface` is written as an identifier: a letter, then letters and digits with at least
+/// one digit («KM12», «GRCh38», «v6»). An identifier designates whatever its lexicon entry is, so a
+/// class word written as one is also a name — UMLS's «KM12» is the cell line, and "cell line KM12"
+/// names it. An acronym is not («RNA» in "guide RNA" names no guide), and neither is a word that
+/// starts with a digit («4c» is a figure panel, «99th» an ordinal).
+fn written_as_identifier(surface: &str) -> bool {
+    surface
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic())
+        && surface.chars().all(|c| c.is_ascii_alphanumeric())
+        && surface.chars().any(|c| c.is_ascii_digit())
 }
 
 /// **The sense cap keeps a verb sense of a lemma that has one** (`kept` is what [`apply_sense_cap`]
