@@ -40,6 +40,7 @@
 //! a first-class preferred-label property, read generically here — is folded into the
 //! candidate-label work (`docs/notes/d64-demonstratives-as-holes.md` §4 slice 4) and is NOT built.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -1228,15 +1229,20 @@ fn verb_pp(left: &Exp, right: &Exp, vb: &Vb) -> Option<String> {
 ///     subject comes LAST, the predicate between them being rendered by the clause itself.
 ///
 /// All three normalise to the same triple, so every caller reads an adverbial the way it read a
-/// preposition. `None` for anything else.
-fn prep_parts<'e>(local: &'e str, args: &[&'e Exp], vb: &Vb) -> Option<(&'e str, &'e Exp, String)> {
+/// preposition. `None` for anything else. The preposition comes back as its words
+/// ([`preposition_words`]).
+fn prep_parts<'e>(
+    local: &'e str,
+    args: &[&'e Exp],
+    vb: &Vb,
+) -> Option<(Cow<'e, str>, &'e Exp, String)> {
     if let Some(p) = local.strip_prefix("adv_") {
         return match (p.strip_suffix("_value"), args) {
             // `adv_X_value(unit, quantity, pred, subj)` — the measured object, with its unit.
             (Some(p), [unit, quantity, _pred, subj]) => {
-                Some((p, subj, quantity_text(quantity, unit)))
+                Some((preposition_words(p), subj, quantity_text(quantity, unit)))
             }
-            (None, [obj, _pred, subj]) => Some((p, subj, verbalize(obj, vb))),
+            (None, [obj, _pred, subj]) => Some((preposition_words(p), subj, verbalize(obj, vb))),
             // The offsets and the period have their own arms in `verbalize`, as their `prep_`
             // counterparts do; `adv_every_period` would otherwise read as a preposition.
             _ => None,
@@ -1244,9 +1250,20 @@ fn prep_parts<'e>(local: &'e str, args: &[&'e Exp], vb: &Vb) -> Option<(&'e str,
     }
     let p = local.strip_prefix("prep_")?;
     match (p.strip_suffix("_value"), args) {
-        (Some(p), [subj, unit, quantity]) => Some((p, subj, quantity_text(quantity, unit))),
-        (None, [subj, obj]) => Some((p, subj, verbalize(obj, vb))),
+        (Some(p), [subj, unit, quantity]) => {
+            Some((preposition_words(p), subj, quantity_text(quantity, unit)))
+        }
+        (None, [subj, obj]) => Some((preposition_words(p), subj, verbalize(obj, vb))),
         _ => None,
+    }
+}
+
+/// A preposition's words from its relation's slug: `according_to` is «according to».
+fn preposition_words(slug: &str) -> Cow<'_, str> {
+    if slug.contains('_') {
+        Cow::Owned(slug.replace('_', " "))
+    } else {
+        Cow::Borrowed(slug)
     }
 }
 
@@ -1769,7 +1786,7 @@ fn noun_phrase_expanded(binder: &Patt, base: &Exp, restr: &Exp, vb: &Vb) -> Stri
 
 /// The preposition of a count's predicate that relates the head to the counted phrase:
 /// `λy. prep_X(x, y)` → `X`. `None` for any other predicate.
-fn counted_relation<'e>(pred: &'e Exp, binder: &Patt, vb: &Vb) -> Option<&'e str> {
+fn counted_relation<'e>(pred: &'e Exp, binder: &Patt, vb: &Vb) -> Option<Cow<'e, str>> {
     let Exp::Lam(Patt::Var(y), body) = pred else {
         return None;
     };
@@ -2035,7 +2052,7 @@ fn adjunct_of<'e>(
             }
         }
     }
-    let p = p.to_string();
+    let p = preposition_words(p).into_owned();
     if !verbs.is_empty() {
         Some((Function::Adverbial(p), dependent, walk_obj, verbs))
     } else if !adjectives.is_empty() {

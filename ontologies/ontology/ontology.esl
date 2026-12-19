@@ -115,7 +115,7 @@ axiom ontology:prep_before  : lexicon:Entity -> lexicon:Entity -> Prop
 // (`λy.λV.λs. And(V(s), adv_X(y, V, s))`), so dropping the adjunct leaves `V(s)`.
 //
 // One `adv_X` per preposition that has a VP-ADJUNCT entry (`lexicon:prep_X_sem`), which
-// is the 13 below. The seven with only a noun-modifier entry (`lexicon:nmod_X_sem`:
+// is the 14 below. The seven with only a noun-modifier entry (`lexicon:nmod_X_sem`:
 // about, against, at, by, into, of, upon) need none, and `prep_per` is noun-internal.
 axiom ontology:adv_in      : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 axiom ontology:adv_for     : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
@@ -130,6 +130,9 @@ axiom ontology:adv_among   : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexic
 axiom ontology:adv_beyond  : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 axiom ontology:adv_after   : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 axiom ontology:adv_before  : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+// «transduced into HEK293T cells according to Broad Institute protocols»: the predication follows
+// the source y. Its argument-marker sibling (`lexicon:according_to_arg`) serves a governing word.
+axiom ontology:adv_according_to : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 
 // ── Prepositions over a measured value (D95 slice 5) ──────────────────────────
 // `prep_X_value(s, u, q)`: the predication or entity s stands in the prepositional relation to the
