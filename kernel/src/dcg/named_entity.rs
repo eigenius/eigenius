@@ -13,40 +13,57 @@
 // limitations under the License.
 
 //! **Named-entity recognition** — the *fourth* document-glossary extraction source (D63,
-//! `docs/notes/d63-named-entity-glossary-source.md`). Deterministic **apposition**: a common-noun HEAD
+//! `docs/notes/d63-named-entity-glossary-source.md`). Deterministic **apposition**: a KIND noun
 //! immediately followed by a proper NAME — a run of Capitalized / ALL-CAPS tokens ("project Achilles",
-//! "project DRIVE"). A recognized name is later minted as a doc-local **named individual** and emitted
-//! as a `cat_np` proper-noun alias (grounding + emission live in `super::glossary`, layer-backed).
+//! "cell line KM12"). This module only finds the pairs; [`super::glossary::name_proposals`] decides
+//! which kinds a name may be proposed as, and the contextual sense ranker decides, per sentence,
+//! whether a proposal is the name's reading there.
+//!
+//! **The kind is the whole lexical noun before the name** — the longest lexicon noun unit ending at
+//! the token before it: "cell line KM12" has the kind "cell line", not "line". Reading only the last
+//! token typed eleven cell lines as "a formation of people or things one beside another".
 //!
 //! Unlike [`super::abbrev`] (Schwartz-Hearst is a purely orthographic `Long Form (SHORT)` pattern),
-//! apposition is NOT decidable from orthography alone: the head must be a NOUN, separating "project
+//! apposition is NOT decidable from orthography alone: the kind must be a NOUN, separating "project
 //! DRIVE" (noun+name) from "identified WRN" (verb+object) and "in DRIVE" (prep+name). But in a
 //! 7.6M-entry lexicon almost every surface has *some* noun sense, so "is a common noun" does not
-//! discriminate. Two signals that DO:
+//! discriminate. Three signals that DO:
 //!
 //! - **Recurrence** — a genuine named entity is referred to repeatedly; a one-off verb+object or
 //!   adjective+noun bigram is not. The surface must occur **≥2 times** in the document.
-//! - **Head is not an adjective** — rejects "somatic MMR", "other DNA", "deficient DNA" (which recur or
-//!   not) where the "head" is really an attributive adjective, not the noun an apposition needs.
+//! - **The kind is written as a common noun before a name at least once** — lowercase ("in project
+//!   DRIVE"), or as an all-caps acronym ("CFTR W1282X"). A kind only ever written capitalized is the
+//!   first word of a capitalized name: a journal ("Nat Commun", "Genet Med"), a brand ("Alexa
+//!   Fluor"), a title ("Extended Data Figure"). Read as appositions, those typed "Commun" as khat
+//!   (UMLS's `nat`) and "Med" as a genet. The evidence is the kind's, not the pair's: a name the text
+//!   introduces only at the start of a sentence ("Project Achilles screened …") has no lowercase use
+//!   of its own, and a capital there is the sentence's — but neither has a journal name that starts
+//!   its reference, so the capital alone cannot tell the two apart. The author's "project DRIVE" can.
+//! - **The kind is not an adjective** — rejects "somatic MMR", "other DNA", "deficient DNA" (which
+//!   recur or not) where the "head" is really an attributive adjective, not the noun an apposition
+//!   needs.
 //!
-//! The head admissibility (a noun that is not an adjective) is an **injected predicate**
-//! ([`extract_named_entities_with`]) so the logic is unit-testable with a closure; the layer-backed
-//! predicate + minting/emission live in [`super::glossary`]. Orthography decides the rest: the name
-//! shape (all-caps acronym or Title-case, ≥2 letters), a function-word head stop-list, and the
+//! Kind admissibility (a noun that is not an adjective) is an **injected predicate**
+//! ([`extract_named_entities_with`]) so the logic is unit-testable with a closure; the lexicon-backed
+//! predicate and the proposals live in [`super::glossary`]. Orthography decides the rest: the name
+//! shape (all-caps acronym or Title-case, ≥2 letters), a function-word stop-list, and the
 //! clause-boundary stop.
 
 use std::collections::BTreeSet;
 
-/// One recognized named-entity candidate: the full `surface` ("Project Achilles"), the `head` common
-/// noun as written ("Project" — already checked common-noun by the recognizer's predicate), and the
-/// proper `name` ("Achilles" — its not-a-common-noun status is re-checked against the lexicon at
-/// grounding).
+/// One recognized apposition: the full `surface` ("cell line KM12"), the `kind` noun as written
+/// ("cell line" — the longest unit the recognizer's predicate admits), and the proper `name`
+/// ("KM12" — whether it is a name at all is decided against the lexicon by the proposer).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedEntity {
     pub surface: String,
-    pub head: String,
+    pub kind: String,
     pub name: String,
 }
+
+/// How many tokens a kind may span. A lexicon noun unit longer than this ending right before a name
+/// does not occur in either reference text; "cell line" is two.
+const MAX_KIND_TOKENS: usize = 4;
 
 /// Closed-class words that may orthographically precede a capitalized token but are never the head of a
 /// `<common-noun> <Name>` apposition ("the DRIVE", "in Achilles"). A coarse stop-list — the real
@@ -89,6 +106,12 @@ fn all_caps(s: &str) -> bool {
     saw
 }
 
+/// Is `w` written with an initial capital and lower-case letters after it (`Project`, `Nat`)? An
+/// all-caps acronym (`CFTR`) is not: its capitals are its spelling, not a mark of a name.
+fn capitalized(w: &str) -> bool {
+    w.chars().next().is_some_and(char::is_uppercase) && !all_caps(w)
+}
+
 /// Is `bare` a proper-**name** token: ALL-CAPS (an acronym like `DRIVE`, `CRISPR`) or Title-case
 /// (`Achilles`), at least two letters? Rejects single letters (`vitamin D`, `type X`), all-lower words,
 /// and digit/symbol tokens.
@@ -110,13 +133,16 @@ fn name_token(bare: &str) -> bool {
             .all(|c| c.is_lowercase())
 }
 
-/// Extract `<head> <Name…>` apposition candidates from a document's units, **already tokenized by the
-/// parser**. The `head` is an alphabetic token that is NOT a function word ([`HEAD_STOP_WORDS`]), is
-/// not marked as code by the author (`marked_as_code`), and passes the injected `head_ok` predicate
-/// (a noun that is not an adjective — see the layer wrapper in [`super::glossary`]). The `name` is the maximal following run
-/// of proper-name tokens ([`name_token`]) within the unit. A candidate is admitted iff its surface
-/// **recurs** (≥2 occurrences, case-insensitively) — the precision signal separating a
-/// repeatedly-referenced named entity from a one-off verb+object. First-seen wins per surface.
+/// Extract `<kind> <Name…>` apposition candidates from a document's units, **already tokenized by the
+/// parser**. The kind's last token (its head) is an alphabetic token that is NOT a function word
+/// ([`HEAD_STOP_WORDS`]), is not marked as code by the author (`marked_as_code`), and passes the
+/// injected `kind_ok` predicate (a noun that is not an adjective — see the lexicon-backed wrapper in
+/// [`super::glossary`]). The kind then extends leftward to the LONGEST run of up to
+/// [`MAX_KIND_TOKENS`] adjacent such tokens that `kind_ok` still admits as one form ("cell line").
+/// The `name` is the maximal following run of proper-name tokens ([`name_token`]) within the unit. A
+/// candidate is admitted iff its surface **recurs** (≥2 occurrences, case-insensitively) — the
+/// precision signal separating a repeatedly-referenced named entity from a one-off verb+object.
+/// First-seen wins per surface.
 ///
 /// **Tokens, not `split_whitespace`.** The minted entry is a MULTIWORD key, and the parser matches it
 /// by joining its own tokens — so a key built from anything else is a key it can never match. The
@@ -138,7 +164,7 @@ fn name_token(bare: &str) -> bool {
 /// [`super::glossary`], where the chain is available.
 pub fn extract_named_entities_with(
     units: &[(&str, Vec<super::preprocess::Token>)],
-    head_ok: impl Fn(&str) -> bool,
+    kind_ok: impl Fn(&str) -> bool,
     marked_as_code: impl Fn(usize, &super::preprocess::Token) -> bool,
 ) -> Vec<NamedEntity> {
     // Case-insensitive surface-frequency table for the recurrence guard.
@@ -150,21 +176,30 @@ pub fn extract_named_entities_with(
             u,
             text,
             toks,
-            &head_ok,
+            &kind_ok,
             &marked_as_code,
             &mut freq,
             &mut candidates,
         );
     }
+    // The kinds the author writes as a common noun before some name, recurring or not.
+    let common: BTreeSet<String> = candidates
+        .iter()
+        .filter(|ent| !capitalized(ent.kind.split_whitespace().next().unwrap_or("")))
+        .map(|ent| ent.kind.to_ascii_lowercase())
+        .collect();
 
     // Admit iff the surface RECURS (≥2 occurrences) — a genuine named entity is referred to repeatedly,
-    // while a one-off verb+object ("identified WRN") or adjective+noun ("other DNA") is not. Dedupe by
-    // surface, first-seen wins.
+    // while a one-off verb+object ("identified WRN") or adjective+noun ("other DNA") is not — and its
+    // kind is written as a common noun before a name at least once. Dedupe by surface, first-seen
+    // wins.
     let mut out = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
     for ent in candidates {
         let key = ent.surface.to_ascii_lowercase();
-        if freq.get(&key).copied().unwrap_or(0) < 2 {
+        if freq.get(&key).copied().unwrap_or(0) < 2
+            || !common.contains(&ent.kind.to_ascii_lowercase())
+        {
             continue;
         }
         if seen.insert(key) {
@@ -185,7 +220,7 @@ fn extract_in_unit(
     unit: usize,
     text: &str,
     toks: &[super::preprocess::Token],
-    head_ok: &impl Fn(&str) -> bool,
+    kind_ok: &impl Fn(&str) -> bool,
     marked_as_code: &impl Fn(usize, &super::preprocess::Token) -> bool,
     freq: &mut std::collections::BTreeMap<String, usize>,
     candidates: &mut Vec<NamedEntity>,
@@ -200,8 +235,8 @@ fn extract_in_unit(
         }
         let head = raw[i];
         // A head is an alphabetic, non-stop word that passes the injected admissibility check (a noun
-        // that is not an adjective — see the layer wrapper in `glossary`) and that the author has NOT
-        // marked as code.
+        // that is not an adjective — see the lexicon-backed wrapper in `glossary`) and that the author
+        // has NOT marked as code.
         //
         // Markup, not orthography. `` the `CAT` PAM `` yielded the entity `CAT PAM`: `CAT` is a
         // spacer's PAM sequence quoted as a literal, not a noun typing `PAM`. Rejecting an ALL-CAPS
@@ -213,12 +248,15 @@ fn extract_in_unit(
         // head document-wide, and on this page that is `gene`, `protein`, `variant`, `region`,
         // `codon`, `sequence`, `position`, `score` and 60 more — every one an ordinary common noun
         // that also sits inside a quoted URL or query string.
-        let head_lc = head.to_ascii_lowercase();
-        let admissible = head.chars().count() >= 2
-            && head.chars().all(|c| c.is_alphabetic())
-            && !HEAD_STOP_WORDS.contains(&head_lc.as_str())
-            && !marked_as_code(unit, &toks[i])
-            && head_ok(&head_lc);
+        let kind_word = |k: usize| {
+            let w = raw[k];
+            word[k]
+                && w.chars().count() >= 2
+                && w.chars().all(|c| c.is_alphabetic())
+                && !HEAD_STOP_WORDS.contains(&w.to_ascii_lowercase().as_str())
+                && !marked_as_code(unit, &toks[k])
+        };
+        let admissible = kind_word(i) && kind_ok(&head.to_ascii_lowercase());
         if !admissible {
             i += 1;
             continue;
@@ -245,12 +283,24 @@ fn extract_in_unit(
             i += 1;
             continue;
         }
+        // The longest admitted kind ending at the head: "cell line", not "line".
+        let mut start = i;
+        for k in (i.saturating_sub(MAX_KIND_TOKENS - 1)..i).rev() {
+            if !kind_word(k) || punctuation_between(text, toks, k) {
+                break;
+            }
+            let form = raw[k..=i].join(" ").to_ascii_lowercase();
+            if kind_ok(&form) {
+                start = k;
+            }
+        }
+        let kind = raw[start..=i].join(" ");
         let name = names.join(" ");
-        let surface = format!("{head} {name}");
+        let surface = format!("{kind} {name}");
         *freq.entry(surface.to_ascii_lowercase()).or_default() += 1;
         candidates.push(NamedEntity {
             surface,
-            head: head.to_string(),
+            kind,
             name,
         });
         i = j.max(i + 1);
@@ -261,15 +311,24 @@ fn extract_in_unit(
 mod tests {
     use super::*;
 
-    /// Admissible apposition heads for the tests — the injected stand-in for the layer wrapper's
-    /// "noun that is not an adjective". EXCLUDES verbs ("identified"/"evaluated") and adjectives
-    /// ("somatic"/"other"/"deficient"); "vitamin"/"type" are heads so the single-letter-name guard, not a
-    /// missing head, is what rejects "vitamin D". "errata"/"nat" are admitted so the COLON, not the
-    /// head test, is what breaks `Two errata: Nat Commun`.
-    fn head_ok(w: &str) -> bool {
+    /// Admissible kinds for the tests — the injected stand-in for the lexicon wrapper's "noun that is
+    /// not an adjective". EXCLUDES verbs ("identified"/"evaluated") and adjectives
+    /// ("somatic"/"other"/"deficient"); "vitamin"/"type" are kinds so the single-letter-name guard, not
+    /// a missing kind, is what rejects "vitamin D". "errata"/"nat" are admitted so the COLON, not the
+    /// kind test, is what breaks `Two errata: Nat Commun`. "line" and "cell line" are both nouns, as
+    /// in the lexicon.
+    fn kind_ok(w: &str) -> bool {
         matches!(
             w,
-            "project" | "gene" | "vitamin" | "type" | "screen" | "errata" | "nat"
+            "project"
+                | "gene"
+                | "vitamin"
+                | "type"
+                | "screen"
+                | "errata"
+                | "nat"
+                | "line"
+                | "cell line"
         )
     }
 
@@ -298,7 +357,7 @@ mod tests {
     }
 
     fn surfaces(text: &str) -> Vec<String> {
-        extract_named_entities_with(&view(&units(text)), head_ok, no_code)
+        extract_named_entities_with(&view(&units(text)), kind_ok, no_code)
             .into_iter()
             .map(|e| e.surface)
             .collect()
@@ -313,15 +372,15 @@ mod tests {
     /// the recurrence threshold. The gap between the two spans is where the colon is.
     #[test]
     fn a_boundary_the_parser_drops_still_breaks_the_apposition() {
-        let got = surfaces("Two errata: Nat Commun 2025. Two errata: Nat Commun 2026.");
+        let got = surfaces("Two errata: nat Commun 2025. Two errata: nat Commun 2026.");
         assert!(
-            !got.iter().any(|s| s == "errata Nat Commun"),
+            !got.iter().any(|s| s == "errata nat Commun"),
             "a colon separates the head from the name: {got:?}"
         );
         assert_eq!(
             got,
-            vec!["Nat Commun".to_string()],
-            "and the real apposition keeps both of its occurrences"
+            vec!["nat Commun".to_string()],
+            "and the apposition after it keeps both of its occurrences"
         );
     }
 
@@ -389,12 +448,12 @@ mod tests {
             &view(&units(
                 "We used project DRIVE to screen. Then project DRIVE ran again.",
             )),
-            head_ok,
+            kind_ok,
             no_code,
         );
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].surface, "project DRIVE");
-        assert_eq!(got[0].head, "project");
+        assert_eq!(got[0].kind, "project");
         assert_eq!(got[0].name, "DRIVE");
     }
 
@@ -404,14 +463,14 @@ mod tests {
         // the same surface twice IS. Holds for both Title-case and all-caps names.
         assert!(surfaces("Project Achilles found a thing.").is_empty());
         assert!(surfaces("We used project DRIVE once.").is_empty());
-        let twice = surfaces("Project Achilles found a thing. Project Achilles is a screen.");
+        let twice = surfaces("Project Achilles found a thing. We ran project Achilles again.");
         assert_eq!(twice, vec!["Project Achilles".to_string()]);
     }
 
     #[test]
     fn non_noun_head_is_rejected_even_when_recurring() {
         // "identified WRN" (verb head), "somatic MMR" (adjective head), "the DRIVE" (function word) —
-        // never appositions, even repeated. `head_ok` rejects the verb/adjective; the stop-list the
+        // never appositions, even repeated. `kind_ok` rejects the verb/adjective; the stop-list the
         // function word.
         let text =
             "We identified WRN and somatic MMR and the DRIVE. We identified WRN and somatic \
@@ -433,11 +492,74 @@ mod tests {
         assert!(surfaces(text).is_empty());
     }
 
+    /// The kind is the whole lexical noun before the name. Reading only "line" typed KM12 as "a
+    /// formation of people or things one beside another"; "cell line" is a lexicon noun of its own.
+    #[test]
+    fn the_kind_is_the_longest_noun_before_the_name() {
+        let text = "Cas9-expressing cell line KM12 grew. The cell line KM12 grew.";
+        let got = extract_named_entities_with(&view(&units(text)), kind_ok, no_code);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].kind, "cell line");
+        assert_eq!(got[0].name, "KM12");
+        assert_eq!(got[0].surface, "cell line KM12");
+
+        // Without the two-word unit in the lexicon, the kind is the last token.
+        let line_only = |w: &str| w == "line";
+        let got = extract_named_entities_with(&view(&units(text)), line_only, no_code);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].kind, "line");
+    }
+
+    /// A kind only ever written capitalized is the first word of a capitalized name, not a kind
+    /// before a name: a journal ("Nat Commun") read as an apposition typed "Commun" as khat. The
+    /// evidence is the kind's: a name only ever written at the start of a sentence is admitted when
+    /// the author writes its kind lowercase before another name.
+    #[test]
+    fn a_kind_never_written_as_a_common_noun_is_no_kind() {
+        let only_capitalized =
+            "Smith J. A result. Nat Commun 2021. Jones K. Another. Nat Commun 2022.";
+        assert!(
+            surfaces(only_capitalized).is_empty(),
+            "{:?}",
+            surfaces(only_capitalized)
+        );
+        // Sentence-initial capitals are no evidence either way; one lowercase use admits the pair.
+        let once_lowercase =
+            "Project Achilles found WRN. Project Achilles is a screen. We ran project Achilles.";
+        assert_eq!(
+            surfaces(once_lowercase),
+            vec!["Project Achilles".to_string()]
+        );
+        // Achilles is only ever written at the start of a sentence; the author writes its kind
+        // lowercase before DRIVE. The journal's kind is never lowercase, here or anywhere.
+        let kind_lowercase_elsewhere = "Project Achilles and project DRIVE found WRN. \
+             Project Achilles screened lines. Project DRIVE analysed lines. \
+             Nat Commun 2021. Nat Commun 2022.";
+        let mut got = surfaces(kind_lowercase_elsewhere);
+        got.sort();
+        assert_eq!(
+            got,
+            vec!["Project Achilles".to_string(), "project DRIVE".to_string()]
+        );
+        // An all-caps acronym kind is spelled, not capitalized.
+        let acronym = extract_named_entities_with(
+            &view(&units(
+                "The CFTR W1282X allele recurs. The CFTR W1282X allele recurs.",
+            )),
+            |_| true,
+            no_code,
+        );
+        assert!(
+            acronym.iter().any(|e| e.surface == "CFTR W1282X"),
+            "{acronym:?}"
+        );
+    }
+
     #[test]
     fn both_paper_names_from_one_passage() {
         // The two real names recur; the verb+object "identified WRN" does not.
-        let text = "Project Achilles and project DRIVE identified WRN. Project Achilles screened \
-                    genes; project DRIVE analysed genes.";
+        let text = "Project Achilles and project DRIVE identified WRN. In project Achilles we \
+                    screened genes; project DRIVE analysed genes.";
         let mut got = surfaces(text);
         got.sort();
         assert_eq!(

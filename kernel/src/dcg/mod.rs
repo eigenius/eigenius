@@ -102,9 +102,10 @@ pub use glossary::{
     abbreviation_resources, code_span_augmentation, compound_augmentation, derivation_augmentation,
     derive_with, document_glossary_resources, document_glossary_resources_with,
     fallback_augmentation, glossary_resources, ground_abbreviation, ground_definitions,
-    ground_long_form, is_adjective, is_apposition_head, is_common_noun, lexical_gap_resources,
-    named_entity_augmentation, notation_augmentation, oov_name_augmentation,
-    plural_abbreviation_stem, AbbreviationBinding, GroundedDefinition, SegmentedDocument,
+    ground_long_form, is_adjective, is_common_noun, is_kind_noun, lexical_gap_resources,
+    name_proposals, named_entity_augmentation, notation_augmentation, oov_name_augmentation,
+    ordinary_word_in, plural_abbreviation_stem, standing, AbbreviationBinding, GroundedDefinition,
+    NameDecision, NameVerdict, SegmentedDocument, Standing,
 };
 pub use item::{Combinator, Cost, Item};
 pub use lemmatizer::{regular_plural_stem, Identity, Lemmatizer, Pos};

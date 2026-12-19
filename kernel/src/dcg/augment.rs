@@ -651,6 +651,21 @@ pub fn augment_full_glossary(
     );
     aug.missing_oov = missing_oov;
     let seg_doc = SegmentedDocument::new(document, units);
+    // A name the apposition miner proposes is no unknown word: `KM12`, proposed as a cell line from
+    // "cell line KM12", was also minted untyped by the OOV-name source from its recurrence.
+    let names = {
+        let lex =
+            super::lexicon::LexicalIndex::build(Arc::clone(base)).with_document_augmentation(&aug);
+        named_entity_augmentation(base, &lex, &seg_doc)
+    };
+    merge_augmentation_batch(
+        &mut aug,
+        names,
+        base,
+        &mut seen_ids,
+        &mut seen_supporting,
+        &mut seen_triples,
+    );
     let oov: BTreeSet<String> = {
         let probe = parser_after(base, &aug);
         let mut set = BTreeSet::new();
@@ -663,7 +678,6 @@ pub fn augment_full_glossary(
         set
     };
     for next in [
-        named_entity_augmentation(base, &seg_doc),
         notation_augmentation(base, &seg_doc, &oov),
         oov_name_augmentation(base, &seg_doc, &oov),
         code_span_augmentation(base, &seg_doc, &oov),

@@ -540,7 +540,12 @@ fn page_augmentation(head: &Arc<Layer>, page: &str, lem: &MorphyLemmatizer) -> L
         aug.missing_oov.len()
     );
 
-    let ne_aug = eigenius_kernel::dcg::named_entity_augmentation(head, &doc);
+    let ne_aug = eigenius_kernel::dcg::named_entity_augmentation(
+        head,
+        &eigenius_kernel::dcg::LexicalIndex::build(Arc::clone(head))
+            .with_document_augmentation(&aug),
+        &doc,
+    );
     let n_names = ne_aug.added.len();
     eprintln!(
         "named entities: {:?}",
@@ -7216,8 +7221,12 @@ fn spike_named_entity_closes_unit4() {
 /// → in-memory augment overlay), NOT the spike's hand-minted persistent layers. A small document mentions
 /// each project name twice (the recognizer requires recurrence ≥2); the augmentation must recognize
 /// EXACTLY the two names, and unit 4 must then parse — its reading a coordination of the two doc-local
-/// named individuals. This is the witness that the closed grammar gap is a CORRECT reading, not a
-/// coverage-only artifact.
+/// named individuals.
+///
+/// The miner proposes; the contextual sense ranker decides, per sentence, whether a proposal is the
+/// name's reading there. «Achilles» is also WordNet's hero and «DRIVE» the verb, and the static cap
+/// alone keeps those. [`ChoosesTheProjects`] stands in for the ranker's choice of the project
+/// proposals, so what is tested is the grammar's half: given that choice, the sentence composes.
 #[test]
 #[ignore = "DB-backed; set EIGENIUS_DB_SNAPSHOT + run --ignored --nocapture"]
 fn named_entity_source_closes_unit4_via_overlay() {
@@ -7233,23 +7242,28 @@ fn named_entity_source_closes_unit4_via_overlay() {
                Project DRIVE analysed cell lines.";
 
     let seg = eigenius_kernel::dcg::SegmentedDocument::new(doc, page_units(doc));
-    let aug = eigenius_kernel::dcg::named_entity_augmentation(&head, &seg);
+    let aug = eigenius_kernel::dcg::named_entity_augmentation(
+        &head,
+        &eigenius_kernel::dcg::LexicalIndex::build(Arc::clone(&head)),
+        &seg,
+    );
     let mut got: Vec<String> = aug
         .added
         .iter()
         .map(|b| b.provenance.surface.to_lowercase())
         .collect();
     got.sort();
-    eprintln!("recognized named entities: {got:?}");
+    got.dedup();
+    eprintln!("proposed names: {got:?}");
     assert_eq!(
         got,
-        vec!["project achilles".to_string(), "project drive".to_string()],
-        "the recognizer must find EXACTLY the two recurring project names (no verb/adjective-head false positives)"
+        vec!["achilles".to_string(), "drive".to_string()],
+        "the miner must propose EXACTLY the two recurring project names (no verb/adjective-head false positives)"
     );
 
     let unit4 = "Project Achilles and project DRIVE identified WRN as the top preferential \
                  dependency in MSI cell lines compared to MSS cell lines.";
-    let index = build_index_over(&head, Some(&aug));
+    let index = build_index_over(&head, Some(&aug)).with_sense_ranker(Box::new(ChoosesTheProjects));
     let f = index.parse(unit4, &lem);
     eprintln!("unit 4 → {} reading(s)", f.len());
     for it in f.iter().take(3) {
@@ -7259,17 +7273,55 @@ fn named_entity_source_closes_unit4_via_overlay() {
         !f.is_empty(),
         "unit 4 must parse once the two names are overlaid as named individuals"
     );
-    // The reading is a COORDINATION referencing BOTH minted individuals — the correct structure, not a
-    // spurious verb-object named entity.
+    // The reading is a COORDINATION naming BOTH projects — the correct structure, not a spurious
+    // verb-object named entity.
     let any_correct = f.iter().any(|it| {
         let s = pretty_term(it.sem());
-        s.contains("ni_project_achilles") && s.contains("ni_project_drive")
+        s.contains(&format!("ni_achilles_{PROJECT}")) && s.contains(&format!("ni_drive_{PROJECT}"))
     });
     assert!(
         any_correct,
-        "no reading references both doc-local named individuals — unit 4 may be parsing via a wrong reading"
+        "no reading names both projects — unit 4 may be parsing via a wrong reading"
     );
-    eprintln!("\nPASS: named-entity source closes unit 4 with a coordination of the two named individuals.");
+    eprintln!("\nPASS: named-entity source closes unit 4 with a coordination of the two projects.");
+}
+
+/// WordNet's `project` (n00795720), the kind both names in unit 4 are proposed as.
+const PROJECT: &str = "n00795720";
+
+/// The contextual ranker's choice in unit 4, made in advance: at a word with a proposal under
+/// [`PROJECT`] only that proposal is kept; every other word keeps its senses in seed order.
+struct ChoosesTheProjects;
+
+impl eigenius_kernel::dcg::SenseRanker for ChoosesTheProjects {
+    fn rank(
+        &self,
+        _sentence: &str,
+        _context: &str,
+        words: &[eigenius_kernel::dcg::WordSenses],
+    ) -> Option<Vec<eigenius_kernel::dcg::WordRanking>> {
+        let suffix = format!("_{PROJECT}");
+        Some(
+            words
+                .iter()
+                .map(|w| {
+                    let project: Vec<usize> = (0..w.candidates.len())
+                        .filter(|&i| {
+                            let sense = &w.candidates[i].sense;
+                            sense.starts_with("doc:ni_") && sense.ends_with(&suffix)
+                        })
+                        .collect();
+                    if project.is_empty() {
+                        eigenius_kernel::dcg::WordRanking::ordered(
+                            (0..w.candidates.len()).collect(),
+                        )
+                    } else {
+                        eigenius_kernel::dcg::WordRanking::ordered(project)
+                    }
+                })
+                .collect(),
+        )
+    }
 }
 
 /// **Single-sentence forest tracer** — parse one arbitrary sentence (`EIGENIUS_TRACE_SENTENCE`,
@@ -7476,7 +7528,11 @@ fn probe_ne_alias_case_reachability() {
         page
     };
     let seg = eigenius_kernel::dcg::SegmentedDocument::new(&doc, page_units(&doc));
-    let mut aug = eigenius_kernel::dcg::named_entity_augmentation(&head, &seg);
+    let mut aug = eigenius_kernel::dcg::named_entity_augmentation(
+        &head,
+        &eigenius_kernel::dcg::LexicalIndex::build(Arc::clone(&head)),
+        &seg,
+    );
     // Match the SWEEP's augmentation set exactly, or the trace explains a different parse than the one
     // whose skeletons are being adjudicated. The sweep merges TWO overlays: the named-entity glossary
     // over the parsed CNL (above) AND the abbreviation glossary over the SOURCE page (MSI/MSS
@@ -9327,5 +9383,121 @@ fn probe_token_ablation() {
                 implicated.join(",")
             },
         );
+    }
+}
+
+/// **What the apposition miner proposes on a page** — every recurring `<kind> <Name>` apposition with
+/// its verdict: proposed under which kinds, a name that is an ordinary word, or a kind with no sense
+/// that carries names. The list to read before trusting the rules (`name_proposals`). The lexicon is
+/// the store plus the page's own abbreviation glossary (and `EIGENIUS_GLOSSARY_SOURCE`'s, when set),
+/// as the pipeline's earlier stages extend it. Run:
+///
+///     EIGENIUS_DB_SNAPSHOT=/path EIGENIUS_WRN_PAGE=/abs/page.txt [EIGENIUS_WRN_UNITS_PER_LINE=1] \
+///     cargo test --release -p eigenius-wordnet --test db_backed_encoding \
+///         apposition_proposals_on_a_page -- --ignored --nocapture
+#[test]
+#[ignore = "DB-backed diagnostic; set EIGENIUS_DB_SNAPSHOT + EIGENIUS_WRN_PAGE, run --ignored --nocapture"]
+fn apposition_proposals_on_a_page() {
+    use eigenius_kernel::dcg::NameVerdict;
+    let Some(path) = snapshot_path() else { return };
+    let Some(head) = open_head(&path) else { return };
+    let lem = morphy();
+    let Ok(page_path) = std::env::var("EIGENIUS_WRN_PAGE") else {
+        eprintln!("SKIP: set EIGENIUS_WRN_PAGE to an absolute path");
+        return;
+    };
+    let page = std::fs::read_to_string(&page_path).expect("read EIGENIUS_WRN_PAGE");
+    let mut aug = eigenius_kernel::dcg::augment_document_only(
+        &head,
+        &page,
+        &eigenius_kernel::dcg::NoAbbreviationProposer,
+        &lem,
+    );
+    if let Ok(src) = std::env::var("EIGENIUS_GLOSSARY_SOURCE") {
+        let text = std::fs::read_to_string(&src).expect("read EIGENIUS_GLOSSARY_SOURCE");
+        let more = eigenius_kernel::dcg::augment_document_only(
+            &head,
+            &text,
+            &eigenius_kernel::dcg::NoAbbreviationProposer,
+            &lem,
+        );
+        aug.added.extend(more.added);
+        aug.supporting.extend(more.supporting);
+    }
+    let lex = eigenius_kernel::dcg::LexicalIndex::build(Arc::clone(&head))
+        .with_document_augmentation(&aug);
+    let doc = eigenius_kernel::dcg::SegmentedDocument::new(&page, page_units(&page));
+    let decisions = eigenius_kernel::dcg::name_proposals(&head, &lex, &doc);
+    let gloss = |iri: &eigenius_kernel::ontology::Iri| -> String {
+        head.resolve(iri)
+            .and_then(|r| {
+                r.get(
+                    &eigenius_kernel::ontology::Iri::parse(
+                        eigenius_kernel::ontology::well_known::DESCRIPTION,
+                    )
+                    .unwrap(),
+                )
+                .and_then(|v| v.as_str().map(|s| s.chars().take(90).collect::<String>()))
+            })
+            .unwrap_or_default()
+    };
+    let (mut proposed, mut not_a_name, mut no_kind) = (0, 0, 0);
+    for d in &decisions {
+        let e = &d.entity;
+        match &d.verdict {
+            NameVerdict::Proposed(kinds) => {
+                proposed += 1;
+                eprintln!(
+                    "PROPOSED   {:<40} kind={:?} name={:?}",
+                    e.surface, e.kind, e.name
+                );
+                for k in kinds {
+                    eprintln!("             {} — {}", k.as_str(), gloss(k));
+                }
+            }
+            NameVerdict::NotAName(word) => {
+                not_a_name += 1;
+                eprintln!(
+                    "NOT-A-NAME {:<40} {word:?} has no proper-noun entry",
+                    e.surface
+                );
+            }
+            NameVerdict::NoNameBearingSense => {
+                no_kind += 1;
+                eprintln!("NO-KIND    {:<40} kind={:?}", e.surface, e.kind);
+            }
+        }
+    }
+    eprintln!(
+        "\n{} appositions: {proposed} proposed, {not_a_name} not a name, {no_kind} no name-bearing kind",
+        decisions.len()
+    );
+}
+
+/// Every lexicon entry for each form in `EIGENIUS_PROBE_FORMS` (comma-separated) with its STORED
+/// SPELLING — what the apposition name test (`standing`) matches all-caps names against; the
+/// lookup itself is case-insensitive, so [`probe_form_entries`] cannot show it. Run:
+///
+///     EIGENIUS_DB_SNAPSHOT=/path EIGENIUS_PROBE_FORMS="KM12,CORE" cargo test --release \
+///         -p eigenius-wordnet --test db_backed_encoding probe_form_spellings -- --ignored --nocapture
+#[test]
+#[ignore = "DB-backed diagnostic; set EIGENIUS_DB_SNAPSHOT + EIGENIUS_PROBE_FORMS"]
+fn probe_form_spellings() {
+    use eigenius_kernel::dcg::LexicalLookup;
+    let Some(path) = snapshot_path() else { return };
+    let Some(head) = open_head(&path) else { return };
+    let lex = eigenius_kernel::dcg::LexicalIndex::build(Arc::clone(&head));
+    let forms = std::env::var("EIGENIUS_PROBE_FORMS").unwrap_or_default();
+    for form in forms.split(',').map(str::trim).filter(|f| !f.is_empty()) {
+        let entries = lex.entries_for(&form.to_lowercase());
+        eprintln!("=== {form:?}: {} entries", entries.len());
+        for e in entries.iter().take(12) {
+            eprintln!(
+                "   {:<14} {:<60} {}",
+                e.form,
+                pretty_term(e.item.cat()),
+                e.sense.as_deref().unwrap_or("-")
+            );
+        }
     }
 }

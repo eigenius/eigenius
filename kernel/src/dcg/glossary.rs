@@ -46,7 +46,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::augment::{LexicalBinding, LexiconAugmentation, Provenance, ResolutionMethod};
-use super::category::{denote_cat, inductive_iri, is_adjective_cat};
+use super::category::{denote_cat, inductive_iri, is_adjective_cat, is_ctor};
+use super::lexicon::LexicalLookup;
 use super::named_entity::extract_named_entities_with;
 use crate::layer::{
     normalize_value, resolve_active_value_indexes, Layer, LayerBuilder, LayerStorage,
@@ -600,11 +601,17 @@ pub fn glossary_resources(layer: &Arc<Layer>, defs: &[AbbrDef]) -> Vec<Resource>
 
 // ── Stage A: named-entity source (D63 `d63-named-entity-glossary-source.md`) ──────
 //
-// Deterministic apposition NER (`super::named_entity`) → doc-local **named individuals**. The recognizer
-// needs the common-noun head test ([`is_common_noun`], injected); emission mints a head-typed individual
-// and emits its `cat_np` proper-noun alias (the individual arm of [`abbreviation_resources`]), packaged
-// as [`LexicalBinding`]s for the in-memory augment overlay — NOT a persistent doc layer (the overlay is
-// the lighter, already-sweep-chained path; §3d).
+// Apposition (`super::named_entity`) finds `<kind> <Name>` pairs; [`name_proposals`] decides what each
+// pair may PROPOSE; the contextual sense ranker decides, per sentence, whether a proposal is the name's
+// reading there. A proposal is one more sense of the NAME — a doc-local individual of the kind, with a
+// `cat_np` entry for the name as written — packaged as [`LexicalBinding`]s for the in-memory augment
+// overlay, NOT a persistent doc layer (§3d).
+//
+// The miner used to decide alone: it typed the name with the kind word's most frequent sense, with no
+// context, and minted the whole surface as one individual. On the WRN text that made 26 of 30
+// individuals wrong — eleven cell lines typed "a formation of people or things one beside another"
+// (`line`), two RNAs typed as persons (`guide`, `messenger`), and "Alexa Fluor" typed as the plant
+// Alexa.
 
 /// Does `form` have a **common-noun** (`cat_n`) lexical entry in the chain?
 pub fn is_common_noun(layer: &Arc<Layer>, form: &str) -> bool {
@@ -622,18 +629,22 @@ pub fn is_adjective(layer: &Arc<Layer>, form: &str) -> bool {
         .any(|c| is_adjective_cat(&c))
 }
 
-/// The apposition **head admissibility** test: a noun that is NOT (also) an adjective. Just "is a common
-/// noun" does not discriminate — in the served lexicon nearly every surface has *some* noun sense — so
-/// the load-bearing filter is rejecting attributive adjectives ("somatic MMR", "other DNA"). Verb heads
-/// ("identified WRN") are rejected by the recognizer's recurrence requirement, not here (the noun/verb
-/// homonym "project" must stay admissible).
-pub fn is_apposition_head(layer: &Arc<Layer>, form: &str) -> bool {
-    is_common_noun(layer, form) && !is_adjective(layer, form)
+/// The apposition **kind admissibility** test: a noun that is NOT (also) an adjective. Just "is a
+/// common noun" does not discriminate — in the served lexicon nearly every surface has *some* noun
+/// sense — so the load-bearing filter is rejecting attributive adjectives ("somatic MMR", "other
+/// DNA"). Verb heads ("identified WRN") are rejected by the recognizer's recurrence requirement and by
+/// [`bears_names`], not here (the noun/verb homonym "project" must stay admissible).
+pub fn is_kind_noun(lex: &dyn LexicalLookup, form: &str) -> bool {
+    let entries = lex.entries_for(&form.to_lowercase());
+    entries
+        .iter()
+        .any(|e| is_ctor(e.item.cat(), "cat_n").is_some())
+        && !entries.iter().any(|e| is_adjective_cat(e.item.cat()))
 }
 
-/// The concept the first **common-noun** (`cat_n`) entry for `form` denotes — the head noun's class,
-/// used to TYPE a named individual minted under it (§3b head-typing). `None` if `form` has no common-noun
-/// entry with a resolvable `sem`.
+/// The concept the first **common-noun** (`cat_n`) entry for `form` denotes — used to TYPE a class
+/// or individual minted under it (§3b head-typing). `None` if `form` has no common-noun entry with a
+/// resolvable `sem`.
 fn common_noun_concept(layer: &Arc<Layer>, form: &str) -> Option<Iri> {
     let sem_prop = Iri::parse("urn:eigenius:lexicon:sem").ok()?;
     let sense_prop = Iri::parse("urn:eigenius:lexicon:sense").ok();
@@ -671,33 +682,231 @@ fn common_noun_concept(layer: &Arc<Layer>, form: &str) -> Option<Iri> {
         .map(|(_, _, iri)| iri)
 }
 
-/// **Named-entity augmentation** — recognize `<head> <Name>` appositions in `document`
-/// ([`extract_named_entities_with`], head-test = [`is_apposition_head`], admitted on ≥2 occurrences) and
-/// emit each as a doc-local **named individual**: mint `urn:eigenius:doc:ni_<slug>` typed at the HEAD
-/// noun's class ([`common_noun_concept`], else `lexicon:Entity`), and emit its `cat_np(head_type, sg)`
-/// proper-noun alias (the individual arm of [`abbreviation_resources`], resolved over a throwaway
-/// in-memory chain carrying the minted individual — `resolve` only, no index build). Returns a
-/// [`LexiconAugmentation`] (entries in `added`, minted individuals in `supporting`) to MERGE into the
-/// document's augmentation — the same in-memory overlay the OOV grounding uses, so no persistent layer is
-/// committed.
-pub fn named_entity_augmentation(
-    base: &Arc<Layer>,
-    document: &SegmentedDocument,
-) -> LexiconAugmentation {
-    let Ok(entry_class) = Iri::parse("urn:eigenius:lexicon:LexicalEntry") else {
-        return LexiconAugmentation::default();
-    };
-    let entity = Iri::parse("urn:eigenius:lexicon:Entity").ok();
+/// How the lexicon has a word **as written** — the name test's three outcomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    /// A proper-noun (`cat_np`) entry: a WordNet instance ("Achilles") or a nomenclature symbol
+    /// ("ES2", an HGNC gene).
+    Name,
+    /// Entries, none of them a proper noun: an ordinary word or acronym ("RNA", "fluor"), or a
+    /// concept the lexicon names with a common noun (UMLS's "KM12", an adenocarcinoma cell line).
+    Ordinary,
+    /// No entry.
+    Unknown,
+}
 
-    // The parser's tokens, per unit — the minted entry is a multiword key, and the parser matches it
-    // by joining its own tokens.
-    let prose = super::quantity::ProseUnits::load(base);
+/// The [`Standing`] of `written`, matched with its case: an ALL-CAPS word matches only an entry
+/// spelled the same ("DRIVE" is not the verb "drive"; "RNA" is the acronym "RNA"), any other word
+/// matches case-insensitively ("Fluor" is "fluor").
+pub fn standing(lex: &dyn LexicalLookup, written: &str) -> Standing {
+    let caps = written.chars().filter(|c| c.is_alphabetic()).count() >= 2
+        && super::parse::all_caps_symbol(written);
+    let entries = lex.entries_for(&written.to_lowercase());
+    let spelled: Vec<_> = entries
+        .iter()
+        .filter(|e| {
+            if caps {
+                e.form.trim() == written
+            } else {
+                e.form.trim().to_lowercase() == written.to_lowercase()
+            }
+        })
+        .collect();
+    if spelled.is_empty() {
+        Standing::Unknown
+    } else if spelled
+        .iter()
+        .any(|e| is_ctor(e.item.cat(), "cat_np").is_some())
+    {
+        Standing::Name
+    } else {
+        Standing::Ordinary
+    }
+}
+
+/// The common word `name` is, or is built from — `None` when it may be a name (rule 1).
+///
+/// A word the lexicon has only with common-noun (or other non-name) entries is not proposed as a
+/// name, or it would gain a name sense everywhere it occurs: "RNA" in "guide RNA", "Fluor" in
+/// "Alexa Fluor". Where such an entry already denotes the named thing — UMLS's "KM12" is an
+/// adenocarcinoma cell line — a proposal would be a second denotation of it. A name the lexicon
+/// already has as a name ("Achilles", the hero) stays eligible — the ranker chooses between the
+/// hero and the project per sentence.
+///
+/// A name the lexicon does not have is checked part by part, so a name joined to a common word
+/// ("V-positive", "PNA-FISH") is not one — unless a part carries a digit. Then it is an identifier
+/// ("CCLF-CORE-0001-T", "Apple-53BP1"), and its letter parts are code segments, not words:
+/// `CORE` in the organoid's sample code is not WordNet's Congress of Racial Equality.
+pub fn ordinary_word_in(lex: &dyn LexicalLookup, name: &str) -> Option<String> {
+    match standing(lex, name) {
+        Standing::Name => return None,
+        Standing::Ordinary => return Some(name.to_string()),
+        Standing::Unknown => {}
+    }
+    let parts: Vec<&str> = name
+        .split(|c: char| c.is_whitespace() || matches!(c, '-' | '_' | '/'))
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.len() > 1 && parts.iter().any(|p| p.chars().any(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    parts
+        .into_iter()
+        .filter(|part| part.chars().filter(|c| c.is_alphabetic()).count() >= 2)
+        .filter(|part| part != &name)
+        .find(|part| standing(lex, part) == Standing::Ordinary)
+        .map(str::to_string)
+}
+
+/// WordNet `person` (n00007846). A person sits under `organism`, a kind that carries names; nothing in
+/// the reference texts writes a person as `<kind> <Name>` ("The HCT116 derivatives were provided by
+/// Richard Boland, Ajay Goel and Minoru Koi"), and the two readings the old miner made persons — "guide
+/// RNA", "messenger RNA" — were both wrong. A person needs a full-name recognizer, not apposition.
+const PERSON: &str = "urn:eigenius:wn:n00007846";
+
+/// The kinds whose members carry proper names in the life-science literature: organisms and strains,
+/// cells and cell lines, tissues, genes, proteins, nucleic acids and sequences, chemicals and drugs,
+/// constructs, software and databases, projects, organizations, devices. Each is a WordNet synset or
+/// a UMLS semantic type, so membership is a subsumption test over two closed hierarchies
+/// ([`bears_names`]). Activities, functions, qualities, spatial concepts, body parts and groupings
+/// are absent: "compared WRN", "between MSI", "telomere FISH" and "line KM12" read as one of those.
+const NAME_BEARING_KINDS: &[&str] = &[
+    // WordNet
+    "urn:eigenius:wn:n00004475", // organism, being
+    "urn:eigenius:wn:n00006484", // cell
+    "urn:eigenius:wn:n05267345", // tissue
+    "urn:eigenius:wn:n05436752", // gene, cistron, factor
+    "urn:eigenius:wn:n14728724", // protein
+    "urn:eigenius:wn:n14964129", // nucleic acid
+    "urn:eigenius:wn:n14818238", // compound, chemical compound
+    "urn:eigenius:wn:n03247620", // drug
+    "urn:eigenius:wn:n09395266", // plasmid
+    "urn:eigenius:wn:n01372038", // vector (genetics)
+    "urn:eigenius:wn:n06566077", // software, software package, package
+    "urn:eigenius:wn:n06637824", // database
+    "urn:eigenius:wn:n00795720", // undertaking, project, task
+    "urn:eigenius:wn:n05910453", // project, a planned undertaking
+    "urn:eigenius:wn:n08008335", // organization
+    // UMLS semantic types
+    "urn:eigenius:umlssty:T001", // Organism
+    "urn:eigenius:umlssty:T002", // Plant
+    "urn:eigenius:umlssty:T004", // Fungus
+    "urn:eigenius:umlssty:T005", // Virus
+    "urn:eigenius:umlssty:T007", // Bacterium
+    "urn:eigenius:umlssty:T008", // Animal
+    "urn:eigenius:umlssty:T010", // Vertebrate
+    "urn:eigenius:umlssty:T011", // Amphibian
+    "urn:eigenius:umlssty:T012", // Bird
+    "urn:eigenius:umlssty:T013", // Fish
+    "urn:eigenius:umlssty:T014", // Reptile
+    "urn:eigenius:umlssty:T015", // Mammal
+    "urn:eigenius:umlssty:T194", // Archaeon
+    "urn:eigenius:umlssty:T204", // Eukaryote
+    "urn:eigenius:umlssty:T024", // Tissue
+    "urn:eigenius:umlssty:T025", // Cell
+    "urn:eigenius:umlssty:T028", // Gene or Genome
+    "urn:eigenius:umlssty:T085", // Molecular Sequence
+    "urn:eigenius:umlssty:T086", // Nucleotide Sequence
+    "urn:eigenius:umlssty:T087", // Amino Acid Sequence
+    "urn:eigenius:umlssty:T114", // Nucleic Acid, Nucleoside, or Nucleotide
+    "urn:eigenius:umlssty:T116", // Amino Acid, Peptide, or Protein
+    "urn:eigenius:umlssty:T125", // Hormone
+    "urn:eigenius:umlssty:T126", // Enzyme
+    "urn:eigenius:umlssty:T129", // Immunologic Factor
+    "urn:eigenius:umlssty:T192", // Receptor
+    "urn:eigenius:umlssty:T103", // Chemical
+    "urn:eigenius:umlssty:T104", // Chemical Viewed Structurally
+    "urn:eigenius:umlssty:T109", // Organic Chemical
+    "urn:eigenius:umlssty:T120", // Chemical Viewed Functionally
+    "urn:eigenius:umlssty:T121", // Pharmacologic Substance
+    "urn:eigenius:umlssty:T123", // Biologically Active Substance
+    "urn:eigenius:umlssty:T130", // Indicator, Reagent, or Diagnostic Aid
+    "urn:eigenius:umlssty:T196", // Element, Ion, or Isotope
+    "urn:eigenius:umlssty:T197", // Inorganic Chemical
+    "urn:eigenius:umlssty:T200", // Clinical Drug
+    "urn:eigenius:umlssty:T062", // Research Activity
+    "urn:eigenius:umlssty:T170", // Intellectual Product
+    "urn:eigenius:umlssty:T073", // Manufactured Object
+    "urn:eigenius:umlssty:T074", // Medical Device
+    "urn:eigenius:umlssty:T092", // Organization
+    "urn:eigenius:umlssty:T093", // Health Care Related Organization
+    "urn:eigenius:umlssty:T094", // Professional Society
+    "urn:eigenius:umlssty:T095", // Self-help or Relief Organization
+];
+
+/// Is `concept` a kind whose members carry proper names ([`NAME_BEARING_KINDS`]), and not a person?
+pub fn bears_names(layer: &Layer, concept: &Iri) -> bool {
+    let under = |k: &str| Iri::parse(k).is_ok_and(|k| layer.is_subclass_of(concept, &k));
+    !under(PERSON) && NAME_BEARING_KINDS.iter().any(|k| under(k))
+}
+
+/// The senses of `kind` (its `cat_n` entries' classes, in lexicon order) that carry names. An
+/// acronym and a word reach only each other's spelling: a sense spelled as an all-caps symbol is not
+/// reachable from a kind written otherwise (`line` is not the `LINE` retrotransposon), the filter the
+/// seeder applies; and a kind written as an acronym reaches only the senses stored with that exact
+/// spelling, as [`standing`] reads a name (`CAT` in "a CAT PAM" is not the felid or khat `cat`).
+fn name_bearing_senses(layer: &Layer, lex: &dyn LexicalLookup, kind: &str) -> Vec<Iri> {
+    let kind_caps = kind.chars().filter(|c| c.is_alphabetic()).count() >= 2
+        && super::parse::all_caps_symbol(kind);
+    let mut out: Vec<Iri> = Vec::new();
+    for e in lex.entries_for(&kind.to_lowercase()).iter() {
+        let form = e.form.trim();
+        let spelled = if kind_caps {
+            form == kind
+        } else {
+            !super::parse::all_caps_symbol(form)
+        };
+        if !spelled {
+            continue;
+        }
+        if let Some([Exp::EigonClass(c), _]) = is_ctor(e.item.cat(), "cat_n") {
+            if !out.contains(c) && bears_names(layer, c) {
+                out.push(c.clone());
+            }
+        }
+    }
+    out
+}
+
+/// What the miner may propose for one apposition ([`name_proposals`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameVerdict {
+    /// The name is, or is built from, this word the lexicon has with no proper-noun entry
+    /// ([`ordinary_word_in`]).
+    NotAName(String),
+    /// No sense of the kind carries names ([`bears_names`]).
+    NoNameBearingSense,
+    /// The name, as an individual of each of these kinds.
+    Proposed(Vec<Iri>),
+}
+
+/// One apposition and what it proposes.
+#[derive(Debug, Clone)]
+pub struct NameDecision {
+    pub entity: super::named_entity::NamedEntity,
+    pub verdict: NameVerdict,
+}
+
+/// Every recurring `<kind> <Name>` apposition in `document`, and what each may propose: the name
+/// as an individual of every sense of the kind that carries names — unless the name is an ordinary
+/// word. Nothing is chosen here; each proposal is one more sense of the name, and the contextual sense
+/// ranker keeps or rejects it per sentence.
+///
+/// `lex` is the lexicon as the earlier glossary stages extend it, so a word the document defines is
+/// no name ([`ordinary_word_in`]) and a kind it defines is a kind.
+pub fn name_proposals(
+    layer: &Arc<Layer>,
+    lex: &dyn LexicalLookup,
+    document: &SegmentedDocument,
+) -> Vec<NameDecision> {
+    // The parser's tokens, per unit — the minted entry is matched against the parser's own tokens.
+    let prose = super::quantity::ProseUnits::load(layer);
     let units: Vec<(&str, Vec<super::preprocess::Token>)> = document
         .units()
         .iter()
         .map(|u| (u.as_str(), super::preprocess::tokenize(u, &prose)))
         .collect();
-    // The author's markup rejects a head quoted as a literal: `` the `CAT` PAM `` is not `CAT`
+    // The author's markup rejects a kind quoted as a literal: `` the `CAT` PAM `` is not `CAT`
     // typing `PAM`. Same `code_spans` the code-span source reads, so one markup rule serves both.
     //
     // Per OCCURRENCE: the byte ranges are computed inside each unit, and a token is code-marked iff
@@ -709,89 +918,144 @@ pub fn named_entity_augmentation(
         .iter()
         .map(|u| code_span_ranges(u))
         .collect();
-    let names = extract_named_entities_with(
+    extract_named_entities_with(
         &units,
-        |w| is_apposition_head(base, w),
+        |w| is_kind_noun(lex, w),
         |u, t| {
             let s = t.span();
             code_ranges[u]
                 .iter()
                 .any(|r| r.start <= s.start && s.end <= r.end)
         },
-    );
+    )
+    .into_iter()
+    .map(|entity| {
+        let verdict = match ordinary_word_in(lex, &entity.name) {
+            Some(word) => NameVerdict::NotAName(word),
+            None => {
+                let kinds = name_bearing_senses(layer, lex, &entity.kind);
+                if kinds.is_empty() {
+                    NameVerdict::NoNameBearingSense
+                } else {
+                    NameVerdict::Proposed(kinds)
+                }
+            }
+        };
+        NameDecision { entity, verdict }
+    })
+    .collect()
+}
+
+/// **Named-entity augmentation** — every [`name_proposals`] proposal as a sense of the name: a
+/// doc-local individual `urn:eigenius:doc:ni_<name>_<kind>` of the kind, and a `cat_np(kind, sg)`
+/// entry for the name as written whose gloss says which apposition proposed it. One name proposed
+/// under two kinds ("gene ES2", "cell line ES2") gets two senses. Returns a [`LexiconAugmentation`]
+/// (entries in `added`, individuals in `supporting`) to MERGE into the document's augmentation.
+pub fn named_entity_augmentation(
+    layer: &Arc<Layer>,
+    lex: &dyn LexicalLookup,
+    document: &SegmentedDocument,
+) -> LexiconAugmentation {
     let mut added = Vec::new();
     let mut supporting = Vec::new();
-    let mut seen: BTreeSet<String> = BTreeSet::new();
-
-    for ne in names {
-        let key = slug(&ne.surface);
-        if !seen.insert(key.clone()) {
-            continue;
-        }
-        // Head-typed individual: the concept the head common noun denotes, else lexicon:Entity.
-        let Some(head_type) = common_noun_concept(base, &ne.head).or_else(|| entity.clone()) else {
+    let mut seen: BTreeSet<(String, Iri)> = BTreeSet::new();
+    for decision in name_proposals(layer, lex, document) {
+        let NameVerdict::Proposed(kinds) = decision.verdict else {
             continue;
         };
-        let Ok(ni_iri) = Iri::parse(&format!("urn:eigenius:doc:ni_{key}")) else {
-            continue;
-        };
-        let p = |s: &str| Iri::parse(s).expect("valid well-known iri");
-        let mut ni = Resource::new(ni_iri.clone());
-        ni.set(
-            p(wk::IS_A),
-            Value::Array(vec![Value::iri(&head_type.clone())]),
-        );
-        ni.set(
-            p(wk::DESCRIPTION),
-            Value::String(format!(
-                "Doc-local named individual (apposition NER, D63): {:?}.",
-                ne.surface
-            )),
-        );
-
-        // Emit the cat_np alias, resolving the individual over a throwaway in-memory chain (resolve only —
-        // NO LexicalIndex::build, so no parent materialisation).
-        let mut b = LayerBuilder::new("ne-emit", Some(Arc::clone(base)));
-        if b.add_resource(ni.clone()).is_err() {
-            continue;
-        }
-        let tmp = Arc::new(b.build(LayerStorage::in_memory()));
-        let binding = AbbreviationBinding {
-            abbr: &ne.surface,
-            long_form: &ne.surface,
-            concept_iri: ni_iri.as_str(),
-            doc_ns: "urn:eigenius:doc",
-        };
-        let Some(rs) = abbreviation_resources(&tmp, &binding) else {
-            continue;
-        };
-        let (entries, extra): (Vec<Resource>, Vec<Resource>) =
-            rs.into_iter().partition(|r| r.is_instance_of(&entry_class));
-        if entries.is_empty() {
-            continue;
-        }
-        supporting.push(ni);
-        supporting.extend(extra);
-        for proposed in entries {
-            added.push(LexicalBinding {
-                proposed,
-                provenance: Provenance {
-                    surface: ne.surface.clone(),
-                    long_form: None,
-                    context: ne.surface.clone(),
-                    method: ResolutionMethod::NameRecognized,
-                    grounded_to: None,
-                    confidence: None,
-                },
-            });
+        let ne = decision.entity;
+        for kind in kinds {
+            if !seen.insert((ne.name.clone(), kind.clone())) {
+                continue;
+            }
+            let Some((individual, entries)) = name_proposal_resources(layer, &ne, &kind) else {
+                continue;
+            };
+            supporting.push(individual);
+            for proposed in entries {
+                added.push(LexicalBinding {
+                    proposed,
+                    provenance: Provenance {
+                        surface: ne.name.clone(),
+                        long_form: None,
+                        context: ne.surface.clone(),
+                        method: ResolutionMethod::NameRecognized,
+                        grounded_to: None,
+                        confidence: None,
+                    },
+                });
+            }
         }
     }
-
     LexiconAugmentation {
         added,
         supporting,
         missing_oov: Vec::new(),
     }
+}
+
+/// The individual one proposal mints and the entries that name it: `ne.name` as a member of `kind`.
+fn name_proposal_resources(
+    layer: &Arc<Layer>,
+    ne: &super::named_entity::NamedEntity,
+    kind: &Iri,
+) -> Option<(Resource, Vec<Resource>)> {
+    let cat_decl = inductive_iri(layer, "urn:eigenius:lexicon:Cat")?;
+    let num_decl = inductive_iri(layer, "urn:eigenius:lexicon:Num")?;
+    let kind_local = kind.as_str().rsplit(':').next().unwrap_or(kind.as_str());
+    let key = format!("ni_{}_{}", slug(&ne.name), slug(kind_local));
+    let ni_iri = Iri::parse(&format!("urn:eigenius:doc:{key}")).ok()?;
+    let p = |s: &str| Iri::parse(s).expect("valid well-known iri");
+
+    let kind_gloss = layer
+        .resolve(kind)
+        .and_then(|r| {
+            r.get(&p(wk::DESCRIPTION))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| kind.as_str().to_string());
+    let gloss = format!(
+        "{name}, the {kind} named so in this document (\"{surface}\"). {kind}: {kind_gloss}",
+        name = ne.name,
+        kind = ne.kind.to_lowercase(),
+        surface = ne.surface,
+    );
+
+    let mut ni = Resource::new(ni_iri.clone());
+    ni.set(p(wk::IS_A), Value::Array(vec![Value::iri(kind)]));
+    ni.set(p(wk::DESCRIPTION), Value::String(gloss.clone()));
+
+    let sg = Exp::InductiveCtor(num_decl, "sg".into(), Vec::new());
+    let cat = Exp::InductiveCtor(
+        cat_decl,
+        "cat_np".into(),
+        vec![Exp::EigonClass(kind.clone()), sg],
+    );
+    let codec = crate::program::eigentt_type_mirror::CodecNames::from_layer(layer);
+    let cat_val = encode_type(&cat, &codec).ok()?;
+    let sem_type_val = encode_type(&denote_cat(&cat).ok()?, &codec).ok()?;
+
+    let mut e = Resource::new(Iri::parse(&format!("urn:eigenius:doc:e_{key}")).ok()?);
+    e.set(
+        p(wk::IS_A),
+        Value::Array(vec![Value::String(
+            "urn:eigenius:lexicon:LexicalEntry".to_string(),
+        )]),
+    );
+    e.set(
+        p("urn:eigenius:lexicon:form"),
+        Value::String(ne.name.clone()),
+    );
+    e.set(p("urn:eigenius:lexicon:cat"), cat_val);
+    e.set(p("urn:eigenius:lexicon:sem"), Value::iri(&ni_iri));
+    e.set(p("urn:eigenius:lexicon:sem_type"), sem_type_val);
+    e.set(
+        p("urn:eigenius:lexicon:sense"),
+        Value::String(format!("doc:{key}")),
+    );
+    e.set(p(wk::DESCRIPTION), Value::String(gloss));
+    Some((ni, with_token_form(e, &ne.name, "urn:eigenius:doc", &key)))
 }
 
 /// **Stage A → the document glossary** — the Stage-A→B seam of the D63 preprocessing pipeline
