@@ -2,12 +2,16 @@
 """Generate `wrn-doc-panels.esl`: document-local figure, panel, and table designators
 for Chan et al., Nature 2019 (PMC6580861).
 
-Types each figure/panel designator (`Figure 3a`, `Extended Data Figure 1a`, `panel g`)
+Types each figure/panel designator (`Figure 3a`, `Extended Data Figure 1a`)
 as an instance of WordNet `wn:n06999647` ("a diagram or picture illustrating textual
 material") and each table designator (`Supplementary Table 1`) as `wn:n08266235`
 ("a set of data arranged in rows and columns"), with multiword `cat_np(..., lexicon:sg)`
-lexical entries so panel labels (`1a`, `3a`, `2c`, `g`) never decompose into unrelated
+lexical entries so panel labels (`1a`, `3a`, `2c`) never decompose into unrelated
 UMLS/WordNet single-token homographs.
+
+A legend's own `panel b` is not a designator: the same letter names a different panel in each
+of the 14 legends, so one `panel b` individual was every figure's panel b at once. The CNL
+writes each panel with its figure (`Figure 1b`), and `build_cnl.py` rejects a bare panel letter.
 """
 
 from __future__ import annotations
@@ -36,16 +40,12 @@ def main() -> None:
     cnl = CNL_PATH.read_text()
     raw_figs = set(re.findall(r"(?:Extended Data )?Figure \d+[a-z]?", cnl))
     raw_tables = set(re.findall(r"Supplementary Table \d+", cnl))
-    raw_panels = {f"panel {m.group(1).lower()}" for m in re.finditer(r"\bpanel\s+([a-z])\b", cnl, re.I)}
 
     entries: list[tuple[str, str, str]] = []
     for surf in sorted(raw_figs):
         entries.append((surf, WN_FIGURE_CLASS, f"{surf} of Chan et al., Nature 2019 (PMC6580861)."))
     for surf in sorted(raw_tables):
         entries.append((surf, WN_TABLE_CLASS, f"{surf} of Chan et al., Nature 2019 (PMC6580861)."))
-    for surf in sorted(raw_panels):
-        label = surf[0].upper() + surf[1:]
-        entries.append((surf, WN_FIGURE_CLASS, f"{label} within a figure legend of Chan et al., Nature 2019 (PMC6580861)."))
 
     lines = [
         "// Document-local figure, panel, and supplementary-table lexical entries for",

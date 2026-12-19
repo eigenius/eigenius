@@ -920,7 +920,7 @@
       "cnl": [
         {
           "cnl_ordinal": 62,
-          "cnl_text": "Panel b plots cell lines by deletion count and by the fraction of deletions in microsatellite regions.",
+          "cnl_text": "Figure 1b plots cell lines by deletion count and by the fraction of deletions in microsatellite regions.",
           "token_count": 17
         }
       ]
@@ -940,7 +940,7 @@
       "cnl": [
         {
           "cnl_ordinal": 63,
-          "cnl_text": "Panel b indicates MSI classifications from next-generation sequencing and multiplex PCR.",
+          "cnl_text": "Figure 1b indicates MSI classifications from next-generation sequencing and multiplex PCR.",
           "token_count": 11
         }
       ]
@@ -960,12 +960,12 @@
       "cnl": [
         {
           "cnl_ordinal": 64,
-          "cnl_text": "Panel c plots false-discovery-rate Q values against mean dependency differences between MSI and MSS cell lines in project Achilles.",
+          "cnl_text": "Figure 1c plots false-discovery-rate Q values against mean dependency differences between MSI and MSS cell lines in project Achilles.",
           "token_count": 19
         },
         {
           "cnl_ordinal": 65,
-          "cnl_text": "Panel c also plots false-discovery-rate Q values against mean dependency differences in project DRIVE.",
+          "cnl_text": "Figure 1c also plots false-discovery-rate Q values against mean dependency differences in project DRIVE.",
           "token_count": 14
         }
       ]
@@ -1045,13 +1045,13 @@
       "cnl": [
         {
           "cnl_ordinal": 69,
-          "cnl_text": "Panel b plots false-discovery-rate Q values against mean dependency differences for PCR-classified cell lines in project Achilles.",
-          "token_count": 17
+          "cnl_text": "Extended Data Figure 1b plots false-discovery-rate Q values against mean dependency differences for PCR-classified cell lines in project Achilles.",
+          "token_count": 19
         },
         {
           "cnl_ordinal": 70,
-          "cnl_text": "Panel b also plots false-discovery-rate Q values for PCR-classified cell lines in project DRIVE.",
-          "token_count": 14
+          "cnl_text": "Extended Data Figure 1b also plots false-discovery-rate Q values for PCR-classified cell lines in project DRIVE.",
+          "token_count": 16
         }
       ]
     },
@@ -1070,13 +1070,13 @@
       "cnl": [
         {
           "cnl_ordinal": 71,
-          "cnl_text": "Panel c plots dependency scores of each RecQ helicase in MSI and MSS cell lines from project Achilles.",
-          "token_count": 18
+          "cnl_text": "Extended Data Figure 1c plots dependency scores of each RecQ helicase in MSI and MSS cell lines from project Achilles.",
+          "token_count": 20
         },
         {
           "cnl_ordinal": 72,
-          "cnl_text": "Panel c also plots RecQ helicase dependency scores from project DRIVE.",
-          "token_count": 11
+          "cnl_text": "Extended Data Figure 1c also plots RecQ helicase dependency scores from project DRIVE.",
+          "token_count": 13
         }
       ]
     },
@@ -1165,8 +1165,8 @@
       "cnl": [
         {
           "cnl_ordinal": 78,
-          "cnl_text": "Panel d shows sensitivity and positive predictive value for each biomarker relationship.",
-          "token_count": 12
+          "cnl_text": "Extended Data Figure 1d shows sensitivity and positive predictive value for each biomarker relationship.",
+          "token_count": 14
         }
       ]
     },
@@ -1185,8 +1185,8 @@
       "cnl": [
         {
           "cnl_ordinal": 79,
-          "cnl_text": "Panel e shows dependency score distributions for canonical biomarker relationships.",
-          "token_count": 10
+          "cnl_text": "Extended Data Figure 1e shows dependency score distributions for canonical biomarker relationships.",
+          "token_count": 12
         }
       ]
     },
@@ -1230,8 +1230,8 @@
         },
         {
           "cnl_ordinal": 82,
-          "cnl_text": "Panel e compares hotspot mutants in KRAS, BRAF and PIK3CA against other cell lines.",
-          "token_count": 14
+          "cnl_text": "Extended Data Figure 1e compares hotspot mutants in KRAS, BRAF and PIK3CA against other cell lines.",
+          "token_count": 16
         }
       ]
     },
@@ -1581,8 +1581,8 @@
       "cnl": [
         {
           "cnl_ordinal": 101,
-          "cnl_text": "Panel b shows microsatellite deletion counts in MSS cell lines, infrequent-lineage MSI cell lines and predominant-lineage MSI cell lines.",
-          "token_count": 19
+          "cnl_text": "Extended Data Figure 2b shows microsatellite deletion counts in MSS cell lines, infrequent-lineage MSI cell lines and predominant-lineage MSI cell lines.",
+          "token_count": 21
         }
       ]
     },
@@ -1666,8 +1666,8 @@
       "cnl": [
         {
           "cnl_ordinal": 106,
-          "cnl_text": "Panel c plots MSI cell lines by average WRN dependency score and microsatellite deletion count.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 2c plots MSI cell lines by average WRN dependency score and microsatellite deletion count.",
+          "token_count": 17
         }
       ]
     },
@@ -1686,8 +1686,8 @@
       "cnl": [
         {
           "cnl_ordinal": 107,
-          "cnl_text": "Lineages are labeled by color in panel c.",
-          "token_count": 8
+          "cnl_text": "Lineages are labeled by color in Extended Data Figure 2c.",
+          "token_count": 10
         }
       ]
     },
@@ -1706,8 +1706,8 @@
       "cnl": [
         {
           "cnl_ordinal": 108,
-          "cnl_text": "Panel d plots MSI cell lines from MSI-predominant lineages by average WRN dependency score and microsatellite deletion count.",
-          "token_count": 18
+          "cnl_text": "Extended Data Figure 2d plots MSI cell lines from MSI-predominant lineages by average WRN dependency score and microsatellite deletion count.",
+          "token_count": 20
         }
       ]
     },
@@ -1726,8 +1726,8 @@
       "cnl": [
         {
           "cnl_ordinal": 109,
-          "cnl_text": "Lineages are labeled by color in panel d.",
-          "token_count": 8
+          "cnl_text": "Lineages are labeled by color in Extended Data Figure 2d.",
+          "token_count": 10
         }
       ]
     },
@@ -2056,8 +2056,8 @@
       "cnl": [
         {
           "cnl_ordinal": 128,
-          "cnl_text": "Panel b shows relative viability after sgRNA transduction in a competitive growth assay.",
-          "token_count": 13
+          "cnl_text": "Extended Data Figure 3b shows relative viability after sgRNA transduction in a competitive growth assay.",
+          "token_count": 15
         }
       ]
     },
@@ -2116,8 +2116,8 @@
       "cnl": [
         {
           "cnl_ordinal": 131,
-          "cnl_text": "Panel c shows a clonogenic assay after shRNA transduction.",
-          "token_count": 9
+          "cnl_text": "Extended Data Figure 3c shows a clonogenic assay after shRNA transduction.",
+          "token_count": 11
         }
       ]
     },
@@ -2171,8 +2171,8 @@
       "cnl": [
         {
           "cnl_ordinal": 136,
-          "cnl_text": "Panel d shows relative staining intensity of the clonogenic assay.",
-          "token_count": 10
+          "cnl_text": "Extended Data Figure 3d shows relative staining intensity of the clonogenic assay.",
+          "token_count": 12
         }
       ]
     },
@@ -2708,7 +2708,7 @@
       "cnl": [
         {
           "cnl_ordinal": 168,
-          "cnl_text": "The left portion of panel b shows an immunoblot.",
+          "cnl_text": "The left portion of Figure 2b shows an immunoblot.",
           "token_count": 9
         }
       ]
@@ -2748,7 +2748,7 @@
       "cnl": [
         {
           "cnl_ordinal": 170,
-          "cnl_text": "The right portion of panel b shows an immunoblot.",
+          "cnl_text": "The right portion of Figure 2b shows an immunoblot.",
           "token_count": 9
         }
       ]
@@ -2788,7 +2788,7 @@
       "cnl": [
         {
           "cnl_ordinal": 172,
-          "cnl_text": "Panel c shows relative viability 9 days after sgRNA transduction in Cas9-expressing cell line KM12 with GFP or WRN cDNA.",
+          "cnl_text": "Figure 2c shows relative viability 9 days after sgRNA transduction in Cas9-expressing cell line KM12 with GFP or WRN cDNA.",
           "token_count": 20
         }
       ]
@@ -2808,12 +2808,12 @@
       "cnl": [
         {
           "cnl_ordinal": 173,
-          "cnl_text": "Panel d shows xenograft growth of cell line KM12 under doxycycline induction of the hairpin RNA shWRN1.",
+          "cnl_text": "Figure 2d shows xenograft growth of cell line KM12 under doxycycline induction of the hairpin RNA shWRN1.",
           "token_count": 17
         },
         {
           "cnl_ordinal": 174,
-          "cnl_text": "Panel d also shows control xenograft growth with the hairpin RNA shWRN1-C911 or without doxycycline.",
+          "cnl_text": "Figure 2d also shows control xenograft growth with the hairpin RNA shWRN1-C911 or without doxycycline.",
           "token_count": 15
         }
       ]
@@ -2833,7 +2833,7 @@
       "cnl": [
         {
           "cnl_ordinal": 175,
-          "cnl_text": "Panel e shows an immunoblot of xenograft lysates.",
+          "cnl_text": "Figure 2e shows an immunoblot of xenograft lysates.",
           "token_count": 8
         }
       ]
@@ -2853,7 +2853,7 @@
       "cnl": [
         {
           "cnl_ordinal": 176,
-          "cnl_text": "Panel e measures WRN, gamma-H2AX and GAPDH levels in xenografts of cell line KM12.",
+          "cnl_text": "Figure 2e measures WRN, gamma-H2AX and GAPDH levels in xenografts of cell line KM12.",
           "token_count": 14
         }
       ]
@@ -2873,12 +2873,12 @@
       "cnl": [
         {
           "cnl_ordinal": 177,
-          "cnl_text": "Panel f shows representative images of the organoid CCLF-CORE-0001-T with a 200 \u03bcm scale bar.",
+          "cnl_text": "Figure 2f shows representative images of the organoid CCLF-CORE-0001-T with a 200 \u03bcm scale bar.",
           "token_count": 15
         },
         {
           "cnl_ordinal": 178,
-          "cnl_text": "Panel g shows relative viability of the organoid CCLF-CORE-0001-T 9 days after shRNA induction.",
+          "cnl_text": "Figure 2g shows relative viability of the organoid CCLF-CORE-0001-T 9 days after shRNA induction.",
           "token_count": 14
         }
       ]
@@ -2973,7 +2973,7 @@
         },
         {
           "cnl_ordinal": 185,
-          "cnl_text": "Panel d was performed once.",
+          "cnl_text": "Figure 2d was performed once.",
           "token_count": 5
         }
       ]
@@ -3375,8 +3375,8 @@
       "cnl": [
         {
           "cnl_ordinal": 210,
-          "cnl_text": "Panel b shows cell cycle evaluation 4 days after sgRNA transduction.",
-          "token_count": 11
+          "cnl_text": "Extended Data Figure 4b shows cell cycle evaluation 4 days after sgRNA transduction.",
+          "token_count": 13
         }
       ]
     },
@@ -3415,8 +3415,8 @@
       "cnl": [
         {
           "cnl_ordinal": 212,
-          "cnl_text": "Panel c shows Annexin V and propidium iodide staining 7 days after sgRNA transduction.",
-          "token_count": 14
+          "cnl_text": "Extended Data Figure 4c shows Annexin V and propidium iodide staining 7 days after sgRNA transduction.",
+          "token_count": 16
         }
       ]
     },
@@ -3455,13 +3455,13 @@
       "cnl": [
         {
           "cnl_ordinal": 214,
-          "cnl_text": "Panel d shows Annexin V staining 4 and 8 days after shRNA transduction.",
-          "token_count": 13
+          "cnl_text": "Extended Data Figure 4d shows Annexin V staining 4 and 8 days after shRNA transduction.",
+          "token_count": 15
         },
         {
           "cnl_ordinal": 215,
-          "cnl_text": "Panel d also shows propidium iodide staining 4 and 8 days after shRNA transduction.",
-          "token_count": 14
+          "cnl_text": "Extended Data Figure 4d also shows propidium iodide staining 4 and 8 days after shRNA transduction.",
+          "token_count": 16
         }
       ]
     },
@@ -3908,7 +3908,7 @@
       "cnl": [
         {
           "cnl_ordinal": 240,
-          "cnl_text": "Panel b shows phospho-p53 immunofluorescence after sgRNA transduction with a 50 \u03bcm scale bar.",
+          "cnl_text": "Figure 3b shows phospho-p53 immunofluorescence after sgRNA transduction with a 50 \u03bcm scale bar.",
           "token_count": 14
         }
       ]
@@ -3928,7 +3928,7 @@
       "cnl": [
         {
           "cnl_ordinal": 241,
-          "cnl_text": "Panel c shows nuclear phospho-p53 staining intensity per cell.",
+          "cnl_text": "Figure 3c shows nuclear phospho-p53 staining intensity per cell.",
           "token_count": 9
         }
       ]
@@ -4113,8 +4113,8 @@
       "cnl": [
         {
           "cnl_ordinal": 254,
-          "cnl_text": "Panel b shows nuclear phospho-p53 staining intensity per cell after WRN knockout compared to control sgRNA.",
-          "token_count": 16
+          "cnl_text": "Extended Data Figure 5b shows nuclear phospho-p53 staining intensity per cell after WRN knockout compared to control sgRNA.",
+          "token_count": 18
         }
       ]
     },
@@ -4178,8 +4178,8 @@
       "cnl": [
         {
           "cnl_ordinal": 258,
-          "cnl_text": "Panel c shows p21 immunofluorescence after sgRNA transduction in colon cell lines with a 50 \u03bcm scale bar.",
-          "token_count": 18
+          "cnl_text": "Extended Data Figure 5c shows p21 immunofluorescence after sgRNA transduction in colon cell lines with a 50 \u03bcm scale bar.",
+          "token_count": 20
         }
       ]
     },
@@ -4218,8 +4218,8 @@
       "cnl": [
         {
           "cnl_ordinal": 260,
-          "cnl_text": "Panel d shows nuclear p21 staining intensity per cell.",
-          "token_count": 9
+          "cnl_text": "Extended Data Figure 5d shows nuclear p21 staining intensity per cell.",
+          "token_count": 11
         }
       ]
     },
@@ -4288,8 +4288,8 @@
       "cnl": [
         {
           "cnl_ordinal": 265,
-          "cnl_text": "Panel e shows p21 immunofluorescence after sgRNA transduction in ovarian cell lines with a 50 \u03bcm scale bar.",
-          "token_count": 18
+          "cnl_text": "Extended Data Figure 5e shows p21 immunofluorescence after sgRNA transduction in ovarian cell lines with a 50 \u03bcm scale bar.",
+          "token_count": 20
         }
       ]
     },
@@ -4308,8 +4308,8 @@
       "cnl": [
         {
           "cnl_ordinal": 266,
-          "cnl_text": "Panel f shows nuclear p21 staining intensity per cell.",
-          "token_count": 9
+          "cnl_text": "Extended Data Figure 5f shows nuclear p21 staining intensity per cell.",
+          "token_count": 11
         }
       ]
     },
@@ -4373,8 +4373,8 @@
       "cnl": [
         {
           "cnl_ordinal": 270,
-          "cnl_text": "Panel g plots WRN dependency scores for MSS cell lines, infrequent-lineage MSI cell lines and predominant-lineage MSI cell lines stratified by p53 status.",
-          "token_count": 23
+          "cnl_text": "Extended Data Figure 5g plots WRN dependency scores for MSS cell lines, infrequent-lineage MSI cell lines and predominant-lineage MSI cell lines stratified by p53 status.",
+          "token_count": 25
         }
       ]
     },
@@ -4418,13 +4418,13 @@
       "cnl": [
         {
           "cnl_ordinal": 273,
-          "cnl_text": "In panel g, the lower hinge represents the 25th percentile.",
-          "token_count": 10
+          "cnl_text": "In Extended Data Figure 5g, the lower hinge represents the 25th percentile.",
+          "token_count": 12
         },
         {
           "cnl_ordinal": 274,
-          "cnl_text": "In panel g, the upper hinge represents the 75th percentile.",
-          "token_count": 10
+          "cnl_text": "In Extended Data Figure 5g, the upper hinge represents the 75th percentile.",
+          "token_count": 12
         }
       ]
     },
@@ -4873,7 +4873,7 @@
       "cnl": [
         {
           "cnl_ordinal": 301,
-          "cnl_text": "Panel b shows gamma-H2AX immunofluorescence after sgRNA transduction with a 50 \u03bcm scale bar.",
+          "cnl_text": "Figure 4b shows gamma-H2AX immunofluorescence after sgRNA transduction with a 50 \u03bcm scale bar.",
           "token_count": 14
         }
       ]
@@ -4893,7 +4893,7 @@
       "cnl": [
         {
           "cnl_ordinal": 302,
-          "cnl_text": "Panel c shows nuclear gamma-H2AX staining intensity per cell.",
+          "cnl_text": "Figure 4c shows nuclear gamma-H2AX staining intensity per cell.",
           "token_count": 9
         }
       ]
@@ -4988,7 +4988,7 @@
       "cnl": [
         {
           "cnl_ordinal": 309,
-          "cnl_text": "Panel d shows telomere PNA-FISH of metaphase spreads with or without doxycycline induction of the hairpin RNA shWRN1.",
+          "cnl_text": "Figure 4d shows telomere PNA-FISH of metaphase spreads with or without doxycycline induction of the hairpin RNA shWRN1.",
           "token_count": 18
         }
       ]
@@ -5048,7 +5048,7 @@
       "cnl": [
         {
           "cnl_ordinal": 312,
-          "cnl_text": "Panel e quantifies metaphase spread DNA damage patterns per cell across two independent experiments.",
+          "cnl_text": "Figure 4e quantifies metaphase spread DNA damage patterns per cell across two independent experiments.",
           "token_count": 14
         }
       ]
@@ -5068,7 +5068,7 @@
       "cnl": [
         {
           "cnl_ordinal": 313,
-          "cnl_text": "Panel f shows relative viability of cell line HCT116 with or without MMR restoration 7 days after shRNA transduction.",
+          "cnl_text": "Figure 4f shows relative viability of cell line HCT116 with or without MMR restoration 7 days after shRNA transduction.",
           "token_count": 19
         }
       ]
@@ -5128,7 +5128,7 @@
       "cnl": [
         {
           "cnl_ordinal": 316,
-          "cnl_text": "Panel f used the hairpin RNA shWRN1 and the hairpin RNA shWRN2 against WRN.",
+          "cnl_text": "Figure 4f used the hairpin RNA shWRN1 and the hairpin RNA shWRN2 against WRN.",
           "token_count": 14
         }
       ]
@@ -5168,12 +5168,12 @@
       "cnl": [
         {
           "cnl_ordinal": 318,
-          "cnl_text": "A two-tailed t-test evaluated the percentage of cells with DNA damage in panel e.",
+          "cnl_text": "A two-tailed t-test evaluated the percentage of cells with DNA damage in Figure 4e.",
           "token_count": 14
         },
         {
           "cnl_ordinal": 319,
-          "cnl_text": "Two-way ANOVA compared WRN shRNAs against the hairpin RNA shRFP in panel f.",
+          "cnl_text": "Two-way ANOVA compared WRN shRNAs against the hairpin RNA shRFP in Figure 4f.",
           "token_count": 13
         }
       ]
@@ -5193,12 +5193,12 @@
       "cnl": [
         {
           "cnl_ordinal": 320,
-          "cnl_text": "Panels a through d show representative data from one experiment.",
-          "token_count": 10
+          "cnl_text": "Figure 4a, Figure 4b, Figure 4c and Figure 4d show representative data from one experiment.",
+          "token_count": 15
         },
         {
           "cnl_ordinal": 321,
-          "cnl_text": "Panel f shows representative data from one experiment.",
+          "cnl_text": "Figure 4f shows representative data from one experiment.",
           "token_count": 8
         }
       ]
@@ -5218,7 +5218,7 @@
       "cnl": [
         {
           "cnl_ordinal": 322,
-          "cnl_text": "Panel e shows data from two independent experiments.",
+          "cnl_text": "Figure 4e shows data from two independent experiments.",
           "token_count": 8
         }
       ]
@@ -5298,8 +5298,8 @@
       "cnl": [
         {
           "cnl_ordinal": 326,
-          "cnl_text": "Panel b shows gamma-H2AX immunofluorescence after sgRNA transduction in ovarian cell lines.",
-          "token_count": 12
+          "cnl_text": "Extended Data Figure 6b shows gamma-H2AX immunofluorescence after sgRNA transduction in ovarian cell lines.",
+          "token_count": 14
         }
       ]
     },
@@ -5318,8 +5318,8 @@
       "cnl": [
         {
           "cnl_ordinal": 327,
-          "cnl_text": "Panel c shows nuclear gamma-H2AX staining intensity per cell after sgRNA transduction.",
-          "token_count": 12
+          "cnl_text": "Extended Data Figure 6c shows nuclear gamma-H2AX staining intensity per cell after sgRNA transduction.",
+          "token_count": 14
         }
       ]
     },
@@ -5408,8 +5408,8 @@
       "cnl": [
         {
           "cnl_ordinal": 333,
-          "cnl_text": "Panel d shows nuclear gamma-H2AX foci per cell after sgRNA transduction in ovarian cell lines.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 6d shows nuclear gamma-H2AX foci per cell after sgRNA transduction in ovarian cell lines.",
+          "token_count": 17
         }
       ]
     },
@@ -5428,8 +5428,8 @@
       "cnl": [
         {
           "cnl_ordinal": 334,
-          "cnl_text": "Panel e shows fluorescence of Apple-53BP1 foci in colon cell lines expressing truncated Apple-53BP1.",
-          "token_count": 14
+          "cnl_text": "Extended Data Figure 6e shows fluorescence of Apple-53BP1 foci in colon cell lines expressing truncated Apple-53BP1.",
+          "token_count": 16
         }
       ]
     },
@@ -5448,8 +5448,8 @@
       "cnl": [
         {
           "cnl_ordinal": 335,
-          "cnl_text": "Panel f shows nuclear Apple-53BP1 foci per cell after sgRNA transduction in colon cell lines.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 6f shows nuclear Apple-53BP1 foci per cell after sgRNA transduction in colon cell lines.",
+          "token_count": 17
         }
       ]
     },
@@ -5468,8 +5468,8 @@
       "cnl": [
         {
           "cnl_ordinal": 336,
-          "cnl_text": "Panel g shows fluorescence of Apple-53BP1 foci after sgRNA transduction in ovarian cell lines expressing truncated Apple-53BP1.",
-          "token_count": 17
+          "cnl_text": "Extended Data Figure 6g shows fluorescence of Apple-53BP1 foci after sgRNA transduction in ovarian cell lines expressing truncated Apple-53BP1.",
+          "token_count": 19
         }
       ]
     },
@@ -5488,8 +5488,8 @@
       "cnl": [
         {
           "cnl_ordinal": 337,
-          "cnl_text": "Panel h shows nuclear Apple-53BP1 foci per cell in ovarian cell lines.",
-          "token_count": 12
+          "cnl_text": "Extended Data Figure 6h shows nuclear Apple-53BP1 foci per cell in ovarian cell lines.",
+          "token_count": 14
         }
       ]
     },
@@ -5588,8 +5588,8 @@
       "cnl": [
         {
           "cnl_ordinal": 342,
-          "cnl_text": "Panel b shows nuclear phospho-ATM foci per cell after sgRNA transduction in colon cell lines.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 7b shows nuclear phospho-ATM foci per cell after sgRNA transduction in colon cell lines.",
+          "token_count": 17
         }
       ]
     },
@@ -5608,8 +5608,8 @@
       "cnl": [
         {
           "cnl_ordinal": 343,
-          "cnl_text": "Panel c shows phospho-ATM immunofluorescence after sgRNA transduction in ovarian cell lines.",
-          "token_count": 12
+          "cnl_text": "Extended Data Figure 7c shows phospho-ATM immunofluorescence after sgRNA transduction in ovarian cell lines.",
+          "token_count": 14
         }
       ]
     },
@@ -5628,8 +5628,8 @@
       "cnl": [
         {
           "cnl_ordinal": 344,
-          "cnl_text": "Panel d shows nuclear phospho-ATM foci per cell after sgRNA transduction in ovarian cell lines.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 7d shows nuclear phospho-ATM foci per cell after sgRNA transduction in ovarian cell lines.",
+          "token_count": 17
         }
       ]
     },
@@ -5648,13 +5648,13 @@
       "cnl": [
         {
           "cnl_ordinal": 345,
-          "cnl_text": "Panel e shows immunoblots of gamma-H2AX, phospho-Chk2 and total Chk2 levels after shRNA transduction.",
-          "token_count": 14
+          "cnl_text": "Extended Data Figure 7e shows immunoblots of gamma-H2AX, phospho-Chk2 and total Chk2 levels after shRNA transduction.",
+          "token_count": 16
         },
         {
           "cnl_ordinal": 346,
-          "cnl_text": "Panel e also shows immunoblots of WRN and GAPDH levels after shRNA transduction.",
-          "token_count": 13
+          "cnl_text": "Extended Data Figure 7e also shows immunoblots of WRN and GAPDH levels after shRNA transduction.",
+          "token_count": 15
         }
       ]
     },
@@ -6103,8 +6103,8 @@
       "cnl": [
         {
           "cnl_ordinal": 373,
-          "cnl_text": "Panel b shows WRN immunofluorescence after transduction of the hairpin RNA shWRN1 or the hairpin RNA shWRN1-C911.",
-          "token_count": 17
+          "cnl_text": "Extended Data Figure 8b shows WRN immunofluorescence after transduction of the hairpin RNA shWRN1 or the hairpin RNA shWRN1-C911.",
+          "token_count": 19
         }
       ]
     },
@@ -6123,8 +6123,8 @@
       "cnl": [
         {
           "cnl_ordinal": 374,
-          "cnl_text": "Panel c shows WRN immunofluorescence with a 20 \u03bcm scale bar.",
-          "token_count": 11
+          "cnl_text": "Extended Data Figure 8c shows WRN immunofluorescence with a 20 \u03bcm scale bar.",
+          "token_count": 13
         }
       ]
     },
@@ -6143,8 +6143,8 @@
       "cnl": [
         {
           "cnl_ordinal": 375,
-          "cnl_text": "Panel d analyzes colocalization of WRN with the nucleolar marker fibrillarin using Pearson colocalization coefficients.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 8d analyzes colocalization of WRN with the nucleolar marker fibrillarin using Pearson colocalization coefficients.",
+          "token_count": 17
         }
       ]
     },
@@ -6493,8 +6493,8 @@
       "cnl": [
         {
           "cnl_ordinal": 394,
-          "cnl_text": "Panel b plots average WRN dependency scores for MSS cell lines and MSI cell lines stratified by POLE mutation status.",
-          "token_count": 20
+          "cnl_text": "Extended Data Figure 9b plots average WRN dependency scores for MSS cell lines and MSI cell lines stratified by POLE mutation status.",
+          "token_count": 22
         }
       ]
     },
@@ -7046,13 +7046,13 @@
       "cnl": [
         {
           "cnl_ordinal": 428,
-          "cnl_text": "Panel b shows immunoblots of gamma-H2AX, WRN and GAPDH levels after shRNA transduction in cell line HCT116.",
-          "token_count": 17
+          "cnl_text": "Extended Data Figure 10b shows immunoblots of gamma-H2AX, WRN and GAPDH levels after shRNA transduction in cell line HCT116.",
+          "token_count": 19
         },
         {
           "cnl_ordinal": 429,
-          "cnl_text": "Panel b also shows immunoblots of MLH1 and MSH3 levels in cell line HCT116.",
-          "token_count": 14
+          "cnl_text": "Extended Data Figure 10b also shows immunoblots of MLH1 and MSH3 levels in cell line HCT116.",
+          "token_count": 16
         }
       ]
     },
@@ -7071,8 +7071,8 @@
       "cnl": [
         {
           "cnl_ordinal": 430,
-          "cnl_text": "Panel c shows relative viability of cell line HCT116 derivatives 7 days after shRNA transduction.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 10c shows relative viability of cell line HCT116 derivatives 7 days after shRNA transduction.",
+          "token_count": 17
         }
       ]
     },
@@ -7131,13 +7131,13 @@
       "cnl": [
         {
           "cnl_ordinal": 433,
-          "cnl_text": "Panel d shows immunoblots of gamma-H2AX, WRN and GAPDH levels after shRNA transduction in cell line HCT116 derivatives.",
-          "token_count": 18
+          "cnl_text": "Extended Data Figure 10d shows immunoblots of gamma-H2AX, WRN and GAPDH levels after shRNA transduction in cell line HCT116 derivatives.",
+          "token_count": 20
         },
         {
           "cnl_ordinal": 434,
-          "cnl_text": "Panel d also shows immunoblots of MLH1 and MSH3 levels in cell line HCT116 derivatives.",
-          "token_count": 15
+          "cnl_text": "Extended Data Figure 10d also shows immunoblots of MLH1 and MSH3 levels in cell line HCT116 derivatives.",
+          "token_count": 17
         }
       ]
     },
@@ -7156,8 +7156,8 @@
       "cnl": [
         {
           "cnl_ordinal": 435,
-          "cnl_text": "Panel e shows a fifteen-day clonogenic assay after shRNA transduction.",
-          "token_count": 10
+          "cnl_text": "Extended Data Figure 10e shows a fifteen-day clonogenic assay after shRNA transduction.",
+          "token_count": 12
         }
       ]
     },
@@ -7176,8 +7176,8 @@
       "cnl": [
         {
           "cnl_ordinal": 436,
-          "cnl_text": "Panel f shows relative staining intensity of the clonogenic assay.",
-          "token_count": 10
+          "cnl_text": "Extended Data Figure 10f shows relative staining intensity of the clonogenic assay.",
+          "token_count": 12
         }
       ]
     },
@@ -7236,8 +7236,8 @@
       "cnl": [
         {
           "cnl_ordinal": 439,
-          "cnl_text": "Panels b through f show representative data from one experiment.",
-          "token_count": 10
+          "cnl_text": "Extended Data Figure 10b, Extended Data Figure 10c, Extended Data Figure 10d, Extended Data Figure 10e and Extended Data Figure 10f show representative data from one experiment.",
+          "token_count": 27
         }
       ]
     },

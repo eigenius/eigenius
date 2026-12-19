@@ -58,6 +58,11 @@ def lint_sentence(locator: str, s: str) -> List[str]:
         errs.append(f"{locator}: fronted conditional `If ...` (put `if` clause second): {s!r}")
     if re.match(r"^So\b", s):
         errs.append(f"{locator}: sentence-initial `So` (use `Therefore,` or `Hence,`): {s!r}")
+    if re.search(r"\b[Pp]anels? [a-h]\b", s):
+        errs.append(
+            f"{locator}: a panel letter names a panel only inside its own legend; "
+            f"write the panel with its figure (`Figure 1b`): {s!r}"
+        )
     return errs
 
 

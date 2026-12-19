@@ -42,6 +42,96 @@ resource wdoc:lex_panel_ed_fig_10a : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_ed_fig_10a";
 }
 
+resource wdoc:panel_ed_fig_10b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_10b";
+    core:description = "Extended Data Figure 10b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_10b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 10b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 10b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_10b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_10b";
+}
+
+resource wdoc:panel_ed_fig_10c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_10c";
+    core:description = "Extended Data Figure 10c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_10c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 10c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 10c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_10c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_10c";
+}
+
+resource wdoc:panel_ed_fig_10d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_10d";
+    core:description = "Extended Data Figure 10d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_10d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 10d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 10d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_10d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_10d";
+}
+
+resource wdoc:panel_ed_fig_10e : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_10e";
+    core:description = "Extended Data Figure 10e of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_10e : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 10e of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 10e";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_10e";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_10e";
+}
+
+resource wdoc:panel_ed_fig_10f : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_10f";
+    core:description = "Extended Data Figure 10f of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_10f : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 10f of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 10f";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_10f";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_10f";
+}
+
 resource wdoc:panel_ed_fig_1a : wn:n06999647 {
     core:short_name  = "panel_ed_fig_1a";
     core:description = "Extended Data Figure 1a of Chan et al., Nature 2019 (PMC6580861).";
@@ -58,6 +148,78 @@ resource wdoc:lex_panel_ed_fig_1a : lexicon:LexicalEntry {
         wn:n06999647
     );
     lexicon:sense = "wdoc:panel_ed_fig_1a";
+}
+
+resource wdoc:panel_ed_fig_1b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_1b";
+    core:description = "Extended Data Figure 1b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_1b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 1b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 1b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_1b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_1b";
+}
+
+resource wdoc:panel_ed_fig_1c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_1c";
+    core:description = "Extended Data Figure 1c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_1c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 1c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 1c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_1c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_1c";
+}
+
+resource wdoc:panel_ed_fig_1d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_1d";
+    core:description = "Extended Data Figure 1d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_1d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 1d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 1d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_1d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_1d";
+}
+
+resource wdoc:panel_ed_fig_1e : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_1e";
+    core:description = "Extended Data Figure 1e of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_1e : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 1e of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 1e";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_1e";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_1e";
 }
 
 resource wdoc:panel_ed_fig_2a : wn:n06999647 {
@@ -94,6 +256,42 @@ resource wdoc:lex_panel_ed_fig_2b : lexicon:LexicalEntry {
         wn:n06999647
     );
     lexicon:sense = "wdoc:panel_ed_fig_2b";
+}
+
+resource wdoc:panel_ed_fig_2c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_2c";
+    core:description = "Extended Data Figure 2c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_2c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 2c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 2c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_2c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_2c";
+}
+
+resource wdoc:panel_ed_fig_2d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_2d";
+    core:description = "Extended Data Figure 2d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_2d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 2d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 2d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_2d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_2d";
 }
 
 resource wdoc:panel_ed_fig_3 : wn:n06999647 {
@@ -150,6 +348,42 @@ resource wdoc:lex_panel_ed_fig_3b : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_ed_fig_3b";
 }
 
+resource wdoc:panel_ed_fig_3c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_3c";
+    core:description = "Extended Data Figure 3c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_3c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 3c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 3c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_3c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_3c";
+}
+
+resource wdoc:panel_ed_fig_3d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_3d";
+    core:description = "Extended Data Figure 3d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_3d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 3d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 3d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_3d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_3d";
+}
+
 resource wdoc:panel_ed_fig_4 : wn:n06999647 {
     core:short_name  = "panel_ed_fig_4";
     core:description = "Extended Data Figure 4 of Chan et al., Nature 2019 (PMC6580861).";
@@ -184,6 +418,60 @@ resource wdoc:lex_panel_ed_fig_4a : lexicon:LexicalEntry {
         wn:n06999647
     );
     lexicon:sense = "wdoc:panel_ed_fig_4a";
+}
+
+resource wdoc:panel_ed_fig_4b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_4b";
+    core:description = "Extended Data Figure 4b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_4b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 4b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 4b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_4b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_4b";
+}
+
+resource wdoc:panel_ed_fig_4c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_4c";
+    core:description = "Extended Data Figure 4c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_4c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 4c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 4c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_4c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_4c";
+}
+
+resource wdoc:panel_ed_fig_4d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_4d";
+    core:description = "Extended Data Figure 4d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_4d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 4d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 4d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_4d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_4d";
 }
 
 resource wdoc:panel_ed_fig_5 : wn:n06999647 {
@@ -222,6 +510,114 @@ resource wdoc:lex_panel_ed_fig_5a : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_ed_fig_5a";
 }
 
+resource wdoc:panel_ed_fig_5b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_5b";
+    core:description = "Extended Data Figure 5b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_5b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 5b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 5b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_5b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_5b";
+}
+
+resource wdoc:panel_ed_fig_5c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_5c";
+    core:description = "Extended Data Figure 5c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_5c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 5c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 5c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_5c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_5c";
+}
+
+resource wdoc:panel_ed_fig_5d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_5d";
+    core:description = "Extended Data Figure 5d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_5d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 5d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 5d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_5d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_5d";
+}
+
+resource wdoc:panel_ed_fig_5e : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_5e";
+    core:description = "Extended Data Figure 5e of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_5e : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 5e of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 5e";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_5e";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_5e";
+}
+
+resource wdoc:panel_ed_fig_5f : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_5f";
+    core:description = "Extended Data Figure 5f of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_5f : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 5f of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 5f";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_5f";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_5f";
+}
+
+resource wdoc:panel_ed_fig_5g : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_5g";
+    core:description = "Extended Data Figure 5g of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_5g : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 5g of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 5g";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_5g";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_5g";
+}
+
 resource wdoc:panel_ed_fig_6 : wn:n06999647 {
     core:short_name  = "panel_ed_fig_6";
     core:description = "Extended Data Figure 6 of Chan et al., Nature 2019 (PMC6580861).";
@@ -256,6 +652,132 @@ resource wdoc:lex_panel_ed_fig_6a : lexicon:LexicalEntry {
         wn:n06999647
     );
     lexicon:sense = "wdoc:panel_ed_fig_6a";
+}
+
+resource wdoc:panel_ed_fig_6b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_6b";
+    core:description = "Extended Data Figure 6b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_6b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 6b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 6b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_6b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_6b";
+}
+
+resource wdoc:panel_ed_fig_6c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_6c";
+    core:description = "Extended Data Figure 6c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_6c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 6c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 6c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_6c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_6c";
+}
+
+resource wdoc:panel_ed_fig_6d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_6d";
+    core:description = "Extended Data Figure 6d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_6d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 6d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 6d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_6d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_6d";
+}
+
+resource wdoc:panel_ed_fig_6e : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_6e";
+    core:description = "Extended Data Figure 6e of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_6e : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 6e of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 6e";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_6e";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_6e";
+}
+
+resource wdoc:panel_ed_fig_6f : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_6f";
+    core:description = "Extended Data Figure 6f of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_6f : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 6f of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 6f";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_6f";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_6f";
+}
+
+resource wdoc:panel_ed_fig_6g : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_6g";
+    core:description = "Extended Data Figure 6g of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_6g : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 6g of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 6g";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_6g";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_6g";
+}
+
+resource wdoc:panel_ed_fig_6h : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_6h";
+    core:description = "Extended Data Figure 6h of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_6h : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 6h of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 6h";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_6h";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_6h";
 }
 
 resource wdoc:panel_ed_fig_7 : wn:n06999647 {
@@ -294,6 +816,78 @@ resource wdoc:lex_panel_ed_fig_7a : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_ed_fig_7a";
 }
 
+resource wdoc:panel_ed_fig_7b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_7b";
+    core:description = "Extended Data Figure 7b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_7b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 7b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 7b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_7b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_7b";
+}
+
+resource wdoc:panel_ed_fig_7c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_7c";
+    core:description = "Extended Data Figure 7c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_7c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 7c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 7c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_7c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_7c";
+}
+
+resource wdoc:panel_ed_fig_7d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_7d";
+    core:description = "Extended Data Figure 7d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_7d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 7d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 7d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_7d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_7d";
+}
+
+resource wdoc:panel_ed_fig_7e : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_7e";
+    core:description = "Extended Data Figure 7e of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_7e : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 7e of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 7e";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_7e";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_7e";
+}
+
 resource wdoc:panel_ed_fig_8 : wn:n06999647 {
     core:short_name  = "panel_ed_fig_8";
     core:description = "Extended Data Figure 8 of Chan et al., Nature 2019 (PMC6580861).";
@@ -330,6 +924,60 @@ resource wdoc:lex_panel_ed_fig_8a : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_ed_fig_8a";
 }
 
+resource wdoc:panel_ed_fig_8b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_8b";
+    core:description = "Extended Data Figure 8b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_8b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 8b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 8b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_8b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_8b";
+}
+
+resource wdoc:panel_ed_fig_8c : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_8c";
+    core:description = "Extended Data Figure 8c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_8c : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 8c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 8c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_8c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_8c";
+}
+
+resource wdoc:panel_ed_fig_8d : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_8d";
+    core:description = "Extended Data Figure 8d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_8d : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 8d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 8d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_8d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_8d";
+}
+
 resource wdoc:panel_ed_fig_9a : wn:n06999647 {
     core:short_name  = "panel_ed_fig_9a";
     core:description = "Extended Data Figure 9a of Chan et al., Nature 2019 (PMC6580861).";
@@ -348,6 +996,24 @@ resource wdoc:lex_panel_ed_fig_9a : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_ed_fig_9a";
 }
 
+resource wdoc:panel_ed_fig_9b : wn:n06999647 {
+    core:short_name  = "panel_ed_fig_9b";
+    core:description = "Extended Data Figure 9b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_ed_fig_9b : lexicon:LexicalEntry {
+    core:description = "Extended Data Figure 9b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Extended Data Figure 9b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_ed_fig_9b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_ed_fig_9b";
+}
+
 resource wdoc:panel_fig_1a : wn:n06999647 {
     core:short_name  = "panel_fig_1a";
     core:description = "Figure 1a of Chan et al., Nature 2019 (PMC6580861).";
@@ -364,6 +1030,42 @@ resource wdoc:lex_panel_fig_1a : lexicon:LexicalEntry {
         wn:n06999647
     );
     lexicon:sense = "wdoc:panel_fig_1a";
+}
+
+resource wdoc:panel_fig_1b : wn:n06999647 {
+    core:short_name  = "panel_fig_1b";
+    core:description = "Figure 1b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_1b : lexicon:LexicalEntry {
+    core:description = "Figure 1b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 1b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_1b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_1b";
+}
+
+resource wdoc:panel_fig_1c : wn:n06999647 {
+    core:short_name  = "panel_fig_1c";
+    core:description = "Figure 1c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_1c : lexicon:LexicalEntry {
+    core:description = "Figure 1c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 1c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_1c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_1c";
 }
 
 resource wdoc:panel_fig_2 : wn:n06999647 {
@@ -400,6 +1102,24 @@ resource wdoc:lex_panel_fig_2a : lexicon:LexicalEntry {
         wn:n06999647
     );
     lexicon:sense = "wdoc:panel_fig_2a";
+}
+
+resource wdoc:panel_fig_2b : wn:n06999647 {
+    core:short_name  = "panel_fig_2b";
+    core:description = "Figure 2b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_2b : lexicon:LexicalEntry {
+    core:description = "Figure 2b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 2b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_2b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_2b";
 }
 
 resource wdoc:panel_fig_2c : wn:n06999647 {
@@ -456,6 +1176,42 @@ resource wdoc:lex_panel_fig_2e : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_fig_2e";
 }
 
+resource wdoc:panel_fig_2f : wn:n06999647 {
+    core:short_name  = "panel_fig_2f";
+    core:description = "Figure 2f of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_2f : lexicon:LexicalEntry {
+    core:description = "Figure 2f of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 2f";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_2f";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_2f";
+}
+
+resource wdoc:panel_fig_2g : wn:n06999647 {
+    core:short_name  = "panel_fig_2g";
+    core:description = "Figure 2g of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_2g : lexicon:LexicalEntry {
+    core:description = "Figure 2g of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 2g";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_2g";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_2g";
+}
+
 resource wdoc:panel_fig_3 : wn:n06999647 {
     core:short_name  = "panel_fig_3";
     core:description = "Figure 3 of Chan et al., Nature 2019 (PMC6580861).";
@@ -490,6 +1246,42 @@ resource wdoc:lex_panel_fig_3a : lexicon:LexicalEntry {
         wn:n06999647
     );
     lexicon:sense = "wdoc:panel_fig_3a";
+}
+
+resource wdoc:panel_fig_3b : wn:n06999647 {
+    core:short_name  = "panel_fig_3b";
+    core:description = "Figure 3b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_3b : lexicon:LexicalEntry {
+    core:description = "Figure 3b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 3b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_3b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_3b";
+}
+
+resource wdoc:panel_fig_3c : wn:n06999647 {
+    core:short_name  = "panel_fig_3c";
+    core:description = "Figure 3c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_3c : lexicon:LexicalEntry {
+    core:description = "Figure 3c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 3c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_3c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_3c";
 }
 
 resource wdoc:panel_fig_4 : wn:n06999647 {
@@ -528,6 +1320,60 @@ resource wdoc:lex_panel_fig_4a : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_fig_4a";
 }
 
+resource wdoc:panel_fig_4b : wn:n06999647 {
+    core:short_name  = "panel_fig_4b";
+    core:description = "Figure 4b of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_4b : lexicon:LexicalEntry {
+    core:description = "Figure 4b of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 4b";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_4b";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_4b";
+}
+
+resource wdoc:panel_fig_4c : wn:n06999647 {
+    core:short_name  = "panel_fig_4c";
+    core:description = "Figure 4c of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_4c : lexicon:LexicalEntry {
+    core:description = "Figure 4c of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 4c";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_4c";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_4c";
+}
+
+resource wdoc:panel_fig_4d : wn:n06999647 {
+    core:short_name  = "panel_fig_4d";
+    core:description = "Figure 4d of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_4d : lexicon:LexicalEntry {
+    core:description = "Figure 4d of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 4d";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_4d";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_4d";
+}
+
 resource wdoc:panel_fig_4e : wn:n06999647 {
     core:short_name  = "panel_fig_4e";
     core:description = "Figure 4e of Chan et al., Nature 2019 (PMC6580861).";
@@ -546,6 +1392,24 @@ resource wdoc:lex_panel_fig_4e : lexicon:LexicalEntry {
     lexicon:sense = "wdoc:panel_fig_4e";
 }
 
+resource wdoc:panel_fig_4f : wn:n06999647 {
+    core:short_name  = "panel_fig_4f";
+    core:description = "Figure 4f of Chan et al., Nature 2019 (PMC6580861).";
+}
+
+resource wdoc:lex_panel_fig_4f : lexicon:LexicalEntry {
+    core:description = "Figure 4f of Chan et al., Nature 2019 (PMC6580861).";
+    lexicon:cat = type_expr(
+        lexicon:cat_np(wn:n06999647, lexicon:sg)
+    );
+    lexicon:form = "Figure 4f";
+    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_fig_4f";
+    lexicon:sem_type = type_expr(
+        wn:n06999647
+    );
+    lexicon:sense = "wdoc:panel_fig_4f";
+}
+
 resource wdoc:panel_supp_table_1 : wn:n08266235 {
     core:short_name  = "panel_supp_table_1";
     core:description = "Supplementary Table 1 of Chan et al., Nature 2019 (PMC6580861).";
@@ -562,130 +1426,4 @@ resource wdoc:lex_panel_supp_table_1 : lexicon:LexicalEntry {
         wn:n08266235
     );
     lexicon:sense = "wdoc:panel_supp_table_1";
-}
-
-resource wdoc:panel_panel_b : wn:n06999647 {
-    core:short_name  = "panel_panel_b";
-    core:description = "Panel b within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-}
-
-resource wdoc:lex_panel_panel_b : lexicon:LexicalEntry {
-    core:description = "Panel b within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-    lexicon:cat = type_expr(
-        lexicon:cat_np(wn:n06999647, lexicon:sg)
-    );
-    lexicon:form = "panel b";
-    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_panel_b";
-    lexicon:sem_type = type_expr(
-        wn:n06999647
-    );
-    lexicon:sense = "wdoc:panel_panel_b";
-}
-
-resource wdoc:panel_panel_c : wn:n06999647 {
-    core:short_name  = "panel_panel_c";
-    core:description = "Panel c within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-}
-
-resource wdoc:lex_panel_panel_c : lexicon:LexicalEntry {
-    core:description = "Panel c within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-    lexicon:cat = type_expr(
-        lexicon:cat_np(wn:n06999647, lexicon:sg)
-    );
-    lexicon:form = "panel c";
-    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_panel_c";
-    lexicon:sem_type = type_expr(
-        wn:n06999647
-    );
-    lexicon:sense = "wdoc:panel_panel_c";
-}
-
-resource wdoc:panel_panel_d : wn:n06999647 {
-    core:short_name  = "panel_panel_d";
-    core:description = "Panel d within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-}
-
-resource wdoc:lex_panel_panel_d : lexicon:LexicalEntry {
-    core:description = "Panel d within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-    lexicon:cat = type_expr(
-        lexicon:cat_np(wn:n06999647, lexicon:sg)
-    );
-    lexicon:form = "panel d";
-    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_panel_d";
-    lexicon:sem_type = type_expr(
-        wn:n06999647
-    );
-    lexicon:sense = "wdoc:panel_panel_d";
-}
-
-resource wdoc:panel_panel_e : wn:n06999647 {
-    core:short_name  = "panel_panel_e";
-    core:description = "Panel e within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-}
-
-resource wdoc:lex_panel_panel_e : lexicon:LexicalEntry {
-    core:description = "Panel e within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-    lexicon:cat = type_expr(
-        lexicon:cat_np(wn:n06999647, lexicon:sg)
-    );
-    lexicon:form = "panel e";
-    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_panel_e";
-    lexicon:sem_type = type_expr(
-        wn:n06999647
-    );
-    lexicon:sense = "wdoc:panel_panel_e";
-}
-
-resource wdoc:panel_panel_f : wn:n06999647 {
-    core:short_name  = "panel_panel_f";
-    core:description = "Panel f within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-}
-
-resource wdoc:lex_panel_panel_f : lexicon:LexicalEntry {
-    core:description = "Panel f within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-    lexicon:cat = type_expr(
-        lexicon:cat_np(wn:n06999647, lexicon:sg)
-    );
-    lexicon:form = "panel f";
-    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_panel_f";
-    lexicon:sem_type = type_expr(
-        wn:n06999647
-    );
-    lexicon:sense = "wdoc:panel_panel_f";
-}
-
-resource wdoc:panel_panel_g : wn:n06999647 {
-    core:short_name  = "panel_panel_g";
-    core:description = "Panel g within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-}
-
-resource wdoc:lex_panel_panel_g : lexicon:LexicalEntry {
-    core:description = "Panel g within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-    lexicon:cat = type_expr(
-        lexicon:cat_np(wn:n06999647, lexicon:sg)
-    );
-    lexicon:form = "panel g";
-    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_panel_g";
-    lexicon:sem_type = type_expr(
-        wn:n06999647
-    );
-    lexicon:sense = "wdoc:panel_panel_g";
-}
-
-resource wdoc:panel_panel_h : wn:n06999647 {
-    core:short_name  = "panel_panel_h";
-    core:description = "Panel h within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-}
-
-resource wdoc:lex_panel_panel_h : lexicon:LexicalEntry {
-    core:description = "Panel h within a figure legend of Chan et al., Nature 2019 (PMC6580861).";
-    lexicon:cat = type_expr(
-        lexicon:cat_np(wn:n06999647, lexicon:sg)
-    );
-    lexicon:form = "panel h";
-    lexicon:sem = "urn:eigenius:pub:wrn-doc:panel_panel_h";
-    lexicon:sem_type = type_expr(
-        wn:n06999647
-    );
-    lexicon:sense = "wdoc:panel_panel_h";
 }
