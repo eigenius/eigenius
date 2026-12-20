@@ -584,7 +584,7 @@ impl NodeState {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::super::super::item::Combinator;
     use super::super::super::lemmatizer::Identity;
     use super::super::super::parse::Parser;
@@ -599,7 +599,7 @@ mod tests {
     /// Two nouns and a verb with three senses each, over the demo lexicon. `blick` is a gradable
     /// adjective too.
     /// The senses are numbered from 10000, which is what marks them as senses to a skeleton.
-    fn parser() -> Parser {
+    pub(crate) fn parser() -> Parser {
         let mut esl = String::from(
             r#"
 namespace core    = "urn:eigenius:core";
@@ -680,7 +680,7 @@ resource lexicon:e_wug_{rank} : lexicon:LexicalEntry {{
 
     /// Every item of `node`, by brute force: each edge over the full product of its children's items,
     /// keyed by category and sem with the cheapest cost.
-    fn exhaustive(
+    pub(crate) fn exhaustive(
         grammar: &Grammar,
         forest: &Forest,
         node: NodeId,
@@ -752,7 +752,7 @@ resource lexicon:e_wug_{rank} : lexicon:LexicalEntry {{
         readings
     }
 
-    const SENTENCES: [&str; 7] = [
+    pub(crate) const SENTENCES: [&str; 7] = [
         "a blick glorps a zob",
         "every blick zob cell line glorps HeLa",
         "a blick that glorps a zob glorps HeLa and BRCA1",

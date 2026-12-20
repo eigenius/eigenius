@@ -51,7 +51,7 @@ pub fn apply(
     layer: &Arc<Layer>,
     rctx: super::RightContext,
 ) -> Option<Item> {
-    if let Some(recipe) = combinable(&left.category, &right.category, layer) {
+    if let Some((recipe, _)) = combinable(&left.category, &right.category, layer) {
         let it = build(recipe, left, right, layer);
         let mut cost = left.cost().saturating_add(right.cost());
         // Compound-depth penalty (GH#28): each nominal-modification step costs more, so a deep
@@ -148,14 +148,30 @@ type SemBuild = fn(&CatSubst, &Item, &Item, &Arc<Layer>) -> Item;
 /// it *cannot* read a sem — the compile-time guarantee that makes the packing signature `(cat_shape,
 /// ENF-prov)` sound. Returns a [`SemRecipe`] carrying the category-derived data [`build`] needs. The
 /// coordination/distributive rules are NOT here — they decide on the sem ([`apply_group`]).
+///
+/// The recipe comes with the name of the table row that matched ([`CombRule`] / [`CatRule`]), which
+/// [`combine_rule_name`] reports.
 fn combinable(
     left: &CategoryPayload,
     right: &CategoryPayload,
     layer: &Arc<Layer>,
-) -> Option<SemRecipe> {
+) -> Option<(SemRecipe, &'static str)> {
     combine_universal(left, right, layer)
         .or_else(|| combine_nominal_mod(left, right))
         .or_else(|| combine_other_grammar(left, right))
+}
+
+/// The name of the rule [`apply`] combines `left` and `right` by — a row of the combinator or
+/// grammar-rule tables — or `None` if no table row matches. Decided on the categories alone, as
+/// [`combinable`] is; the sem-reading coordination rules ([`apply_group`]) are not table rows and
+/// report `None`. For instruments that attribute a forest's edges to rules
+/// (`chart::ambiguity`).
+pub(crate) fn combine_rule_name(
+    left: &Item,
+    right: &Item,
+    layer: &Arc<Layer>,
+) -> Option<&'static str> {
+    combinable(&left.category, &right.category, layer).map(|(_, name)| name)
 }
 
 /// A **universal combinator** — one of the category calculus's own composition rules (as opposed to
@@ -165,8 +181,7 @@ fn combinable(
 /// not just the build. The SET of combinators is data; the calculus itself (destructure + `unify_cat`
 /// + `subst_cat`) is [`CombKind::combine`]. See `docs/notes/grammar-formalization-plan.md` (Phase 2b).
 struct CombRule {
-    /// Rule identity — tracing / future on-chain naming; carried, not yet consumed.
-    #[allow(dead_code)]
+    /// Rule identity — reported by [`combine_rule_name`]; future on-chain naming.
     name: &'static str,
     kind: CombKind,
     /// Eisner normal-form guards on the LEFT operand's provenance.
@@ -477,7 +492,7 @@ impl CombKind {
                     prov: Combinator::Other,
                     cost: Cost::ZERO,
                 };
-                let Some(SemRecipe::Rule { builder, binds }) =
+                let Some((SemRecipe::Rule { builder, binds }, _)) =
                     combine_nominal_mod(right, &head_payload)
                 else {
                     return None;
@@ -743,7 +758,7 @@ fn combine_universal(
     left: &CategoryPayload,
     right: &CategoryPayload,
     layer: &Arc<Layer>,
-) -> Option<SemRecipe> {
+) -> Option<(SemRecipe, &'static str)> {
     for rule in comb_rules() {
         if rule
             .prov_guards
@@ -751,7 +766,7 @@ fn combine_universal(
             .all(|g| g.holds(left.prov, right.prov))
         {
             if let Some(recipe) = rule.kind.combine(left, right, layer) {
-                return Some(recipe);
+                return Some((recipe, rule.name));
             }
         }
     }
@@ -765,17 +780,21 @@ fn combine_universal(
 /// rules in priority order, and on the first whose patterns match and guards hold, defer to its
 /// builder. Sem-blind like all of [`combinable`] — a [`Guard`] reads only an operand's category
 /// (its Σ type-index for `NotCompoundRefined`), never a sem.
-fn combine_nominal_mod(left: &CategoryPayload, right: &CategoryPayload) -> Option<SemRecipe> {
+fn combine_nominal_mod(
+    left: &CategoryPayload,
+    right: &CategoryPayload,
+) -> Option<(SemRecipe, &'static str)> {
     for rule in refine_rules() {
         let mut binds = CatSubst::new();
         if match_cat(&rule.left_pat, &left.cat, &mut binds)
             && match_cat(&rule.right_pat, &right.cat, &mut binds)
             && rule.guards.iter().all(|g| g.holds(&binds, left, right))
         {
-            return Some(SemRecipe::Rule {
+            let recipe = SemRecipe::Rule {
                 builder: rule.build,
                 binds,
-            });
+            };
+            return Some((recipe, rule.name));
         }
     }
     None
@@ -785,17 +804,21 @@ fn combine_nominal_mod(left: &CategoryPayload, right: &CategoryPayload) -> Optio
 /// GQ-as-preposition-object raise — **data-driven** (Phase 2), same interpreter as
 /// [`combine_nominal_mod`] over a separate table ([`other_grammar_rules`]). Tried last; the triggers
 /// (`cat_n`+`cat_np`, `fwd`+`fwd`-with-raised-GQ) are disjoint from the earlier groups.
-fn combine_other_grammar(left: &CategoryPayload, right: &CategoryPayload) -> Option<SemRecipe> {
+fn combine_other_grammar(
+    left: &CategoryPayload,
+    right: &CategoryPayload,
+) -> Option<(SemRecipe, &'static str)> {
     for rule in other_grammar_rules() {
         let mut binds = CatSubst::new();
         if match_cat(&rule.left_pat, &left.cat, &mut binds)
             && match_cat(&rule.right_pat, &right.cat, &mut binds)
             && rule.guards.iter().all(|g| g.holds(&binds, left, right))
         {
-            return Some(SemRecipe::Rule {
+            let recipe = SemRecipe::Rule {
                 builder: rule.build,
                 binds,
-            });
+            };
+            return Some((recipe, rule.name));
         }
     }
     None
@@ -1067,8 +1090,7 @@ fn build(recipe: SemRecipe, left: &Item, right: &Item, layer: &Arc<Layer>) -> It
 /// One datafied nominal-modification rule: its structural trigger ([`CatPat`] over each operand),
 /// sem-blind category `guards`, and the sem-`build`er. Priority is table order.
 struct CatRule {
-    /// Rule identity — for tracing and future on-chain naming; carried, not yet consumed.
-    #[allow(dead_code)]
+    /// Rule identity — reported by [`combine_rule_name`]; future on-chain naming.
     name: &'static str,
     left_pat: CatPat,
     right_pat: CatPat,

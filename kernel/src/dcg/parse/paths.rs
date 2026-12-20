@@ -243,6 +243,25 @@ impl Parser {
             );
         }
 
+        // Ambiguity profile (set `EIGENIUS_TRACE_AMBIGUITY`, optionally to a core threshold; see
+        // `chart::ambiguity`): how many structures the roots hold and which rules multiply them.
+        if let Ok(spec) = std::env::var("EIGENIUS_TRACE_AMBIGUITY") {
+            let threshold = spec
+                .parse::<f64>()
+                .unwrap_or(super::super::chart::ambiguity::DEFAULT_CORE_THRESHOLD);
+            eprint!(
+                "{}",
+                super::super::chart::ambiguity::ambiguity_profile(
+                    &self.grammar,
+                    &forest,
+                    &tokens,
+                    &top,
+                    text,
+                    threshold,
+                )
+            );
+        }
+
         // Gap-boundary localization (set `EIGENIUS_GAP_BOUNDARY`, see `chart::boundary`): when the
         // sentence produced NO top-span clause, say where the derivation stopped and which two
         // categories refused to combine there. Gated on `top.is_empty()` because that is the only
