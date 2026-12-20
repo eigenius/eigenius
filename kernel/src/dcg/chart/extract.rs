@@ -29,6 +29,13 @@
 //! Two derivations that differ in shape can have the same structure. Their streams are merged under one
 //! key, so a structure gets one share of the budget however many ways it is derived.
 //!
+//! At the root a structure is the reading's, not the derivation's. [`Extractor::best`] hands each root
+//! item to a reading function — the parser's felicity gate, which normalizes the sem — and spends the
+//! budget per structure of what that returns ([`Reading`]). Derivations whose terms differ but
+//! normalize to one meaning share one share. Every root structure's first member is read before any
+//! structure's second, so a refused member passes its structure on to the next member only after the
+//! structures not yet read.
+//!
 //! [`Extractor::best`] takes `k` readings at the root, and that demand bounds the work below it — as
 //! long as rules take most of what they are offered. A rule can refuse every structure of a node that
 //! the forest let it combine with: the forest decided on the node's representative, and how a noun is
@@ -66,16 +73,44 @@ const MAX_REFUSALS: usize = 1024;
 /// Sentences of 32 and 39 tokens that reach this limit gave the same readings with twice as much.
 const MAX_ATTEMPTS: usize = 2 * DEFAULT_FOREST_CAP;
 
+/// How many root items one [`Extractor::best`] may hand its reading function. Each is a felicity
+/// check — an evaluation, a readback and a type check — and most of what a long sentence's roots hold
+/// are further derivations of readings already found, so the budget alone does not bound the checks.
+pub(crate) const MAX_READING_TRIES: usize = 8 * DEFAULT_FOREST_CAP;
+
+/// What [`Extractor::best`] needs of a reading: its cost, the structure it takes its share of the
+/// budget under, and its identity, which counts two derivations of it once.
+pub(crate) trait Reading {
+    fn cost(&self) -> Cost;
+    fn structure(&self) -> String;
+    fn identity(&self) -> Key;
+}
+
+/// A root item taken as it is: its structure is the skeleton of its sem.
+impl Reading for Item {
+    fn cost(&self) -> Cost {
+        Item::cost(self)
+    }
+    fn structure(&self) -> String {
+        skeleton_of(self.sem())
+    }
+    fn identity(&self) -> Key {
+        key(format_args!("{:?}", self.sem()))
+    }
+}
+
 /// What [`Extractor::best`] took from the forest.
-pub(crate) struct Extraction {
+pub(crate) struct Extraction<R> {
     /// The readings, one per structure before a second of any, each round cheapest structure first.
-    pub items: Vec<Item>,
+    pub items: Vec<R>,
     /// How many structures they cover.
     pub structures: usize,
     /// Whether the forest holds readings beyond these.
     pub more: bool,
-    /// How many searches so far stopped at [`MAX_REFUSALS`] or [`MAX_ATTEMPTS`].
+    /// How many searches stopped at [`MAX_REFUSALS`], [`MAX_ATTEMPTS`] or [`MAX_READING_TRIES`].
     pub stopped: usize,
+    /// How many root items the reading function was given.
+    pub tried: usize,
 }
 
 /// The lazily grown structure and member lists of every node of one forest.
@@ -167,9 +202,9 @@ impl Ord for Queued {
 
 /// The identity of a term, hashed. The text of a long sentence's readings is far larger than the
 /// readings themselves, whose subterms are shared.
-type Key = [u8; 32];
+pub(crate) type Key = [u8; 32];
 
-fn key(text: std::fmt::Arguments) -> Key {
+pub(crate) fn key(text: std::fmt::Arguments) -> Key {
     struct Hashed(Sha256);
     impl Write for Hashed {
         fn write_str(&mut self, s: &str) -> std::fmt::Result {
@@ -201,71 +236,148 @@ impl<'a> Extractor<'a> {
         }
     }
 
-    /// The `k` readings to spend the felicity budget on, over all of `roots`: the cheapest member of
-    /// each structure, then the second of each, and so on. `finish` turns a root's item into a reading,
-    /// or drops it. Structures are told apart by the sem alone here, and readings likewise: nothing
-    /// above a root consults its category.
-    pub(crate) fn best(
+    /// The `k` readings to spend the felicity budget on, over all of `roots`: the cheapest reading of
+    /// each structure, then the second of each, and so on. `finish` turns a root's item into a
+    /// reading, or refuses it; structures and readings are told apart by what it returns
+    /// ([`Reading`]), and nothing above a root consults the item's category.
+    ///
+    /// A root structure of the forest belongs to the structure of its cheapest reading; a later
+    /// member whose reading has another structure is given in its root structure's turn (96
+    /// readings over the 740 WRN sentences, 2026-12-19).
+    ///
+    /// Root structures are read cheapest first, each one's first member before any one's second: a
+    /// refused member hands its structure on to the next member only after every root structure has
+    /// been read once. On the 740 sentences the function took 1,075,085 of 1,085,029 first members
+    /// and none of the 32,801 later members of refused structures. Read in cost order, those
+    /// retries came before structures not yet read and spent the root's [`MAX_ATTEMPTS`] on them:
+    /// "The Avana dataset contains gene dependencies estimated for each gene and cell line with the
+    /// algorithm CERES." gave 26 structures for 14,337 tries, and 414 for 14,221 in this order.
+    pub(crate) fn best<R: Reading>(
         &mut self,
         roots: &[NodeId],
         k: usize,
-        finish: impl Fn(&Item) -> Option<Item>,
-    ) -> Extraction {
-        /// A root structure: where its members come from, and the next one to take from each.
-        struct Group {
-            sources: Vec<(NodeId, usize, usize)>,
+        finish: impl Fn(&Item) -> Option<R>,
+    ) -> Extraction<R> {
+        /// A root structure of the forest: its next member, and that member's reading once read.
+        struct Source<R> {
+            node: NodeId,
+            structure: usize,
+            at: usize,
+            head: Option<R>,
+        }
+        /// The root structures whose readings share a structure. `next` holds each source's next
+        /// member by cost — exact for a head, else a lower bound: the cost of the member before it.
+        struct Group<R> {
+            sources: Vec<Source<R>>,
+            next: BinaryHeap<Reverse<(Cost, usize)>>,
             seen: BTreeSet<Key>,
         }
         // One reading past the budget tells whether the budget cut anything.
         let want = k + 1;
-        let mut groups: Vec<Group> = Vec::new();
+        let mut tried = 0usize;
+        let mut capped = false;
+        let mut groups: Vec<Group<R>> = Vec::new();
         let mut by_key: BTreeMap<String, usize> = BTreeMap::new();
-        let mut next: Vec<usize> = vec![0; roots.len()];
+        // `(member, cost, root, structure)`: the next member to read of each root structure reached,
+        // every structure's first member before any structure's second. The cost is a lower bound
+        // until the member is built: a node gives its structures, and a structure its members,
+        // cheapest first, so the one before bounds the next.
+        let mut probes: BinaryHeap<Reverse<(usize, Cost, usize, usize)>> = BinaryHeap::new();
+        for (r, &root) in roots.iter().enumerate() {
+            if let Some(first) = self.member(root, 0, 0) {
+                probes.push(Reverse((0, first.cost(), r, 0)));
+            }
+        }
         while groups.len() < want {
-            let cheapest = (0..roots.len())
-                .filter_map(|r| {
-                    let first = self.member(roots[r], next[r], 0)?;
-                    Some((first.cost(), r, first))
-                })
-                .min_by_key(|(cost, r, _)| (*cost, *r));
-            let Some((_, r, first)) = cheapest else { break };
-            let source = (roots[r], next[r], 0);
-            next[r] += 1;
-            let Some(reading) = finish(&first) else {
+            let Some(Reverse((at, bound, r, structure))) = probes.pop() else {
+                break;
+            };
+            let Some(member) = self.member(roots[r], structure, at) else {
                 continue;
             };
-            let key = skeleton_of(reading.sem());
-            match by_key.get(&key) {
-                Some(&g) => groups[g].sources.push(source),
+            if member.cost() > bound {
+                probes.push(Reverse((at, member.cost(), r, structure)));
+                continue;
+            }
+            if at == 0 {
+                probes.push(Reverse((0, member.cost(), r, structure + 1)));
+            }
+            if tried == MAX_READING_TRIES {
+                capped = true;
+                break;
+            }
+            tried += 1;
+            let Some(reading) = finish(&member) else {
+                probes.push(Reverse((at + 1, member.cost(), r, structure)));
+                continue;
+            };
+            let key = reading.structure();
+            let cost = reading.cost();
+            let source = Source {
+                node: roots[r],
+                structure,
+                at,
+                head: Some(reading),
+            };
+            let g = match by_key.get(&key) {
+                Some(&g) => g,
                 None => {
                     by_key.insert(key, groups.len());
                     groups.push(Group {
-                        sources: vec![source],
+                        sources: Vec::new(),
+                        next: BinaryHeap::new(),
                         seen: BTreeSet::new(),
                     });
+                    groups.len() - 1
                 }
-            }
+            };
+            let group = &mut groups[g];
+            group.next.push(Reverse((cost, group.sources.len())));
+            group.sources.push(source);
         }
 
-        let mut items: Vec<Item> = Vec::new();
+        let mut items: Vec<R> = Vec::new();
         let mut live = true;
         while live && items.len() < want {
             live = false;
             for group in &mut groups {
-                // The cheapest reading this group has not given yet.
-                while let Some((_, s, member)) = (0..group.sources.len())
-                    .filter_map(|s| {
-                        let (node, structure, at) = group.sources[s];
-                        let member = self.member(node, structure, at)?;
-                        Some((member.cost(), s, member))
-                    })
-                    .min_by_key(|(cost, s, _)| (*cost, *s))
-                {
-                    group.sources[s].2 += 1;
-                    let Some(reading) = finish(&member) else {
-                        continue;
+                // The cheapest reading this group has not given yet. Past [`MAX_READING_TRIES`]
+                // only readings already read are given.
+                while let Some(Reverse((bound, s))) = group.next.pop() {
+                    let source = &mut group.sources[s];
+                    let reading = match source.head.take() {
+                        Some(head) => {
+                            source.at += 1;
+                            group.next.push(Reverse((head.cost(), s)));
+                            head
+                        }
+                        None => {
+                            if capped {
+                                continue;
+                            }
+                            let Some(member) =
+                                self.member(source.node, source.structure, source.at)
+                            else {
+                                continue;
+                            };
+                            if member.cost() > bound {
+                                group.next.push(Reverse((member.cost(), s)));
+                                continue;
+                            }
+                            if tried == MAX_READING_TRIES {
+                                capped = true;
+                                continue;
+                            }
+                            tried += 1;
+                            source.at += 1;
+                            group.next.push(Reverse((member.cost(), s)));
+                            match finish(&member) {
+                                Some(reading) => reading,
+                                None => continue,
+                            }
+                        }
                     };
-                    if group.seen.insert(key(format_args!("{:?}", reading.sem()))) {
+                    if group.seen.insert(reading.identity()) {
                         items.push(reading);
                         live = true;
                         break;
@@ -282,7 +394,8 @@ impl<'a> Extractor<'a> {
             structures: groups.len().min(items.len()),
             items,
             more,
-            stopped: self.stopped,
+            stopped: self.stopped + usize::from(capped),
+            tried,
         }
     }
 
@@ -587,7 +700,7 @@ impl NodeState {
 pub(crate) mod tests {
     use super::super::super::item::Combinator;
     use super::super::super::lemmatizer::Identity;
-    use super::super::super::parse::Parser;
+    use super::super::super::parse::{OpenParse, Parser};
     use super::super::super::pretty::pretty_term;
     use super::super::super::rules::RightContext;
     use super::super::forest::node_sig;
@@ -828,6 +941,176 @@ resource lexicon:e_wug_{rank} : lexicon:LexicalEntry {{
         }
     }
 
+    /// `item` with its sem in normal form, as the felicity gate reads it.
+    fn normalized(grammar: &Grammar, item: &Item) -> Option<Item> {
+        use crate::nbe::env::Rho;
+        use crate::nbe::eval::eval_env;
+        use crate::nbe::readback::try_readback_val;
+        let value = eval_env(item.sem(), &Rho::Nil, &grammar.env()).ok()?;
+        Some(item.with_sem(try_readback_val(0, &value).ok()?))
+    }
+
+    /// The structures a reading function's readings fall under, each at its cheapest cost.
+    fn cheapest_structures(
+        grammar: &Grammar,
+        forest: &Forest,
+        roots: &[NodeId],
+        read: impl Fn(&Item) -> Option<Item>,
+    ) -> BTreeMap<String, Cost> {
+        let mut memo = BTreeMap::new();
+        let mut cheapest: BTreeMap<String, Cost> = BTreeMap::new();
+        for item in roots
+            .iter()
+            .flat_map(|&root| exhaustive(grammar, forest, root, &mut memo))
+            .filter_map(|item| read(&item))
+        {
+            let cost = cheapest.entry(item.structure()).or_insert(item.cost());
+            *cost = item.cost().min(*cost);
+        }
+        cheapest
+    }
+
+    /// The budget is spent on structures of the readings, not of the derivations: derivations whose
+    /// terms differ but normalize to one meaning take one share, so a budget of one per meaning finds
+    /// every meaning at its cheapest. Taken unnormalized, the same budget is partly spent on further
+    /// derivations and misses meanings: «HeLa glorps a zob with blick instability» has 14 structures
+    /// of derivations over 4 meanings, and the 4 cheapest derivations reach 2 of them.
+    #[test]
+    fn the_budget_is_spent_on_meanings_not_derivations() {
+        let parser = parser();
+        let mut missed_unnormalized = 0;
+        let derived_twice = [
+            "HeLa glorps a zob with blick instability",
+            "a zob glorps HeLa with instability in BRCA1",
+        ];
+        for text in SENTENCES.into_iter().chain(derived_twice) {
+            let (grammar, forest, roots) = parser.forest_of(text);
+            let read = |it: &Item| normalized(grammar, it);
+            let cheapest = cheapest_structures(grammar, &forest, &roots, read);
+            let raw = cheapest_structures(grammar, &forest, &roots, |it| Some(it.clone()));
+            assert!(raw.len() >= cheapest.len(), "{text:?}");
+            let budget = cheapest.len();
+            let got = Extractor::new(grammar, &forest).best(&roots, budget, read);
+            assert_eq!(
+                (got.items.len(), got.structures),
+                (budget, budget),
+                "{text:?}"
+            );
+            let got: BTreeMap<String, Cost> = got
+                .items
+                .iter()
+                .map(|it| (it.structure(), it.cost()))
+                .collect();
+            assert_eq!(got, cheapest, "{text:?}");
+
+            let unnormalized: BTreeSet<String> = Extractor::new(grammar, &forest)
+                .best(&roots, budget, |it| Some(it.clone()))
+                .items
+                .iter()
+                .filter_map(|it| read(it).map(|it| it.structure()))
+                .collect();
+            if unnormalized.len() < budget {
+                missed_unnormalized += 1;
+            }
+        }
+        assert_eq!(
+            missed_unnormalized,
+            derived_twice.len(),
+            "a sentence that derives one meaning twice loses meanings to a raw budget"
+        );
+    }
+
+    /// A reading the function refuses passes its structure on to the next member: every structure
+    /// is still read, at the cost of its cheapest member the function takes.
+    #[test]
+    fn a_refused_reading_passes_its_structure_to_the_next_member() {
+        let parser = parser();
+        let (grammar, forest, roots) = parser.forest_of("a blick glorps a zob");
+        let refuse_cheapest_verb =
+            |it: &Item| (!format!("{:?}", it.sem()).contains("glorps_10000")).then(|| it.clone());
+        let expected = cheapest_structures(grammar, &forest, &roots, refuse_cheapest_verb);
+        let got = Extractor::new(grammar, &forest).best(&roots, 1 << 20, refuse_cheapest_verb);
+        let got: BTreeMap<String, Cost> =
+            got.items.iter().fold(BTreeMap::new(), |mut cheapest, it| {
+                let cost = cheapest.entry(it.structure()).or_insert(it.cost());
+                *cost = it.cost().min(*cost);
+                cheapest
+            });
+        assert!(!expected.is_empty());
+        assert_eq!(got, expected);
+    }
+
+    /// A refused structure's next member is read only after every root structure's first, even
+    /// where it is cheaper than some of them.
+    #[test]
+    fn a_refused_structure_waits_behind_every_unread_one() {
+        let parser = parser();
+        let (grammar, forest, roots) =
+            parser.forest_of("a zob glorps HeLa with instability in BRCA1");
+        let read: std::cell::RefCell<Vec<*const Item>> = std::cell::RefCell::new(Vec::new());
+        let refuse_cheapest_verb = |it: &Item| {
+            read.borrow_mut().push(it as *const Item);
+            (!format!("{:?}", it.sem()).contains("glorps_10000")).then(|| it.clone())
+        };
+        let mut extractor = Extractor::new(grammar, &forest);
+        extractor.best(&roots, 1 << 20, refuse_cheapest_verb);
+        // Each read item as (cost, structure, member), with whether its structure's first member
+        // was refused.
+        let mut refused_first: BTreeSet<(NodeId, usize)> = BTreeSet::new();
+        let mut order: Vec<(Cost, (NodeId, usize), usize)> = Vec::new();
+        for &ptr in read.borrow().iter() {
+            let (root, s, at) = roots
+                .iter()
+                .find_map(|&root| {
+                    extractor.nodes[root]
+                        .structures
+                        .iter()
+                        .enumerate()
+                        .find_map(|(s, st)| {
+                            let at = st.members.iter().position(|m| Arc::as_ptr(m) == ptr)?;
+                            Some((root, s, at))
+                        })
+                })
+                .expect("every item read is a root member");
+            let member = &extractor.nodes[root].structures[s].members[at];
+            if at == 0 && format!("{:?}", member.sem()).contains("glorps_10000") {
+                refused_first.insert((root, s));
+            }
+            order.push((member.cost(), (root, s), at));
+        }
+        let first_reads: Vec<usize> = (0..order.len()).filter(|&i| order[i].2 == 0).collect();
+        let retries: Vec<usize> = (0..order.len())
+            .filter(|&i| order[i].2 > 0 && refused_first.contains(&order[i].1))
+            .collect();
+        let last_first = *first_reads.last().expect("first members are read");
+        assert!(
+            !retries.is_empty(),
+            "a refused structure's next member is read"
+        );
+        assert!(retries.iter().all(|&i| i > last_first));
+        // In cost order some retry would have come before a first member.
+        assert!(retries
+            .iter()
+            .any(|&i| first_reads.iter().any(|&j| order[i].0 < order[j].0)));
+    }
+
+    /// The reading function is given at most [`MAX_READING_TRIES`] root items, and the result says
+    /// when that bound was reached.
+    #[test]
+    fn the_reading_tries_are_capped_and_reported() {
+        let parser = parser();
+        let (grammar, ..) = parser.forest_of("HeLa");
+        let per_root = MAX_ATTEMPTS - 96;
+        let n = MAX_READING_TRIES / per_root + 1;
+        let mut forest = Forest::new(n);
+        let roots: Vec<NodeId> = (0..n)
+            .map(|span| names(&mut forest, span, per_root))
+            .collect();
+        let got = Extractor::new(grammar, &forest).best(&roots, 1 << 20, |_: &Item| None::<Item>);
+        assert!(got.items.is_empty());
+        assert_eq!((got.tried, got.stopped), (MAX_READING_TRIES, 1));
+    }
+
     /// One reading costs a fraction of what the forest holds.
     #[test]
     fn work_follows_demand() {
@@ -915,6 +1198,37 @@ resource lexicon:e_wug_{rank} : lexicon:LexicalEntry {{
             let (got, expected) = (readings(&packed), readings(&flat));
             assert!(!expected.0.is_empty() || expected.1 > 0, "{text:?} parses");
             assert_eq!(got, expected, "{text:?}");
+        }
+    }
+
+    /// A parse returns its open readings in the budget's order, each structure's first before any
+    /// structure's second, on both paths: the resolver closes a prefix of them. Here the cost order
+    /// is not that order.
+    #[test]
+    fn open_readings_keep_the_budgets_order() {
+        let text = "a larger blick zob glorps HeLa";
+        // Each reading's place among its structure's readings.
+        let occurrences = |structures: Vec<String>| -> Vec<usize> {
+            let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+            structures
+                .into_iter()
+                .map(|s| {
+                    let n = seen.entry(s).or_insert(0);
+                    *n += 1;
+                    *n
+                })
+                .collect()
+        };
+        let spread = |occurrences: &[usize]| occurrences.windows(2).all(|w| w[0] <= w[1]);
+        for packing in [true, false] {
+            let (_, open) = parser().with_packing(packing).parse_open(text, &Identity);
+            let given = occurrences(open.iter().map(|o| o.skeleton()).collect());
+            let mut by_cost: Vec<&OpenParse> = open.iter().collect();
+            by_cost.sort_by_key(|o| o.item.cost());
+            let cheapest_first = occurrences(by_cost.iter().map(|o| o.skeleton()).collect());
+            assert!(given.iter().any(|&n| n > 1), "packed={packing}");
+            assert!(spread(&given), "packed={packing}: {given:?}");
+            assert!(!spread(&cheapest_first), "packed={packing}");
         }
     }
 

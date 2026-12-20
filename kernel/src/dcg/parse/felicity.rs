@@ -80,6 +80,22 @@ impl Parser {
         *forest = out.into_iter().map(|(_, it)| it).collect();
     }
 
+    /// The reading a full-span candidate is, or `None` if the gate refuses it:
+    /// [`Self::classify_felicitous`] with the referent holes `hole_specs`, or, where the hole type
+    /// does not evaluate (`types_ok` false), the closed path alone ([`Self::reduced_felicitous`]).
+    pub(super) fn classify_reading(
+        &self,
+        it: &Item,
+        types_ok: bool,
+        hole_specs: &[(String, Exp, HoleKind)],
+    ) -> Option<FelicitousOutcome> {
+        if types_ok {
+            self.classify_felicitous(it, hole_specs)
+        } else {
+            self.reduced_felicitous(it).map(FelicitousOutcome::Closed)
+        }
+    }
+
     /// Classify a full-span candidate as a CLOSED felicitous parse or an OPEN one (D64), or reject it.
     /// Generalizes [`Self::reduced_felicitous`] to hole-bearing sems: at seed time each hole is a fresh
     /// free variable, so eval binds it to a generic neutral (else Pure `eval` errors `UnboundVariable`)
@@ -290,6 +306,36 @@ impl OpenParse {
 pub(super) enum FelicitousOutcome {
     Closed(Item),
     Open(OpenParse),
+}
+
+/// A felicitous reading, as the extractor spends the budget on it: its structure is the skeleton of
+/// its NORMAL form ([`OpenParse::skeleton`] for an open one, which pins and the adjudication ledger
+/// key on), and its identity is what [`Parser::subsume_duplicates`] and the open-forest dedup compare.
+impl super::super::chart::extract::Reading for FelicitousOutcome {
+    fn cost(&self) -> super::super::item::Cost {
+        match self {
+            FelicitousOutcome::Closed(it) => it.cost(),
+            FelicitousOutcome::Open(o) => o.item.cost(),
+        }
+    }
+    fn structure(&self) -> String {
+        match self {
+            FelicitousOutcome::Closed(it) => super::super::skeleton::skeleton_of(it.sem()),
+            FelicitousOutcome::Open(o) => o.skeleton(),
+        }
+    }
+    fn identity(&self) -> super::super::chart::extract::Key {
+        use super::super::chart::extract::key;
+        match self {
+            FelicitousOutcome::Closed(it) => match denote_cat(it.cat()) {
+                Ok(denotation) => key(format_args!("closed|{denotation:?}|{:?}", it.sem())),
+                Err(_) => key(format_args!("closed|{:?}|{:?}", it.cat(), it.sem())),
+            },
+            FelicitousOutcome::Open(o) => {
+                key(format_args!("open|{:?}|{:?}", o.item.sem(), o.holes))
+            }
+        }
+    }
 }
 
 /// Readback for the **felicity oracle**. The gate evaluates UNTRUSTED candidate sems off the chart,

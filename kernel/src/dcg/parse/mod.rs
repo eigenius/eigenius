@@ -108,13 +108,24 @@ pub const DEFAULT_SENSE_FLOOR: f64 = 0.02;
 /// step rather than the design.
 pub const DEFAULT_FOREST_CAP: usize = 2048;
 
-/// **Felicity-eval budget** (fail-closed OOM guard): the number of full-span candidates the
-/// felicity loop will NbE-eval, after cost-sorting. The top chart cell is unbeamed (Lever B beams
-/// only `len < n`), so with sub-cells beamed to `cell_beam` it can hold up to ~`cell_beam²·n`
-/// candidates; over the full lexicon, widen-on-failure escalation makes that thousands, and each
-/// felicity check is a full eval/readback/check of an **impredicative-∃** GQ sem — evaluating all of
-/// them OOMs (witnessed: ~400 doubly-∃ candidates SIGKILL the process). Cost-sorting first and
-/// classifying only the lowest-cost `CLASSIFY_BUDGET` bounds the work.
+/// **Felicity budget**: how many felicitous readings a parse takes from its full-span candidates.
+/// The felicity gate runs BEFORE the budget, so what it counts are readings, told apart by their
+/// normal form, not derivations. Each candidate offered to the gate costs a full eval/readback/check
+/// of an **impredicative-∃** GQ sem, and the top chart cell is unbeamed (Lever B beams only
+/// `len < n`): with sub-cells beamed to `cell_beam` it can hold up to ~`cell_beam²·n` candidates,
+/// and checking all of them OOMs (witnessed: ~400 doubly-∃ candidates SIGKILL the process). The
+/// checks are bounded by [`MAX_READING_TRIES`](super::chart::extract::MAX_READING_TRIES), cheapest
+/// first.
+///
+/// **Normal forms, not sems (2026-12-19).** Until then the budget took unreduced candidates and the
+/// gate ran on what it took, so a meaning reached by ten derivations took ten shares. Measured
+/// 2026-12-18 on the 740 WRN sentences: 333 reached the budget; normalized as the gate normalizes
+/// them, their structures numbered a median 9.5 times fewer (2,704 → 192), 331 of the 333 fell under
+/// 2,048, and in 191 a distinct reading first appeared past position 2,048, where nothing saw it.
+/// Counted by normal form, 65 of the 740 reach the budget (320 before), and 261 extractions reach
+/// a node's `MAX_ATTEMPTS` instead (33 before): a sentence's meanings are known only once each root
+/// structure has been read, which took a median 1,150 felicity checks per extraction and 16,384 at
+/// most. The run took 46 minutes against 21.
 ///
 /// The budget is spent on **distinct sems** ([`retain_distinct_sems`]), not on raw candidates. A
 /// duplicate costs a full NbE eval and buys nothing: `subsume_duplicates` collapses it afterwards
@@ -127,14 +138,14 @@ pub const DEFAULT_FOREST_CAP: usize = 2048;
 /// still parsed. Pre-`bnp` the same unit fitted (192 candidates) and kept all 4. Deduplicating
 /// first is what makes "bounds the work without changing the result" true rather than aspirational.
 ///
-/// …and it is spent across **distinct bracketings** ([`skeleton::spread_over_keys`]), not down a
-/// cost prefix, because a cost prefix is biased *systematically* against the correct reading: a
-/// deeper derivation costs more, so the first thing a prefix drops is the deeply-nested PP
-/// attachment.
+/// …and it is spent across **distinct bracketings** of the normal form
+/// ([`skeleton::spread_over_keys`]), not down a cost prefix, because a cost prefix is biased
+/// *systematically* against the correct reading: a deeper derivation costs more, so the first thing a
+/// prefix drops is the deeply-nested PP attachment.
 ///
 /// On the packed path the candidates are not all built first: the budget is what
-/// [`Extractor::best`](super::chart::extract::Extractor::best) is asked for, and it takes distinct
-/// sems, one per bracketing before a second of any.
+/// [`Extractor::best`](super::chart::extract::Extractor::best) is asked for, with the gate as its
+/// reading function, and it takes distinct readings, one per bracketing before a second of any.
 ///
 /// **THE NUMBER IS A STEP, NOT THE DESIGN.** There is no constant at which this stops binding —
 /// candidate count grows with length and coordination density, and at 4096 the page's 24-token unit

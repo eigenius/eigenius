@@ -21,7 +21,7 @@
 //! compiler insisted on: a driver is a pure grammar operation and can be handed to anyone; ORCHESTRATING
 //! one means touching the lexicon and the felicity gate, which is the bridge's job, not the chart's.
 
-use super::super::chart::extract::{Extraction, Extractor};
+use super::super::chart::extract::{Extraction, Extractor, MAX_READING_TRIES};
 use super::super::chart::forest::{Forest, NodeId};
 use super::super::preprocess::join_surfaces;
 use super::*;
@@ -40,14 +40,6 @@ fn retain_distinct_sems<T>(candidates: &mut Vec<T>, sem: impl Fn(&T) -> &Exp) {
     candidates.retain(|c| seen.insert(format!("{:?}", sem(c))));
 }
 
-/// Spread the felicity budget over distinct BRACKETINGS — see [`skeleton::spread_over_keys`] for
-/// why a flat cost prefix is systematically biased against the correct (deeply-nested) readings.
-fn spread_over_skeletons<T>(candidates: Vec<T>, sem: impl Fn(&T) -> &Exp) -> Vec<T> {
-    crate::dcg::skeleton::spread_over_keys(candidates, |c| {
-        crate::dcg::skeleton::skeleton_of(sem(c))
-    })
-}
-
 /// The nodes that span the whole sentence as a finite clause or a wh-question.
 pub(crate) fn clause_roots(forest: &Forest) -> Vec<NodeId> {
     forest.cells[0][forest.cells.len() - 1]
@@ -62,7 +54,7 @@ pub(crate) fn clause_roots(forest: &Forest) -> Vec<NodeId> {
 
 /// Log what an extraction took from a forest. A cut is never silent: it drops readings the grammar DID
 /// derive while the unit still parses, so no coverage metric can see it.
-fn report_extraction(extracted: &Extraction, cap: Option<usize>, text: &str, nodes: usize) {
+fn report_extraction<R>(extracted: &Extraction<R>, cap: Option<usize>, text: &str, nodes: usize) {
     let (readings, structures) = (extracted.items.len(), extracted.structures);
     if extracted.more {
         eprintln!(
@@ -80,8 +72,8 @@ fn report_extraction(extracted: &Extraction, cap: Option<usize>, text: &str, nod
     if std::env::var("EIGENIUS_PARSE_DEBUG").is_ok() {
         eprintln!(
             "dcg::parse (packed): cap={cap:?} {text:?} forest nodes={nodes} finite \
-             candidates={readings} (distinct-skel={structures} more={})",
-            extracted.more
+             candidates={readings} (distinct-skel={structures} more={} tried={})",
+            extracted.more, extracted.tried
         );
     }
 }
@@ -309,14 +301,6 @@ impl Parser {
         } else {
             Vec::new()
         };
-        let mut extracted = extractor.best(&top, CLASSIFY_BUDGET, |it| Some(it.clone()));
-        let tried_imp_fallback = extracted.items.is_empty();
-        if tried_imp_fallback {
-            extracted = extractor.best(&imperative_roots, CLASSIFY_BUDGET, saturate_imperative_vp);
-        }
-        report_extraction(&extracted, cap, text, forest.nodes.len());
-        let candidates = extracted.items;
-
         // Hole context for classification — identical to the unpacked path. Only the referent
         // (`EntityRef`, pronoun/possessor → D64) hole remains; the bare-plural/mass quantification hole
         // was retired with the kind-predication reshape (Phase B).
@@ -331,39 +315,33 @@ impl Parser {
             }
         }
 
-        // Felicity pop-filter → closed / open forests (the only type-check, at the top span).
+        // The felicity gate (the only type-check, at the top span) is the extractor's reading
+        // function, so the budget is spent on felicitous normal forms: a structure is a meaning's,
+        // and a reading the gate refuses takes no share.
+        let classify = |it: &Item| self.classify_reading(it, types_ok, &hole_specs);
+        let mut extracted = extractor.best(&top, CLASSIFY_BUDGET, classify);
+        if extracted.items.is_empty() {
+            extracted = extractor.best(&imperative_roots, CLASSIFY_BUDGET, |it| {
+                saturate_imperative_vp(it).and_then(|vp| classify(&vp))
+            });
+        }
+        report_extraction(&extracted, cap, text, forest.nodes.len());
+
+        // Closed / open forests.
         let mut forest_out: Vec<Item> = Vec::new();
         let mut open: Vec<OpenParse> = Vec::new();
-        for it in &candidates {
-            if types_ok {
-                match self.classify_felicitous(it, &hole_specs) {
-                    Some(FelicitousOutcome::Closed(c)) => forest_out.push(c),
-                    Some(FelicitousOutcome::Open(o)) => open.push(o),
-                    None => {}
-                }
-            } else if let Some(c) = self.reduced_felicitous(it) {
-                forest_out.push(c);
-            }
-        }
-        if forest_out.is_empty() && open.is_empty() && !tried_imp_fallback {
-            let extracted =
-                extractor.best(&imperative_roots, CLASSIFY_BUDGET, saturate_imperative_vp);
-            for it in &extracted.items {
-                if types_ok {
-                    match self.classify_felicitous(it, &hole_specs) {
-                        Some(FelicitousOutcome::Closed(c)) => forest_out.push(c),
-                        Some(FelicitousOutcome::Open(o)) => open.push(o),
-                        None => {}
-                    }
-                } else if let Some(c) = self.reduced_felicitous(it) {
-                    forest_out.push(c);
-                }
+        for reading in extracted.items {
+            match reading {
+                FelicitousOutcome::Closed(c) => forest_out.push(c),
+                FelicitousOutcome::Open(o) => open.push(o),
             }
         }
         Self::subsume_duplicates(&mut forest_out); // D3: collapse definitionally-equal readings
         forest_out.sort_by_key(|it| it.cost());
         forest_out.truncate(DEFAULT_FOREST_CAP);
-        open.sort_by_key(|o| o.item.cost());
+        // The open readings stay in the order the budget took them, a structure's first before any
+        // structure's second: the resolver closes a prefix of them (`MAX_RESOLVED_OPEN_PER_SENTENCE`),
+        // and in cost order that prefix is a few structures' sense variants.
         {
             let mut uniq: Vec<OpenParse> = Vec::with_capacity(open.len());
             for o in open.drain(..) {
@@ -406,6 +384,68 @@ impl Parser {
 }
 
 impl Parser {
+    /// The readings the felicity budget takes from the flat chart's full-span `candidates`: each
+    /// classified (`classify`, the felicity gate) in cost order, at most [`MAX_READING_TRIES`], one per
+    /// distinct reading, then spread over the structures of their normal forms
+    /// ([`skeleton::spread_over_keys`] says why a flat cost prefix is wrong) and cut to
+    /// [`CLASSIFY_BUDGET`] — what [`Extractor::best`] takes from a packed forest.
+    fn budgeted_readings(
+        &self,
+        mut candidates: Vec<&Item>,
+        classify: &dyn Fn(&Item) -> Option<FelicitousOutcome>,
+        text: &str,
+        debug: bool,
+        cap: Option<usize>,
+    ) -> Vec<FelicitousOutcome> {
+        use super::super::chart::extract::Reading;
+        let n_candidates = candidates.len();
+        candidates.sort_by_key(|it| it.cost());
+        retain_distinct_sems(&mut candidates, |it| it.sem());
+        let distinct_sems = candidates.len();
+        let mut seen: std::collections::BTreeSet<super::super::chart::extract::Key> =
+            std::collections::BTreeSet::new();
+        let mut readings: Vec<FelicitousOutcome> = Vec::new();
+        for (k, it) in candidates.iter().enumerate() {
+            if k == MAX_READING_TRIES {
+                eprintln!(
+                    "dcg::parse: {MAX_READING_TRIES} reading(s) tried of {distinct_sems} for \
+                     {text:?} — extraction may be partial"
+                );
+                break;
+            }
+            if debug {
+                eprintln!(
+                    "  [parse-debug cap={cap:?}] classify candidate {k}/{n_candidates}\n      cat={}\n      sem={}",
+                    super::super::pretty_term(it.cat()),
+                    super::super::pretty_term(it.sem())
+                );
+            }
+            if let Some(reading) = classify(it) {
+                if seen.insert(reading.identity()) {
+                    readings.push(reading);
+                }
+            }
+        }
+        let distinct = readings.len();
+        let mut readings =
+            crate::dcg::skeleton::spread_over_keys(readings, |reading| reading.structure());
+        readings.truncate(CLASSIFY_BUDGET);
+        if distinct > readings.len() {
+            eprintln!(
+                "dcg::parse: CLASSIFY_BUDGET dropped {} distinct reading(s) of {distinct} for {text:?}",
+                distinct - readings.len(),
+            );
+        }
+        if debug {
+            eprintln!(
+                "  [parse-debug cap={cap:?}] full-span candidates {n_candidates} → {distinct_sems} \
+                 distinct sem(s) → {distinct} distinct reading(s) → {} taken (CLASSIFY_BUDGET)",
+                readings.len()
+            );
+        }
+        readings
+    }
+
     /// Unpacked (flat, beamed) parse — the differential-oracle baseline, and the path the router takes
     /// for the combinatory-core spike and pied-piping. The shared attempt policy
     /// ([`Self::parse_widening`]) over the item-level CKY ([`Self::parse_at_cap`]), with
@@ -496,10 +536,10 @@ impl Parser {
         // Full-span candidates: a **finite** declarative/polar `S` (denotes `Prop`) or a
         // wh-question `Q(T)` (denotes `T → Prop`, D63 §8.5). The finiteness gate rejects a bare
         // base/infinitival clause as a standalone root; partial functors are dropped.
-        // FAIL-CLOSED OOM GUARD: cost-sort and keep only the lowest-cost [`CLASSIFY_BUDGET`] BEFORE
-        // the felicity loop — the top cell is unbeamed and can hold thousands of candidates over the
-        // full lexicon, and each felicity check NbE-evals an impredicative-∃ GQ sem, so classifying
-        // all of them OOMs. (Normal forests have far fewer candidates → no-op.)
+        // The top cell is unbeamed and can hold thousands of candidates over the full lexicon, and
+        // each felicity check NbE-evals an impredicative-∃ GQ sem, so classifying all of them OOMs:
+        // [`Self::budgeted_readings`] classifies the cheapest [`MAX_READING_TRIES`] and keeps
+        // [`CLASSIFY_BUDGET`] readings.
         let mut candidates: Vec<&Item> = chart[0][n - 1]
             .iter()
             .filter(|it| {
@@ -524,23 +564,22 @@ impl Parser {
                     .collect()
             };
         candidates.extend(imp_fallback.iter());
-        let n_candidates = candidates.len();
-        candidates.sort_by_key(|it| it.cost());
-        retain_distinct_sems(&mut candidates, |it| it.sem());
-        let distinct_sems = candidates.len();
-        let mut candidates = spread_over_skeletons(candidates, |it| it.sem());
-        candidates.truncate(CLASSIFY_BUDGET);
-        if distinct_sems > candidates.len() {
-            eprintln!(
-                "dcg::parse: CLASSIFY_BUDGET dropped {} distinct reading(s) of {distinct_sems} for {text:?}",
-                distinct_sems - candidates.len(),
-            );
-        }
-        if debug {
-            eprintln!(
-                "  [parse-debug cap={cap:?}] full-span candidates {n_candidates} → {distinct_sems} \
-                 distinct sem(s) → felicity-checking {} (CLASSIFY_BUDGET)",
-                candidates.len()
+        let classify = |it: &Item| self.classify_reading(it, types_ok, &hole_specs);
+        let mut readings = self.budgeted_readings(candidates, &classify, text, debug, cap);
+        if readings.is_empty()
+            && !tried_imp_fallback
+            && has_initial_imperative_verb(&tokens, &chart)
+        {
+            let imp_candidates: Vec<Item> = chart[0][n - 1]
+                .iter()
+                .filter_map(saturate_imperative_vp)
+                .collect();
+            readings = self.budgeted_readings(
+                imp_candidates.iter().collect(),
+                &classify,
+                text,
+                debug,
+                cap,
             );
         }
 
@@ -548,48 +587,10 @@ impl Parser {
         // but carrying unresolved referent holes — D64).
         let mut forest: Vec<Item> = Vec::new();
         let mut open: Vec<OpenParse> = Vec::new();
-        for (k, it) in candidates.into_iter().enumerate() {
-            if debug {
-                eprintln!(
-                    "  [parse-debug cap={cap:?}] classify candidate {k}/{n_candidates}\n      cat={}\n      sem={}",
-                    super::super::pretty_term(it.cat()),
-                    super::super::pretty_term(it.sem())
-                );
-            }
-            if types_ok {
-                match self.classify_felicitous(it, &hole_specs) {
-                    Some(FelicitousOutcome::Closed(c)) => forest.push(c),
-                    Some(FelicitousOutcome::Open(o)) => open.push(o),
-                    None => {}
-                }
-            } else if let Some(c) = self.reduced_felicitous(it) {
-                // Hole types unavailable (should not happen): closed path only.
-                forest.push(c);
-            }
-        }
-        if forest.is_empty()
-            && open.is_empty()
-            && !tried_imp_fallback
-            && has_initial_imperative_verb(&tokens, &chart)
-        {
-            let mut imp_candidates: Vec<Item> = chart[0][n - 1]
-                .iter()
-                .filter_map(saturate_imperative_vp)
-                .collect();
-            imp_candidates.sort_by_key(|it| it.cost());
-            retain_distinct_sems(&mut imp_candidates, |it| it.sem());
-            let mut imp_candidates = spread_over_skeletons(imp_candidates, |it| it.sem());
-            imp_candidates.truncate(CLASSIFY_BUDGET);
-            for it in &imp_candidates {
-                if types_ok {
-                    match self.classify_felicitous(it, &hole_specs) {
-                        Some(FelicitousOutcome::Closed(c)) => forest.push(c),
-                        Some(FelicitousOutcome::Open(o)) => open.push(o),
-                        None => {}
-                    }
-                } else if let Some(c) = self.reduced_felicitous(it) {
-                    forest.push(c);
-                }
+        for reading in readings {
+            match reading {
+                FelicitousOutcome::Closed(c) => forest.push(c),
+                FelicitousOutcome::Open(o) => open.push(o),
             }
         }
         Self::subsume_duplicates(&mut forest); // D3: collapse definitionally-equal readings
@@ -612,7 +613,7 @@ impl Parser {
             );
             forest.truncate(DEFAULT_FOREST_CAP);
         }
-        open.sort_by_key(|o| o.item.cost());
+        // The open readings stay in the budget's order, as on the packed path.
         if open.len() > DEFAULT_FOREST_CAP {
             open.truncate(DEFAULT_FOREST_CAP);
         }
