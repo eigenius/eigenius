@@ -96,6 +96,31 @@ axiom ontology:prep_beyond  : lexicon:Entity -> lexicon:Entity -> Prop
 // slice 8a, with the offsets (`72 h after transduction`). `post` is `after`, with its relations.
 axiom ontology:prep_after   : lexicon:Entity -> lexicon:Entity -> Prop
 axiom ontology:prep_before  : lexicon:Entity -> lexicon:Entity -> Prop
+// Added 2026-12-18. These prepositions had noun-modifier and VP-adjunct entries whose sem was
+// `prep_with` / `adv_with`, so «growth of cell line KM12 under doxycycline induction» encoded the
+// growth as WITH the induction. Each names its own relation, as the ones above do.
+axiom ontology:prep_through       : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_across        : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_inside        : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_outside       : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_onto          : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_behind        : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_along         : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_alongside     : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_besides       : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_around        : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_past          : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_out_of        : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_ahead_of      : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_apart_from    : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_away_from     : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_plus          : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_under         : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_over          : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_above         : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_below         : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_upstream_of   : lexicon:Entity -> lexicon:Entity -> Prop
+axiom ontology:prep_downstream_of : lexicon:Entity -> lexicon:Entity -> Prop
 
 // ── Adverbial (VP-adjunct) prepositions: `adv_*` (2026-10-07) ────
 // `adv_X(y, V, s)`: the predication `V` of `s`, modified by *X y*. Luo & Shi's `ADV`
@@ -115,8 +140,8 @@ axiom ontology:prep_before  : lexicon:Entity -> lexicon:Entity -> Prop
 // (`λy.λV.λs. And(V(s), adv_X(y, V, s))`), so dropping the adjunct leaves `V(s)`.
 //
 // One `adv_X` per preposition that has a VP-ADJUNCT entry (`lexicon:prep_X_sem`), which
-// is the 14 below. The seven with only a noun-modifier entry (`lexicon:nmod_X_sem`:
-// about, against, at, by, into, of, upon) need none, and `prep_per` is noun-internal.
+// is the 39 below. The five with only a noun-modifier entry (`lexicon:nmod_X_sem`:
+// about, by, into, of, upon) need none, and `prep_per` is noun-internal.
 axiom ontology:adv_in      : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 axiom ontology:adv_for     : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 axiom ontology:adv_with    : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
@@ -130,6 +155,33 @@ axiom ontology:adv_among   : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexic
 axiom ontology:adv_beyond  : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 axiom ontology:adv_after   : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 axiom ontology:adv_before  : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+// The prepositions of the 2026-12-18 block above, and the VP-adjunct `at`, `against` and `as`,
+// which had borrowed `adv_with` the same way.
+axiom ontology:adv_through       : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_across        : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_inside        : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_outside       : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_onto          : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_behind        : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_along         : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_alongside     : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_besides       : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_around        : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_past          : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_out_of        : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_ahead_of      : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_apart_from    : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_away_from     : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_plus          : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_under         : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_over          : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_above         : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_below         : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_upstream_of   : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_downstream_of : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_at            : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_against       : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
+axiom ontology:adv_as            : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop
 // «transduced into HEK293T cells according to Broad Institute protocols»: the predication follows
 // the source y. Its argument-marker sibling (`lexicon:according_to_arg`) serves a governing word.
 axiom ontology:adv_according_to : lexicon:Entity -> (lexicon:Entity -> Prop) -> lexicon:Entity -> Prop

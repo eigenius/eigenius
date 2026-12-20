@@ -7923,7 +7923,7 @@ resource lexicon:as_prep_vp : lexicon:LexicalEntry {
     core:description = "grammatical: role preposition AS over an NP.";
     lexicon:form     = "as";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_as_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "as";
 }
@@ -7968,11 +7968,321 @@ resource lexicon:as_vp_adj : lexicon:LexicalEntry {
     lexicon:sense    = "as";
 }
 
+// Each preposition below names its own relation: `prep_X` as a noun modifier, `adv_X` as a VP
+// adjunct (ontologies/ontology/ontology.esl). Until 2026-12-18 all of them borrowed `with`'s.
+resource lexicon:nmod_through_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_through(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_through_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_through(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_across_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_across(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_across_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_across(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_inside_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_inside(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_inside_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_inside(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_outside_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_outside(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_outside_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_outside(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_onto_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_onto(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_onto_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_onto(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_behind_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_behind(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_behind_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_behind(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_along_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_along(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_along_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_along(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_alongside_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_alongside(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_alongside_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_alongside(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_besides_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_besides(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_besides_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_besides(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_around_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_around(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_around_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_around(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_past_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_past(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_past_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_past(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_out_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_out_of(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_out_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_out_of(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_ahead_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_ahead_of(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_ahead_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_ahead_of(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_apart_from_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_apart_from(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_apart_from_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_apart_from(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_away_from_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_away_from(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_away_from_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_away_from(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_plus_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_plus(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_plus_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_plus(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_under_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_under(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_under_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_under(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_over_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_over(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_over_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_over(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_above_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_above(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_above_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_above(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_below_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_below(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_below_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_below(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_upstream_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_upstream_of(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_upstream_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_upstream_of(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:nmod_downstream_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (y : lexicon:Entity) => fun (x : lexicon:Entity) => ontology:prep_downstream_of(x, y)
+          : lexicon:Entity -> lexicon:Entity -> Prop )
+    );
+}
+resource lexicon:prep_downstream_of_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_downstream_of(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:prep_at_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_at(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:prep_against_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_against(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+resource lexicon:prep_as_sem : lexicon:SemTerm {
+    lexicon:term = type_expr(
+        ( fun (x : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => fun (s : lexicon:Entity) =>
+            logic:And(V(s), ontology:adv_as(x, V, s))
+          : lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
+    );
+}
+
 resource lexicon:through_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition through as noun post-modifier.";
     lexicon:form     = "through";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_through_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "through";
 }
@@ -7981,7 +8291,7 @@ resource lexicon:through_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition through as VP adjunct.";
     lexicon:form     = "through";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_through_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "through";
 }
@@ -7990,7 +8300,7 @@ resource lexicon:across_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition across as noun post-modifier.";
     lexicon:form     = "across";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_across_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "across";
 }
@@ -7999,7 +8309,7 @@ resource lexicon:across_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition across as VP adjunct.";
     lexicon:form     = "across";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_across_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "across";
 }
@@ -8008,7 +8318,7 @@ resource lexicon:against_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition against as VP adjunct.";
     lexicon:form     = "against";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_against_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "against";
 }
@@ -8017,7 +8327,7 @@ resource lexicon:inside_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition inside as noun post-modifier.";
     lexicon:form     = "inside";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_inside_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "inside";
 }
@@ -8026,7 +8336,7 @@ resource lexicon:inside_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition inside as VP adjunct.";
     lexicon:form     = "inside";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_inside_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "inside";
 }
@@ -8035,7 +8345,7 @@ resource lexicon:outside_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition outside as noun post-modifier.";
     lexicon:form     = "outside";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_outside_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "outside";
 }
@@ -8044,7 +8354,7 @@ resource lexicon:outside_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition outside as VP adjunct.";
     lexicon:form     = "outside";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_outside_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "outside";
 }
@@ -8053,7 +8363,7 @@ resource lexicon:onto_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition onto as noun post-modifier.";
     lexicon:form     = "onto";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_onto_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "onto";
 }
@@ -8062,7 +8372,7 @@ resource lexicon:onto_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition onto as VP adjunct.";
     lexicon:form     = "onto";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_onto_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "onto";
 }
@@ -8071,7 +8381,7 @@ resource lexicon:behind_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition behind as noun post-modifier.";
     lexicon:form     = "behind";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_behind_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "behind";
 }
@@ -8080,7 +8390,7 @@ resource lexicon:behind_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition behind as VP adjunct.";
     lexicon:form     = "behind";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_behind_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "behind";
 }
@@ -8089,7 +8399,7 @@ resource lexicon:along_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition along as noun post-modifier.";
     lexicon:form     = "along";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_along_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "along";
 }
@@ -8098,7 +8408,7 @@ resource lexicon:along_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition along as VP adjunct.";
     lexicon:form     = "along";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_along_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "along";
 }
@@ -8107,7 +8417,7 @@ resource lexicon:alongside_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition alongside as noun post-modifier.";
     lexicon:form     = "alongside";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_alongside_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "alongside";
 }
@@ -8116,7 +8426,7 @@ resource lexicon:alongside_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition alongside as VP adjunct.";
     lexicon:form     = "alongside";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_alongside_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "alongside";
 }
@@ -8125,7 +8435,7 @@ resource lexicon:besides_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition besides as noun post-modifier.";
     lexicon:form     = "besides";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_besides_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "besides";
 }
@@ -8134,7 +8444,7 @@ resource lexicon:besides_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition besides as VP adjunct.";
     lexicon:form     = "besides";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_besides_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "besides";
 }
@@ -8143,7 +8453,7 @@ resource lexicon:around_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition around as noun post-modifier.";
     lexicon:form     = "around";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_around_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "around";
 }
@@ -8152,7 +8462,7 @@ resource lexicon:around_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition around as VP adjunct.";
     lexicon:form     = "around";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_around_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "around";
 }
@@ -8161,7 +8471,7 @@ resource lexicon:past_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition past as noun post-modifier.";
     lexicon:form     = "past";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_past_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "past";
 }
@@ -8170,7 +8480,7 @@ resource lexicon:past_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition past as VP adjunct.";
     lexicon:form     = "past";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_past_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "past";
 }
@@ -8179,7 +8489,7 @@ resource lexicon:out_of_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition out of as noun post-modifier.";
     lexicon:form     = "out of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_out_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "out of";
 }
@@ -8188,7 +8498,7 @@ resource lexicon:out_of_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition out of as VP adjunct.";
     lexicon:form     = "out of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_out_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "out of";
 }
@@ -8197,7 +8507,7 @@ resource lexicon:ahead_of_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition ahead of as noun post-modifier.";
     lexicon:form     = "ahead of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_ahead_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "ahead of";
 }
@@ -8206,7 +8516,7 @@ resource lexicon:ahead_of_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition ahead of as VP adjunct.";
     lexicon:form     = "ahead of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_ahead_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "ahead of";
 }
@@ -8215,7 +8525,7 @@ resource lexicon:apart_from_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition apart from as noun post-modifier.";
     lexicon:form     = "apart from";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_apart_from_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "apart from";
 }
@@ -8224,7 +8534,7 @@ resource lexicon:apart_from_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition apart from as VP adjunct.";
     lexicon:form     = "apart from";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_apart_from_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "apart from";
 }
@@ -8233,7 +8543,7 @@ resource lexicon:away_from_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition away from as noun post-modifier.";
     lexicon:form     = "away from";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_away_from_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "away from";
 }
@@ -8242,7 +8552,7 @@ resource lexicon:away_from_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition away from as VP adjunct.";
     lexicon:form     = "away from";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_away_from_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "away from";
 }
@@ -8251,7 +8561,7 @@ resource lexicon:plus_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition plus as noun post-modifier.";
     lexicon:form     = "plus";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_plus_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "plus";
 }
@@ -8260,7 +8570,7 @@ resource lexicon:plus_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition plus as VP adjunct.";
     lexicon:form     = "plus";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_plus_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "plus";
 }
@@ -8269,7 +8579,7 @@ resource lexicon:under_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition under as noun post-modifier.";
     lexicon:form     = "under";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_under_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "under";
 }
@@ -8278,7 +8588,7 @@ resource lexicon:under_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition under as VP adjunct.";
     lexicon:form     = "under";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_under_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "under";
 }
@@ -8287,7 +8597,7 @@ resource lexicon:over_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition over as noun post-modifier.";
     lexicon:form     = "over";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_over_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "over";
 }
@@ -8296,7 +8606,7 @@ resource lexicon:over_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition over as VP adjunct.";
     lexicon:form     = "over";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_over_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "over";
 }
@@ -8305,7 +8615,7 @@ resource lexicon:above_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition above as noun post-modifier.";
     lexicon:form     = "above";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_above_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "above";
 }
@@ -8314,7 +8624,7 @@ resource lexicon:above_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition above as VP adjunct.";
     lexicon:form     = "above";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_above_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "above";
 }
@@ -8323,7 +8633,7 @@ resource lexicon:below_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition below as noun post-modifier.";
     lexicon:form     = "below";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_below_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "below";
 }
@@ -8332,7 +8642,7 @@ resource lexicon:below_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition below as VP adjunct.";
     lexicon:form     = "below";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_below_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "below";
 }
@@ -8341,7 +8651,7 @@ resource lexicon:at_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition at as VP adjunct.";
     lexicon:form     = "at";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_at_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "at";
 }
@@ -8350,7 +8660,7 @@ resource lexicon:upstream_of_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition upstream of as noun post-modifier.";
     lexicon:form     = "upstream of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_upstream_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "upstream of";
 }
@@ -8359,7 +8669,7 @@ resource lexicon:upstream_of_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition upstream of as VP adjunct.";
     lexicon:form     = "upstream of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_upstream_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "upstream of";
 }
@@ -8368,7 +8678,7 @@ resource lexicon:downstream_of_nmod : lexicon:LexicalEntry {
     core:description = "grammatical: preposition downstream of as noun post-modifier.";
     lexicon:form     = "downstream of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:nmod_with_sem;
+    lexicon:sem      = lexicon:nmod_downstream_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
     lexicon:sense    = "downstream of";
 }
@@ -8377,20 +8687,11 @@ resource lexicon:downstream_of_prep : lexicon:LexicalEntry {
     core:description = "grammatical: preposition downstream of as VP adjunct.";
     lexicon:form     = "downstream of";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:prep_with_sem;
+    lexicon:sem      = lexicon:prep_downstream_of_sem;
     lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "downstream of";
 }
 
-resource lexicon:by_nmod_fallback : lexicon:LexicalEntry {
-    core:description = "grammatical: preposition BY as a noun post-modifier.";
-    lexicon:form       = "by";
-    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_pp, lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem        = lexicon:nmod_with_sem;
-    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
-    lexicon:sense      = "by";
-    lexicon:sense_rank = 4;
-}
 
 // 11. Dimensional post-modifier LONG and unit/count post-modifiers
 resource lexicon:long_post_mp : lexicon:LexicalEntry {
