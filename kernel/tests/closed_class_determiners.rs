@@ -4609,6 +4609,97 @@ fn resolve_document_threads_discourse_across_sentences() {
     );
 }
 
+/// The demo lexicon with `glorps`, a transitive verb of `senses` senses.
+fn index_with_glorps(senses: usize) -> Parser {
+    use std::fmt::Write;
+    let mut fixture = String::from("namespace lexicon = \"urn:eigenius:lexicon\";\n");
+    for rank in 0..senses {
+        write!(
+            fixture,
+            r#"
+axiom lexicon:glorps_{rank:04} : lexicon:Entity -> lexicon:Entity -> Prop
+resource lexicon:e_glorps_{rank:04} : lexicon:LexicalEntry {{
+    lexicon:form       = "glorps";
+    lexicon:cat        = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:sg)), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
+    lexicon:sem        = lexicon:glorps_{rank:04};
+    lexicon:sem_type   = type_expr( lexicon:Entity -> lexicon:Entity -> Prop );
+    lexicon:sense      = "glorp.v.{rank}";
+    lexicon:sense_rank = {rank};
+}}
+"#
+        )
+        .unwrap();
+    }
+    let (demo_layer, _) = index_over_bootstrap();
+    let resources = esl::compile(&fixture, &demo_layer).expect("the glorps fixture compiles");
+    let mut b = LayerBuilder::new("glorps", Some(demo_layer));
+    for r in resources {
+        b.add_resource(r).expect("add a glorps sense");
+    }
+    Parser::build(Arc::new(b.build(LayerStorage::in_memory())))
+}
+
+/// The ranker is shown every reading of a structure it is shown: here the 70 senses of `glorps`
+/// in "it glorps HeLa", one structure, each resolved with `it` bound to BRCA1. A cap of 64 on the
+/// resolved readings showed 64 of them.
+#[test]
+fn a_shown_structure_keeps_every_resolved_sense() {
+    use eigenius_kernel::dcg::skeleton::skeleton_of;
+    use eigenius_kernel::dcg::{
+        DocumentContext, ReadingCandidate, ReadingRanker, ReadingSelection,
+    };
+    use std::collections::BTreeSet;
+    use std::sync::Mutex;
+    struct Recording(Mutex<Vec<Vec<ReadingCandidate>>>);
+    impl ReadingRanker for Recording {
+        fn select(
+            &self,
+            _ctx: &DocumentContext,
+            c: &[ReadingCandidate],
+        ) -> Option<ReadingSelection> {
+            self.0.lock().unwrap().push(c.to_vec());
+            (!c.is_empty()).then(|| ReadingSelection {
+                chosen: 0,
+                rationale: "first (test)".to_string(),
+                runners_up: (1..c.len()).collect(),
+            })
+        }
+    }
+
+    const SENSES: usize = 70;
+    let index = index_with_glorps(SENSES);
+    let (closed, open) = index.parse_open("it glorps HeLa", &Identity);
+    assert!(closed.is_empty(), "`it` leaves every reading open");
+    assert_eq!(open.len(), SENSES, "one open reading per sense");
+    let structures: BTreeSet<String> = open.iter().map(|o| skeleton_of(o.item.sem())).collect();
+    assert_eq!(structures.len(), 1, "the senses share one structure");
+
+    let doc = ["HeLa affects BRCA1", "it glorps HeLa"];
+    let ranker = Recording(Mutex::new(Vec::new()));
+    let resolved = index.resolve_document(&DiscourseRun {
+        document: &doc.join(" "),
+        sentences: &doc,
+        lemmatizer: &Identity,
+        proposer: &PickBySurface("The BRCA1 gene"),
+        ranker: Some(&ranker),
+        lander: None,
+        scope: None,
+    });
+    assert!(matches!(resolved[1].outcome, SentenceOutcome::Encoded(_)));
+    let shown = ranker.0.into_inner().unwrap();
+    let last = shown
+        .last()
+        .expect("the ranker chose for the pronoun sentence");
+    let senses: BTreeSet<&str> = last.iter().map(|c| c.sem.as_str()).collect();
+    assert_eq!(senses.len(), SENSES, "{senses:#?}");
+    assert!(
+        senses.iter().all(|sem| sem.contains("brca1")),
+        "{senses:#?}"
+    );
+    let shown_structures: BTreeSet<&str> = last.iter().map(|c| c.skeleton.as_str()).collect();
+    assert_eq!(shown_structures.len(), 1);
+}
+
 #[test]
 fn a_reading_ranker_collapses_ambiguity_and_an_abstention_leaves_it() {
     // The reading-selection stage (d63-reading-selection.md §4) inside the discourse loop. A ranker

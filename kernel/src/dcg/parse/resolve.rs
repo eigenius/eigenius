@@ -38,17 +38,24 @@ use crate::ontology::Resource;
 /// eval+check each. Exhaustion fails CLOSED (the parse stays open). 64 mirrors the chart's
 /// cell-beam scale: the winner is expected within the first few ranked assignments.
 const MAX_REGATE_ATTEMPTS: usize = 64;
-/// Cap on the readings resolution adds to a sentence's pool ([`ReadingPool::add_resolved`]). A
-/// resolution that repeats a pooled reading, closed or resolved, adds none and does not count.
 /// The discourse harvest reads at most this many of an unselected pool's readings, or of the open
 /// parses of a sentence left open.
-const MAX_RESOLVED_OPEN_PER_SENTENCE: usize = 64;
+const MAX_HARVESTED_READINGS: usize = 64;
 
 /// A sentence's readings, closed ∪ resolved-open, one per proposition modulo αη-conversion: two
 /// open parses resolving to the same closed proposition (or an η-expanded `λG#0. f(G#0)` beside
 /// `f`) are ONE reading, the η-normal term kept when both appear. `audits` is index-aligned with
 /// `items`: closed readings have none; resolved-open readings carry their bindings to emission
 /// when chosen.
+///
+/// Every open parse is resolved and every resolved reading pooled. The reading ranker shows a
+/// structure with all its readings (`MAX_STRUCTURES_SHOWN`), and the open parses arrive in the
+/// budget's order, each structure's first before any structure's second: a cap of 64 resolved
+/// readings kept each structure's first senses and dropped the others from a shown structure. It
+/// bounded no cost, since failed resolutions never counted; the extraction budget bounds the open
+/// parses. Uncapped, on the 740 WRN sentences
+/// (2026-12-20): pools of 331,881 readings grow to 351,406, the shown structures of 11 sentences
+/// gain their other senses (20 readings to 240 at most), and the run takes 34m36s against 34m13s.
 #[derive(Default)]
 struct ReadingPool {
     items: Vec<Item>,
@@ -57,8 +64,8 @@ struct ReadingPool {
 }
 
 impl ReadingPool {
-    /// Pools `item`; true iff the pool did not hold its reading.
-    fn push(&mut self, item: Item, audit: Option<ResolutionOutcome>) -> bool {
+    /// Pools `item`, unless the pool holds its reading; the η-normal term replaces an η-expanded one.
+    fn push(&mut self, item: Item, audit: Option<ResolutionOutcome>) {
         let key = alpha_eta_key(item.sem());
         let is_eta_normal = alpha_key(item.sem()) == key;
         match self.seen.get(&key).copied() {
@@ -66,28 +73,13 @@ impl ReadingPool {
                 self.seen.insert(key, self.items.len());
                 self.items.push(item);
                 self.audits.push(audit);
-                true
             }
             Some(idx) => {
                 if is_eta_normal && alpha_key(self.items[idx].sem()) != key {
                     self.items[idx] = item;
                     self.audits[idx] = audit;
                 }
-                false
             }
-        }
-    }
-
-    /// Pools resolved readings until [`MAX_RESOLVED_OPEN_PER_SENTENCE`] of them are new. `resolved`
-    /// is pulled lazily: the open parses after that are never resolved.
-    fn add_resolved(&mut self, resolved: impl IntoIterator<Item = (Item, ResolutionOutcome)>) {
-        let mut resolved = resolved.into_iter();
-        let mut added = 0usize;
-        while added < MAX_RESOLVED_OPEN_PER_SENTENCE {
-            let Some((item, res)) = resolved.next() else {
-                break;
-            };
-            added += usize::from(self.push(item, Some(res)));
         }
     }
 }
@@ -614,16 +606,18 @@ impl Parser {
                         // lander runs, which may commit.
                         let _memo = ChainMemo::new();
                         let mut sent_cache = BTreeMap::new();
-                        pool.add_resolved(open.iter().filter_map(|o| {
-                            self.resolve_with_cached(
+                        for o in &open {
+                            if let Some((item, res)) = self.resolve_with_cached(
                                 o,
                                 &doc_ctx,
                                 &candidates,
                                 proposer,
                                 &mut doc_cache,
                                 &mut sent_cache,
-                            )
-                        }));
+                            ) {
+                                pool.push(item, Some(res));
+                            }
+                        }
                     }
                     let ReadingPool {
                         items: mut pool,
@@ -693,19 +687,19 @@ impl Parser {
                         SentenceOutcome::Encoded(item) => vec![item.sem()],
                         SentenceOutcome::Ambiguous(items) => items
                             .iter()
-                            .take(MAX_RESOLVED_OPEN_PER_SENTENCE)
+                            .take(MAX_HARVESTED_READINGS)
                             .map(Item::sem)
                             .collect(),
                         SentenceOutcome::Open(_) => open
                             .iter()
-                            .take(MAX_RESOLVED_OPEN_PER_SENTENCE)
+                            .take(MAX_HARVESTED_READINGS)
                             .map(|o| peel_hole_lams(o.item.sem(), o.holes.len()))
                             .collect(),
                         SentenceOutcome::Gap => Vec::new(),
                     };
                     let hole_tys: Vec<(&Exp, Option<&Exp>)> = open
                         .iter()
-                        .take(MAX_RESOLVED_OPEN_PER_SENTENCE)
+                        .take(MAX_HARVESTED_READINGS)
                         .flat_map(|o| &o.holes)
                         .filter(|h| h.kind == HoleKind::EntityRef && !is_entity_top(&h.ty))
                         .map(|h| (&h.ty, h.count.as_ref()))
@@ -1828,42 +1822,5 @@ fn ante_veto_key(c: &Candidate) -> String {
     match c {
         Candidate::Kind { term, .. } => format!("k:{}", pretty_term(&peel_ante_kind_base(term))),
         other => other.key(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::dcg::item::Combinator;
-    use crate::dcg::Cost;
-    use std::cell::Cell;
-
-    fn reading(i: usize) -> Item {
-        let sem = Exp::EigonClass(Iri::parse(&format!("urn:eigenius:test:c{i}")).unwrap());
-        Item::from_parts(Exp::Unit, sem, Combinator::Other, Cost::ZERO)
-    }
-
-    /// Resolutions repeating a closed reading (c0) and each other (c1 twice) add nothing, so the
-    /// pool takes 64 resolved readings, c1..=c64, and resolves nothing after c64. Counting
-    /// resolutions, it stopped at c62.
-    #[test]
-    fn a_repeated_resolution_does_not_spend_the_cap() {
-        let mut pool = ReadingPool::default();
-        assert!(pool.push(reading(0), None));
-        let stream = [0, 1, 1].into_iter().chain(2..=80);
-        let pulled = Cell::new(0usize);
-        pool.add_resolved(stream.map(|i| {
-            pulled.set(pulled.get() + 1);
-            (reading(i), ResolutionOutcome { bindings: vec![] })
-        }));
-        let want: Vec<String> = (0..=MAX_RESOLVED_OPEN_PER_SENTENCE)
-            .map(|i| pretty_term(reading(i).sem()))
-            .collect();
-        let pooled: Vec<String> = pool.items.iter().map(|it| pretty_term(it.sem())).collect();
-        assert_eq!(pooled, want);
-        assert_eq!(pool.audits.len(), pool.items.len());
-        assert!(pool.audits[0].is_none());
-        assert!(pool.audits[1..].iter().all(Option::is_some));
-        assert_eq!(pulled.get(), 3 + (MAX_RESOLVED_OPEN_PER_SENTENCE - 1));
     }
 }

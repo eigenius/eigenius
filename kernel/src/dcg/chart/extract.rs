@@ -1202,7 +1202,7 @@ resource lexicon:e_wug_{rank} : lexicon:LexicalEntry {{
     }
 
     /// A parse returns its open readings in the budget's order, each structure's first before any
-    /// structure's second, on both paths: the resolver closes a prefix of them. Here the cost order
+    /// structure's second, on both paths: the discourse harvest reads a prefix of them. Here the cost order
     /// is not that order.
     #[test]
     fn open_readings_keep_the_budgets_order() {

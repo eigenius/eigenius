@@ -340,7 +340,7 @@ impl Parser {
         forest_out.sort_by_key(|it| it.cost());
         forest_out.truncate(DEFAULT_FOREST_CAP);
         // The open readings stay in the order the budget took them, a structure's first before any
-        // structure's second: the resolver closes a prefix of them (`MAX_RESOLVED_OPEN_PER_SENTENCE`),
+        // structure's second: the discourse harvest reads a prefix of them (`MAX_HARVESTED_READINGS`),
         // and in cost order that prefix is a few structures' sense variants.
         {
             let mut uniq: Vec<OpenParse> = Vec::with_capacity(open.len());
