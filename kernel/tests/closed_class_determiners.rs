@@ -3330,6 +3330,28 @@ resource lexicon:e_rna_test : lexicon:LexicalEntry {
     lexicon:sense      = "umls:C0000002";
     lexicon:in_lexicon = lexicon:test_lexicon;
 }
+class lexicon:P21Test : lexicon:Entity {
+    description = "A protein written as an identifier, like UMLS's p21 (C0080058).";
+}
+class lexicon:ElevatedTest : lexicon:Entity {
+    description = "A qualifier concept the lexicon has as a noun, like UMLS's Increased (C0205217).";
+}
+resource lexicon:e_p21_test : lexicon:LexicalEntry {
+    lexicon:form       = "P21";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:P21Test, lexicon:num_any) );
+    lexicon:sem        = lexicon:P21Test;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "umls:C0000004";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
+resource lexicon:e_elevated_test : lexicon:LexicalEntry {
+    lexicon:form       = "Elevated";
+    lexicon:cat        = type_expr( lexicon:cat_n(lexicon:ElevatedTest, lexicon:num_any) );
+    lexicon:sem        = lexicon:ElevatedTest;
+    lexicon:sem_type   = type_expr( Set );
+    lexicon:sense      = "umls:C0000005";
+    lexicon:in_lexicon = lexicon:test_lexicon;
+}
 resource lexicon:e_panel_test : lexicon:LexicalEntry {
     lexicon:form       = "4c";
     lexicon:cat        = type_expr( lexicon:cat_n(lexicon:PanelTest, lexicon:num_any) );
@@ -3402,6 +3424,37 @@ fn a_designation_over_a_modified_classifier_is_one_flat_refinement() {
         !designations[0].contains("ΣG#0:ΣG#"),
         "the naming is a conjunct of the classifier's own refinement, not a Σ over it: {}",
         designations[0]
+    );
+}
+
+/// A class word written as an identifier designates under its own class, not as a proper name, so
+/// `qualified_name` (`[NP] [ProperName]`) does not take it. «Increased p21 expression» read
+/// «Increased p21» as `the(Σx:Entity. And(named(x, kind_of(p21)), compound(x, kind_of(Increased)))).1`,
+/// an entity named p21 qualified by the UMLS concept «Increased», because the identifier's designator
+/// was typed `ProperName`. After a classifier the identifier still designates.
+#[test]
+fn a_class_word_written_as_an_identifier_is_no_qualified_name() {
+    let index = index_with_fixture(CLASS_DESIGNATOR_FIXTURE);
+    let sems = |sentence: &str| -> Vec<String> {
+        index
+            .parse(sentence, &Identity)
+            .iter()
+            .map(|it| pretty_term(it.sem()))
+            .collect()
+    };
+    let qualified = sems("Elevated P21 affects HeLa");
+    assert!(
+        !qualified
+            .iter()
+            .any(|s| s.contains(":Entity. And(named(") && s.contains("kind_of(P21Test)")),
+        "no entity named P21 qualified by «Elevated», got: {qualified:#?}"
+    );
+    let classified = sems("cell line P21 affects HeLa");
+    assert!(
+        classified
+            .iter()
+            .any(|s| s.contains("named(") && s.contains("kind_of(P21Test)")),
+        "after a classifier the identifier still designates, got: {classified:#?}"
     );
 }
 

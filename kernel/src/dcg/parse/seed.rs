@@ -3104,26 +3104,37 @@ impl Parser {
                                     if i.as_str() == "urn:eigenius:ontology:kind_of"
                             )
                     );
-                    if !trimmed.contains(' ')
-                        && trimmed
-                            .chars()
-                            .any(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-                        && (!names_a_class || written_as_identifier(trimmed))
-                        && !out.iter().any(|it| {
-                            matches!(
-                                is_ctor(it.cat(), "cat_np"),
-                                Some([Exp::EigonClass(iri), _])
-                                    if iri.as_str() == "urn:eigenius:lexicon:ProperName"
-                            )
-                        })
-                    {
-                        let pname_cat = Exp::InductiveCtor(
-                            cat_decl,
-                            "cat_np".into(),
-                            vec![Exp::EigonClass(pname_iri), sg],
-                        );
+                    // The designator's type index. A name is a `ProperName`; a class word written
+                    // as an identifier designates under its OWN class, which the classifier
+                    // construction's name slot takes (`Guard::ProperName` asks only for a class
+                    // other than `Entity`) and a proper-name slot does not: «KM12» names a cell
+                    // line in "cell line KM12", but «p21» in "Increased p21 expression" is the
+                    // protein, not a name that `qualified_name` may qualify with "Increased".
+                    let designator_index = match &base_entity_sem {
+                        Exp::App(_, class) if names_a_class => match class.as_ref() {
+                            c @ Exp::EigonClass(_) => Some(c.clone()),
+                            _ => None,
+                        },
+                        _ => Some(Exp::EigonClass(pname_iri.clone())),
+                    };
+                    if let Some(index) = designator_index.filter(|_| {
+                        !trimmed.contains(' ')
+                            && trimmed
+                                .chars()
+                                .any(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                            && (!names_a_class || written_as_identifier(trimmed))
+                            && !out.iter().any(|it| {
+                                matches!(
+                                    is_ctor(it.cat(), "cat_np"),
+                                    Some([Exp::EigonClass(iri), _])
+                                        if iri.as_str() == "urn:eigenius:lexicon:ProperName"
+                                )
+                            })
+                    }) {
+                        let designator_cat =
+                            Exp::InductiveCtor(cat_decl, "cat_np".into(), vec![index, sg]);
                         out.push(Item::from_parts(
-                            pname_cat,
+                            designator_cat,
                             base_entity_sem,
                             Combinator::Other,
                             entity_sem_cost,
