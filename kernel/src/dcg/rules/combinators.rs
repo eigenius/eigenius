@@ -3031,12 +3031,12 @@ fn other_grammar_rules() -> &'static [CatRule] {
 /// ungrammatical either way, so the row was witnessing agreement with a string that should not parse;
 /// what it actually established — that the number comes from the classifier — is unaffected and is now
 /// pinned on a `num_any` classifier instead.
-fn build_name(binds: &CatSubst, left: &Item, right: &Item, _layer: &Arc<Layer>) -> Item {
+fn build_name(binds: &CatSubst, left: &Item, right: &Item, layer: &Arc<Layer>) -> Item {
     let sortal = binds
         .get("sortal")
         .expect("name trigger binds sortal")
         .clone();
-    let sigma = super::constructions::naming_refinement(&sortal, right.sem());
+    let sigma = super::constructions::naming_refinement(&sortal, right.sem(), layer);
     // `cat_n(Σx:sortal. named(x, d), num)` — a REFINED COMMON NOUN, carrying the CLASSIFIER's class
     // and the classifier's number (this construction is head-initial, so the classifier heads both;
     // taking the number from the designator instead inverts agreement — see the table above). Cat and
@@ -3915,7 +3915,11 @@ fn beta_normalize(e: &Exp) -> Exp {
     }
 }
 
-fn conjoin_canonical(and: &crate::ontology::iri::Iri, p_body: &Exp, new_restr: Exp) -> Exp {
+pub(crate) fn conjoin_canonical(
+    and: &crate::ontology::iri::Iri,
+    p_body: &Exp,
+    new_restr: Exp,
+) -> Exp {
     fn flatten(and_iri: &str, e: &Exp, out: &mut Vec<Exp>) {
         if let Some((iri, _, args)) = e.as_const_spine() {
             if iri.as_str() == and_iri && args.len() == 2 {

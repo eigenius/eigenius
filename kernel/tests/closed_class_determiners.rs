@@ -1447,6 +1447,11 @@ resource lexicon:e_like : lexicon:LexicalEntry {
 
 /// Bootstrap + the demo domain, with `fixture` layered on top.
 fn index_with_fixture(fixture: &str) -> Parser {
+    layer_and_index_with_fixture(fixture).1
+}
+
+/// [`index_with_fixture`], with the layer it parses over, for a test that type-checks a reading.
+fn layer_and_index_with_fixture(fixture: &str) -> (Arc<Layer>, Parser) {
     let ctx = testing::bootstrap_context();
     let demo = esl::compile(DEMO, ctx.head()).expect("demo compiles");
     let mut b = LayerBuilder::new("demo", Some(Arc::clone(ctx.head())));
@@ -1459,7 +1464,8 @@ fn index_with_fixture(fixture: &str) -> Parser {
     for r in fix {
         b2.add_resource(r).expect("add fixture resource");
     }
-    Parser::build(Arc::new(b2.build(LayerStorage::in_memory())))
+    let layer = Arc::new(b2.build(LayerStorage::in_memory()));
+    (Arc::clone(&layer), Parser::build(layer))
 }
 
 fn denominal_index() -> Parser {
@@ -3358,6 +3364,45 @@ fn a_class_word_written_as_an_identifier_names_after_a_classifier() {
     assert!(!named, "an acronym class names nothing, got: {sems:#?}");
     let (named, sems) = names("cell line 4c affects HeLa", "PanelTest");
     assert!(!named, "a digit-first class names nothing, got: {sems:#?}");
+}
+
+/// A designation over a MODIFIED classifier is one flat refinement over the classifier's base class,
+/// and its individual is that class's member. «primary cell line KM12» is
+/// `the(Σx:CellLine. And(primary(x), named(x, kind_of(KM12)))).1`, whichever of the adjective and the
+/// name met the classifier first. The name used to wrap the refined classifier,
+/// `Σx:(Σy:CellLine. primary(y)). named(x, …)`, so `x` ranged over pairs and the individual was a
+/// pair: as a subject it failed the gate and the sentence had no designation reading; under an
+/// adverbial on the WRN text («WRN-depleted cell line OVK18») it reached emission and could not be
+/// typed. Every reading here must type-check, and exactly one designation term may remain.
+#[test]
+fn a_designation_over_a_modified_classifier_is_one_flat_refinement() {
+    let (layer, index) = layer_and_index_with_fixture(CLASS_DESIGNATOR_FIXTURE);
+    let sentence = "primary cell line KM12 affects HeLa";
+    let closed = index.parse(sentence, &Identity);
+    for p in &closed {
+        let mut ctx = CheckCtx::with_layer(Rho::Nil, vec![], Arc::clone(&layer));
+        check_infer(&mut ctx, p.sem()).unwrap_or_else(|e| {
+            panic!(
+                "'{sentence}': every reading type-checks, {} does not: {e}",
+                pretty_term(p.sem())
+            )
+        });
+    }
+    let sems: Vec<String> = closed.iter().map(|it| pretty_term(it.sem())).collect();
+    let designations: Vec<&String> = sems
+        .iter()
+        .filter(|s| s.contains("named(") && s.contains("kind_of(Km12Test)"))
+        .collect();
+    assert_eq!(
+        designations.len(),
+        1,
+        "one designation of the primary cell line named KM12, got: {sems:#?}"
+    );
+    assert!(
+        !designations[0].contains("ΣG#0:ΣG#"),
+        "the naming is a conjunct of the classifier's own refinement, not a Σ over it: {}",
+        designations[0]
+    );
 }
 
 /// D63 §8.5 — **stacked attributive adjectives** (`synthetic lethal vulnerability`). Refining an

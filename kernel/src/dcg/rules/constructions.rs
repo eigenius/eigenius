@@ -929,7 +929,7 @@ pub fn appose_group(
     // bracketing would reach.
     let members: Vec<Exp> = group_members(group_sem)?
         .iter()
-        .map(|d| definite_individual(&naming_refinement(classifier, d)))
+        .map(|d| definite_individual(&naming_refinement(classifier, d, layer)))
         .collect::<Option<_>>()?;
     let cat = Exp::InductiveCtor(
         decl.clone(),
@@ -1217,14 +1217,15 @@ pub fn kind_subject(cat: &Exp, sem: &Exp) -> Option<(Exp, Exp)> {
 /// supplies it; a compound / adjective / PP restrictor does not, so those refined nouns keep needing a
 /// real determiner. Hence the positive test for `ontology:named` rather than "any refined noun".
 ///
-/// Fires only on a DIRECTLY-named Σ, so a further-modified appositive ("gene MSH2 in humans", whose
-/// outer restrictor is the `prep_in`) is not covered — reachable now that the construction is a `cat_n`
-/// at all, but a separate step.
+/// The naming may sit beside adjective and compound conjuncts ("WRN-depleted cell line OVK18",
+/// "primary cell line KM12"): they restrict the same individual the name already picks out. A
+/// PP-postmodified appositive ("gene MSH2 in humans") is not covered — reachable now that the
+/// construction is a `cat_n` at all, but a separate step.
 pub fn definite_designation(cat: &Exp) -> Option<(Exp, Exp)> {
     let [ty, num] = is_ctor(cat, "cat_n")? else {
         return None;
     };
-    if !is_naming_refined(ty) {
+    if !is_naming_refined(ty) || is_pp_refined(ty) {
         return None;
     }
     let (Exp::Sig(_, base, _), Exp::InductiveCtor(decl, _, _)) = (ty, cat) else {
@@ -1244,24 +1245,52 @@ pub fn definite_designation(cat: &Exp) -> Option<(Exp, Exp)> {
 /// whose lexical sense is unrelated (`Achilles` the hero) still felicitously names a Project.
 const NAMED_AXIOM: &str = "urn:eigenius:ontology:named";
 
-/// The **naming refinement** `Σx:classifier. named(x, designator)` — the one shape the
-/// classifier+designator construction builds, in every arity. [`super::combinators`]'s `name` rule
-/// builds it for a single designator ("gene MSH2"), [`appose_group`] builds one per member for a
-/// designator GROUP ("the MMR genes MSH2, MSH6, PMS2 or MLH1"), and [`definite_designation`] /
-/// [`is_naming_restrictor`] recognize it. Bound variable is the compound family's
+/// The **naming refinement** `Σx:C. named(x, designator)` — the one shape the classifier+designator
+/// construction builds, in every arity. [`super::combinators`]'s `name` rule builds it for a single
+/// designator ("gene MSH2"), [`appose_group`] builds one per member for a designator GROUP ("the MMR
+/// genes MSH2, MSH6, PMS2 or MLH1"), and [`definite_designation`] / [`is_naming_restrictor`]
+/// recognize it.
+///
+/// **A refined classifier takes the naming as one more conjunct over its own base class**:
+/// "WRN-depleted cell line OVK18" is `Σx:CellLine. And(…depleted(x)…, named(x, OVK18))`, the flat
+/// shape every noun modifier builds ([`super::combinators::conjoin_canonical`]). Wrapping the
+/// classifier instead — `Σx:(Σy:CellLine. depleted(y)). named(x, OVK18)` — ranges `x` over PAIRS, so
+/// `named(x, d)` is applied to a pair and the designation's individual `the(…).1` is a pair too, not
+/// a cell line. Where an `Entity` argument meets it the term is ill-typed: on «Figure 3a plots GSEA
+/// enrichment scores in WRN-depleted cell line OVK18 against WRN-depleted cell line SW48.» the
+/// chosen reading's `adv_in(the(…).1, λ…)` could not be typed (`Σ… ≠ lexicon:Entity`) and the
+/// sentence was cut. The flat shape is also the one an adjective applied AFTER the naming builds
+/// ("primary [cell line KM12]"), so both bracketings reach one term.
+///
+/// The bound variable of an unrefined classifier is the compound family's
 /// [`super::combinators::COMPOUND_X`], so a refinement is a single canonical term rather than one
 /// α-variant per construction site (the reading-dedup key is the term).
-pub(crate) fn naming_refinement(classifier: &Exp, designator: &Exp) -> Exp {
-    let named = Exp::EigonAxiom(Iri::parse(NAMED_AXIOM).expect("valid named axiom iri"));
+pub(crate) fn naming_refinement(classifier: &Exp, designator: &Exp, layer: &Arc<Layer>) -> Exp {
+    let named = |x: &str| {
+        Exp::App(
+            Arc::new(Exp::App(
+                Arc::new(Exp::EigonAxiom(
+                    Iri::parse(NAMED_AXIOM).expect("valid named axiom iri"),
+                )),
+                Arc::new(Exp::Var(x.into())),
+            )),
+            Arc::new(designator.clone()),
+        )
+    };
+    if let Exp::Sig(Patt::Var(x), base, restr) = classifier {
+        let and = inductive_iri(layer, "urn:eigenius:logic:And")
+            .unwrap_or_else(|| Iri::parse("urn:eigenius:logic:And").expect("static And IRI"));
+        return Exp::Sig(
+            Patt::Var(x.clone()),
+            base.clone(),
+            Arc::new(super::combinators::conjoin_canonical(&and, restr, named(x))),
+        );
+    }
     let x = super::combinators::COMPOUND_X;
-    let restr = Exp::App(
-        Arc::new(Exp::App(Arc::new(named), Arc::new(Exp::Var(x.into())))),
-        Arc::new(designator.clone()),
-    );
     Exp::Sig(
         Patt::Var(x.into()),
         Arc::new(classifier.clone()),
-        Arc::new(restr),
+        Arc::new(named(x)),
     )
 }
 
@@ -1335,17 +1364,36 @@ pub(crate) fn is_pp_refined(ty: &Exp) -> bool {
     mentions_prep(restr)
 }
 
-/// Whether a type is a **naming refinement** — the `Σx:C. named(x, d)` [`naming_refinement`] builds,
-/// i.e. a description already made unique by a designator. It licenses [`definite_designation`], and
-/// it DISQUALIFIES a classifier in [`appose_group`]: what is already designated takes no second
-/// designator.
+/// Whether a type is a **naming refinement** — a Σ one of whose restrictor's conjuncts names its
+/// bound variable, `named(x, d)` ([`naming_refinement`]), i.e. a description already made unique by a
+/// designator. It licenses [`definite_designation`], and it DISQUALIFIES a classifier in
+/// [`appose_group`]: what is already designated takes no second designator.
 fn is_naming_refined(ty: &Exp) -> bool {
-    matches!(ty, Exp::Sig(Patt::Var(x), _, restr) if is_naming_restrictor(restr, x))
+    matches!(ty, Exp::Sig(Patt::Var(x), _, restr) if conjuncts(restr).any(|c| is_naming_restrictor(c, x)))
 }
 
-/// Whether a refined noun's restrictor is a **naming** of its own bound variable — `named(x, d)`, the
-/// shape [`naming_refinement`] builds. Positive match on `ontology:named` over the Σ's variable, so a
-/// compound / adjective / PP restrictor (which does not make the description unique) never licenses
+/// The conjuncts of a restrictor: the leaves of its `logic:And` tree, or the restrictor itself.
+fn conjuncts(restr: &Exp) -> impl Iterator<Item = &Exp> {
+    let mut stack = vec![restr];
+    std::iter::from_fn(move || {
+        while let Some(e) = stack.pop() {
+            match e.as_const_spine() {
+                Some((iri, _, args))
+                    if iri.as_str() == "urn:eigenius:logic:And" && args.len() == 2 =>
+                {
+                    stack.push(args[1]);
+                    stack.push(args[0]);
+                }
+                _ => return Some(e),
+            }
+        }
+        None
+    })
+}
+
+/// Whether a restrictor conjunct is a **naming** of the Σ's own bound variable — `named(x, d)`, the
+/// conjunct [`naming_refinement`] adds. Positive match on `ontology:named` over the Σ's variable, so
+/// a compound / adjective / PP conjunct (which does not make the description unique) never licenses
 /// [`definite_designation`].
 fn is_naming_restrictor(restr: &Exp, x: &str) -> bool {
     let mut head = restr;
@@ -1942,7 +1990,8 @@ mod tests {
         // EVERY member is classified — not just the first, which is all a `[classifier designator]`
         // bracketing reaches. A pass-through returned `group_sem` here and left the classifier nowhere.
         let designate = |d: &Exp| {
-            definite_individual(&naming_refinement(&gene, d)).expect("ontology:the is a valid iri")
+            definite_individual(&naming_refinement(&gene, d, &layer))
+                .expect("ontology:the is a valid iri")
         };
         assert_eq!(
             sem,
@@ -1981,7 +2030,8 @@ mod tests {
              class (`type_subsumes` falls back to equality on a Σ)"
         );
         let designate_mmr = |d: &Exp| {
-            definite_individual(&naming_refinement(&sigma, d)).expect("ontology:the is a valid iri")
+            definite_individual(&naming_refinement(&sigma, d, &layer))
+                .expect("ontology:the is a valid iri")
         };
         assert_eq!(
             mmr_sem,
