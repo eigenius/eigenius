@@ -144,6 +144,14 @@ fn glossary_and_cut_records_load_through_the_kernel() {
             span: (164, 228),
             reason: CutReason::NoParse { oov: vec![] },
         },
+        CutSentence {
+            ordinal: 5,
+            text: "WRN is essential in MSI cell lines.".to_string(),
+            span: (229, 264),
+            reason: CutReason::Unencodable {
+                detail: "LamWithoutAnnotation".to_string(),
+            },
+        },
     ];
 
     let json = emit_document(
@@ -174,7 +182,7 @@ fn glossary_and_cut_records_load_through_the_kernel() {
     .expect("the artifact prints as ESL");
     let layer = load_layer(&backend, &head, "artifact", &source);
 
-    for n in 1..=4 {
+    for n in 1..=5 {
         for local in ["unit", "cut"] {
             let id = format!("urn:eigenius:test:artifact:{local}_{n}");
             assert!(

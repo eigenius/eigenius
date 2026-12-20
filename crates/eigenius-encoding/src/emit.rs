@@ -183,6 +183,9 @@ pub enum CutReason {
     /// Stage-A augmentation) — non-empty classifies the cut as a vocabulary gap, empty as a
     /// grammar gap.
     NoParse { oov: Vec<String> },
+    /// The unit parsed and a reading was selected, but `encode_type` rejected it: the reading is
+    /// outside the D47 chain-mirrored type fragment. `detail` is the encoder's error.
+    Unencodable { detail: String },
 }
 
 /// One sentence that did NOT encode — emitted as its `enc:DiscourseUnit` plus an `enc:CutItem`
@@ -542,6 +545,13 @@ pub fn emit_resources(
                 format!(
                     "no parse; residual out-of-vocabulary surfaces (Stage A): {}",
                     oov.join(", ")
+                ),
+            ),
+            CutReason::Unencodable { detail } => (
+                "cut_unencodable",
+                format!(
+                    "the unit parsed, but the selected reading is outside the D47 chain-mirrored \
+                     type fragment: {detail}"
                 ),
             ),
             CutReason::NoParse { .. } => (
@@ -1012,9 +1022,17 @@ mod tests {
                 span: (60, 82),
                 reason: CutReason::NoParse { oov: vec![] },
             },
+            CutSentence {
+                ordinal: 5,
+                text: "Parses, does not encode.".to_string(),
+                span: (83, 107),
+                reason: CutReason::Unencodable {
+                    detail: "LamWithoutAnnotation".to_string(),
+                },
+            },
         ];
         let json = emit_full(&[], &[], &cuts);
-        for n in 1..=4 {
+        for n in 1..=5 {
             assert!(json.contains(&format!("urn:eigenius:test:doc:unit_{n}")));
             assert!(json.contains(&format!("urn:eigenius:test:doc:cut_{n}")));
         }
@@ -1025,6 +1043,8 @@ mod tests {
         assert!(json.contains("urn:eigenius:encoding:cut_vocabulary"));
         assert!(json.contains("zorblax, fixination"));
         assert!(json.contains("urn:eigenius:encoding:cut_grammar"));
+        assert!(json.contains("urn:eigenius:encoding:cut_unencodable"));
+        assert!(json.contains("LamWithoutAnnotation"));
         assert!(
             !json.contains("claim_") && !json.contains("scoped_"),
             "a cut unit carries no claim cluster and no ScopedUnit"

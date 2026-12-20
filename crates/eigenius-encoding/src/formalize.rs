@@ -104,6 +104,7 @@ pub fn emit_from_encoding(inputs: &EmissionInputs<'_>) -> Result<Artifact, Strin
             CutReason::Unresolved { holes } => format!("unresolved ({holes} hole(s))"),
             CutReason::NoParse { oov } if !oov.is_empty() => format!("no parse (OOV: {oov:?})"),
             CutReason::NoParse { .. } => "no parse (grammar)".to_string(),
+            CutReason::Unencodable { detail } => format!("unencodable reading ({detail})"),
         };
         eprintln!("  [{n}] CUT — {label} — {}", se_text.trim());
         cuts.push(CutSentence {
@@ -235,13 +236,14 @@ pub fn emit_from_encoding(inputs: &EmissionInputs<'_>) -> Result<Artifact, Strin
             if let Err(e) =
                 eigenius_kernel::program::eigentt_type_mirror::encode_type(item.sem(), inputs.codec)
             {
-                eprintln!("  [{n}] WARN — D47 encode fallback ({e}) — {text}");
                 cut(
                     &mut cuts,
                     n,
                     &se.text,
                     span,
-                    CutReason::NoParse { oov: Vec::new() },
+                    CutReason::Unencodable {
+                        detail: e.to_string(),
+                    },
                 );
                 continue;
             }

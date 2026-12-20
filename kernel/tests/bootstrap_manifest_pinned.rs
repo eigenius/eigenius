@@ -272,7 +272,7 @@ logic:1cfcac85b853f552b3e99ef61ce2981e04b3bce5281b8d958c1adbcf723a962e
 lexicon:ad95b42e0dfb5fec07546a5ee74b527a9ddc23377ef8f63ff3f153344261e5fa
 ontology:f8146b395cb327e38b73a7b58abfa156a92b959639f8e62aff71d5d3839c657c
 closed-class:95e9c930a874085d371af34d36abe61090a543b14d969f10998af6802966e11e
-encoding:7719c98377e21ce650a2c0829f894f159b6aca8bce791a916162710f048223cb
+encoding:a7f623c70b31bd6d213f72294714e9fce84a969508ef10522950ceffd474497e
 ";
 
 /// Per-layer diff, so the failure says WHICH ontology moved rather than only that something did. On

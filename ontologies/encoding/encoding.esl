@@ -624,7 +624,7 @@ property enc:cut_unit : core:resource {
 }
 
 property enc:cut_kind : core:resource {
-    description = "Why the cut: a grammar gap (construction unsupported) vs an unresolvable vocabulary gap vs out-of-scope (non-encodable content).";
+    description = "Why the cut: a grammar gap (construction unsupported), an unresolvable vocabulary gap, out-of-scope content, a selection gap (ambiguous), an anaphora gap (unresolved), or a selected reading outside the D47 encodable fragment (unencodable).";
     class_types enc:CutKind;
     domain enc:CutItem;
 }
@@ -635,6 +635,10 @@ class enc:CutKind {
 resource enc:cut_grammar : enc:CutKind {
     core:short_name = "grammar_gap";
     core:description = "The lexemes resolved but the grammar could not compose the construction (S5b exhausted).";
+}
+resource enc:cut_unencodable : enc:CutKind {
+    core:short_name = "unencodable_reading";
+    core:description = "The unit parses and a reading was selected, but that reading is outside the D47 chain-mirrored type fragment, so no proposition can be emitted. Not a grammar gap: the grammar composed the construction; the residual is a reading the grammar should not have built, or a fragment the encoder does not yet mirror.";
 }
 resource enc:cut_vocabulary : enc:CutKind {
     core:short_name = "vocabulary_gap";
