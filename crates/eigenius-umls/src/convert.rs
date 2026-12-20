@@ -167,6 +167,12 @@ pub struct Report {
     /// Forms a non-content concept KEPT because withholding them would leave no reading and
     /// SPECIALIST attests them ([`AttestedForms::admits`]).
     pub non_content_admitted: usize,
+    /// Common-noun entries withheld because WordNet and SPECIALIST attest the form, but never as a
+    /// noun ([`AttestedForms::cannot_be_noun`]): `increased`, `transferred`, `nuclear`.
+    pub non_noun_skipped: usize,
+    /// Common-noun entries withheld because the form is the adjective naming a qualifier concept
+    /// ([`AttestedForms::is_qualifier_adjective`]): `functional`, `basal`, `ectopic`.
+    pub qualifier_adjective_skipped: usize,
 }
 
 /// Escape a string for an ESL double-quoted literal.
@@ -479,12 +485,53 @@ fn is_non_content_concept(tuis: &[String]) -> bool {
     !tuis.is_empty() && tuis.iter().all(|t| NON_CONTENT_TUIS.contains(&t.as_str()))
 }
 
-/// The two reference sets the non-content admit gate needs: WordNet's lemmas and SPECIALIST's
-/// attested English forms. Both empty ⇒ the gate never admits, which is the pre-gate behaviour.
+/// The concept types that name a PROPERTY of a thing: the Conceptual Entity qualifier subtypes. A
+/// concept typed only by these names a qualifier, and its adjective-only atoms are the adjective
+/// ([`AttestedForms::is_qualifier_adjective`]). [`NON_CONTENT_TUIS`] is the subset whose concepts are
+/// withheld whole; the rest also type real nouns (`Therapy` T169, `Ratio` T081), so they are gated per
+/// form.
+const QUALIFIER_TUIS: &[&str] = &[
+    "T077", // Conceptual Entity
+    "T078", // Idea or Concept
+    "T079", // Temporal Concept
+    "T080", // Qualitative Concept
+    "T081", // Quantitative Concept
+    "T082", // Spatial Concept
+    "T169", // Functional Concept
+];
+
+fn is_qualifier_concept(tuis: &[String]) -> bool {
+    !tuis.is_empty() && tuis.iter().all(|t| QUALIFIER_TUIS.contains(&t.as_str()))
+}
+
+/// A single-word form, lowercased: a letter, then letters and hyphens. `None` for a multiword atom,
+/// a code or a symbol, which the part-of-speech gates do not judge.
+fn single_word(form: &str) -> Option<String> {
+    let f = form.trim();
+    let mut chars = f.chars();
+    let shaped = chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphabetic() || c == '-');
+    shaped.then(|| f.to_lowercase())
+}
+
+/// What WordNet and SPECIALIST say about English surfaces: which lemmas exist, in which parts of
+/// speech, and which forms are verb pasts. Read once per import; consulted by the non-content admit
+/// gate ([`Self::admits`]) and the two part-of-speech gates ([`Self::cannot_be_noun`],
+/// [`Self::is_qualifier_adjective`]). Empty, every gate is inert, which is the pre-gate behaviour.
 #[derive(Default)]
 pub struct AttestedForms {
-    wordnet: BTreeSet<String>,
+    wordnet_nouns: BTreeSet<String>,
+    wordnet_verbs: BTreeSet<String>,
+    wordnet_adjectives: BTreeSet<String>,
+    wordnet_adverbs: BTreeSet<String>,
+    /// Every SPECIALIST base and spelling variant, any category.
     specialist: BTreeSet<String>,
+    /// SPECIALIST's noun bases and spelling variants, plus the plurals an `irreg` noun writes out.
+    specialist_nouns: BTreeSet<String>,
+    /// SPECIALIST's bases and spelling variants of every category but noun.
+    specialist_non_nouns: BTreeSet<String>,
+    /// The past and past-participle forms of SPECIALIST's verbs, each with the bases it inflects.
+    verb_pasts: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl AttestedForms {
@@ -498,9 +545,15 @@ impl AttestedForms {
                     eprintln!("wordnet index.{pos}: absent — the admit gate cannot check WordNet");
                     continue;
                 };
+                let set = match pos {
+                    "noun" => &mut out.wordnet_nouns,
+                    "verb" => &mut out.wordnet_verbs,
+                    "adj" => &mut out.wordnet_adjectives,
+                    _ => &mut out.wordnet_adverbs,
+                };
                 for line in text.lines().filter(|l| !l.starts_with(' ')) {
                     if let Some(lemma) = line.split_whitespace().next() {
-                        out.wordnet.insert(lemma.replace('_', " ").to_lowercase());
+                        set.insert(lemma.replace('_', " ").to_lowercase());
                     }
                 }
             }
@@ -509,15 +562,113 @@ impl AttestedForms {
             match eigenius_specialist::Lexicon::read(s) {
                 Ok(lex) => {
                     for r in lex.records() {
-                        out.specialist.insert(r.base.to_lowercase());
-                        out.specialist
-                            .extend(r.spelling_variants.iter().map(|v| v.to_lowercase()));
+                        let spellings: Vec<String> = std::iter::once(&r.base)
+                            .chain(&r.spelling_variants)
+                            .map(|f| f.to_lowercase())
+                            .collect();
+                        out.specialist.extend(spellings.iter().cloned());
+                        if r.cat() == "noun" {
+                            out.specialist_nouns.extend(spellings);
+                            for v in r.values("variants") {
+                                if let Some(forms) = v.strip_prefix("irreg|") {
+                                    out.specialist_nouns.extend(
+                                        forms
+                                            .split('|')
+                                            .filter(|f| !f.is_empty())
+                                            .map(str::to_lowercase),
+                                    );
+                                }
+                            }
+                        } else {
+                            out.specialist_non_nouns.extend(spellings.iter().cloned());
+                            for past in r.past_forms() {
+                                out.verb_pasts
+                                    .entry(past.to_lowercase())
+                                    .or_default()
+                                    .extend(spellings.iter().cloned());
+                            }
+                        }
                     }
                 }
                 Err(e) => eprintln!("specialist LEXICON: {e} — the admit gate cannot attest"),
             }
         }
         out
+    }
+
+    fn in_wordnet(&self, low: &str) -> bool {
+        self.wordnet_nouns.contains(low)
+            || self.wordnet_verbs.contains(low)
+            || self.wordnet_adjectives.contains(low)
+            || self.wordnet_adverbs.contains(low)
+    }
+
+    /// Whether WordNet or SPECIALIST lists `low` as a noun, or as the regular plural of one
+    /// (`studies` → `study`, `boxes` → `box`). SPECIALIST's Greco-Latin plurals (`glreg`) are not
+    /// derived: measured on 2026AA, none collides with a form [`Self::cannot_be_noun`] withholds.
+    fn may_be_noun(&self, low: &str) -> bool {
+        let noun = |f: &str| self.wordnet_nouns.contains(f) || self.specialist_nouns.contains(f);
+        noun(low)
+            || eigenius_kernel::dcg::regular_plural_stem(low).is_some_and(|stem| noun(&stem))
+            || low.strip_suffix("es").is_some_and(noun)
+    }
+
+    /// Whether a common-noun entry for `form` would be a part-of-speech error: the surface is
+    /// attested, but never as a noun.
+    ///
+    /// UMLS names a concept by its atoms and says nothing of their part of speech. Most atoms are
+    /// noun phrases; a qualifier or an observation is often named by an adjective or a participle
+    /// (`Increased` C0205217, `transferred` C0348011, `Nuclear` C0521447). Imported as `cat_n`, such
+    /// an atom heads or classifies a noun phrase: "Increased p21 expression" parsed with *Increased*
+    /// as the classifier naming p21, "chromosome-transferred HCT116" as *the transferred named
+    /// HCT116*.
+    ///
+    /// The form is withheld when all three hold:
+    /// 1. WordNet or SPECIALIST attests it in a non-noun use — a verb, adjective or adverb lemma, a
+    ///    non-noun SPECIALIST record, or a SPECIALIST verb's past or past participle;
+    /// 2. neither attests it as a noun, nor as the regular plural of one;
+    /// 3. it keeps a reading without this entry — a WordNet lemma, a past of a WordNet verb, or a
+    ///    closed-class surface.
+    ///
+    /// Third-person and gerund forms are not pasts, so they stay: `replicates` is a noun in
+    /// "technical replicates" that neither dictionary lists, and only UMLS supplies it. Condition 3
+    /// keeps `genomic` and `nucleolar`, SPECIALIST adjectives WordNet lacks: their UMLS noun is the
+    /// surface's only reading, and withholding it would make the word unknown. Measured on 2026AA:
+    /// 2501 single-word forms withheld; 148 of them occur in the WRN CNL, every one with a WordNet or
+    /// closed-class reading left.
+    pub fn cannot_be_noun(&self, form: &str) -> bool {
+        let Some(low) = single_word(form) else {
+            return false;
+        };
+        let non_noun_use = self.wordnet_verbs.contains(&low)
+            || self.wordnet_adjectives.contains(&low)
+            || self.wordnet_adverbs.contains(&low)
+            || self.specialist_non_nouns.contains(&low)
+            || self.verb_pasts.contains_key(&low);
+        let reading_elsewhere = self.in_wordnet(&low)
+            || eigenius_kernel::dcg::closed_class::is_closed_class_surface(&low)
+            || self
+                .verb_pasts
+                .get(&low)
+                .is_some_and(|bases| bases.iter().any(|b| self.wordnet_verbs.contains(b)));
+        non_noun_use && !self.may_be_noun(&low) && reading_elsewhere
+    }
+
+    /// Whether `form`, an atom of a concept typed only by [`QUALIFIER_TUIS`], is the adjective that
+    /// names the qualifier: WordNet lists it as an adjective and not as a noun.
+    ///
+    /// [`Self::cannot_be_noun`] keeps `functional`, because SPECIALIST lists the mathematical noun *a
+    /// functional*. That noun is a homograph; the atom `Functional` of C0205245 (T169) is the
+    /// qualifier "functional", and as `cat_n` it made "Functional TP53 status" *the Functional named
+    /// TP53*. For a qualifier concept, a surface general English uses only as an adjective is that
+    /// adjective. A surface WordNet also lists as a noun (`mean`, `size`, `median`) may name the
+    /// quantity itself and keeps its entry. Measured on 2026AA: 97 forms of 108 qualifier concepts;
+    /// in the WRN CNL `basal`, `biochemical`, `deficient`, `ectopic`, `functional`, `less`, `rare`.
+    pub fn is_qualifier_adjective(&self, form: &str, tuis: &[String]) -> bool {
+        is_qualifier_concept(tuis)
+            && single_word(form).is_some_and(|low| {
+                self.wordnet_adjectives.contains(&low) && !self.wordnet_nouns.contains(&low)
+            })
     }
 
     /// Whether the non-content filter should ADMIT `form` after all.
@@ -555,7 +706,7 @@ impl AttestedForms {
         }
         let low = f.to_lowercase();
         // The premise HOLDS — something else supplies it — so withholding costs nothing.
-        if self.wordnet.contains(&low)
+        if self.in_wordnet(&low)
             || eigenius_kernel::dcg::closed_class::is_closed_class_surface(&low)
         {
             return false;
@@ -754,7 +905,20 @@ pub fn render_concept_block(
             push_entries(&mut buf, &c.cui, &forms, named_tui, bare, drops, &mut rep);
         }
     } else {
-        let forms = forms_with_adds(&c.cui, &c.forms, adds);
+        // A common noun's forms must be nouns. The part-of-speech gates judge only the atoms UMLS
+        // supplies; a curated add (`adds`) is a decision already made about the form, and a named
+        // individual's `cat_np` forms are symbols, not common nouns.
+        let mut nouns: Vec<String> = Vec::with_capacity(c.forms.len());
+        for form in &c.forms {
+            if named_tui.is_none() && attested.cannot_be_noun(form) {
+                rep.non_noun_skipped += 1;
+            } else if named_tui.is_none() && attested.is_qualifier_adjective(form, &c.tuis) {
+                rep.qualifier_adjective_skipped += 1;
+            } else {
+                nouns.push(form.clone());
+            }
+        }
+        let forms = forms_with_adds(&c.cui, &nouns, adds);
         push_entries(&mut buf, &c.cui, &forms, named_tui, bare, drops, &mut rep);
     }
     (buf, rep)
@@ -793,6 +957,8 @@ pub fn render_document(
         rep.inflected_skipped += brep.inflected_skipped;
         rep.non_content_skipped += brep.non_content_skipped;
         rep.non_content_admitted += brep.non_content_admitted;
+        rep.non_noun_skipped += brep.non_noun_skipped;
+        rep.qualifier_adjective_skipped += brep.qualifier_adjective_skipped;
         rep.concepts += 1;
     }
 
@@ -897,9 +1063,142 @@ mod tests {
     /// gate's behaviour is what is under test, not the files).
     fn attested(wordnet: &[&str], specialist: &[&str]) -> AttestedForms {
         AttestedForms {
-            wordnet: wordnet.iter().map(|w| w.to_string()).collect(),
-            specialist: specialist.iter().map(|w| w.to_string()).collect(),
+            wordnet_nouns: set(wordnet),
+            specialist: set(specialist),
+            ..AttestedForms::default()
         }
+    }
+
+    fn set(words: &[&str]) -> BTreeSet<String> {
+        words.iter().map(|w| w.to_string()).collect()
+    }
+
+    /// One concept typed by `tuis`, with `forms` as its atoms.
+    fn typed_subset(cui: &str, tuis: &[&str], forms: &[&str]) -> Subset {
+        Subset {
+            semantic_types: tuis
+                .iter()
+                .map(|t| SemanticType {
+                    tui: t.to_string(),
+                    name: format!("type {t}"),
+                })
+                .collect(),
+            concepts: vec![Concept {
+                cui: cui.to_string(),
+                tuis: tuis.iter().map(|t| t.to_string()).collect(),
+                preferred_name: forms[0].to_string(),
+                forms: forms.iter().map(|f| f.to_string()).collect(),
+                definition: None,
+                symbol: None,
+            }],
+        }
+    }
+
+    fn render(subset: &Subset, attested: &AttestedForms) -> (String, Report) {
+        render_document(
+            subset,
+            "2026AA",
+            &MassNouns::new(),
+            &DropSet::new(),
+            &AddSet::new(),
+            attested,
+        )
+    }
+
+    /// WordNet's and SPECIALIST's view of the surfaces the part-of-speech gate tests use: `increase`
+    /// and `transfer` are verbs (and `transfer` a noun), `increased` an adjective, `replicate` a verb,
+    /// `genomic` a SPECIALIST adjective WordNet lacks.
+    fn pos_attested() -> AttestedForms {
+        AttestedForms {
+            wordnet_nouns: set(&["transfer", "study", "mean"]),
+            wordnet_verbs: set(&["increase", "transfer", "replicate", "study"]),
+            wordnet_adjectives: set(&["increased", "functional", "mean"]),
+            specialist: set(&["increase", "transfer", "replicate", "genomic", "functional"]),
+            specialist_nouns: set(&["transfer", "functional"]),
+            specialist_non_nouns: set(&[
+                "increase",
+                "transfer",
+                "replicate",
+                "genomic",
+                "functional",
+            ]),
+            verb_pasts: [
+                ("increased", "increase"),
+                ("transferred", "transfer"),
+                ("replicated", "replicate"),
+            ]
+            .into_iter()
+            .map(|(past, base)| (past.to_string(), set(&[base])))
+            .collect(),
+            ..AttestedForms::default()
+        }
+    }
+
+    /// An atom attested as an adjective or a verb past, and never as a noun, ships no common noun:
+    /// `Increased` (C0205217, T081) and `transferred` (C0348011, T169). The concept class still ships.
+    #[test]
+    fn an_atom_attested_only_as_a_non_noun_is_no_common_noun() {
+        for (cui, tui, form) in [
+            ("C0205217", "T081", "Increased"),
+            ("C0348011", "T169", "transferred"),
+        ] {
+            let (doc, rep) = render(&typed_subset(cui, &[tui], &[form]), &pos_attested());
+            assert_eq!(rep.non_noun_skipped, 1, "{form}:\n{doc}");
+            assert_eq!(rep.entries, 0, "{form} ships no entry:\n{doc}");
+            assert!(
+                doc.contains(&format!("class umlscui:{cui}")),
+                "the class ships"
+            );
+        }
+    }
+
+    /// The gate withholds only what the dictionaries rule out and something else still reads:
+    /// `replicates` is no past (a noun in "technical replicates" that neither dictionary lists),
+    /// `genomic` has no WordNet reading to fall back on, `studies` is the plural of a noun.
+    #[test]
+    fn an_atom_the_dictionaries_do_not_rule_out_keeps_its_entry() {
+        for form in ["replicates", "genomic", "studies"] {
+            let (doc, rep) = render(
+                &typed_subset("C0205173", &["T169"], &[form]),
+                &pos_attested(),
+            );
+            assert_eq!(rep.non_noun_skipped, 0, "{form}:\n{doc}");
+            assert_eq!(rep.entries, 1, "{form} keeps its entry:\n{doc}");
+        }
+    }
+
+    /// `Functional` has a SPECIALIST noun homograph (*a functional*), so the non-noun gate keeps
+    /// it. As an atom of a qualifier concept (C0205245, T169) it is the adjective, and withheld; on a
+    /// content concept it keeps its entry, and so does a qualifier atom WordNet also lists as a noun
+    /// (`mean`).
+    #[test]
+    fn a_qualifier_concepts_adjective_is_no_common_noun() {
+        let (doc, rep) = render(
+            &typed_subset("C0205245", &["T169"], &["Functional"]),
+            &pos_attested(),
+        );
+        assert_eq!(rep.qualifier_adjective_skipped, 1, "{doc}");
+        assert_eq!(rep.entries, 0, "{doc}");
+        for (tui, form) in [("T121", "Functional"), ("T081", "Mean")] {
+            let (doc, rep) = render(&typed_subset("C0444504", &[tui], &[form]), &pos_attested());
+            assert_eq!(rep.qualifier_adjective_skipped, 0, "{tui} {form}:\n{doc}");
+            assert!(
+                doc.contains("resource umlscui:e_C0444504_0 :"),
+                "{tui} {form} keeps its entry:\n{doc}"
+            );
+        }
+    }
+
+    /// Without its reference sets neither part-of-speech gate fires: a reseed that forgets
+    /// `--wordnet-dict`/`--specialist` keeps every atom.
+    #[test]
+    fn without_reference_sets_the_part_of_speech_gates_keep_every_atom() {
+        let (_, rep) = render(
+            &typed_subset("C0205245", &["T169"], &["Functional", "Increased"]),
+            &AttestedForms::default(),
+        );
+        assert_eq!(rep.non_noun_skipped + rep.qualifier_adjective_skipped, 0);
+        assert_eq!(rep.entries, 2);
     }
 
     /// **The admit gate checks the premise the non-content filter assumes.**

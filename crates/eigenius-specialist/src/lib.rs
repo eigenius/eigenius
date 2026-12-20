@@ -159,6 +159,35 @@ impl Record {
             .collect()
     }
 
+    /// The past-tense and past-participle forms of a verb record, for its base and every spelling
+    /// variant, as its `variants=` fields give them: `reg` adds `-ed` (`-d` after `e`, `-ied` after a
+    /// consonant and `y`), `regd` doubles the final consonant first (`transfer` → `transferred`),
+    /// `irreg|…` writes them out. Empty for a record that is not a verb.
+    pub fn past_forms(&self) -> Vec<String> {
+        if self.cat() != "verb" {
+            return Vec::new();
+        }
+        let spellings: Vec<&str> = std::iter::once(self.base.as_str())
+            .chain(self.spelling_variants.iter().map(String::as_str))
+            .collect();
+        let mut out: Vec<String> = Vec::new();
+        for inflection in self.verb_inflections() {
+            match inflection {
+                VerbInflection::Regular => out.extend(spellings.iter().map(|s| regular_ed(s))),
+                VerbInflection::Doubling => out.extend(spellings.iter().map(|s| doubled_ed(s))),
+                VerbInflection::Irregular {
+                    past,
+                    past_participle,
+                    ..
+                } => out.extend([past, past_participle]),
+            }
+        }
+        out.retain(|f| !f.is_empty());
+        out.sort();
+        out.dedup();
+        out
+    }
+
     /// The nominalizations the record names.
     pub fn nominalizations(&self) -> Vec<Nominalization> {
         self.values("nominalization")
@@ -171,6 +200,32 @@ impl Record {
                 })
             })
             .collect()
+    }
+}
+
+/// SPECIALIST's `reg` past: `-d` after `e` (`increase` → `increased`), `-ied` after a consonant and
+/// `y` (`carry` → `carried`), `-ed` otherwise. `reg` never doubles; a doubling verb says `regd`.
+fn regular_ed(base: &str) -> String {
+    if base.ends_with('e') {
+        return format!("{base}d");
+    }
+    if let Some(stem) = base.strip_suffix('y') {
+        if stem
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_ascii_alphabetic() && !"aeiou".contains(c))
+        {
+            return format!("{stem}ied");
+        }
+    }
+    format!("{base}ed")
+}
+
+/// SPECIALIST's `regd` past: the final consonant doubles (`transfer` → `transferred`).
+fn doubled_ed(base: &str) -> String {
+    match base.chars().last() {
+        Some(last) => format!("{base}{last}ed"),
+        None => String::new(),
     }
 }
 
@@ -351,6 +406,28 @@ mod tests {
         let sob = lex.lookup("sob", "verb").next().unwrap();
         assert_eq!(sob.verb_inflections(), [VerbInflection::Doubling]);
         assert!(!sob.is_intransitive(), "only with a particle");
+        assert_eq!(fed.past_forms(), ["underfed"]);
+        assert_eq!(sob.past_forms(), ["sobbed"]);
+    }
+
+    /// `reg` pasts follow the spelling rules and cover every spelling variant; a noun has none.
+    #[test]
+    fn a_regular_verbs_past_forms_follow_the_spelling_rules() {
+        let lex = Lexicon::parse(
+            "{base=increase\nentry=E0000003\n\tcat=verb\n\tvariants=reg\n}\n{base=carry\nentry=E0000004\n\tcat=verb\n\tvariants=reg\n}\n{base=analyze\nspelling_variant=analyse\nentry=E0000005\n\tcat=verb\n\tvariants=reg\n}\n{base=play\nentry=E0000006\n\tcat=verb\n\tvariants=reg\n}\n{base=play\nentry=E0000007\n\tcat=noun\n\tvariants=reg\n}\n",
+        )
+        .unwrap();
+        let past = |b: &str| lex.lookup(b, "verb").next().unwrap().past_forms();
+        assert_eq!(past("increase"), ["increased"]);
+        assert_eq!(past("carry"), ["carried"]);
+        assert_eq!(past("analyze"), ["analysed", "analyzed"]);
+        assert_eq!(past("play"), ["played"]);
+        assert!(lex
+            .lookup("play", "noun")
+            .next()
+            .unwrap()
+            .past_forms()
+            .is_empty());
     }
 
     const FIXTURE: &str = "{base=essential

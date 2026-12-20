@@ -384,7 +384,8 @@ fn main() -> ExitCode {
     eprintln!(
         "umls import ({}): {} semantic-type classes, {} concept classes → {} lexical entries \
          ({} junk atoms dropped; {} inflected duplicates pruned; {} non-content forms admitted \
-         because nothing else supplies them)",
+         because nothing else supplies them; {} non-noun forms and {} qualifier adjectives \
+         withheld)",
         args.version,
         rep.semantic_types,
         rep.concepts,
@@ -392,6 +393,8 @@ fn main() -> ExitCode {
         rep.junk_skipped,
         rep.inflected_skipped,
         rep.non_content_admitted,
+        rep.non_noun_skipped,
+        rep.qualifier_adjective_skipped,
     );
 
     if let Some(path) = &args.out {
@@ -465,6 +468,8 @@ fn emit_partitioned(
     let mut total_junk = 0usize;
     let mut total_admitted = 0usize;
     let mut total_inflected = 0usize;
+    let mut total_non_noun = 0usize;
+    let mut total_qualifier = 0usize;
     let mut chunk_concepts = 0usize;
 
     let flush = |idx: usize, cur: &str| -> std::io::Result<PathBuf> {
@@ -495,6 +500,8 @@ fn emit_partitioned(
         total_junk += brep.junk_skipped;
         total_admitted += brep.non_content_admitted;
         total_inflected += brep.inflected_skipped;
+        total_non_noun += brep.non_noun_skipped;
+        total_qualifier += brep.qualifier_adjective_skipped;
         chunk_concepts += 1;
     }
     if chunk_concepts > 0 {
@@ -508,7 +515,7 @@ fn emit_partitioned(
     }
 
     eprintln!(
-        "umls import ({version}): {sty} semantic-type classes, {} concept classes → {total_entries} lexical entries ({total_mass} additive mass entries, RC-1 head-inheritance; {total_name} additive name entries, D70 named conditions; {total_junk} junk atoms dropped; {total_inflected} inflected duplicates pruned; {total_admitted} non-content forms admitted because nothing else supplies them)",
+        "umls import ({version}): {sty} semantic-type classes, {} concept classes → {total_entries} lexical entries ({total_mass} additive mass entries, RC-1 head-inheritance; {total_name} additive name entries, D70 named conditions; {total_junk} junk atoms dropped; {total_inflected} inflected duplicates pruned; {total_admitted} non-content forms admitted because nothing else supplies them; {total_non_noun} non-noun forms and {total_qualifier} qualifier adjectives withheld)",
         subset.concepts.len(),
     );
     eprintln!(
