@@ -43,6 +43,7 @@ use eigenius_kernel::{bootstrap, esl};
 use eigenius_wordnet::convert::{render_document, render_sections, MassNouns, ESL_HEADER};
 use eigenius_wordnet::governance::{self, Governance, Placements};
 use eigenius_wordnet::import::{read_sense_ranks, select_synsets, SeedSpec};
+use eigenius_wordnet::inflect::ExtendedStems;
 use eigenius_wordnet::wndb::Pos;
 
 #[derive(Parser, Debug)]
@@ -246,6 +247,15 @@ fn main() -> ExitCode {
     // Sense-frequency ranks → `lexicon:sense_rank` (D63 §8.7 Stage B); a missing index
     // is non-fatal (ranks default 0).
     let ranks = read_sense_ranks(&args.dict, &spec.pos).unwrap_or_default();
+    // The verb stems `verb.exc` attests before `-ed`/`-ing` (`transferr·ed`, `panick·ed`).
+    let stems = match ExtendedStems::load(&args.dict) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error: reading {}/verb.exc: {e}", args.dict.display());
+            return ExitCode::from(2);
+        }
+    };
+    eprintln!("verb stems: {} attested in verb.exc", stems.len());
     let mass = load_countability(&args.countability);
     let governance = match load_governance(
         &args.dict,
@@ -263,10 +273,18 @@ fn main() -> ExitCode {
     // Partitioned emit: a base layer (descriptor + all synset classes/axioms) + entry
     // batches, each under the size cap. The single-document path stays for small imports.
     if let Some(dir) = &args.out_dir {
-        return emit_partitioned(&chosen, &ranks, &mass, &governance, dir, args.split_bytes);
+        return emit_partitioned(
+            &chosen,
+            &ranks,
+            &stems,
+            &mass,
+            &governance,
+            dir,
+            args.split_bytes,
+        );
     }
 
-    let (doc, rep) = render_document(&chosen, &ranks, &mass, &governance);
+    let (doc, rep) = render_document(&chosen, &ranks, &stems, &mass, &governance);
     eprintln!(
         "wordnet import: {} synsets selected → {} noun classes, {} instances, {} verb axioms, \
          {} adj axioms, {} adv axioms ({} degree entries withheld), {} entries ({} of them ger/pss participle forms) \
@@ -331,6 +349,7 @@ fn main() -> ExitCode {
 fn emit_partitioned(
     synsets: &[eigenius_wordnet::wndb::Synset],
     ranks: &eigenius_wordnet::convert::SenseRanks,
+    stems: &ExtendedStems,
     mass: &MassNouns,
     governance: &Governance,
     dir: &Path,
@@ -341,7 +360,7 @@ fn emit_partitioned(
         return ExitCode::from(1);
     }
 
-    let (base, entries, rep) = render_sections(synsets, ranks, mass, governance);
+    let (base, entries, rep) = render_sections(synsets, ranks, stems, mass, governance);
 
     let mut files: Vec<PathBuf> = Vec::new();
     let base_path = dir.join("wordnet-000-base.esl");

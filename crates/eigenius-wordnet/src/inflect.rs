@@ -21,8 +21,8 @@
 //!
 //! Two forms, two regimes:
 //! - **Gerund** is fully regular in English (there are no irregular present
-//!   participles), so [`gerund`] is pure orthography — silent-`e` drop, `ie → y`,
-//!   `ee/oe/ye` retention, and monosyllabic consonant doubling.
+//!   participles), so [`gerunds`] is orthography — silent-`e` drop, `ie → y`,
+//!   `ee/oe/ye` retention, and consonant doubling — over the stem.
 //! - **Past participle** is regular (`-ed`) for the vast majority, with ~270 irregular
 //!   bases ([`IRREGULAR_PP`]). The override table is **grounded**: every entry is an
 //!   *invariant* (`pp == base`: cut/put/set) or an inflection **attested in the in-repo
@@ -34,8 +34,17 @@
 //!
 //! Generation is **fail-closed**: an irregular not in the table falls back to the
 //! regular `-ed`, so a wrong surface simply isn't found at lookup (no parse) rather than
-//! producing a false one. Stress-conditioned doubling on polysyllables (begin →
-//! *beginning*) is not detected — those miss the doubled form (graceful, no false parse).
+//! producing a false one.
+//!
+//! The stem before `-ed`/`-ing` follows spelling rules except where it depends on stress:
+//! a monosyllable doubles its final consonant (stop → stopped), and so does a polysyllable
+//! stressed on its last syllable (transfer → transferred, begin → beginning), which the
+//! spelling does not show. [`ExtendedStems`] takes those stems, and the `-c` → `-ck` ones
+//! (panic → panicked), from `verb.exc`, which lists every such form because WordNet's own
+//! lemmatizer cannot undo them by rule.
+
+use std::collections::BTreeMap;
+use std::path::Path;
 
 /// Irregular base → past-participle form(s), **sorted by base** (binary search).
 /// Grounded: each form is an invariant (`pp == base`) or attested in the in-repo
@@ -318,10 +327,73 @@ pub const IRREGULAR_PP: &[(&str, &[&str])] = &[
     ("write", &["written"]),
 ];
 
-/// Whether `base`'s final consonant doubles before a vowel-initial suffix: a
+/// The stems WordNet's `verb.exc` attests before `-ed` and `-ing` where the spelling rules
+/// cannot derive them: the final consonant doubled after a stressed last syllable
+/// (`transfer` → `transferr·ed`, `begin` → `beginn·ing`), doubled in the British spelling
+/// (`label` → `labell·ed`), or `c` → `ck` (`panic` → `panick·ed`).
+///
+/// A stem is attested where `verb.exc` lists the base extended by its final consonant, or by
+/// `k` after a final `c`, plus `-ed` or `-ing` as an inflection of that base. The file lists
+/// every such form: WordNet's lemmatizer reduces regular forms by detachment rules, which
+/// cannot undo a doubled consonant, so a form missing from `verb.exc` would not lemmatize.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExtendedStems {
+    /// Base → the stem `-ed` and `-ing` attach to.
+    stems: BTreeMap<String, String>,
+}
+
+impl ExtendedStems {
+    /// The stems attested in the text of a `verb.exc` file: lines of `inflected base…`.
+    pub fn parse(verb_exc: &str) -> ExtendedStems {
+        let mut stems = BTreeMap::new();
+        for line in verb_exc.lines() {
+            let mut words = line.split_whitespace();
+            let Some(inflected) = words.next() else {
+                continue;
+            };
+            for base in words {
+                let Some(last) = base.chars().last() else {
+                    continue;
+                };
+                if matches!(last, 'a' | 'e' | 'i' | 'o' | 'u') {
+                    continue;
+                }
+                let extended = if last == 'c' { 'k' } else { last };
+                let stem = format!("{base}{extended}");
+                if inflected == format!("{stem}ed") || inflected == format!("{stem}ing") {
+                    stems.insert(base.to_string(), stem);
+                }
+            }
+        }
+        ExtendedStems { stems }
+    }
+
+    /// The stems attested in `verb.exc` under a WordNet dict directory.
+    pub fn load(dict: &Path) -> std::io::Result<ExtendedStems> {
+        Ok(Self::parse(&std::fs::read_to_string(
+            dict.join("verb.exc"),
+        )?))
+    }
+
+    /// The attested stem of `base`, if `verb.exc` extends it.
+    fn stem(&self, base: &str) -> Option<&str> {
+        self.stems.get(base).map(String::as_str)
+    }
+
+    pub fn len(&self) -> usize {
+        self.stems.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.stems.is_empty()
+    }
+}
+
+/// Whether `base`'s final consonant doubles before a vowel-initial suffix by spelling alone: a
 /// **monosyllabic** consonant-vowel-consonant stem whose final letter is not `w/x/y`
-/// (stop → stopp·ing/ed, run → runn·ing). Polysyllabic stress-final doublers (begin →
-/// beginning) are not detected — they fall through undoubled (fail-closed).
+/// (stop → stopp·ing/ed, run → runn·ing). A `y` before a vowel is a consonant, so `layer`
+/// and `crayon` have two syllables. A polysyllable doubles only by stress, which spelling does
+/// not show: [`ExtendedStems`] supplies those.
 fn doubles_final(base: &str) -> bool {
     let b = base.as_bytes();
     let n = b.len();
@@ -336,8 +408,8 @@ fn doubles_final(base: &str) -> bool {
     // monosyllabic: exactly one vowel group in the whole stem.
     let mut groups = 0;
     let mut in_vowel = false;
-    for &c in b {
-        let v = is_vowel(c) || c == b'y';
+    for (i, &c) in b.iter().enumerate() {
+        let v = is_vowel(c) || (c == b'y' && !b.get(i + 1).is_some_and(|&n| is_vowel(n)));
         if v && !in_vowel {
             groups += 1;
         }
@@ -346,9 +418,30 @@ fn doubles_final(base: &str) -> bool {
     groups == 1
 }
 
-/// The **gerund / present participle** of `base` (`affect → affecting`). Pure
-/// orthography — English has no irregular present participles (D63 §8.9 6-aux).
-pub fn gerund(base: &str) -> String {
+/// The **gerunds / present participles** of `base` (`affect → affecting`): the one spelling
+/// rules give, and the one on the stem `verb.exc` attests where that differs
+/// (`transfer → transfering, transferring`; `label → labeling, labelling`). English has no
+/// irregular present participles (D63 §8.9 6-aux). The rule's form is kept beside the attested
+/// one: no source here says whether the last syllable is stressed, so `labeling` and the
+/// misspelling `transfering` look alike, and a spelling no text uses is never looked up.
+pub fn gerunds(base: &str, stems: &ExtendedStems) -> Vec<String> {
+    with_attested(gerund(base), stems.stem(base).map(|s| format!("{s}ing")))
+}
+
+/// The rule's form, then the attested one if it differs.
+fn with_attested(rule: String, attested: Option<String>) -> Vec<String> {
+    let mut out = vec![rule];
+    if let Some(a) = attested {
+        if !out.contains(&a) {
+            out.push(a);
+        }
+    }
+    out
+}
+
+/// The gerund spelling rules give: silent-`e` drop, `ie → y`, `ee/oe/ye` retention, and
+/// monosyllabic consonant doubling.
+fn gerund(base: &str) -> String {
     if let Some(stem) = base.strip_suffix("ie") {
         return format!("{stem}ying"); // die → dying, lie → lying
     }
@@ -388,8 +481,9 @@ fn regular_ed(base: &str) -> String {
 
 /// The **past participle(s)** of `base`. An irregular base ([`IRREGULAR_PP`]) returns
 /// its grounded form(s), plus — when the attested form is a devoiced `-t` (burnt) — the
-/// productive regular twin (burned). A regular base returns the single `-ed` form.
-pub fn past_participles(base: &str) -> Vec<String> {
+/// productive regular twin (burned). A regular base returns the `-ed` form spelling rules give,
+/// and the one on the stem `verb.exc` attests where that differs (see [`gerunds`]).
+pub fn past_participles(base: &str, stems: &ExtendedStems) -> Vec<String> {
     match IRREGULAR_PP.binary_search_by(|(b, _)| (*b).cmp(base)) {
         Ok(i) => {
             let forms = IRREGULAR_PP[i].1;
@@ -405,7 +499,7 @@ pub fn past_participles(base: &str) -> Vec<String> {
             }
             out
         }
-        Err(_) => vec![regular_ed(base)],
+        Err(_) => with_attested(regular_ed(base), stems.stem(base).map(|s| format!("{s}ed"))),
     }
 }
 
@@ -545,6 +639,11 @@ pub fn comparison(base: &str) -> Comparison {
 mod tests {
     use super::*;
 
+    /// Past participles by spelling rules and the irregular table alone.
+    fn past_participles(base: &str) -> Vec<String> {
+        super::past_participles(base, &ExtendedStems::default())
+    }
+
     #[test]
     fn gerund_regular_and_orthographic_edges() {
         assert_eq!(gerund("affect"), "affecting");
@@ -563,6 +662,64 @@ mod tests {
         assert_eq!(gerund("play"), "playing"); // y, no doubling
         assert_eq!(gerund("fix"), "fixing"); // x, no doubling
         assert_eq!(gerund("open"), "opening"); // polysyllabic, no doubling
+        assert_eq!(gerund("layer"), "layering"); // y before a vowel is a consonant
+        assert_eq!(gerund("crayon"), "crayoning");
+        assert_eq!(gerund("kayak"), "kayaking");
+    }
+
+    /// `verb.exc` lines in the shape WordNet writes them, several bases on one line included.
+    const VERB_EXC: &str = "\
+appalled appal appall
+gone go
+labelled label
+panicked panic
+panicking panic
+stopped stop
+transferred transfer
+transferring transfer
+";
+
+    #[test]
+    fn attested_stems_add_the_forms_spelling_rules_miss() {
+        let stems = ExtendedStems::parse(VERB_EXC);
+        // A stressed last syllable doubles; the rule's form is kept beside it.
+        assert_eq!(
+            super::past_participles("transfer", &stems),
+            ["transfered", "transferred"]
+        );
+        assert_eq!(gerunds("transfer", &stems), ["transfering", "transferring"]);
+        // The British doubling stands beside the American spelling.
+        assert_eq!(
+            super::past_participles("label", &stems),
+            ["labeled", "labelled"]
+        );
+        assert_eq!(gerunds("label", &stems), ["labeling", "labelling"]);
+        // `c` → `ck`.
+        assert_eq!(
+            super::past_participles("panic", &stems),
+            ["paniced", "panicked"]
+        );
+        assert_eq!(gerunds("panic", &stems), ["panicing", "panicking"]);
+        // One line names two bases; only `appal` is extended by `appalled`.
+        assert_eq!(
+            super::past_participles("appal", &stems),
+            ["appaled", "appalled"]
+        );
+        assert_eq!(super::past_participles("appall", &stems), ["appalled"]);
+        // Where the rule already doubles, the attested stem adds nothing.
+        assert_eq!(super::past_participles("stop", &stems), ["stopped"]);
+        assert_eq!(gerunds("stop", &stems), ["stopping"]);
+        // An irregular is untouched, and so is a verb `verb.exc` does not extend.
+        assert_eq!(super::past_participles("go", &stems), ["gone"]);
+        assert_eq!(super::past_participles("open", &stems), ["opened"]);
+        assert_eq!(gerunds("open", &stems), ["opening"]);
+    }
+
+    #[test]
+    fn layer_and_crayon_are_not_monosyllables() {
+        assert_eq!(past_participles("layer"), ["layered"]);
+        assert_eq!(past_participles("crayon"), ["crayoned"]);
+        assert_eq!(past_participles("yap"), ["yapped"]); // an initial y is a consonant
     }
 
     #[test]
@@ -674,6 +831,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The stems of the verbs whose doubled forms were missing from the lexicon, read from the
+    /// in-repo `verb.exc`. Ignored by default — reads the (git-ignored) WordNet corpus.
+    #[test]
+    #[ignore = "reads the in-repo WordNet 3.0 verb.exc; run with --ignored"]
+    fn verb_exc_extends_stressed_final_syllables() {
+        let dict = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../references/WordNet-3.0/dict");
+        let stems = ExtendedStems::load(&dict).expect("read verb.exc");
+        for (base, form) in [
+            ("transfer", "transferred"),
+            ("refer", "referred"),
+            ("prefer", "preferred"),
+            ("occur", "occurred"),
+            ("control", "controlled"),
+            ("embed", "embedded"),
+            ("panic", "panicked"),
+        ] {
+            assert!(
+                super::past_participles(base, &stems).contains(&form.to_string()),
+                "{base} -> {form}"
+            );
+        }
+        assert!(gerunds("begin", &stems).contains(&"beginning".to_string()));
+        assert!(stems.len() > 500, "{} stems", stems.len());
     }
 
     /// The grounding gate: every irregular past participle the table ships must be an

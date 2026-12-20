@@ -35,7 +35,7 @@
 //!     EIGENIUS_STATIVE_OUT=experiments/parsing/probes/stative-participles.esl \
 //!     cargo test --release -p eigenius-wordnet --test gen_stative_layer -- --ignored --nocapture
 
-use eigenius_wordnet::inflect::past_participles;
+use eigenius_wordnet::inflect::{past_participles, ExtendedStems};
 use eigenius_wordnet::wndb::{read_data_file, Pos};
 use std::path::PathBuf;
 
@@ -57,13 +57,13 @@ fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-fn head_pps(lemma: &str) -> Vec<String> {
+fn head_pps(lemma: &str, stems: &ExtendedStems) -> Vec<String> {
     match lemma.split_once(' ') {
-        Some((head, rest)) => past_participles(head)
+        Some((head, rest)) => past_participles(head, stems)
             .into_iter()
             .map(|pp| format!("{pp} {rest}"))
             .collect(),
-        None => past_participles(lemma),
+        None => past_participles(lemma, stems),
     }
 }
 
@@ -76,6 +76,7 @@ fn generate_stative_participle_layer() {
     };
     let out = std::env::var("EIGENIUS_STATIVE_OUT").expect("EIGENIUS_STATIVE_OUT");
     let data = PathBuf::from(&dict).join(Pos::Verb.data_file());
+    let stems = ExtendedStems::load(&PathBuf::from(&dict)).expect("read verb.exc");
     let synsets = read_data_file(&data).expect("read data.verb");
 
     // Optional frame filter, so a subset can be measured on its own blast radius:
@@ -129,7 +130,7 @@ fn generate_stative_participle_layer() {
             {
                 continue;
             }
-            for (k, pp) in head_pps(lemma).iter().enumerate() {
+            for (k, pp) in head_pps(lemma, &stems).iter().enumerate() {
                 buf.push_str(&format!(
                     "resource wn:e_v{off}_rel_{i}_{k} : lexicon:LexicalEntry {{\n    \
                        core:description   = \"{}\";\n    \

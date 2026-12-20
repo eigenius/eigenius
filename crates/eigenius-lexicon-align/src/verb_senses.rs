@@ -44,7 +44,7 @@ use eigenius_kernel::dcg::category::prep_constructor;
 use eigenius_kernel::dcg::closed_class::is_closed_class_surface;
 use eigenius_kernel::dcg::{verb_atom_name, verb_sense_key};
 use eigenius_specialist::{Lexicon, Record, VerbComplement, VerbInflection};
-use eigenius_wordnet::inflect::{gerund, past_participles, third_singular};
+use eigenius_wordnet::inflect::{gerunds, past_participles, third_singular, ExtendedStems};
 use eigenius_wordnet::verb_frame::{governed, paradigm, FrameKind, Inflections};
 use eigenius_wordnet::wndb::{Offset, Synset};
 
@@ -409,7 +409,7 @@ fn inflections(lemma: &str, rec: Option<&Record>) -> Vec<Inflections> {
                 gerund,
             } if base.eq_ignore_ascii_case(lemma) => Inflections {
                 third_singular: third_singular.clone(),
-                gerund: gerund.clone(),
+                gerunds: vec![gerund.clone()],
                 past_participles: vec![past_participle.clone()],
                 pasts: vec![past.clone()],
             },
@@ -426,11 +426,15 @@ fn inflections(lemma: &str, rec: Option<&Record>) -> Vec<Inflections> {
     out
 }
 
+/// SPECIALIST's `reg`, or a verb without a record: the forms spelling rules give. Here SPECIALIST,
+/// not `verb.exc`, names a doubled stem, as `regd` ([`doubling`]): most of these verbs are ones
+/// WordNet lacks, and `verb.exc` lists none of those.
 fn regular(lemma: &str) -> Inflections {
-    let past = past_participles(lemma);
+    let none = ExtendedStems::default();
+    let past = past_participles(lemma, &none);
     Inflections {
         third_singular: third_singular(lemma),
-        gerund: gerund(lemma),
+        gerunds: gerunds(lemma, &none),
         past_participles: past.clone(),
         pasts: past,
     }
@@ -442,7 +446,7 @@ fn doubling(lemma: &str) -> Inflections {
     let past = vec![format!("{lemma}{last}ed")];
     Inflections {
         third_singular: third_singular(lemma),
-        gerund: format!("{lemma}{last}ing"),
+        gerunds: vec![format!("{lemma}{last}ing")],
         past_participles: past.clone(),
         pasts: past,
     }

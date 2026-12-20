@@ -23,7 +23,7 @@
 use eigenius_kernel::dcg::category::{prep_constructor, preposition_of_slug};
 
 use crate::convert::ENTITY_TOP;
-use crate::inflect::{gerund, past_participles, third_singular};
+use crate::inflect::{gerunds, past_participles, third_singular, ExtendedStems};
 
 /// The emittable categorial shapes a verb frame maps to. Higher-order shapes
 /// (predicative-complement, clausal, control / raising) are not emittable at
@@ -187,8 +187,8 @@ pub(crate) fn prep_slug(prep: &str) -> &'static str {
 pub struct Inflections {
     /// `affects`.
     pub third_singular: String,
-    /// `affecting`.
-    pub gerund: String,
+    /// `affecting`; several where spelling and `verb.exc` differ (`labeling`, `labelling`).
+    pub gerunds: Vec<String>,
     /// `affected`; several where a verb has several (`burnt`, `burned`).
     pub past_participles: Vec<String>,
     /// The finite simple past, `affected`.
@@ -196,14 +196,15 @@ pub struct Inflections {
 }
 
 impl Inflections {
-    /// The inflections of `lemma` by rule and [`crate::inflect`]'s table of irregulars. The simple
-    /// past reuses the participle surfaces: right for regular verbs and for the irregulars whose past
-    /// equals their participle (`found`, `led`); the `went`/`gone` class is a known edge.
-    pub fn of(lemma: &str) -> Inflections {
-        let participles = head_pps(lemma);
+    /// The inflections of `lemma` by rule, [`crate::inflect`]'s table of irregulars, and the stems
+    /// `verb.exc` attests ([`ExtendedStems`]). The simple past reuses the participle surfaces: right
+    /// for regular verbs and for the irregulars whose past equals their participle (`found`, `led`);
+    /// the `went`/`gone` class is a known edge.
+    pub fn of(lemma: &str, stems: &ExtendedStems) -> Inflections {
+        let participles = head_pps(lemma, stems);
         Inflections {
             third_singular: inflect_head(lemma, third_singular),
-            gerund: inflect_head(lemma, gerund),
+            gerunds: inflect_head_all(lemma, |head| gerunds(head, stems)),
             past_participles: participles.clone(),
             pasts: participles,
         }
@@ -241,8 +242,16 @@ pub fn paradigm(lemma: &str, kind: FrameKind, forms: &Inflections) -> Vec<VerbFo
         form("_b".into(), lemma, "bse", "num_any", false),
         form(String::new(), &forms.third_singular, "fin", "sg", false),
         form("_fp".into(), lemma, "fin", "pl", false),
-        form("_g".into(), &forms.gerund, "ger", "num_any", true),
     ];
+    // The first gerund keeps the unnumbered name it had when a verb had one.
+    for (k, g) in forms.gerunds.iter().enumerate() {
+        let suffix = if k == 0 {
+            "_g".into()
+        } else {
+            format!("_g{k}")
+        };
+        out.push(form(suffix, g, "ger", "num_any", true));
+    }
     for (k, pp) in forms.past_participles.iter().enumerate() {
         out.push(form(format!("_p{k}"), pp, "pss", "num_any", true));
     }
@@ -262,14 +271,21 @@ fn inflect_head(lemma: &str, f: impl Fn(&str) -> String) -> String {
     }
 }
 
+/// Apply a single-word inflector with several results to the **head** word of a (possibly
+/// multiword) verb lemma, keeping the remainder on each ("transfer to" → "transfering to",
+/// "transferring to").
+fn inflect_head_all(lemma: &str, f: impl Fn(&str) -> Vec<String>) -> Vec<String> {
+    match lemma.split_once(' ') {
+        Some((head, rest)) => f(head)
+            .into_iter()
+            .map(|form| format!("{form} {rest}"))
+            .collect(),
+        None => f(lemma),
+    }
+}
+
 /// The past-participle surface(s) of a (possibly multiword) verb lemma — [`past_participles`]
 /// on the head, remainder kept ("depend on" → "depended on").
-pub(crate) fn head_pps(lemma: &str) -> Vec<String> {
-    match lemma.split_once(' ') {
-        Some((head, rest)) => past_participles(head)
-            .into_iter()
-            .map(|p| format!("{p} {rest}"))
-            .collect(),
-        None => past_participles(lemma),
-    }
+pub(crate) fn head_pps(lemma: &str, stems: &ExtendedStems) -> Vec<String> {
+    inflect_head_all(lemma, |head| past_participles(head, stems))
 }

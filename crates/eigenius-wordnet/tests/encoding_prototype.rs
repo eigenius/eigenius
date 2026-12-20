@@ -46,6 +46,7 @@ use eigenius_kernel::nbe::term::Exp;
 use eigenius_wordnet::convert::{render_document, MassNouns};
 use eigenius_wordnet::governance::{self, Governance, Placements};
 use eigenius_wordnet::import::{read_sense_ranks, select_synsets, SeedSpec};
+use eigenius_wordnet::inflect::ExtendedStems;
 use eigenius_wordnet::lemmatizer::MorphyLemmatizer;
 
 // ─── harness (mirrors wordnet_scale.rs; duplicated — this is a prototype) ──────────
@@ -97,7 +98,8 @@ fn dict_missing() -> bool {
 fn stand_up(spec: &SeedSpec) -> Arc<Layer> {
     let chosen = select_synsets(std::path::Path::new(DICT), spec).expect("read WordNet dict");
     let ranks = read_sense_ranks(std::path::Path::new(DICT), &spec.pos).expect("read index ranks");
-    let (doc, _rep) = render_document(&chosen, &ranks, &MassNouns::new(), &governance());
+    let stems = ExtendedStems::load(std::path::Path::new(DICT)).expect("read verb.exc");
+    let (doc, _rep) = render_document(&chosen, &ranks, &stems, &MassNouns::new(), &governance());
     let ctx = eigenius_kernel::testing::bootstrap_context();
     let resources = esl::compile(&doc, ctx.head()).expect("wn compiles");
     let mut b = LayerBuilder::new("wn", Some(Arc::clone(ctx.head())));

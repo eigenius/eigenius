@@ -40,6 +40,7 @@ use eigenius_kernel::nbe::term::Exp;
 use eigenius_wordnet::convert::{render_document, MassNouns};
 use eigenius_wordnet::governance::{self, Governance, Placements};
 use eigenius_wordnet::import::{read_sense_ranks, select_synsets, SeedSpec};
+use eigenius_wordnet::inflect::ExtendedStems;
 use eigenius_wordnet::lemmatizer::MorphyLemmatizer;
 
 /// The WordNet 3.0 dict — `<repo-root>/references/WordNet-3.0/dict`. WordNet is a
@@ -100,7 +101,8 @@ fn dict_missing() -> bool {
 fn stand_up(spec: &SeedSpec) -> (Arc<Layer>, std::time::Duration) {
     let chosen = select_synsets(std::path::Path::new(DICT), spec).expect("read WordNet dict");
     let ranks = read_sense_ranks(std::path::Path::new(DICT), &spec.pos).expect("read index ranks");
-    let (doc, rep) = render_document(&chosen, &ranks, &MassNouns::new(), &governance());
+    let stems = ExtendedStems::load(std::path::Path::new(DICT)).expect("read verb.exc");
+    let (doc, rep) = render_document(&chosen, &ranks, &stems, &MassNouns::new(), &governance());
     eprintln!(
         "stand_up: {} synsets → {} noun classes, {} instances, {} verb + {} adj axioms, {} entries",
         chosen.len(),

@@ -33,6 +33,7 @@ use eigenius_kernel::validation::Validator;
 use eigenius_wordnet::convert::{render_document, MassNouns, SenseRanks};
 use eigenius_wordnet::governance::Governance;
 use eigenius_wordnet::import::{select_synsets, SeedSpec};
+use eigenius_wordnet::inflect::ExtendedStems;
 use eigenius_wordnet::wndb::{parse_data_line, Pos};
 
 /// One adverb synset, rendered and stood up over the bootstrap.
@@ -41,6 +42,7 @@ fn adverb_layer() -> (String, Arc<Layer>) {
     let (doc, rep) = render_document(
         &[syn],
         &SenseRanks::new(),
+        &ExtendedStems::default(),
         &MassNouns::new(),
         &Governance::default(),
     );
@@ -235,6 +237,7 @@ fn a_degree_synset_yields_no_manner_entries() {
     let (doc, rep) = render_document(
         &[syn],
         &SenseRanks::new(),
+        &ExtendedStems::default(),
         &MassNouns::new(),
         &Governance::default(),
     );
@@ -263,6 +266,7 @@ fn a_manner_synset_still_gets_its_entries() {
     let (doc, rep) = render_document(
         &[syn],
         &SenseRanks::new(),
+        &ExtendedStems::default(),
         &MassNouns::new(),
         &Governance::default(),
     );

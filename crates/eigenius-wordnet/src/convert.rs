@@ -27,7 +27,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::governance::Governance;
-use crate::inflect::{comparison, Comparison};
+use crate::inflect::{comparison, Comparison, ExtendedStems};
 use crate::verb_frame::{
     governed, head_pps, paradigm, prep_ctor, prep_slug, FrameKind, Inflections,
 };
@@ -652,7 +652,13 @@ fn stative_prep(frame: u8) -> Option<&'static str> {
 /// Entity(subject) → Prop`, so the category's own denotation order puts the COMPLEMENT first and the
 /// SUBJECT second — the house convention throughout (`is_passive` applies `TV(p, a)`, patient then
 /// agent). A flipping lambda would read backwards in every gloss.
-fn push_stative_relational(buf: &mut String, syn: &Synset, rep: &mut Report, ranks: &SenseRanks) {
+fn push_stative_relational(
+    buf: &mut String,
+    syn: &Synset,
+    rep: &mut Report,
+    ranks: &SenseRanks,
+    stems: &ExtendedStems,
+) {
     // One preposition per synset, chosen by the LOWEST-NUMBERED naming frame so the result does not
     // depend on frame order in `data.verb`; entries for the words that frame holds for.
     let Some(prep) = syn
@@ -692,7 +698,7 @@ fn push_stative_relational(buf: &mut String, syn: &Synset, rep: &mut Report, ran
             continue;
         }
         let sense = sense_key(syn, lemma);
-        for (k, pp) in head_pps(lemma).iter().enumerate() {
+        for (k, pp) in head_pps(lemma, stems).iter().enumerate() {
             if push_entry(
                 buf,
                 rep,
@@ -716,6 +722,7 @@ fn push_verb(
     syn: &Synset,
     rep: &mut Report,
     ranks: &SenseRanks,
+    stems: &ExtendedStems,
     governance: &VerbGovernance,
 ) -> bool {
     // Essive (`identify / regard / describe X as Y`) is NOT a WordNet frame (its inventory has no
@@ -771,7 +778,7 @@ fn push_verb(
     // Additive: the STATIVE RELATIONAL PARTICIPLE for a frame that names a governed preposition. Safe
     // after the early return — every frame in `stative_prep`'s domain also classifies (all of
     // 15|16|17|18|19|31 map to `Ditransitive`), so `kinds` is never empty when it fires.
-    push_stative_relational(buf, syn, rep, ranks);
+    push_stative_relational(buf, syn, rep, ranks, stems);
     let off = &syn.offset;
     for kind in kinds {
         let tag = kind.tag();
@@ -807,7 +814,7 @@ fn push_verb(
                 continue;
             }
             let sense = sense_key(syn, lemma);
-            for form in paradigm(lemma, kind, &Inflections::of(lemma)) {
+            for form in paradigm(lemma, kind, &Inflections::of(lemma, stems)) {
                 let id = format!("e_v{off}_{tag}_{i}{}", form.suffix);
                 if push_entry(
                     buf,
@@ -1277,14 +1284,16 @@ fn push_adj(
 /// independent (references resolve at layer time). Output is deterministic:
 /// synsets are emitted sorted by `(pos, offset)`, declarations before entries.
 /// `ranks` supplies each lemma's sense-frequency rank → `lexicon:sense_rank` (D63
-/// §8.7 Stage B); pass an empty map to omit ranks (all default 0).
+/// §8.7 Stage B); pass an empty map to omit ranks (all default 0). `stems` are the verb stems
+/// `verb.exc` attests before `-ed`/`-ing` ([`ExtendedStems`]).
 pub fn render_document(
     synsets: &[Synset],
     ranks: &SenseRanks,
+    stems: &ExtendedStems,
     mass: &MassNouns,
     governance: &Governance,
 ) -> (String, Report) {
-    let (decls, entries, rep) = render_core(synsets, ranks, mass, governance);
+    let (decls, entries, rep) = render_core(synsets, ranks, stems, mass, governance);
     // The `lexicon:wordnet` descriptor (D65 §3) leads the body — every entry's
     // `lexicon:in_lexicon` points at it, so it must resolve in the same document.
     let doc = format!(
@@ -1306,10 +1315,11 @@ pub fn render_document(
 pub fn render_sections(
     synsets: &[Synset],
     ranks: &SenseRanks,
+    stems: &ExtendedStems,
     mass: &MassNouns,
     governance: &Governance,
 ) -> (String, Vec<String>, Report) {
-    let (decls, entries, rep) = render_core(synsets, ranks, mass, governance);
+    let (decls, entries, rep) = render_core(synsets, ranks, stems, mass, governance);
     let base = format!("{ESL_HEADER}\n{WORDNET_LEXICON}\n{decls}");
     (base, entries, rep)
 }
@@ -1320,6 +1330,7 @@ pub fn render_sections(
 fn render_core(
     synsets: &[Synset],
     ranks: &SenseRanks,
+    stems: &ExtendedStems,
     mass: &MassNouns,
     governance: &Governance,
 ) -> (String, Vec<String>, Report) {
@@ -1352,7 +1363,7 @@ fn render_core(
             }
             Pos::Verb => {
                 let mut block = String::new();
-                if push_verb(&mut block, syn, &mut rep, ranks, &governance.verbs) {
+                if push_verb(&mut block, syn, &mut rep, ranks, stems, &governance.verbs) {
                     route(&block, &mut decls, &mut entries);
                 }
             }
@@ -1467,6 +1478,7 @@ mod tests {
             &s,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default(),
         );
 
@@ -1515,6 +1527,7 @@ mod tests {
             &s,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default(),
         );
         assert_eq!(rep.stative_entries, 0);
@@ -1752,6 +1765,7 @@ mod tests {
         let (doc, rep) = render_document(
             &synsets,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &MassNouns::new(),
             &Governance::default(),
         );
@@ -1770,6 +1784,7 @@ mod tests {
         let (doc, _) = render_document(
             &[syn("00001740 03 n 01 entity 0 000 | that which exists")],
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &MassNouns::new(),
             &Governance::default(),
         );
@@ -1794,6 +1809,7 @@ mod tests {
         let (doc, _) = render_document(
             &[syn("00001740 03 n 01 entity 0 000 | that which exists")],
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &MassNouns::new(),
             &Governance::default(),
         );
@@ -1828,6 +1844,7 @@ mod tests {
             &eat,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         // frame 11 → transitive; the axiom IRI is kind-tagged (`_t`). The synset gloss rides the
@@ -1889,6 +1906,7 @@ mod tests {
             &v,
             &mut Report::default(),
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         // The essive axiom is a 3-place opaque relation (subj, obj, as-complement), tagged `_as`.
@@ -1915,6 +1933,7 @@ mod tests {
             &eat,
             &mut Report::default(),
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         assert!(!buf.contains("_as :"));
@@ -1933,6 +1952,7 @@ mod tests {
             &eat,
             &mut Report::default(),
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         // gerund (regular -ing) + its `ger` category.
@@ -1973,6 +1993,7 @@ mod tests {
             &v,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &governance
         ));
         let entries: BTreeSet<(String, String)> = buf
@@ -2008,6 +2029,7 @@ mod tests {
             &v,
             &mut Report::default(),
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         assert!(buf.contains("lexicon:form     = \"depend on\";")); // bse
@@ -2028,6 +2050,7 @@ mod tests {
             &v,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         assert!(buf.contains("axiom wn:v00001740_i : lexicon:Entity -> Prop"));
@@ -2047,6 +2070,7 @@ mod tests {
             &v,
             &mut Report::default(),
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         assert!(buf.contains(
@@ -2067,6 +2091,7 @@ mod tests {
             &v,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         assert!(buf.contains("axiom wn:v00000003_c : Prop -> lexicon:Entity -> Prop"));
@@ -2092,6 +2117,7 @@ mod tests {
             &be_and_follow,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default(),
         );
         assert!(
@@ -2126,6 +2152,7 @@ mod tests {
             &v,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         assert!(buf
@@ -2390,6 +2417,7 @@ mod tests {
             &v,
             &mut rep,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &VerbGovernance::default()
         ));
         assert_eq!(rep.verbs_deferred, 1);
@@ -2405,6 +2433,7 @@ mod tests {
         let (doc, rep) = render_document(
             &nouns,
             &SenseRanks::new(),
+            &ExtendedStems::default(),
             &MassNouns::new(),
             &Governance::default(),
         );
