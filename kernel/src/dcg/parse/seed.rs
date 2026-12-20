@@ -388,14 +388,13 @@ impl Parser {
             // `num_any`; a verb's subject number is already concrete in the lexicon, so the base-form
             // entry is simply the wrong entry for this surface and is dropped rather than restamped.
             //
-            // Deliberately keyed on the `-s` detachment alone
-            // ([`crate::dcg::regular_plural_stem`], shared with Morphy and the UMLS importer), NOT on
+            // Deliberately keyed on the `-s` detachment alone ([`LemmaSource::s_detached`], by
+            // [`crate::dcg::regular_plural_stem`], shared with Morphy and the UMLS importer), NOT on
             // "the candidate was reduced". The importer emits base + gerund/passive participles only,
             // so a PAST-tense surface (`affected`, `ran`) is reachable ONLY through its lemma's finite
-            // entry; dropping on any reduction would gap every past-tense verb.
-            let is_plural_stem =
-                crate::dcg::regular_plural_stem(&s_lc).as_deref() == Some(c.as_str());
-            if is_plural_stem {
+            // entry; dropping on any reduction would gap every past-tense verb. Recorded where the
+            // stem is taken, from whichever spelling of the surface it detaches from.
+            if source.s_detached {
                 entries.retain(|e| !has_plural_finite_subject(e.item.cat()));
             }
             if entries.is_empty() {
@@ -503,7 +502,7 @@ impl Parser {
                 apply_sense_cap(&mut entries, ranks, cap);
                 // The `-s` stem's verb entries are base forms, no reading of the surface: the
                 // filter above already took its finite ones.
-                if !is_plural_stem {
+                if !source.s_detached {
                     keep_a_verb_sense(&mut entries, &before_cap, ranked);
                 }
             }
@@ -2367,8 +2366,9 @@ impl Parser {
         //     `-able`/`-ible` like `checkable`), participial adjectives (`-ed`/`-ing` with a verbal
         //     entry in `out` or `un-`/`mis-` + `-ed` participle like `misfolded`, `unconserved`,
         //     `tolerated`, `truncating`, `damaging`, `conserved`, `alarming`), hyphenated noun-headed
-        //     or `non-` modifiers (`single-submitter`, `one-star`, `copy-number`, `3-prime`, `5-prime`,
-        //     `per-base`, `non-human`), and OOV technical modifiers (`indel`, `upside`):
+        //     or `non-` modifiers the lexicon lacks as nouns (`single-submitter`, `one-star`,
+        //     `3-prime`, `5-prime`, `per-base`, `non-human`), and OOV technical modifiers (`indel`,
+        //     `upside`):
         if !out.iter().any(|it| is_adjective_cat(it.cat())) {
             let is_participle_adj = (s_lc.ends_with("ed") || s_lc.ends_with("ing"))
                 && ((has_imported_entry
@@ -2399,7 +2399,10 @@ impl Parser {
                 {
                     return true;
                 }
-                hyphen_compound_parts(s_lc).is_some() && {
+                // A word the lexicon has as a noun («fold-change» is «fold change») modifies as
+                // that noun, through the nominal compound rule; composing its halves beside it
+                // read `fold-change effects` as effects of a fold kind of change.
+                hyphen_compound_parts(s_lc).is_some() && !self.reaches_committed_noun(&cands) && {
                     let head_is_noun_not_adj = head_entries
                         .iter()
                         .any(|e| is_ctor(e.item.cat(), "cat_n").is_some())
@@ -3299,12 +3302,17 @@ impl Parser {
     ///     `base` verb axiom ([`Self::denominal_based_item`]).
     ///
     /// Empty when no base resolves.
-    fn derived_adjective_items(&self, surface: &str, choice: SenseChoice<'_>) -> Vec<Item> {
+    fn derived_adjective_items(
+        &self,
+        surface: &str,
+        choice: SenseChoice<'_>,
+        lemmatizer: &dyn Lemmatizer,
+    ) -> Vec<Item> {
         let s = surface.trim().to_lowercase();
-        // A hyphenated surface whose SPACE form is a real entry denotes THAT — the multiword
+        // A hyphenated surface whose SPACE spelling has a reading denotes THAT — the multiword
         // reading wins over the right-headed-head identity rule, which would drop the left half
         // (D69 §7h). `candidate_lemmas` seeds the multiword entry for this same span.
-        if s.contains('-') && !self.lex.entries_for(&s.replace('-', " ")).is_empty() {
+        if self.space_spelling_resolves(surface, lemmatizer) {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -3450,11 +3458,32 @@ impl Parser {
         out
     }
 
+    /// Whether a surface's lookup ([`Self::candidate_lemmas`]) reaches a common noun the lexicon
+    /// commits to, in any spelling and inflection; a document glossary's own entries (`doc:`) are
+    /// not the lexicon's. Where it does, the hyphen rules that compose the word's halves add
+    /// nothing true: the noun is the word, and as a modifier it compounds as any noun does.
+    fn reaches_committed_noun(&self, candidates: &BTreeMap<String, LemmaSource>) -> bool {
+        candidates.iter().any(|(c, source)| {
+            self.entries_through(c, source).iter().any(|e| {
+                is_ctor(e.item.cat(), "cat_n").is_some()
+                    && !e.sense.as_deref().is_some_and(|s| s.starts_with("doc:"))
+            })
+        })
+    }
+
     /// Compositional nominal `L-H` items (`four-nucleotide`, `three-class`) when `L-H` is not
     /// already a committed lexicon common noun: refines `H`'s primary `cat_n` with `L`'s
     /// attributive adjective predicate (`Σx:H. L(x)`) or nominal `compound_kind(x, L)`.
-    fn hyphen_nominal_compound_items(&self, surface: &str, choice: SenseChoice<'_>) -> Vec<Item> {
-        let s_lc = surface.trim().to_lowercase();
+    ///
+    /// "Committed" is what lookup reaches from the surface ([`Self::candidate_lemmas`]), in any
+    /// spelling and inflection: «fold-changes» is the plural of the entry «fold change», and
+    /// compounding `fold` with `changes` beside it added a reading the lexicon's term rules out.
+    fn hyphen_nominal_compound_items(
+        &self,
+        surface: &str,
+        choice: SenseChoice<'_>,
+        lemmatizer: &dyn Lemmatizer,
+    ) -> Vec<Item> {
         let Some((left_w, head_w)) = hyphen_compound_parts(surface) else {
             return Vec::new();
         };
@@ -3466,10 +3495,7 @@ impl Parser {
         {
             return Vec::new();
         }
-        if self.lex.entries_for(&s_lc).iter().any(|e| {
-            is_ctor(e.item.cat(), "cat_n").is_some()
-                && !e.sense.as_deref().is_some_and(|s| s.starts_with("doc:"))
-        }) {
+        if self.reaches_committed_noun(&self.candidate_lemmas(surface, lemmatizer)) {
             return Vec::new();
         }
         let Some(cat_decl) = inductive_iri(&self.grammar.layer, "urn:eigenius:lexicon:Cat") else {
@@ -3980,10 +4006,10 @@ impl Parser {
                     // hyphen compound whose base is a known adjective seeds the base's transparent
                     // items on the whole-token span (`hypermutable ≡ mutable`).
                     let choice = SenseChoice { scope, cap, ranks };
-                    for it in self.derived_adjective_items(&surface, choice) {
+                    for it in self.derived_adjective_items(&surface, choice, lemmatizer) {
                         chart[i][j].push(it);
                     }
-                    for it in self.hyphen_nominal_compound_items(&surface, choice) {
+                    for it in self.hyphen_nominal_compound_items(&surface, choice, lemmatizer) {
                         chart[i][j].push(it);
                     }
                     // Any leaf with a predicative adjective item (`S[dcl,adj]\NP`) but no degree-scale

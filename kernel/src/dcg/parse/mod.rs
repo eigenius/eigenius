@@ -647,81 +647,55 @@ impl Parser {
             .collect()
     }
 
-    /// Every candidate lemma for a surface, with how the surface reaches it: the raw lowercased
-    /// surface plus every lemma the [`Lemmatizer`] yields in each part of speech, de-duplicated. The
-    /// shared seam used by [`Self::lookup_span`] (seeding), [`Self::contextual_sense_ranks`] (the
-    /// rerank pre-pass) and the OOV check, so all three see exactly the same candidate set; read a
-    /// candidate's entries through [`Self::entries_through`], which applies its [`LemmaSource`].
+    /// Every candidate lemma for a surface, with how the surface reaches it: each spelling of the
+    /// surface ([`spelling_lemmas`]) and every lemma morphology reduces that spelling to,
+    /// de-duplicated. The shared seam used by [`Self::lookup_span`] (seeding),
+    /// [`Self::contextual_sense_ranks`] (the rerank pre-pass) and the OOV check, so all three see
+    /// exactly the same candidate set; read a candidate's entries through [`Self::entries_through`],
+    /// which applies its [`LemmaSource`].
+    ///
+    /// The spellings are the surface as written and two variants, each taken only where it
+    /// RESOLVES (spells an entry, or reduces to one), so neither invents a reading:
+    /// - its American spelling (`tumours` → `tumors`);
+    /// - **hyphen-joined multiword** (D69 §7h): its SPACE form. The corpus writes
+    ///   «microsatellite-stable»; the lexicon holds «microsatellite stable» = C4321493
+    ///   «Microsatellite Stable». Without this the token falls to the right-headed hyphen-compound
+    ///   rule, which treats the left half as transparent and reads the term as plain «stable» — the
+    ///   qualifier that carries the entire content silently disappears from the proposition
+    ///   (measured 2026-08-13: «microsatellite» occurs in none of that sentence's 10 readings).
+    ///   `double-stranded` has no multiword entry and keeps the head rule.
+    ///
+    /// A variant is a spelling like the surface, so morphology reduces it the same way: «fold-changes»
+    /// is «fold changes», the plural of the entry «fold change». Taken unreduced, as the space form
+    /// once was, it reached only an entry spelled exactly so, and the plural of every UMLS term the
+    /// lexicon keys with a space was unknown when written with a hyphen.
     fn candidate_lemmas(
         &self,
         surface: &str,
         lemmatizer: &dyn Lemmatizer,
     ) -> BTreeMap<String, LemmaSource> {
-        let mut candidates: BTreeMap<String, LemmaSource> = BTreeMap::new();
-        let spelled = |candidates: &mut BTreeMap<String, LemmaSource>, lemma: String| {
-            candidates.entry(lemma).or_default().spelled = true;
-        };
-        let reduced = |candidates: &mut BTreeMap<String, LemmaSource>, lemma: String, pos: Pos| {
-            candidates.entry(lemma).or_default().reduced.insert(pos);
-        };
         let trimmed = surface.trim();
-        spelled(&mut candidates, trimmed.to_lowercase());
+        let lower = trimmed.to_lowercase();
         if let Some(stem) = trimmed
             .strip_suffix('s')
             .filter(|st| st.len() >= 2 && all_caps_symbol(st))
         {
-            reduced(&mut candidates, stem.to_lowercase(), Pos::Noun);
+            let mut candidates: BTreeMap<String, LemmaSource> = BTreeMap::new();
+            candidates.entry(lower).or_default().spelled = true;
+            let source = candidates.entry(stem.to_lowercase()).or_default();
+            source.reduced.insert(Pos::Noun);
+            source.s_detached = true;
             return candidates;
         }
-        for pos in [Pos::Noun, Pos::Verb, Pos::Adj, Pos::Adv] {
-            for lemma in lemmatizer.lemmas(surface, pos) {
-                reduced(&mut candidates, lemma.trim().to_lowercase(), pos);
+        let mut candidates = spelling_lemmas(trimmed, lemmatizer);
+        let variants = [british_to_american(&lower), space_spelling(&lower)];
+        for variant in variants.into_iter().flatten() {
+            for (c, source) in self.resolving_lemmas(&variant, lemmatizer) {
+                let into = candidates.entry(c).or_default();
+                into.spelled |= source.spelled;
+                into.reduced.extend(source.reduced);
+                into.s_detached |= source.s_detached;
             }
-        }
-        if let Some(amer) = british_to_american(&trimmed.to_lowercase()) {
-            let amer_resolves = !self.lex.entries_for(&amer).is_empty()
-                || [Pos::Noun, Pos::Verb, Pos::Adj, Pos::Adv]
-                    .iter()
-                    .any(|&pos| {
-                        lemmatizer
-                            .lemmas(&amer, pos)
-                            .into_iter()
-                            .any(|l| !self.lex.entries_for(&l.trim().to_lowercase()).is_empty())
-                    });
-            if amer_resolves {
-                for pos in [Pos::Noun, Pos::Verb, Pos::Adj, Pos::Adv] {
-                    for lemma in lemmatizer.lemmas(&amer, pos) {
-                        reduced(&mut candidates, lemma.trim().to_lowercase(), pos);
-                    }
-                }
-                spelled(&mut candidates, amer);
-            }
-        }
-        // **Hyphen-joined multiword** (D69 §7h): a hyphenated surface whose SPACE form is a real
-        // lexical entry denotes that entry. The corpus writes «microsatellite-stable»; the lexicon
-        // holds «microsatellite stable» = C4321493 «Microsatellite Stable». Without this the token
-        // falls to the right-headed hyphen-compound rule, which treats the left half as transparent
-        // and reads the term as plain «stable» — the qualifier that carries the entire content
-        // silently disappears from the proposition (measured 2026-08-13: «microsatellite» occurs in
-        // none of that sentence's 10 readings). Gated on the entry EXISTING, so it never invents a
-        // span reading: `double-stranded` has no multiword entry and keeps the head rule.
-        if surface.contains('-') {
-            let spaced = surface.trim().to_lowercase().replace('-', " ");
-            if !self.lex.entries_for(&spaced).is_empty() {
-                spelled(&mut candidates, spaced);
-            }
-        }
-        // Domain-plural fallback (D63 §5.1, [`Lemmatizer::regular_plural_stem`]): a DOMAIN-lexicon plural
-        // the (validated) lemmatizer can't reduce (`biomarkers` — `biomarker` ∉ WordNet) gets its crude
-        // singular stem here, so a real entry for that singular is offered a PLURAL reading (stem ≠
-        // surface ⇒ pl in [`Self::lookup_span`]) and takes the bare-plural kind shift. `None` under a
-        // no-morphology lemmatizer, so `Identity`-based demo parses are unaffected.
-        // The `-s` detachment is the noun plural and the verb's third person singular alike
-        // (`immunoblots`, a verb WordNet lacks, reaches its verb only through this stem).
-        if let Some(stem) = lemmatizer.regular_plural_stem(surface) {
-            let stem = stem.trim().to_lowercase();
-            reduced(&mut candidates, stem.clone(), Pos::Noun);
-            reduced(&mut candidates, stem, Pos::Verb);
         }
         if written_in_mixed_case(trimmed) {
             for source in candidates.values_mut() {
@@ -729,6 +703,35 @@ impl Parser {
             }
         }
         candidates
+    }
+
+    /// [`spelling_lemmas`] of a variant spelling where one of them has a reading, and none where
+    /// none does: a variant only adds what it reaches.
+    fn resolving_lemmas(
+        &self,
+        variant: &str,
+        lemmatizer: &dyn Lemmatizer,
+    ) -> BTreeMap<String, LemmaSource> {
+        let found = spelling_lemmas(variant, lemmatizer);
+        if found
+            .iter()
+            .any(|(c, source)| !self.entries_through(c, source).is_empty())
+        {
+            found
+        } else {
+            BTreeMap::new()
+        }
+    }
+
+    /// Whether a hyphenated surface's SPACE spelling has a reading: it spells an entry or reduces to
+    /// one, which [`Self::candidate_lemmas`] seeds on the surface's span.
+    pub(super) fn space_spelling_resolves(
+        &self,
+        surface: &str,
+        lemmatizer: &dyn Lemmatizer,
+    ) -> bool {
+        space_spelling(&surface.trim().to_lowercase())
+            .is_some_and(|spaced| !self.resolving_lemmas(&spaced, lemmatizer).is_empty())
     }
 
     /// The entries of `lemma` that are readings of a surface reaching it through `source`: all of
@@ -1554,11 +1557,53 @@ pub(super) struct LemmaSource {
     /// surface does not spell it, only an open-class entry of one of these is a reading, and a noun
     /// among them is plural.
     pub(super) reduced: BTreeSet<Pos>,
+    /// Morphology reached the lemma by detaching a final `-s` from a spelling of the surface — the
+    /// noun plural's, or the verb's third person singular ([`Lemmatizer::regular_plural_stem`]).
+    pub(super) s_detached: bool,
     /// The surface as written, where its letter case is spelling ([`written_in_mixed_case`]): an
     /// entry is a reading of it only if its form spells each mixed-case word of the surface, case
     /// included ([`spells_as_written`]). The other words match as any word does: «cDNA libraries»
     /// reaches the entry «cDNA library», and «mRNA sequencing» the entry «mRNA Sequencing».
     pub(super) written: Option<String>,
+}
+
+/// A hyphenated word written with spaces (`fold-changes` → `fold changes`). `None` unless every
+/// hyphen joins two parts: in `-0.5` the hyphen is a minus sign, and `0.5` is another word.
+fn space_spelling(lower: &str) -> Option<String> {
+    (lower.contains('-') && lower.split('-').all(|part| !part.trim().is_empty()))
+        .then(|| lower.replace('-', " "))
+}
+
+/// One spelling of a surface and the lemmas morphology reduces it to: the spelling itself
+/// ([`LemmaSource::spelled`]), the [`Lemmatizer`]'s lemmas in each part of speech, and the regular
+/// plural's stem.
+///
+/// The stem is the **domain-plural fallback** (D63 §5.1, [`Lemmatizer::regular_plural_stem`]): a
+/// DOMAIN-lexicon plural the (validated) lemmatizer can't reduce (`biomarkers` — `biomarker` ∉
+/// WordNet) gets its crude singular stem here, so a real entry for that singular is offered a PLURAL
+/// reading (stem ≠ surface ⇒ pl in [`Parser::lookup_span`]) and takes the bare-plural kind shift.
+/// `None` under a no-morphology lemmatizer, so `Identity`-based demo parses are unaffected. The `-s`
+/// detachment is the noun plural and the verb's third person singular alike (`immunoblots`, a verb
+/// WordNet lacks, reaches its verb only through this stem).
+fn spelling_lemmas(spelling: &str, lemmatizer: &dyn Lemmatizer) -> BTreeMap<String, LemmaSource> {
+    let mut out: BTreeMap<String, LemmaSource> = BTreeMap::new();
+    out.entry(spelling.trim().to_lowercase())
+        .or_default()
+        .spelled = true;
+    for pos in [Pos::Noun, Pos::Verb, Pos::Adj, Pos::Adv] {
+        for lemma in lemmatizer.lemmas(spelling, pos) {
+            out.entry(lemma.trim().to_lowercase())
+                .or_default()
+                .reduced
+                .insert(pos);
+        }
+    }
+    if let Some(stem) = lemmatizer.regular_plural_stem(spelling) {
+        let source = out.entry(stem.trim().to_lowercase()).or_default();
+        source.reduced.extend([Pos::Noun, Pos::Verb]);
+        source.s_detached = true;
+    }
+    out
 }
 
 /// Whether `surface` has a capital right after a small letter (`EnVision`, `edgeR`, `HeLa`, `mRNA`).
@@ -1746,6 +1791,22 @@ mod tests {
             gloss: None,
             form: String::new(),
         }
+    }
+
+    /// A hyphen joining two words spells a space; a minus sign before a number does not, or
+    /// `-0.5` would be looked up as `0.5`.
+    #[test]
+    fn only_a_joining_hyphen_spells_a_space() {
+        use super::space_spelling;
+        assert_eq!(
+            space_spelling("fold-changes").as_deref(),
+            Some("fold changes")
+        );
+        assert_eq!(space_spelling("g2-m-phase").as_deref(), Some("g2 m phase"));
+        assert_eq!(space_spelling("-0.5"), None);
+        assert_eq!(space_spelling("-1"), None);
+        assert_eq!(space_spelling("pre-"), None);
+        assert_eq!(space_spelling("changes"), None);
     }
 
     /// `cat_frame` must separate a verb that wants an OBJECT from one that wants a THAT-CLAUSE.

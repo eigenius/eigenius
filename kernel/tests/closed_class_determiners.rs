@@ -1091,6 +1091,107 @@ fn a_mixed_case_word_reaches_only_its_own_spelling() {
     );
 }
 
+/// A term the lexicon keys with a space, as UMLS writes «fold change», nouns for its two words, and
+/// a noun for it to modify.
+const HYPHEN_PLURAL_FIXTURE: &str = r#"
+namespace lexicon   = "urn:eigenius:lexicon";
+namespace fixture   = "urn:eigenius:test:hyphen-plural-fixture";
+class fixture:Zfold : lexicon:Entity { }
+class fixture:Zchange : lexicon:Entity { }
+class fixture:ZfoldZchange : lexicon:Entity { }
+class fixture:Zeffect : lexicon:Entity { }
+resource fixture:e_zeffect : lexicon:LexicalEntry {
+    lexicon:form     = "zeffect";
+    lexicon:cat      = type_expr( lexicon:cat_n(fixture:Zeffect, lexicon:num_any) );
+    lexicon:sem      = fixture:Zeffect;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "wn:zeffect.n.01";
+}
+resource fixture:e_zfold : lexicon:LexicalEntry {
+    lexicon:form     = "zfold";
+    lexicon:cat      = type_expr( lexicon:cat_n(fixture:Zfold, lexicon:num_any) );
+    lexicon:sem      = fixture:Zfold;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "wn:zfold.n.01";
+}
+resource fixture:e_zchange : lexicon:LexicalEntry {
+    lexicon:form     = "zchange";
+    lexicon:cat      = type_expr( lexicon:cat_n(fixture:Zchange, lexicon:num_any) );
+    lexicon:sem      = fixture:Zchange;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "wn:zchange.n.01";
+}
+resource fixture:e_zfold_zchange : lexicon:LexicalEntry {
+    lexicon:form     = "zfold zchange";
+    lexicon:cat      = type_expr( lexicon:cat_n(fixture:ZfoldZchange, lexicon:num_any) );
+    lexicon:sem      = fixture:ZfoldZchange;
+    lexicon:sem_type = type_expr( Set );
+    lexicon:sense    = "umls:C9999001";
+}
+"#;
+
+/// «zfold-zchanges» is «zfold zchanges» written with a hyphen, and that is the plural of the entry
+/// «zfold zchange». The hyphenated spelling goes through morphology as the spaced one does; taken
+/// unreduced it reached no entry, and the plural of a term keyed with a space was unknown. Where the
+/// surface reaches the term, compounding its two words is no reading beside it.
+#[test]
+fn a_hyphenated_plural_reaches_the_term_keyed_with_a_space() {
+    use eigenius_kernel::dcg::{Lemmatizer, Pos};
+    /// Morphy on words WordNet lacks: no lemma, only the regular plural's stem.
+    struct Stems;
+    impl Lemmatizer for Stems {
+        fn lemmas(&self, _surface: &str, _pos: Pos) -> Vec<String> {
+            Vec::new()
+        }
+        fn regular_plural_stem(&self, surface: &str) -> Option<String> {
+            eigenius_kernel::dcg::regular_plural_stem(surface)
+        }
+    }
+    let index = index_with_fixture(HYPHEN_PLURAL_FIXTURE);
+    assert!(index.has_token("zfold-zchanges", &Stems));
+    assert!(
+        !index.has_token("zfold-zchanges", &Identity),
+        "the plural is reached through morphology"
+    );
+    for text in [
+        "HeLa affects the zfold-zchanges",
+        "HeLa affects the zfold-zchange",
+    ] {
+        let readings: Vec<String> = index
+            .parse(text, &Stems)
+            .iter()
+            .map(|it| pretty_term(it.sem()))
+            .collect();
+        assert!(!readings.is_empty(), "{text}");
+        assert!(
+            readings
+                .iter()
+                .all(|t| t.contains("ZfoldZchange") && !t.contains("compound_kind")),
+            "{text}: every reading is the term — got {readings:?}"
+        );
+    }
+}
+
+/// As a modifier, «zfold-zchange» is the term «zfold zchange» and compounds as a noun does. Its
+/// halves composed as an attributive (a `zfold` kind of `zchange`) are no reading beside the term.
+#[test]
+fn a_hyphenated_term_modifies_as_the_term() {
+    let index = index_with_fixture(HYPHEN_PLURAL_FIXTURE);
+    let text = "HeLa affects the zfold-zchange zeffect";
+    let readings: Vec<String> = index
+        .parse(text, &Identity)
+        .iter()
+        .map(|it| pretty_term(it.sem()))
+        .collect();
+    assert!(!readings.is_empty(), "{text}");
+    assert!(
+        readings
+            .iter()
+            .all(|t| t.contains("ZfoldZchange") && !t.contains(":Zchange.")),
+        "{text}: the modifier is the term, not its halves — got {readings:?}"
+    );
+}
+
 /// `zlimited`, as WordNet has `limited`: two adjectives and a noun of its own, and the passive
 /// participle of `zlimit` ranked after them. `zlimit` has its base and finite verb entries. `can`
 /// has an open-class verb beside the closed-class modal.
