@@ -15,15 +15,12 @@
 //! the PROMOTED ones in `ontologies/lexicon/closed-class.esl`, reached through
 //! `testing::bootstrap_context`, and this fixture adds only the content words — two transitive verbs
 //! and two NPs. Reading them from the bootstrap rather than from a probe layer is the point: a copy
-//! of the entries would keep these tests green even if the promotion were wrong. The same
-//! closed-class layer supplies the INTERROGATIVE `what` (`what_subj` / `what_obj`), which is what
-//! makes the last test here meaningful.
+//! of the entries would keep these tests green even if the promotion were wrong.
 //!
 //! The point the tests pin is that a free relative is a DEFINITE DESCRIPTION, not a question and
 //! not an existential: `what affects cells` must come out `the(Σx:Entity. affects(cells, x)).1` —
-//! the ι operator over the Σ the body builds, projected to an entity. The interrogative `what`
-//! (`what_subj`, `cat_q(Entity)`) shares the surface and the body category, so a reading that
-//! leaked from it would be visible here as a `cat_q` parse of the whole sentence.
+//! the ι operator over the Σ the body builds, projected to an entity. The CNL has no questions
+//! (the interrogative `what` was removed 2026-12-21), so the bare string has no reading at all.
 
 use std::sync::Arc;
 
@@ -111,8 +108,7 @@ fn the_free_relatives_iota_is_projected_to_an_entity() {
 }
 
 /// A free relative is a CLAUSE-sized NP, so the whole sentence must still be an `S` that the
-/// felicity gate closes — a `cat_q` reading leaking from the interrogative `what` would not be a
-/// closed declarative parse.
+/// felicity gate closes.
 #[test]
 fn the_sentence_containing_a_free_relative_closes_as_a_declarative() {
     assert!(
@@ -121,22 +117,15 @@ fn the_sentence_containing_a_free_relative_closes_as_a_declarative() {
     );
 }
 
-/// The bare string stays a QUESTION. `what affects cells` on its own closes only as the
-/// interrogative `what_subj`'s answer-property `λx. affects(cells, x)` (`cat_q(Entity)`) — the
-/// free relative is an NP and contributes no standalone reading, so the new entries did not turn a
-/// wh-question into a statement. The two `what` senses coexist and the SPAN selects between them:
-/// the same body yields a question at the top and a definite description under a verb.
+/// The bare string has no reading. `what affects cells` on its own is a free relative, which is an
+/// NP and no sentence, or a question, which the CNL does not have: the free relative did not turn a
+/// question into a statement.
 #[test]
-fn the_bare_string_still_closes_only_as_a_question() {
+fn the_bare_string_has_no_reading() {
     let got = sems("what affects cells");
-    assert_eq!(
-        got.len(),
-        1,
-        "the bare wh-string must keep exactly its one interrogative reading; got {got:?}"
-    );
     assert!(
-        got[0].starts_with('λ') && !got[0].contains("the(Σ"),
-        "that reading must be the answer-property, not a definite description; got {got:?}"
+        got.is_empty(),
+        "the bare wh-string is no sentence of the CNL; got {got:?}"
     );
 }
 

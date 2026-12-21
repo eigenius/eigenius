@@ -534,6 +534,17 @@ fn build_appose_group(g: &Grammar, _rule: BinRule, l: &Item, r: &Item) -> Option
     ) {
         return None;
     }
+    // No head built by COMPOSITION. The rule keeps the head's type index and drops its sem, and a
+    // composed `S/(S\NP_C)` is a fragment awaiting a VP, not a nominal: "Although systemic WRN
+    // inhibition could induce complications" composes to the category of a type-raised
+    // "complications", and the apposition built on it lost the subordinate clause. A nominal head
+    // is lexical, a determiner's application, or a type- or kind-raise.
+    if matches!(
+        l.prov(),
+        Combinator::ForwardComp | Combinator::BackwardComp | Combinator::CrossedComp
+    ) {
+        return None;
+    }
     let cost = l.cost().saturating_add(r.cost());
     appose_group(l.cat(), r.cat(), r.sem(), &g.layer)
         .map(|(cat, sem)| Item::from_parts(cat, sem, Combinator::Apposed, cost))

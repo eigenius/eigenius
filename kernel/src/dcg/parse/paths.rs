@@ -40,15 +40,12 @@ fn retain_distinct_sems<T>(candidates: &mut Vec<T>, sem: impl Fn(&T) -> &Exp) {
     candidates.retain(|c| seen.insert(format!("{:?}", sem(c))));
 }
 
-/// The nodes that span the whole sentence as a finite clause or a wh-question.
+/// The nodes that span the whole sentence as a finite clause.
 pub(crate) fn clause_roots(forest: &Forest) -> Vec<NodeId> {
     forest.cells[0][forest.cells.len() - 1]
         .values()
         .copied()
-        .filter(|&id| {
-            let c = forest.nodes[id].rep.cat();
-            is_finite_clause(c) || is_ctor(c, "cat_q").is_some()
-        })
+        .filter(|&id| is_finite_clause(forest.nodes[id].rep.cat()))
         .collect()
 }
 
@@ -533,9 +530,8 @@ impl Parser {
             }
         }
 
-        // Full-span candidates: a **finite** declarative/polar `S` (denotes `Prop`) or a
-        // wh-question `Q(T)` (denotes `T → Prop`, D63 §8.5). The finiteness gate rejects a bare
-        // base/infinitival clause as a standalone root; partial functors are dropped.
+        // Full-span candidates: a **finite** `S` (a declarative denotes `Prop`). The finiteness gate
+        // rejects a bare base/infinitival clause as a standalone root; partial functors are dropped.
         // The top cell is unbeamed and can hold thousands of candidates over the full lexicon, and
         // each felicity check NbE-evals an impredicative-∃ GQ sem, so classifying all of them OOMs:
         // [`Self::budgeted_readings`] classifies the cheapest [`MAX_READING_TRIES`] and keeps
@@ -543,14 +539,13 @@ impl Parser {
         let mut candidates: Vec<&Item> = chart[0][n - 1]
             .iter()
             .filter(|it| {
-                // Complete results: a **finite** declarative/polar `S` (denotes `Prop`) or a
-                // wh-question `Q(T)` (denotes `T → Prop`, D63 §8.5). The finiteness gate rejects a
-                // bare base/infinitival clause (`S[_,bse]`) as a standalone root; partial functors
-                // are dropped. NOTE: the sem shape cannot discriminate here — a well-formed
+                // Complete results: a **finite** `S`. The finiteness gate rejects a bare
+                // base/infinitival clause (`S[_,bse]`) as a standalone root; partial functors are
+                // dropped. NOTE: the sem shape cannot discriminate here — a well-formed
                 // determiner-subject clause is an unreduced `App` redex (subject-GQ applied to the
                 // VP), structurally identical to a pathological reading; only β-reduction in the
                 // felicity gate below tells them apart.
-                is_finite_clause(it.cat()) || is_ctor(it.cat(), "cat_q").is_some()
+                is_finite_clause(it.cat())
             })
             .collect();
         let tried_imp_fallback = candidates.is_empty();

@@ -492,7 +492,8 @@ mod tests {
             // The `Prop` sibling of `anaphor_of` above: the hypothetical proof a factive
             // subordinator takes for each clause. It inhabits an arbitrary `Prop`, which is sound
             // only because it never survives the felicity gate — the gate freshens every occurrence
-            // into a `ProofObligation` hole, exactly the discipline `anaphor_of` already carries.
+            // into a variable and closes it under a `Σ` at the root of the reading, as it freshens
+            // `anaphor_of` into a referent hole.
             "urn:eigenius:lexicon:hypothesis_of",
             "urn:eigenius:lexicon:speaker",
             "urn:eigenius:lexicon:poss_of",

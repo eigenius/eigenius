@@ -33,9 +33,8 @@ const ANAPHOR_IRI: &str = "urn:eigenius:lexicon:anaphor";
 /// The placeholder a FACTIVE subordinator's `sem` carries for each of its two proof arguments
 /// (D62 2d Fork A). The `Prop` sibling of `anaphor_of`: it stands in the derivation as a closed
 /// constant so the entry gate-passes and the term stays a `Prop` through composition, and the
-/// felicity gate freshens it into a typed free variable — a [`HoleKind::ProofObligation`].
-///
-/// [`HoleKind::ProofObligation`]: super::parse::HoleKind::ProofObligation
+/// felicity gate freshens it into a typed free variable, which it then closes under a `Σ` at the
+/// root of the proposition.
 const HYPOTHESIS_OF_IRI: &str = "urn:eigenius:lexicon:hypothesis_of";
 
 /// Base name of the referent-hole free variable for a pronoun/possessive spanning tokens
@@ -127,14 +126,14 @@ pub(super) struct GateHole {
     /// `true` for a factive subordinator's proof argument (`hypothesis_of`), `false` for a
     /// demonstrative's referent (`anaphor_of`). The two are freshened in ONE traversal because they
     /// have the same shape — a one-argument axiom whose argument IS the hole's type — and differ
-    /// only in what resolves them: an antecedent from the chain, or a witness from the
-    /// justification layer.
+    /// only in what becomes of them: a referent is a parameter an antecedent from the chain fills,
+    /// a proof an obligation the gate closes under a `Σ` at the root.
     pub(super) is_proof: bool,
 }
 
 /// Freshen every `lexicon:anaphor_of(A)` and `lexicon:hypothesis_of(P)` application in a NORMAL
 /// FORM into a typed hole. ONE traversal for both, because they have the same shape — a
-/// one-argument axiom whose argument IS the hole's type — and differ only in what resolves them.
+/// one-argument axiom whose argument IS the hole's type — and differ only in what becomes of them.
 ///
 /// For the referent holes:
 /// each occurrence is replaced by a fresh variable (`$demref$<k>_0`, traversal order — the

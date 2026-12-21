@@ -110,39 +110,41 @@ fn according_to_modifies_a_vp() {
 
 /// `while` takes a gerund VP whose subject is the main clause's: «Two-way ANOVA tested differences
 /// … while modeling individual guide effects» had a forced cut before `while`, which took only a
-/// finite clause. `While` is factive, so the reading stays OPEN on one proof obligation per clause —
+/// finite clause. `While` is factive, so the reading closes one obligation per clause at its root —
 /// the same as the finite subordinator's.
 #[test]
 fn while_takes_a_gerund_vp_sharing_the_subject() {
-    use eigenius_kernel::dcg::HoleKind;
+    use eigenius_kernel::nbe::term::{Exp, Patt};
     let (closed, open) = parser().parse_open(
         "The assay tested the gene while modeling the effect.",
         &Identity,
     );
-    assert!(closed.is_empty(), "a factive clause cannot close");
-    let reading = open
+    assert!(open.is_empty(), "no obligation is left a hole");
+    let reading = closed
         .iter()
-        .find(|p| {
-            let sem = pretty_term(p.item.sem());
+        .find(|it| {
+            let sem = pretty_term(it.sem());
             sem.contains("While") && sem.contains("test") && sem.contains("model")
         })
         .unwrap_or_else(|| {
             panic!(
                 "expected `while` over the gerund VP; got {:#?}",
-                open.iter()
-                    .map(|p| pretty_term(p.item.sem()))
+                closed
+                    .iter()
+                    .map(|it| pretty_term(it.sem()))
                     .collect::<Vec<_>>()
             )
         });
-    let sem = pretty_term(reading.item.sem());
+    let sem = pretty_term(reading.sem());
     assert!(
         sem.contains("model(the(Effect), the(Assay))"),
         "the gerund's subject is the main clause's: {sem}"
     );
-    let proofs = reading
-        .holes
-        .iter()
-        .filter(|h| h.kind == HoleKind::ProofObligation)
-        .count();
+    let mut proofs = 0;
+    let mut cur = reading.sem();
+    while let Exp::Sig(Patt::Var(_), _, body) = cur {
+        proofs += 1;
+        cur = body;
+    }
     assert_eq!(proofs, 2, "one obligation per clause: {sem}");
 }

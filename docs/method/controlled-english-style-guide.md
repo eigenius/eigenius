@@ -242,12 +242,12 @@ tables:
 
 14. **Factive subordinators — `because`, `although`, `while`, `though`, `whilst`** (D62 2d Fork A,
     `2026-10-13`). Write them; do NOT split them. Each presupposes both clauses, and the parser
-    builds `logic:Because(p, q, h_p, h_q)` where `h_p`/`h_q` are HYPOTHETICAL proofs exported as
-    proof obligations for the reasoning layer. Splitting into two sentences would discard the
-    relation, which is the content.
-    - **A factive clause yields an OPEN parse, never a closed one** — the obligations cannot be
-      discharged by the parser (felicity is not truth). That is correct, and it counts as a parse
-      under the success criterion below.
+    builds `Σ(h_p:p). Σ(h_q:q). logic:Because(p, q, h_p, h_q)`: `h_p`/`h_q` are HYPOTHETICAL proofs,
+    closed at the root of the reading as obligations for the reasoning layer to witness. Splitting
+    into two sentences would discard the relation, which is the content.
+    - **A factive clause yields a CLOSED reading** (since `2026-12-21`; before, an open parse that
+      never reached a pool). It asserts both clauses and the relation; the parser discharges no
+      obligation (felicity is not truth).
     - ⚠ **`unless` and `whereas` also parse** — `unless` is `¬S₂ → S₁` (native implication),
       `whereas` denotes what `but` denotes.
     - **A default clause**: `X unless stated otherwise` (also `otherwise stated`, fronted, and with
@@ -303,7 +303,8 @@ tables:
 | **Sentence-initial `So`** (`So this is the complete set.`) | No parse — though sentence-initial `Yet` parses (CLOSED×36), as do the DO §11 transitionals. | Use a covered transitional: `Therefore, this is the complete set.` |
 | **A fronted conditional** (`If the assay fails, the result is void.`) | No parse in the fronted position. | Put the subordinate clause second: `The result is void if the assay fails.` |
 | **An imperative** (`Report the result.` / `Do not report the result.`) | A DECLARED deferral, not an oversight: `lexicon:Mood` has `imp`, and ⟦S[imp,_]⟧ fails closed pending D63 Slice 5. core-en has no imperative either. | Restate as a declarative about what is to be done: `The result should be reported.` |
-| **An embedded question** (`reports where the gene is expressed`, `whether`, `how`, `why`) | Gated on the same Slice 5 interrogative denotation as the imperative. | Nominalize: `reports the location of expression`. |
+| **A question** (`Does WRN loss kill MSI cells?`, `Which genes are essential?`) | Not in the CNL (`2026-12-21`): the CNL states claims, and a question states none. The grammar has no interrogative entries, no `cat_q` and no interrogative mood, so a question has no reading. Before the removal a polar question parsed to the same `Prop` as its declarative and would have been committed as that claim. | State the finding the question leads to: `WRN loss kills MSI cells.` If the text only raises the question, it is not a claim; leave it out of the CNL. |
+| **An embedded question** (`reports where the gene is expressed`, `whether`, `how`, `why`) | No parse. Only the `which`/`what` free relative is covered (`reported which cutoff the study used`), as a definite noun phrase. | Nominalize: `reports the location of expression`. |
 | **A verbless unit** (`The source of the results.`; `ESM1b.`) | A unit must be a sentence; `Parser::parse` returns full-span `S` only. Measured: framing such units as NP subjects recovers them at no better than the length baseline, so this is a register fix, not a grammar gap. | Write the sentence it abbreviates, or route it out of prose (a bibliography annotation is not a claim). |
 | **A bare coordinate or index without its classifier noun** (`The region spans 100 to 200.`; `a window centred on 50`) | A bare number is a count (`cat_num`), not a noun phrase or coordinate designator. | Supply the classifier noun before the index or range: `The region spans positions 100 to 200.`, `a window centred on residue 50`. |
 | **A plural counted NP as a singular measure subject** (`200 base pairs is past the threshold.`) | A plural count NP carries plural grammatical number (`pl`) and does not agree with a singular finite verb (`is`). | Use a singular noun phrase (`That distance is past the threshold.`) or plural agreement. |
@@ -494,7 +495,7 @@ the parser carries. The quantities section already had the better pattern (a cor
 | `probe_closed_class_paradigms` (6 paradigms) | every member of the indefinite-pronoun, possessive-determiner, possessive-pronoun, reflexive, subordinator and complementizer series, as OK / WRONGCAT / LEXICAL. A form "present" via a WordNet content entry is NOT coverage — `nothing` passed that way for 15 occurrences while denoting an entity. |
 | `probe_reduced_relative_pp` | the passive participial ladder: bare, + adverb, + adjunct PP, + agent by-phrase. |
 | `probe_ger_post_nominal` | the ACTIVE participial ladder, each probe paired with its relativizer control, and the SEM printed — the construction once "parsed" as a compound noun pile and a reading count alone did not catch it. |
-| `kernel/tests/closed_class_determiners.rs` | the bootstrap-level assertions for what landed `2026-10-13`: the factive subordinators' two proof obligations, `rather than` ≡ `but not`, `unless`'s negated antecedent, the possessive paradigm in both numbers, indefinite quantification, `can not`. |
+| `kernel/tests/closed_class_determiners.rs` | the bootstrap-level assertions for what landed `2026-10-13`: the factive subordinators' two proof obligations (closed at the root since `2026-12-21`), `rather than` ≡ `but not`, `unless`'s negated antecedent, the possessive paradigm in both numbers, indefinite quantification, `can not`; and since `2026-12-21`, that a question has no reading. |
 
 Three probes carry a tag the guide depends on:
 
@@ -502,8 +503,9 @@ Three probes carry a tag the guide depends on:
   because a missing word is a lexicon problem and a missing rule is a grammar one. That distinction
   retracted two rows mid-revision: the passive AGENT by-phrase was read as a gap when the real cause
   was a derived `-ly` adverb, and `cannot` was read as a wrong category when it had no entry at all.
-- **An OPEN parse counts.** The success criterion below admits closed OR open; a factive subordinator
-  and a possessive determiner both yield open parses by design.
+- **An OPEN parse counts.** The success criterion below admits closed OR open; a possessive
+  determiner yields an open parse by design. (A factive subordinator did too until `2026-12-21`; its
+  obligations now close at the root of the reading.)
 - **A parse is not a correct parse.** `nothing` "passed" for 15 occurrences on a noun reading. Where
   a row's claim is semantic, the probe asserts the SEM, not that a parse exists.
 

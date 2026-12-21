@@ -82,6 +82,10 @@ handles. So:
 
 ## 3. The divergence (dispatch by `kind` — keep separate)
 
+> **Superseded for the factive case (2026-12-21).** A proof obligation is no longer a hole of an
+> open parse: the felicity gate closes it under a `Σ` at the root of the reading, and the
+> `ProofObligation` kind is removed (§5, committed form). The `EntityRef` column stands.
+
 The carrier is unified; the **resolvers are not**, and must not be.
 
 | | `EntityRef` (pronoun) → **D64** | `ProofObligation` (factive) → **grounding** |
@@ -133,6 +137,12 @@ proof-carrying (witnesses substituted for the proof vars, closed) vs. erased (a 
 Either way the *metavariable artifact is transient*; which committed form is right is part of
 the factive-arm design (ties to the expert round-3 questions). The entity case has no such
 ambiguity.
+
+**Decided 2026-12-21: neither — the obligations close under a `Σ` at the root.** The committed
+form is `Σ(h_p:p). Σ(h_q:q). Because(p, q, h_p, h_q)`, a closed `Prop` that asserts both clauses and
+the relation and keeps each obligation as an outer binder for grounding to witness. The reasons, the
+rejected forms and what the root does not cover are in `d62-subordinator-design-findings.md` §6
+item 3.
 
 Deictic `we` (a designated speaker/author referent, not a hole) and the propositional-anaphoric
 `however`/`thus` (an `EntityRef`-like hole over a *Prop* antecedent) slot onto the same carrier

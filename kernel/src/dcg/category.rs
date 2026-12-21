@@ -60,9 +60,6 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
             Vec::new(),
             vec![denote_cat(b)?],
         )),
-        // ⟦Q(T)⟧ = T → Prop — a wh-question denotes its answer-property (the
-        // predicate the answer must satisfy), over the queried type T (D63 §8.5).
-        ("cat_q", [t]) => Ok(Exp::Arrow(Arc::new(t.clone()), Arc::new(Exp::sort(0)))),
         // ⟦Kind⟧ = Set — a kind-denoting NP denotes a type (the kind as a value of
         // `Set`); the predicate over it is `Set → Prop` (D63 §8.5, kind subjects).
         ("cat_kind", []) => Ok(Exp::sort(1)),
@@ -237,12 +234,9 @@ pub fn denote_cat(cat: &Exp) -> Result<Exp, String> {
     }
 }
 
-/// ⟦mood⟧ (D63 §5.1, §8.5). A declarative `S[dcl]` denotes a `Prop`. A **polar**
-/// question `S[q]` *also* denotes a `Prop` — the queried proposition (asked, not
-/// asserted); the `q` tag is what distinguishes it for the consumer (Slice 5a). A
-/// *wh*-question is NOT `cat_s(q, _)` — it is `cat_q(T)` (⟦·⟧ = T → Prop), so it
-/// never reaches here. Imperatives remain deferred (fail closed, not silently
-/// `Prop`).
+/// ⟦mood⟧ (D63 §5.1). A declarative `S[dcl]` denotes a `Prop`. Imperatives remain deferred (fail
+/// closed, not silently `Prop`). The CNL has no interrogative mood: it states claims, and a question
+/// states none.
 fn denote_mood(mood: &Exp) -> Result<Exp, String> {
     let Exp::InductiveCtor(_, name, args) = mood else {
         return Err(format!(
@@ -250,7 +244,7 @@ fn denote_mood(mood: &Exp) -> Result<Exp, String> {
         ));
     };
     match (name.as_str(), args.as_slice()) {
-        ("dcl" | "q", []) => Ok(Exp::sort(0)), // Prop (polar `q` = the queried Prop)
+        ("dcl", []) => Ok(Exp::sort(0)),
         ("imp", []) => Err(format!("⟦S[{name}]⟧ deferred to D63 Slice 5")),
         (n, _) => Err(format!("denote_mood: unexpected mood ctor `{n}`")),
     }

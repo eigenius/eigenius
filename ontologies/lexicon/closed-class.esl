@@ -130,98 +130,22 @@ resource lexicon:dem_ref_obj_sem : lexicon:SemTerm {
     );
 }
 
-// ── wh-question semantics (D63 §8.5, Slice 5b — subject wh) ───────────
-// A wh-question denotes its **answer-property** ⟦Q(T)⟧ = T → Prop. A SUBJECT wh
-// has its gap adjacent to the VP (`S\NP_T`), so it composes by plain application
-// (no extraction): the wh-word is the identity on the VP, narrowing the answer to
-// the queried type T via the category `cat_q(T)`. (Object/embedded extraction —
-// `cat_q(T)/(S/NP_T)` + composition B + Eisner — is Slice 5c.)
-
-// what — unrestricted subject wh (T = Entity): λV. λx:Entity. V(x).
-// (η-expanded — the answer-property is a λ, so the felicity check pushes the
-// queried type into the binder; cf. `which`, where this is what makes the
-// restrictor narrow without needing contravariant function subtyping.)
-resource lexicon:wh_what_sem : lexicon:SemTerm {
-    lexicon:term = type_expr(
-        ( fun (V : lexicon:Entity -> Prop) => fun (x : lexicon:Entity) => V(x)
-          : (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) )
-    );
-}
-// which — restricted subject wh, polymorphic in the noun type T: λA. λV. λx:A. V(x).
-// The η-expansion binds `x:A` (= the queried type T), so the answer-property is
-// `λx:T. V(x) : T → Prop` checked against ⟦Q(T)⟧; the Entity-typed VP `V` accepts
-// the T-typed `x` by the COVARIANT application coercion (`T ≤ Entity`) the kernel
-// supports — no contravariant function subtyping needed.
-resource lexicon:wh_which_sem : lexicon:SemTerm {
-    lexicon:term = type_expr(
-        ( fun (A : Set) => fun (V : A -> Prop) => fun (x : A) => V(x)
-          : forall (A : Set) => (A -> Prop) -> (A -> Prop) )
-    );
-}
-
-// what — subject wh, unrestricted. `cat_q(Entity)/(S\NP_Entity)`: takes the VP on
-// its right, yields the Entity-ranged answer-property.
-resource lexicon:what_subj : lexicon:LexicalEntry {
-    core:description = "grammatical: interrogative/relative pronoun.";
-    lexicon:form     = "what";
-    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_q(lexicon:Entity), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin_any), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
-    lexicon:sem      = lexicon:wh_what_sem;
-    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
-    lexicon:sense    = "what";
-}
-// which — subject wh, restricted by a common noun. `cat_forall(λT. cat_q(T)/(S\NP_T))`:
-// consumes the noun (binding T), then the VP, yielding the T-ranged answer-property.
-// The VP's `S\NP_Entity` fills the `S\NP_T` slot by the contravariant functor
-// subsumption (§8.2 item 4), so `Entity`-typed verbs answer `which gene` queries.
-resource lexicon:which_subj : lexicon:LexicalEntry {
-    core:description = "grammatical: relative pronoun introducing a relative clause ('genes which are essential').";
-    lexicon:form     = "which";
-    lexicon:cat      = type_expr( lexicon:cat_forall(lexicon:num_any, fun (T : Set) => lexicon:fwd(lexicon:m_all, lexicon:cat_q(T), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin_any), lexicon:cat_np(T, lexicon:num_any)))) );
-    lexicon:sem      = lexicon:wh_which_sem;
-    lexicon:sem_type = type_expr( forall (A : Set) => (A -> Prop) -> (A -> Prop) );
-    lexicon:sense    = "which";
-}
-
-// ── Object wh — extraction (D63 §8.5, Slice 5c) ───────────────────────
-// The OBJECT gap is non-adjacent ("what does HeLa affect [gap]?"), so the wh-word
-// consumes a sentence-missing-its-object `S[q]/NP` (built by forward composition B:
-// `does HeLa ∘ affect`). Distinct category from the subject wh (`/(S\NP_T)`); same
-// answer-property sems (reused). CCG uses both categories side by side — context
-// (the presence of the `S[q]/NP` vs the `S\NP` VP) selects which fires.
-
-// what — object wh, unrestricted. `cat_q(Entity)/(S[q]/NP_Entity)`.
-resource lexicon:what_obj : lexicon:LexicalEntry {
-    core:description = "grammatical: interrogative/relative pronoun.";
-    lexicon:form     = "what";
-    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:cat_q(lexicon:Entity), lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:q, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
-    lexicon:sem      = lexicon:wh_what_sem;
-    lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
-    lexicon:sense    = "what";
-}
-// which — object wh, restricted. `cat_forall(λT. cat_q(T)/(S[q]/NP_T))`: consumes
-// the noun (binding T), then the `S[q]/NP` (the gapped sentence), yielding the
-// T-ranged answer-property. The composed `S[q]/NP_Entity` fills the `S[q]/NP_T`
-// slot by the contravariant functor subsumption (§8.2 item 4).
-resource lexicon:which_obj : lexicon:LexicalEntry {
-    core:description = "grammatical: relative pronoun introducing a relative clause ('genes which are essential').";
-    lexicon:form     = "which";
-    lexicon:cat      = type_expr( lexicon:cat_forall(lexicon:num_any, fun (T : Set) => lexicon:fwd(lexicon:m_all, lexicon:cat_q(T), lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:q, lexicon:fin), lexicon:cat_np(T, lexicon:num_any)))) );
-    lexicon:sem      = lexicon:wh_which_sem;
-    lexicon:sem_type = type_expr( forall (A : Set) => (A -> Prop) -> (A -> Prop) );
-    lexicon:sense    = "which";
-}
+// ── Questions are not in the CNL (2026-12-21) ───────────────────────
+// The CNL states claims, and a question states none. The interrogative entries — `what`/`which`
+// over a subject or an object gap, yielding the answer-property `cat_q(T)` (D63 §8.5 slices 5b, 5c)
+// — and the inverted do-support that formed a polar question `S[q]` (slice 5a) were removed with the
+// `cat_q` category and the `q` mood. A polar question denoted the same `Prop` as its declarative, so
+// a question that parsed would have been committed as the claim it asks about.
 
 // ── Free relatives: `what` as a headless relative NP (2026-10-28) ──────
 // «The study reported what affects cells.» / «what the check returned» — a clause missing one NP,
 // used as an ARGUMENT. `what` is "the thing(s) which": one token supplying the silent head, the
 // relativization, and the definiteness.
 //
-// It is the DECLARATIVE TWIN of the two interrogative entries above, and deliberately shaped to
-// say so: the same body in each gap position, differing only in the result and the sem.
-// `what_subj` yields `cat_q(Entity)` over the answer-property `λV.λx. V(x)`; this yields
-// `cat_np(Entity, sg)` over the maximal satisfier. The object-gap body is `S[dcl]/NP` rather than
-// `what_obj`'s `S[q]/NP` — a free relative embeds a declarative, and `S[dcl]/NP` is already built,
-// since it is what `relativize` takes for an object relative.
+// One entry per gap position: the body is `S[dcl]\NP` for a subject gap and `S[dcl]/NP` for an
+// object gap, and the result is `cat_np(Entity, sg)` over the maximal satisfier. A free relative
+// embeds a declarative, and `S[dcl]/NP` is already built, since it is what `relativize` takes for an
+// object relative.
 //
 // This needs NO rule, which is why it is here and not in `constructions.rs`. `relativize` must be
 // a rule because a HEADED relative's result TYPE is built from the body's sem
@@ -259,9 +183,8 @@ resource lexicon:what_free_rel_obj : lexicon:LexicalEntry {
 }
 
 // ── Determiner free relatives / embedded `which`-clauses (2026-11-05) ──
-// Declarative NP twins of `lexicon:which_subj` and `lexicon:which_obj`, mirroring how
-// `lexicon:what_free_rel_subj` and `lexicon:what_free_rel_obj` pair with `what_subj` /
-// `what_obj` above. Consumes the restrictor noun `T : Set` via `cat_forall`, then the
+// The restricted siblings of `lexicon:what_free_rel_subj` and `lexicon:what_free_rel_obj` above.
+// Consumes the restrictor noun `T : Set` via `cat_forall`, then the
 // gapped declarative body (`S[dcl]\NP_T` for a subject gap, `S[dcl]/NP_T` for an object
 // gap, filled by contravariant functor subsumption from an `Entity`-typed verb), and
 // yields a singular definite NP `cat_np(T, sg)` denoting the maximal satisfier
@@ -290,56 +213,6 @@ resource lexicon:which_fr_o : lexicon:LexicalEntry {
     lexicon:sem      = lexicon:which_free_rel_sem;
     lexicon:sem_type = type_expr( forall (A : Set) => (A -> Prop) -> A );
     lexicon:sense    = "which";
-}
-
-// ── Auxiliary `do`-support (D63 §8.5, Slice 5a — polar questions) ─────
-// `does`/`do`/`did` invert to form a yes/no question: `aux + subject + base-VP`.
-// Category `(S[q,fin] / (S[dcl,bse]\NP)) / NP` — takes the subject, then the BASE
-// VP, yields a finite question `S[q]`. ⟦S[q]⟧ = Prop (the queried proposition,
-// `denote_mood(q) = Prop`), so a polar question denotes the same `Prop` as the
-// declarative, `mood`-tagged `q`. `do`-support is semantically vacuous (tense
-// erased): the sem is `λsubj. λV. V(subj)`. The `bse` complement slot makes the
-// `Fin`-meet reject `*does HeLa affects …`.
-//
-// These three and the declarative three below share ONE sense, `do`: a question and a
-// declarative differ in category, not in meaning, and the sense ranker chooses among
-// meanings. With a key per category, «does» offered the ranker two senses under one
-// gloss, and keeping only `does` (the question entry) dropped every declarative reading
-// of «Each event alone does not lead to cell death.»
-
-resource lexicon:do_aux_sem : lexicon:SemTerm {
-    lexicon:term = type_expr(
-        ( fun (subj : lexicon:Entity) => fun (V : lexicon:Entity -> Prop) => V(subj)
-          : lexicon:Entity -> (lexicon:Entity -> Prop) -> Prop )
-    );
-}
-
-// does — present, 3sg do-support.
-resource lexicon:does_aux : lexicon:LexicalEntry {
-    core:description = "grammatical: third-person singular DO-support auxiliary, carrying tense in negation and questions ('does not lead to cell death').";
-    lexicon:form     = "does";
-    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:q, lexicon:fin), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:sg)) );
-    lexicon:sem      = lexicon:do_aux_sem;
-    lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> Prop );
-    lexicon:sense    = "do";
-}
-// do — present, non-3sg do-support.
-resource lexicon:do_aux : lexicon:LexicalEntry {
-    core:description = "grammatical: DO-support auxiliary, carrying tense in negation and questions ('do not lead').";
-    lexicon:form     = "do";
-    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:q, lexicon:fin), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:pl)) );
-    lexicon:sem      = lexicon:do_aux_sem;
-    lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> Prop );
-    lexicon:sense    = "do";
-}
-// did — past do-support (tense erased in v1).
-resource lexicon:did_aux : lexicon:LexicalEntry {
-    core:description = "grammatical: past DO-support auxiliary ('did not respond').";
-    lexicon:form     = "did";
-    lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:fwd(lexicon:m_all, lexicon:cat_s(lexicon:q, lexicon:fin), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any))), lexicon:cat_np(lexicon:Entity, lexicon:num_any)) );
-    lexicon:sem      = lexicon:do_aux_sem;
-    lexicon:sem_type = type_expr( lexicon:Entity -> (lexicon:Entity -> Prop) -> Prop );
-    lexicon:sense    = "do";
 }
 
 // ── Copula `be` — predicative (D63 §8.5, Slice 3a) ────────────────────
@@ -612,7 +485,7 @@ resource lexicon:are_kind : lexicon:LexicalEntry {
 // Verbal: "HeLa does not affect BRCA1" → affect(brca1, hela) → logic:False.
 // Copular: "HeLa is not primary" → is_primary(hela) → logic:False.
 // `¬P := P -> logic:False` (reusing logic:False). Verbal negation uses
-// DECLARATIVE do-support (the non-inverted counterpart of the 5a question aux):
+// DECLARATIVE do-support, the only do-support the CNL has:
 // `do/does/did : (S[dcl,fin]\NP)/(S[dcl,bse]\NP)`, sem `λP.P` (reuses `copula_sem`,
 // just `λP.P`). `not` is a predicate-modifier `λP.λs. ¬P(s)`, in two forms (over
 // `bse` verbal VPs and over `adj` adjectival predicates — no feature-polymorphism).
@@ -663,10 +536,9 @@ resource lexicon:very_adj : lexicon:LexicalEntry {
     lexicon:sem_type = type_expr( (lexicon:Entity -> Prop) -> (lexicon:Entity -> Prop) );
     lexicon:sense    = "very";
 }
-// Declarative do-support (verbal negation / emphatic) — finiteness-lifting `λP.P`. Sense
-// `do`, shared with the question entries (see `lexicon:does_aux`).
+// Declarative do-support (verbal negation / emphatic) — finiteness-lifting `λP.P`. Sense `do`.
 resource lexicon:does_decl : lexicon:LexicalEntry {
-    core:description = "grammatical: third-person singular DO-support auxiliary, carrying tense in negation and questions ('does not lead to cell death').";
+    core:description = "grammatical: third-person singular DO-support auxiliary, carrying tense in negation ('does not lead to cell death').";
     lexicon:form     = "does";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:sg)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
     lexicon:sem      = lexicon:copula_sem;
@@ -675,7 +547,7 @@ resource lexicon:does_decl : lexicon:LexicalEntry {
     lexicon:scope_bearing = true;
 }
 resource lexicon:do_decl : lexicon:LexicalEntry {
-    core:description = "grammatical: DO-support auxiliary, carrying tense in negation and questions ('do not lead').";
+    core:description = "grammatical: DO-support auxiliary, carrying tense in negation ('do not lead').";
     lexicon:form     = "do";
     lexicon:cat      = type_expr( lexicon:fwd(lexicon:m_all, lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:fin), lexicon:cat_np(lexicon:Entity, lexicon:pl)), lexicon:bwd(lexicon:m_all, lexicon:cat_s(lexicon:dcl, lexicon:bse), lexicon:cat_np(lexicon:Entity, lexicon:num_any))) );
     lexicon:sem      = lexicon:copula_sem;
@@ -1147,10 +1019,11 @@ resource lexicon:but_subord : lexicon:LexicalEntry {
 // `lexicon:hypothesis_of` is the Prop sibling of `lexicon:anaphor_of` (the demonstrative's
 // restrictor-typed referent hole) and works the same way: it stands in the derivation as a closed
 // constant so the entry gate-passes and the term stays a `Prop` throughout composition, and the
-// FELICITY GATE freshens each occurrence into a typed free variable — a hole of kind
-// `ProofObligation`. Keeping the term a `Prop` during composition is what makes §5's projection
-// account fall out: negation and the modals apply to it normally and do not discharge the
-// hypothesis, so the obligation projects through them.
+// FELICITY GATE freshens each occurrence into a typed free variable and closes it under a `Σ` at
+// the root of the reading: `Σ(h₁:s1). Σ(h₂:s2). Because(s1, s2, h₁, h₂)`. Keeping the term a `Prop`
+// during composition is what makes §5's projection account fall out: negation and the modals apply
+// to it normally and do not discharge the hypothesis, so the obligation projects through them to
+// the root.
 //
 // It is an axiom inhabiting an arbitrary `Prop`, which is only sound because it never survives the
 // gate — exactly the discipline `anaphor_of : ∀(A:Set) → A` already carries for `Set`.

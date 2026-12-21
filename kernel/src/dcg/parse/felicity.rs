@@ -26,10 +26,9 @@ use super::*;
 
 impl Parser {
     /// Normalize `it.sem()` (NbE β-reduction → a normal form) and keep the item —
-    /// carrying the reduced sem — only if the kernel confirms it **inhabits `⟦cat⟧`**:
-    /// `Prop` for a declarative `S`, `T → Prop` for a wh-question `Q(T)`. Uses
-    /// check-mode (not `check_infer`) so a wh-question's answer-property *lambda* —
-    /// which `check_infer` cannot synthesize — is checked against its expected Π/→.
+    /// carrying the reduced sem — only if the kernel confirms it **inhabits `⟦cat⟧`**
+    /// (`Prop` for a declarative `S`). Uses check-mode, not `check_infer`, so a λ in the
+    /// normal form is checked against its expected Π/→ rather than synthesized.
     pub(super) fn reduced_felicitous(&self, it: &Item) -> Option<Item> {
         let env = self.grammar.env();
         let expected = denote_cat(it.cat()).ok()?;
@@ -148,6 +147,11 @@ impl Parser {
         // occurrence becomes a fresh variable carried at the RESTRICTOR type, so the resolution
         // re-gate vetoes a type-wrong antecedent.
         let (nf, gate_holes) = super::super::holes::freshen_gate_holes(&nf);
+        let (obligations, referents): (Vec<_>, Vec<_>) =
+            gate_holes.into_iter().partition(|h| h.is_proof);
+        // The factive obligations are no holes: they close at the root of the proposition, inside
+        // the referent abstraction, since their types may mention referents and not the reverse.
+        let nf = close_obligations(nf, &obligations);
         // The holes carried by this parse — each a typed parameter (seed holes readback-named
         // `{base}0`; demonstrative holes named by the gate's traversal).
         let mut infos: Vec<HoleInfo> = present
@@ -159,21 +163,24 @@ impl Parser {
                 count: None,
             })
             .collect();
-        infos.extend(gate_holes.into_iter().map(|h| HoleInfo {
+        infos.extend(referents.into_iter().map(|h| HoleInfo {
             var: h.var,
             ty: h.ty,
-            kind: if h.is_proof {
-                HoleKind::ProofObligation
-            } else {
-                HoleKind::EntityRef
-            },
+            kind: HoleKind::EntityRef,
             count: h.count,
         }));
         if dbg {
             eprintln!("    [felicity] check start");
         }
         if infos.is_empty() {
-            // CLOSED: `nf` is a hole-free `Prop`; check it directly against ⟦cat⟧.
+            // CLOSED: `nf` is a hole-free `Prop`; check it directly against ⟦cat⟧. Closing the
+            // obligations named their binders by the gate's traversal; evaluating and reading back
+            // gives them the readback's names, which every other closed reading carries.
+            let nf = if obligations.is_empty() {
+                nf
+            } else {
+                felicity_readback(&eval_env(&nf, &Rho::Nil, &env).ok()?)?
+            };
             let mut ctx =
                 CheckCtx::with_layer(Rho::Nil, Vec::new(), Arc::clone(&self.grammar.layer));
             if let Err(e) = check(&mut ctx, &nf, &expected_val) {
@@ -217,8 +224,10 @@ impl Parser {
 /// What a hole dispatches to once resolved (the carrier's resolver tag — D64). Currently the single
 /// `EntityRef` (pronoun/possessive referents → the D64 anaphora resolver), an *internal-resolution*
 /// hole. (The `Quantification` variant — a bare plural's deferred determiner — was removed with the
-/// kind-predication reshape Phase B, since bare plural/mass now commit to `kind_of(t)`; `ProofObligation`
-/// for factive presuppositions is a planned future arm.) The carrier types each hole per its kind.
+/// kind-predication reshape Phase B, since bare plural/mass now commit to `kind_of(t)`. The
+/// `ProofObligation` variant went on 2026-12-21: a factive presupposition has no antecedent to
+/// resolve it, and the gate now closes it at the root instead — see [`close_obligations`].) The
+/// carrier types each hole per its kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HoleKind {
     /// An unresolved entity referent, resolved by APPLYING a chain antecedent to its parameter
@@ -226,15 +235,40 @@ pub enum HoleKind {
     /// pronoun / possessor (seed-time freshening), the RESTRICTOR class for a demonstrative
     /// (`anaphor_of(A)`, felicity-time freshening — "these findings" resolves only to findings).
     EntityRef,
-    /// An undischarged FACTIVE PRESUPPOSITION (D62 2d Fork A): the hypothetical proof a factive
-    /// subordinator takes for each of its clauses, carried at that clause's own proposition.
-    ///
-    /// Not an anaphora hole, and the D64 resolver must not try to fill it — there is no antecedent
-    /// to apply. It is an OBLIGATION, exported for the justification-logic layer to discharge with
-    /// a witness or to fail closed on. Its scoping IS the projection account: a hypothesis still
-    /// free here projected through whatever negation and modals it passed, because those are formed
-    /// within the context and do not discharge it.
-    ProofObligation,
+}
+
+/// Close a reading's factive obligations at the root of its proposition (D62 2d, the committed
+/// form decided 2026-12-21): `Σ(h₀:P₀)…Σ(hₙ:Pₙ). nf`, `obligations[0]` outermost; `nf` unchanged when
+/// there are none.
+///
+/// A factive subordinator takes a proof of each clause (`Because : Π(p q:Prop) → p → q → Prop`), and
+/// the parser proves no clause, so each proof is a hypothesis `hypothesis_of(P)` that
+/// [`freshen_gate_holes`](super::super::holes::freshen_gate_holes) turns into a free variable. Σ over
+/// `Prop` is a `Prop`, so the closed reading asserts each presupposed clause, then the relation over
+/// those proofs. It is closed, so it pools and commits like any other reading, and the obligations
+/// stay the outer binders of the committed claim, where grounding witnesses them one by one: a false
+/// presupposition makes the claim false at a binder grounding can name.
+///
+/// **The root is the projection account** (`d62-subordinator-design-findings.md` §5). Composition
+/// carries each hypothesis as a closed constant, so negation, the modals and a conditional's
+/// antecedent are built over it and bind nothing, and the closure lands outside all of them: «HeLa
+/// affects BRCA1 if HeLa affects BRCA1 because …» presupposes the `because` clause whatever the
+/// conditional says. That is also why this is not the lexical Σ-conjunction D98 decision 1 rejects,
+/// which a negation built over the meaning would negate.
+///
+/// Every root is a declarative, whose ⟦cat⟧ is `Prop`: the CNL has no questions. An obligation whose
+/// type mentions a variable bound inside the proposition (a factive clause inside a quantifier's
+/// scope) cannot close at the root: the closed term has a free variable, and the gate refuses the
+/// reading. Closing it at its binder is local accommodation, which the plug fix (findings §7) needs
+/// and which is not built.
+fn close_obligations(nf: Exp, obligations: &[super::super::holes::GateHole]) -> Exp {
+    obligations.iter().rev().fold(nf, |body, h| {
+        Exp::Sig(
+            Patt::Var(h.var.clone()),
+            Arc::new(h.ty.clone()),
+            Arc::new(body),
+        )
+    })
 }
 
 /// One typed parameter of an [`OpenParse`]'s abstraction: the binder name (`var`) standing for an

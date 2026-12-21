@@ -1004,18 +1004,36 @@ fn vocabulary(iri: &Iri) -> Option<&'static str> {
 /// head, "the genes") yields `C`; a bare common noun `cat_n(C, _)` yields `C`. A transitive verb
 /// `(S\NP)/NP` or a preposition `cat_pp/cat_np` never matches — their `fwd` ARGUMENT is a bare
 /// `cat_np` (object / prep-object), not a `S\NP` VP, so the inner `bwd` probe fails. `None` otherwise.
+///
+/// [`appose_group`] keeps only the head's type index and drops its sem. That loses nothing but the
+/// determiner when the head is a common-noun phrase, and the words of any other phrase. Three
+/// conditions hold the head to a common-noun phrase; the first two are here, the third, that no
+/// composition built it, is in `build_appose_group`, which sees the head's provenance:
+///
+/// - **Both `S`s of the GQ shape.** The argument's `NP` alone also matches `(S\S)/(S_adj\NP)`, a
+///   functor whose result modifies a sentence.
+/// - **A class other than `lexicon:Entity`.** The nominals typed `Entity` are the indefinite pronouns,
+///   `else`, the speaker `we`, and identifiers and acronyms, which the seeder also gives
+///   `cat_np(Entity, sg)`. None of them classifies, and [`appositive_kinds_match`] passes vacuously
+///   against `Entity`. Over the 740 WRN sentences (2026-12-21) this condition removes 1,876 readings
+///   that the other two keep, in 25 sentences, among them 296 of «We analyzed data from large-scale
+///   CRISPR knockout screens and RNAi silencing screens.». In the five of those sentences read, every
+///   such reading lacks words of its sentence.
 fn appositive_head_type(head_cat: &Exp) -> Option<&Exp> {
+    let classifies = |ty: &Exp| !matches!(sigma_base(ty), Exp::EigonClass(c) if c.as_str() == "urn:eigenius:lexicon:Entity");
     // Determined subject GQ  S/(S\NP_C) = fwd(S, bwd(S, cat_np(C, _))): the ARGUMENT (arg 1) is the VP.
-    if let Some((_m, _result, arg)) = slash_parts(head_cat, "fwd") {
-        if let Some((_am, _s, np)) = slash_parts(arg, "bwd") {
-            if let Some([ty, _num]) = is_ctor(np, "cat_np") {
-                return Some(ty);
+    if let Some((_m, result, arg)) = slash_parts(head_cat, "fwd") {
+        if let Some((_am, vp_result, np)) = slash_parts(arg, "bwd") {
+            if is_ctor(result, "cat_s").is_some() && is_ctor(vp_result, "cat_s").is_some() {
+                if let Some([ty, _num]) = is_ctor(np, "cat_np") {
+                    return Some(ty).filter(|ty| classifies(ty));
+                }
             }
         }
     }
     // Bare common noun  cat_n(C, _).
     if let Some([ty, _num]) = is_ctor(head_cat, "cat_n") {
-        return Some(ty);
+        return Some(ty).filter(|ty| classifies(ty));
     }
     None
 }
@@ -2064,6 +2082,87 @@ mod tests {
             appose_group(&verb, &group, &group_sem, &layer).is_none(),
             "a verb's fwd-argument is an object NP, not a VP — no apposition head type"
         );
+
+        // A functor `(S\S)/(S_adj\NP_Gene)`, the shape of "Although systemic WRN inhibition could
+        // induce complications" over a gene: its argument is an `X\NP`, but its result is a sentence
+        // modifier, not a sentence. The kinds match, so only the shape check refuses it.
+        let s_adj = ctor("cat_s", vec![ctor("dcl", vec![]), ctor("adj", vec![])]);
+        let subordinate = ctor(
+            "fwd",
+            vec![
+                ctor("bwd", vec![decl_s(), decl_s()]),
+                ctor("bwd", vec![s_adj, np(cls("urn:eigenius:lexicon:Gene"))]),
+            ],
+        );
+        assert!(
+            appose_group(&subordinate, &group, &group_sem, &layer).is_none(),
+            "a functor whose result is not a sentence is no subject GQ, whatever its argument"
+        );
+
+        // "loss events are predominantly" : S/(S\NP_Entity), by forward composition — the category of
+        // a type-raised NP, before the Entity-typed group "insertion or deletion mutations". The
+        // kinds match (both `Entity`), so only the class check refuses it.
+        let entity = cls("urn:eigenius:lexicon:Entity");
+        let entity_group = ctor(
+            "cat_group",
+            vec![entity.clone(), ctor("conn_or", vec![]), ctor("pl", vec![])],
+        );
+        let fragment = ctor(
+            "fwd",
+            vec![
+                ctor("cat_s", vec![ctor("dcl", vec![]), ctor("fin", vec![])]),
+                ctor("bwd", vec![decl_s(), np(entity)]),
+            ],
+        );
+        assert!(
+            appose_group(&fragment, &entity_group, &group_sem, &layer).is_none(),
+            "a head over lexicon:Entity classifies nothing"
+        );
+    }
+
+    /// The rule refuses a head built by **composition**, at a category it accepts from a type-raise:
+    /// "Although systemic WRN inhibition could induce complications" composes to the `S/(S\NP_C)` of a
+    /// type-raised "complications", and its words would be dropped.
+    #[test]
+    fn close_apposition_refuses_a_composed_head() {
+        use crate::dcg::item::{Combinator, Cost, Item};
+        use crate::dcg::rules::registry::BinRule;
+        let parser = crate::dcg::parse::Parser::build(Arc::clone(
+            crate::testing::bootstrap_context().head(),
+        ));
+        let (grammar, _, _) = parser.forest_of("genes");
+        let gene = cls("urn:eigenius:lexicon:Gene");
+        let gq = ctor(
+            "fwd",
+            vec![decl_s(), ctor("bwd", vec![decl_s(), np(gene.clone())])],
+        );
+        let group = Item::from_parts(
+            ctor(
+                "cat_group",
+                vec![gene, ctor("conn_and", vec![]), ctor("pl", vec![])],
+            ),
+            list_term(&[cls("urn:eigenius:lexicon:Brca1")]),
+            Combinator::ForwardApp,
+            Cost::ZERO,
+        );
+        let appose = |prov| {
+            let head = Item::from_parts(gq.clone(), Exp::Unit, prov, Cost::ZERO);
+            grammar.apply_bin_rule(BinRule::ApposeGroup, &head, &group)
+        };
+        assert!(
+            appose(Combinator::TypeRaised).is_some(),
+            "a type-raised head apposes"
+        );
+        for prov in [
+            Combinator::ForwardComp,
+            Combinator::BackwardComp,
+            Combinator::CrossedComp,
+        ] {
+            assert!(
+                appose(prov).is_none(),
+                "a head built by {prov:?} is a fragment"
+            );
+        }
     }
 
     /// A classifier already carrying a **postmodifying PP** or an already-designated one is refused:

@@ -237,7 +237,11 @@ and for manner in a protocol (`foci … were scored similarly`).
      `→`-introduction, which filters it. The obligation rides the open-parse carrier
      (`docs/notes/d62-d64-open-parse-carrier.md`) as a `ProofObligation` hole, discharged by a
      grounding verdict (`Holds` / `Open` / `Fails`) and failing closed. The same mechanism serves
-     factives (`found that`), definites and `again`.
+     factives (`found that`), definites and `again`. *(Revised 2026-12-21: there is no
+     `ProofObligation` hole; the felicity gate closes each obligation still free at the root under
+     a `Σ`, so the committed claim carries it as an outer binder for grounding to witness —
+     `d62-subordinator-design-findings.md` §6 item 3. That closure is applied after composition, so
+     it does not meet the objection to Σ-conjunction below.)*
    - *Σ-conjunction*, `Σ(h : ∃C. A ∈ C ∧ R(C, B)). …` — rejected. It puts the presupposition inside the
      proposition, so a negation over the meaning negates it too; getting `not solely` right then
      requires placing the negation inside by hand, which is the lexicalized form below.
@@ -248,7 +252,9 @@ and for manner in a protocol (`foci … were scored similarly`).
    - *Depends on the `ProofObligation` arm, which is not built.* The carrier was built to take it —
      `HoleInfo` carries a `kind` for that purpose — but `HoleKind`
      (`kernel/src/dcg/parse/felicity.rs`) has only `EntityRef`, and the arm is documented as
-     planned. Exclusives would be its second client, after factives.
+     planned. Exclusives would be its second client, after factives. *(Revised 2026-12-21: built for
+     the factive subordinators as a placeholder, `lexicon:hypothesis_of(P)`, that the felicity gate
+     freshens and closes at the root, not as a hole kind.)*
    - *Inherited gap: plugs.* An attitude or report verb must bind the obligations its complement
      emits (findings §7). An opaque report axiom (`Prop → Entity → Prop`) acts as a hole instead, so
      the obligation projects to the author. `These observations suggest that WRN dependency is not
@@ -430,8 +436,9 @@ and for manner in a protocol (`foci … were scored similarly`).
      the paper states. `MMR deficiency … does not fully explain this interaction, suggesting that
      genomic lesions … promote WRN dependence` names a co-factor whose type differs from `A`'s; a
      version that ranges factors over `A`'s noun type fails it.
-   - Depends on the carrier's `ProofObligation` arm (decision 1), which is not built, and on the
-     paper's causal predicates being declared (decision 6). The `suggest` sentence in decision 1 is
+   - Depends on decision 1's presupposition mechanism (built for the factive subordinators as the
+     gate's root closure, 2026-12-21) and on the paper's causal predicates being declared
+     (decision 6). The `suggest` sentence in decision 1 is
      the plug test.
    - The definition's first half, `the co-occurrence of these two events leads to cell death`, also
      needs a group as an entity (decision 6), which D68 §5 defers; its second half, `each event alone

@@ -50,8 +50,8 @@ class lexicon:Entity {
 //
 // ── Features (D63 §5.1) ───────────────────────────────────────────────
 // Atoms are parametrized by morphosyntactic features. **Mood** is the only
-// feature that alters ⟦·⟧ (a declarative is a Prop; question/imperative are
-// deferred to D63 Slice 5). **Num** (number) and **Fin** (verb form) are
+// feature that alters ⟦·⟧ (a declarative is a Prop; the imperative is deferred to
+// D63 Slice 5, and the CNL has no questions). **Num** (number) and **Fin** (verb form) are
 // *syntactic routing only* — fully erased by ⟦·⟧, used by the parser's
 // feature-meet to gate composition (agreement, subcategorization). `*_any` is
 // the underspecified top (WordNet imports carry it; morphology refines it).
@@ -71,13 +71,13 @@ class lexicon:Entity {
 // reflexive constructor is strictly positive, hence sound.
 // Mood — the clause type of a sentence. One of the two features that alter ⟦·⟧ (the other is
 // `Reading`, D95):
-// declaratives denote a `Prop`; questions / imperatives denote distinct things
-// (deferred to D63 Slice 5, where ⟦·⟧ fails closed rather than denoting `Prop`).
+// declaratives denote a `Prop`; imperatives denote a distinct thing (deferred to D63 Slice 5,
+// where ⟦·⟧ fails closed rather than denoting `Prop`). There is no interrogative mood: the CNL
+// states claims, and a question states none (removed 2026-12-21).
 data lexicon:Mood {
-    description = "Clause mood — a SYNTACTIC feature of `cat_s`, and one of the two places where the categorial denotation branches (a measure phrase's `Reading` is the other): ⟦S[dcl,_]⟧ = Prop, while the interrogative and imperative moods denote their own shapes. Unlike Num/Fin/Prep/Mode it is therefore not erased by ⟦·⟧.";
+    description = "Clause mood — a SYNTACTIC feature of `cat_s`, and one of the two places where the categorial denotation branches (a measure phrase's `Reading` is the other): ⟦S[dcl,_]⟧ = Prop, while the imperative mood denotes its own shape. Unlike Num/Fin/Prep/Mode it is therefore not erased by ⟦·⟧. The CNL has no interrogative mood: it states claims, and a question states none.";
 
     dcl,   // declarative — "a gene affects a cell line" (⟦S[dcl,_]⟧ = Prop)
-    q,     // interrogative — "does a gene affect a cell line?" (Slice 5)
     imp,   // imperative — "affect the cell line" (Slice 5)
 }
 
@@ -369,14 +369,6 @@ data lexicon:Cat : Type 1 {
     // Conn), reciprocal, and collective (verb typed over the whole `List C`).
     // Arises from `and`/`or` coordination of NPs.
     cat_group : Set -> lexicon:Conn -> lexicon:Num -> lexicon:Cat,
-    // Q(T) — a wh-question over the queried type T (D63 §8.5, Slice 5). A question
-    // denotes its **answer-property**: ⟦Q(T)⟧ = T → Prop (the predicate the answer
-    // must satisfy) — e.g. "what affects HeLa" → `λx:Entity. affects(hela, x)`,
-    // "which gene affects HeLa" → `λx:Gene. affects(hela, x)`. T is carried
-    // (CN-as-types) so the restrictor ("which GENE") narrows the answer type, exactly
-    // as determiners carry T. (Polar yes/no questions stay `cat_s(q, _)` with
-    // ⟦·⟧ = Prop — a distinct shape; D63 §8.5 Slice 5a.)
-    cat_q : Set -> lexicon:Cat,
     // Kind(C) — a KIND-denoting NP: a bare-plural/generic noun ("genes") used as a
     // subject denotes the **kind C as a type**, not an individual of C. So unlike
     // `cat_np(T)` (⟦NP(T)⟧ = T, an individual), ⟦cat_kind⟧ = `Set` — the NP denotes a

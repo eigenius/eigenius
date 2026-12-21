@@ -624,6 +624,13 @@ pub fn verbalize(sem: &Exp, vb: &Vb) -> String {
     if let Some((a, b)) = as_arrow(sem) {
         return format!("if {}, then {}", verbalize(a, vb), verbalize(b, vb));
     }
+    // A factive obligation the felicity gate closed at the root: the relation it proves states the
+    // clause, so the binder has no surface of its own.
+    if let Exp::Sig(Patt::Var(h), _, body) = sem {
+        if is_factive_obligation(body, h) {
+            return verbalize(body, vb);
+        }
+    }
     if let Exp::Sig(binder, base, restr) = sem {
         let np = noun_phrase(binder, base, restr, vb);
         return format!("{} {np}", article(&np));
@@ -645,6 +652,17 @@ pub fn verbalize(sem: &Exp, vb: &Vb) -> String {
     }
     if let Some(local) = axiom_local(head) {
         match (local, args.len()) {
+            // `Because(p, q, proof_p, proof_q)` — «p because q»; the proofs have no surface.
+            (_, 4) if factive_word(local).is_some() => {
+                let word = factive_word(local).expect("just matched");
+                let main = verbalize(args[0], vb);
+                let sub = verbalize(args[1], vb);
+                return if word == "although" {
+                    format!("{main}, although {sub}")
+                } else {
+                    format!("{main} {word} {sub}")
+                };
+            }
             ("subclass_of", 2) => {
                 return format!(
                     "every {} is {}",
@@ -1180,6 +1198,45 @@ pub fn verbalize(sem: &Exp, vb: &Vb) -> String {
         return name_atom(local, vb);
     }
     bracket(sem)
+}
+
+/// The word a FACTIVE relation (D62 2d, `logic.esl`) renders by: `Because(p, q, proof_p, proof_q)`
+/// is «p because q».
+fn factive_word(local: &str) -> Option<&'static str> {
+    match local {
+        "Because" => Some("because"),
+        "Although" => Some("although"),
+        "While" => Some("while"),
+        _ => None,
+    }
+}
+
+/// Is `h` a factive obligation's binder: does `body` mention it, and only as a factive relation's
+/// proof argument? Every such `Σ` comes from the felicity gate, which closes the obligations at the
+/// root of the reading (`parse::felicity::close_obligations`).
+fn is_factive_obligation(body: &Exp, h: &str) -> bool {
+    use crate::nbe::check::exp_mentions_var;
+    fn outside_proofs(e: &Exp, h: &str) -> bool {
+        let (head, args) = app_spine(e);
+        if args.len() == 4 && axiom_local(head).and_then(factive_word).is_some() {
+            let proof = |a: &Exp| !matches!(a, Exp::Var(v) if v == h) && exp_mentions_var(a, h);
+            return outside_proofs(args[0], h)
+                || outside_proofs(args[1], h)
+                || proof(args[2])
+                || proof(args[3]);
+        }
+        let shadows = |p: &Patt| matches!(p, Patt::Var(v) if v == h);
+        match e {
+            Exp::App(f, x) => outside_proofs(f, h) || outside_proofs(x, h),
+            Exp::Lam(p, b) => !shadows(p) && outside_proofs(b, h),
+            Exp::Sig(p, a, b) | Exp::Pi(p, a, b) => {
+                outside_proofs(a, h) || (!shadows(p) && outside_proofs(b, h))
+            }
+            Exp::Arrow(a, b) => outside_proofs(a, h) || outside_proofs(b, h),
+            other => exp_mentions_var(other, h),
+        }
+    }
+    exp_mentions_var(body, h) && !outside_proofs(body, h)
 }
 
 /// `And(P(subj), rNNNNNNNN(P, subj))` → "clause adv" when `P` applied to `subj` matches `left`.
@@ -2972,6 +3029,65 @@ mod register_tests {
         assert_eq!(atom_key("unk_polyphen_2"), "unk_polyphen_2");
         assert_eq!(atom_key("class_uba"), "class_uba");
         assert_eq!(atom_key("lit_hgvs"), "lit_hgvs");
+    }
+
+    /// A factive reading, `Σ(h₀:p). Σ(h₁:q). Because(p, q, h₀, h₁)` with the obligations the felicity
+    /// gate closed at its root, reads «p because q»: the relation states both clauses, and the
+    /// obligations and proofs have no surface.
+    #[test]
+    fn a_factive_reading_states_each_clause_once() {
+        let l = layer();
+        let names: BTreeMap<String, String> = [
+            ("C0388246", "WRN"),
+            ("n13780719", "model"),
+            ("v01569566", "install"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let surf = Vb::surface(&names, &l);
+        let wrn = cls("urn:eigenius:umlscui:C0388246");
+        let model = cls("urn:eigenius:wn:n13780719");
+        let p = app2(
+            "urn:eigenius:ontology:v01569566_t",
+            wrn.clone(),
+            model.clone(),
+        );
+        let q = app2("urn:eigenius:ontology:v01569566_t", model, wrn);
+        let reading = |relation: &str| {
+            let applied = [
+                p.clone(),
+                q.clone(),
+                Exp::Var("G#0".into()),
+                Exp::Var("G#1".into()),
+            ]
+            .into_iter()
+            .fold(
+                Exp::EigonAxiom(Iri::parse(relation).expect("iri")),
+                |f, a| Exp::App(Arc::new(f), Arc::new(a)),
+            );
+            Exp::Sig(
+                Patt::Var("G#0".into()),
+                Arc::new(p.clone()),
+                Arc::new(Exp::Sig(
+                    Patt::Var("G#1".into()),
+                    Arc::new(q.clone()),
+                    Arc::new(applied),
+                )),
+            )
+        };
+        assert_eq!(
+            verbalize(&reading("urn:eigenius:logic:Because"), &surf),
+            "model install WRN because WRN install model"
+        );
+        assert_eq!(
+            verbalize(&reading("urn:eigenius:logic:Although"), &surf),
+            "model install WRN, although WRN install model"
+        );
+        assert_eq!(
+            verbalize(&reading("urn:eigenius:logic:While"), &surf),
+            "model install WRN while WRN install model"
+        );
     }
 
     #[test]

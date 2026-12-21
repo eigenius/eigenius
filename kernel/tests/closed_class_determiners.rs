@@ -2617,20 +2617,45 @@ fn an_indefinite_pronoun_quantifies() {
     );
 }
 
-/// A FACTIVE subordinator exports its presuppositions as proof obligations (D62 2d, Fork A).
+/// `f(a₀, …, aₙ)` as `(f, [a₀, …, aₙ])`.
+fn app_spine(e: &Exp) -> (&Exp, Vec<&Exp>) {
+    let mut args = Vec::new();
+    let mut cur = e;
+    while let Exp::App(f, x) = cur {
+        args.push(x.as_ref());
+        cur = f;
+    }
+    args.reverse();
+    (cur, args)
+}
+
+/// The obligations a reading closes at its root, `Σ(h₀:P₀)…Σ(hₙ:Pₙ). body`, as
+/// `([(h₀, P₀), …], body)`.
+fn root_obligations(sem: &Exp) -> (Vec<(String, &Exp)>, &Exp) {
+    use eigenius_kernel::nbe::term::Patt;
+    let mut out = Vec::new();
+    let mut cur = sem;
+    while let Exp::Sig(Patt::Var(h), p, body) = cur {
+        out.push((h.clone(), p.as_ref()));
+        cur = body;
+    }
+    (out, cur)
+}
+
+/// A FACTIVE subordinator's presuppositions close at the root of its reading (D62 2d, Fork A; the
+/// committed form decided 2026-12-21).
 ///
 /// `because`/`although`/`while` presuppose both clauses, and the decided treatment makes that a
 /// typing requirement: `logic:Because : Π(p q:Prop) → p → q → Prop` takes PROOFS of both. The parser
 /// never proves a clause, so the arguments are hypothetical — `lexicon:hypothesis_of(P)` stands in
 /// the derivation as a closed constant (so the entry gate-passes and the term stays a `Prop`
-/// through composition) and the felicity gate freshens each into a typed free variable.
+/// through composition) — and the felicity gate freshens each into a variable and closes it under a
+/// `Σ` at the root: `Σ(h₀:p). Σ(h₁:q). Because(p, q, h₀, h₁)`.
 ///
-/// The result is an OPEN parse with two `ProofObligation` holes, each carried at its own clause's
-/// proposition. It can never close by anaphora — there is no antecedent for a proof — which is the
-/// point: the obligation leaves the parser for the justification layer to discharge or fail on.
+/// The reading is CLOSED: it asserts both clauses and the relation over their proofs, and it keeps
+/// each obligation as an outer binder, typed at its own clause, for grounding to witness.
 #[test]
-fn a_factive_subordinator_exports_proof_obligations() {
-    use eigenius_kernel::dcg::HoleKind;
+fn a_factive_subordinator_closes_its_obligations_at_the_root() {
     let (_layer, index) = index_over_bootstrap();
 
     for (word, head) in [
@@ -2641,40 +2666,106 @@ fn a_factive_subordinator_exports_proof_obligations() {
         ("though", "Although"),
         ("whilst", "While"),
     ] {
-        let s = format!("HeLa affects BRCA1 {word} HeLa affects BRCA1");
+        let s = format!("HeLa affects BRCA1 {word} BRCA1 affects HeLa");
         let (closed, open) = index.parse_open(&s, &Identity);
-        assert!(
-            closed.is_empty(),
-            "{word}: a factive clause cannot close — its presuppositions are undischarged"
-        );
-        let p = open
-            .first()
-            .unwrap_or_else(|| panic!("{word}: must give an OPEN parse"));
-        let proofs: Vec<_> = p
-            .holes
+        assert!(open.is_empty(), "{word}: no obligation is left a hole");
+        let it = closed
             .iter()
-            .filter(|h| h.kind == HoleKind::ProofObligation)
-            .collect();
+            .find(|it| pretty_term(it.sem()).contains(head))
+            .unwrap_or_else(|| {
+                panic!(
+                    "{word}: must give a CLOSED reading over `{head}`, got {:#?}",
+                    closed
+                        .iter()
+                        .map(|it| pretty_term(it.sem()))
+                        .collect::<Vec<_>>()
+                )
+            });
+        let sem = pretty_term(it.sem());
+        let (obligations, body) = root_obligations(it.sem());
         assert_eq!(
-            proofs.len(),
+            obligations.len(),
             2,
-            "{word}: one obligation per clause, got {:?}",
-            p.holes.iter().map(|h| &h.var).collect::<Vec<_>>()
+            "{word}: one obligation per clause: {sem}"
         );
-        let sem = pretty_term(p.item.sem());
+        let (rel, args) = app_spine(body);
         assert!(
-            sem.contains(head),
+            matches!(rel, Exp::EigonAxiom(i) if i.as_str() == format!("urn:eigenius:logic:{head}")),
             "{word}: the relation is the typed content, not a conjunction: {sem}"
         );
-        // Each obligation is carried at a PROPOSITION — its own clause — not at `Entity`.
-        for h in proofs {
-            let ty = pretty_term(&h.ty);
-            assert!(
-                ty.contains("affect"),
-                "{word}: the hole stands at its clause's proposition, got {ty}"
+        assert_eq!(args.len(), 4, "{word}: two clauses and two proofs: {sem}");
+        // Each obligation is typed at its own clause, main first, and the relation takes it as
+        // that clause's proof.
+        for (k, (h, p)) in obligations.iter().enumerate() {
+            assert_eq!(
+                *p, args[k],
+                "{word}: obligation {k} stands at clause {k}: {sem}"
+            );
+            assert_eq!(
+                args[k + 2],
+                &Exp::Var(h.clone()),
+                "{word}: proof {k} is obligation {k}'s binder: {sem}"
             );
         }
+        assert_ne!(args[0], args[1], "{word}: the two clauses differ: {sem}");
     }
+}
+
+/// The closure is at the ROOT, which is the projection account (D62 findings §5): composition builds
+/// a conditional over the `because` clause, and the obligations still close outside the conditional,
+/// so the reading presupposes both clauses whatever the conditional says.
+#[test]
+fn a_factive_obligation_projects_out_of_a_conditional() {
+    let (_layer, index) = index_over_bootstrap();
+    let s = "HeLa affects BRCA1 if HeLa affects BRCA1 because BRCA1 affects HeLa";
+    let (closed, _open) = index.parse_open(s, &Identity);
+    let shapes: Vec<String> = closed.iter().map(|it| pretty_term(it.sem())).collect();
+    let projected = closed.iter().any(|it| {
+        let (obligations, body) = root_obligations(it.sem());
+        let antecedent = match body {
+            Exp::Arrow(a, _) => a.as_ref(),
+            Exp::Pi(eigenius_kernel::nbe::term::Patt::Unit, a, _) => a.as_ref(),
+            _ => return false,
+        };
+        obligations.len() == 2
+            && matches!(app_spine(antecedent).0,
+                Exp::EigonAxiom(i) if i.as_str() == "urn:eigenius:logic:Because")
+    });
+    assert!(
+        projected,
+        "a reading with `because` inside the conditional's antecedent closes its obligations \
+         outside the conditional; got {shapes:#?}"
+    );
+}
+
+/// A factive reading with a pronoun stays OPEN on the pronoun alone. Its obligations close inside the
+/// referent's abstraction, since the main clause's obligation mentions the referent, and resolving
+/// the pronoun yields the closed reading over the antecedent.
+#[test]
+fn a_factive_reading_with_a_pronoun_is_open_on_the_referent_alone() {
+    let (layer, index) = index_over_bootstrap();
+    let (_closed, open) =
+        index.parse_open("it affects BRCA1 because BRCA1 affects HeLa", &Identity);
+    let o = open
+        .iter()
+        .find(|o| pretty_term(o.item.sem()).contains("Because"))
+        .expect("an open reading over `Because`");
+    assert_eq!(o.holes.len(), 1, "the referent is the only hole");
+    let resolved = index
+        .resolve_open(o, &[(o.holes[0].var.clone(), entity_ante(&layer, "hela"))])
+        .expect("the referent resolves");
+    let sem = pretty_term(resolved.sem());
+    let (obligations, body) = root_obligations(resolved.sem());
+    assert_eq!(obligations.len(), 2, "both obligations close: {sem}");
+    let (_rel, args) = app_spine(body);
+    assert_eq!(
+        obligations[0].1, args[0],
+        "the main clause's obligation: {sem}"
+    );
+    assert!(
+        format!("{:?}", obligations[0].1).contains("urn:eigenius:lexicon:hela"),
+        "the obligation names the antecedent: {sem}"
+    );
 }
 
 /// `cannot` is ONE token with no entry; `can not` is two tokens that both have one.
@@ -3019,10 +3110,9 @@ fn packing_router_decision_is_correct() {
     assert!(on.routes_packed("a gene that affects HeLa is large", &Identity));
     // Coordination (`and`/`or`) is packed now (§11 3g.3 — the `Coordinate` edge).
     assert!(on.routes_packed("HeLa and BRCA1 affect HeLa", &Identity));
-    // The restrictive which-relative and the wh-determiner `which` are packed now (§11 3g.3):
-    // `which` is no longer a blanket guard — only its pied-piping use routes unpacked.
+    // The restrictive which-relative is packed now (§11 3g.3): `which` is no longer a blanket
+    // guard — only its pied-piping use routes unpacked.
     assert!(on.routes_packed("a gene which affects HeLa is large", &Identity));
-    assert!(on.routes_packed("which cell line affects HeLa", &Identity));
 
     // Comma constructs are packed (§11 3g.3): list coordination builds the deferred `cat_coord` /
     // `cat_group` via `Coordinate` edges + the `CoordComplete` unary shift — all binary/unary, so the
@@ -3110,9 +3200,8 @@ fn packed_forest_equals_unpacked_on_core_grammar() {
             // Contrastive `but not` (§11 3g.3 — the ButNot edge) + plain `but` (the subordinator leaf):
             ("HeLa affects BRCA1 but not HeLa", true), // bare-name contrastive object ellipsis
             ("HeLa affects BRCA1 but HeLa affects BRCA1", true), // plain `but` subordinator (leaf)
-            // Restrictive which-relative + wh-determiner `which` (§11 3g.3 — Relativize edge / leaves):
+            // Restrictive which-relative (§11 3g.3 — Relativize edge):
             ("every cell line which affects HeLa is primary", true), // which-relative (Relativize)
-            ("which cell line affects HeLa", true), // subject wh-determiner (cat_q, lexical leaf)
             // Comma constructs (§11 3g.3 — Coordinate / Appositive* / AbsorbComma edges):
             ("HeLa, BRCA1 affect HeLa", true), // comma list coordination (2-member group)
             ("HeLa affects BRCA1 , which affects HeLa", true), // verb-object appositive
@@ -3676,7 +3765,7 @@ fn predicate_nominal_over_refined_noun_parses() {
 // Phase B: it was a de-risk probe for the D62 bare-plural **deferred-quantifier** hole
 // (`Π(A:Set).(A→Prop)→Prop` in head position), and that hole is retired — bare plural/mass now commit to
 // `kind_of(t)`. The kernel's higher-order-neutral gating it proved is untested-but-unused now; re-add a
-// focused probe if a future construction (e.g. a `ProofObligation` hole) needs a head-position neutral.)
+// focused probe if a future construction needs a head-position neutral.)
 
 // ── D63 §8.10 Slice 6-agr — subject-verb number agreement ─────────────
 #[test]
@@ -6436,75 +6525,36 @@ fn reciprocal_rejects_an_or_group() {
     );
 }
 
-// ── D63 §8.5 Slice 5b — subject wh-questions ──────────────────────────
-// A wh-question denotes its answer-property ⟦Q(T)⟧ = T → Prop. A SUBJECT wh has
-// its gap adjacent to the VP, so it composes by plain application (no extraction).
+// ── Questions are not in the CNL (2026-12-21) ─────────────────────────
+// The CNL states claims, and a question states none. The interrogative `what`/`which` (D63 §8.5
+// slices 5b, 5c) and the inverted do-support (slice 5a) were removed with `cat_q` and the `q` mood.
 
-/// The queried type of a `cat_q(T)` result — `T` as an `EigonClass` IRI string.
-fn cat_q_type(cat: &Exp) -> Option<String> {
-    match is_ctor(cat, "cat_q")?.first()? {
-        Exp::EigonClass(iri) => Some(iri.as_str().to_string()),
-        _ => None,
+/// A question has no reading, open or closed. A polar question denoted the same `Prop` as its
+/// declarative, so one that parsed would have been committed as the claim it asks about; `what` and
+/// `which` before a VP now only build free relatives, which are noun phrases and no sentence.
+#[test]
+fn a_question_has_no_reading() {
+    let (_layer, index) = index_over_bootstrap();
+    for s in [
+        "what affects HeLa",
+        "which cell line affects HeLa",
+        "does HeLa affect BRCA1",
+        "what does HeLa affect",
+        "which cell line does HeLa affect",
+    ] {
+        let (closed, open) = index.parse_open(s, &Identity);
+        assert!(
+            closed.is_empty() && open.is_empty(),
+            "«{s}» is a question and has no reading; got {:?}",
+            closed
+                .iter()
+                .map(|it| pretty_term(it.sem()))
+                .collect::<Vec<_>>()
+        );
     }
 }
 
-#[test]
-fn subject_wh_what_parses_to_an_entity_answer_property() {
-    // "what affects HeLa": the gap is the subject → λx:Entity. affects(hela, x) :
-    // Entity → Prop. The result category is Q(Entity); the felicity filter confirms
-    // the sem inhabits ⟦Q(Entity)⟧ = Entity → Prop (else the forest would be empty).
-    let (_layer, index) = index_over_bootstrap();
-    let forest = index.parse("what affects HeLa", &Identity);
-    assert_eq!(forest.len(), 1, "exactly one subject-wh parse");
-    assert_eq!(
-        cat_q_type(forest[0].cat()).as_deref(),
-        Some("urn:eigenius:lexicon:Entity"),
-        "'what' queries the Entity top"
-    );
-    assert!(
-        matches!(forest[0].sem(), Exp::Lam(_, _)),
-        "the answer-property is a λ (T → Prop), got {:?}",
-        forest[0].sem()
-    );
-}
-
-#[test]
-fn subject_wh_which_narrows_the_answer_type_to_the_noun() {
-    // "which cell line affects HeLa": the restrictor narrows the answer to CellLine
-    // → λx:CellLine. affects(hela, x) : CellLine → Prop. The Entity-typed verb fills
-    // the `S\NP_CellLine` slot by the contravariant functor subsumption (§8.2 item 4),
-    // and the η-expanded `which` sem binds `x:CellLine` so the answer type narrows
-    // via the covariant application coercion (CellLine ≤ Entity).
-    let (_layer, index) = index_over_bootstrap();
-    let forest = index.parse("which cell line affects HeLa", &Identity);
-    assert_eq!(forest.len(), 1, "exactly one restricted subject-wh parse");
-    assert_eq!(
-        cat_q_type(forest[0].cat()).as_deref(),
-        Some("urn:eigenius:lexicon:CellLine"),
-        "'which cell line' narrows the queried type to CellLine"
-    );
-    assert!(
-        matches!(forest[0].sem(), Exp::Lam(_, _)),
-        "answer-property is a λ"
-    );
-}
-
-#[test]
-fn subject_wh_which_requires_a_noun_restrictor() {
-    // `which` is a determiner-shaped wh — it needs a common-noun restrictor on its
-    // right; there is no bare-`which` subject reading.
-    let (_layer, index) = index_over_bootstrap();
-    assert!(
-        index.parse("which affects HeLa", &Identity).is_empty(),
-        "'which' needs a common-noun restrictor"
-    );
-}
-
-// ── D63 §8.5 Slice 5a — polar (yes/no) questions ──────────────────────
-// Auxiliary inversion: `aux + subject + base-VP → S[q]`. ⟦S[q]⟧ = Prop (the queried
-// proposition), `mood`-tagged `q`. Application-only; the aux selects a base VP.
-
-/// The mood of a `cat_s` result (`dcl` / `q`).
+/// The mood of a `cat_s` result.
 fn sentence_mood(cat: &Exp) -> Option<String> {
     match is_ctor(cat, "cat_s")?.first()? {
         Exp::InductiveCtor(_, n, _) => Some(n.clone()),
@@ -6513,31 +6563,10 @@ fn sentence_mood(cat: &Exp) -> Option<String> {
 }
 
 #[test]
-fn polar_question_parses_to_a_queried_prop() {
-    // "does HeLa affect BRCA1?": aux inversion → the queried proposition
-    // affect(brca1, hela) : Prop, tagged `mood = q` (asked, not asserted).
-    let (layer, index) = index_over_bootstrap();
-    let forest = index.parse("does HeLa affect BRCA1", &Identity);
-    assert_eq!(forest.len(), 1, "exactly one polar parse");
-    assert_eq!(
-        sentence_mood(forest[0].cat()).as_deref(),
-        Some("q"),
-        "a polar question is tagged mood = q"
-    );
-    let mut ctx = CheckCtx::with_layer(Rho::Nil, vec![], Arc::clone(&layer));
-    let ty = check_infer(&mut ctx, forest[0].sem()).expect("polar sem type-checks");
-    assert_eq!(
-        readback_val(0, &ty),
-        Exp::sort(0),
-        "a polar question denotes Prop"
-    );
-}
-
-#[test]
 fn bare_base_clause_is_not_a_finite_root() {
     // "*HeLa affect BRCA1" — the base-form verb yields a base clause `S[_,bse]`,
     // which is not a standalone finite sentence (the finiteness root gate). Only
-    // "HeLa affects BRCA1" (finite) or "does HeLa affect BRCA1" (aux) are roots.
+    // "HeLa affects BRCA1" (finite) or "HeLa does affect BRCA1" (do-support) are roots.
     let (_layer, index) = index_over_bootstrap();
     assert!(
         index.parse("HeLa affect BRCA1", &Identity).is_empty(),
@@ -6552,50 +6581,16 @@ fn bare_base_clause_is_not_a_finite_root() {
 
 #[test]
 fn auxiliary_requires_a_base_form_complement() {
-    // "*does HeLa affects BRCA1" — the aux selects a base VP (`S[dcl,bse]\NP`); the
+    // "*HeLa does affects BRCA1" — do-support selects a base VP (`S[dcl,bse]\NP`); the
     // finite "affects" fails the Fin-meet, so there is no parse.
     let (_layer, index) = index_over_bootstrap();
     assert!(
-        index.parse("does HeLa affects BRCA1", &Identity).is_empty(),
+        index.parse("HeLa does affects BRCA1", &Identity).is_empty(),
         "the auxiliary must reject a finite (non-base) complement"
     );
-}
-
-// ── D63 §8.5 Slice 5c — object wh-extraction (forward composition B + Eisner) ──
-// The object gap is non-adjacent: forward composition builds `S[q]/NP` ("does HeLa
-// ∘ affect"), the wh-word consumes it → the answer-property `T → Prop`.
-
-#[test]
-fn object_wh_what_extracts_via_composition() {
-    // "what does HeLa affect?": `does HeLa` (S[q]/(S[bse]\NP)) >B `affect`
-    // ((S[bse]\NP)/NP) → S[q]/NP (λz. affect(z, hela)); `what` consumes it →
-    // λx:Entity. affect(x, hela) : Entity → Prop.
-    let (_layer, index) = index_over_bootstrap();
-    let forest = index.parse("what does HeLa affect", &Identity);
-    assert_eq!(forest.len(), 1, "exactly one object-wh parse");
-    assert_eq!(
-        cat_q_type(forest[0].cat()).as_deref(),
-        Some("urn:eigenius:lexicon:Entity"),
-        "object 'what' queries the Entity top"
-    );
     assert!(
-        matches!(forest[0].sem(), Exp::Lam(_, _)),
-        "the answer-property is a λ"
-    );
-}
-
-#[test]
-fn object_wh_which_narrows_to_the_noun() {
-    // "which cell line does HeLa affect?": the restrictor narrows the answer to
-    // CellLine → λx:CellLine. affect(x, hela) : CellLine → Prop. The composed
-    // `S[q]/NP_Entity` fills the `S[q]/NP_CellLine` slot by contravariant subsumption.
-    let (_layer, index) = index_over_bootstrap();
-    let forest = index.parse("which cell line does HeLa affect", &Identity);
-    assert_eq!(forest.len(), 1, "exactly one restricted object-wh parse");
-    assert_eq!(
-        cat_q_type(forest[0].cat()).as_deref(),
-        Some("urn:eigenius:lexicon:CellLine"),
-        "'which cell line' narrows the queried type to CellLine"
+        !index.parse("HeLa does affect BRCA1", &Identity).is_empty(),
+        "the base complement parses"
     );
 }
 
@@ -6717,11 +6712,11 @@ fn predicate_nominal_parses_to_is_a() {
 #[test]
 fn do_support_rejects_an_adjective() {
     // The `adj` category fix (Slice 3b step 1): do-support selects base VERBS, not
-    // adjectives, so "*does HeLa primary" has no parse (the aux's `bse` slot rejects
+    // adjectives, so "*HeLa does primary" has no parse (the aux's `bse` slot rejects
     // the `adj` predicate). With the earlier `adj = bse` conflation this wrongly parsed.
     let (_layer, index) = index_over_bootstrap();
     assert!(
-        index.parse("does HeLa primary", &Identity).is_empty(),
+        index.parse("HeLa does primary", &Identity).is_empty(),
         "do-support must reject an adjectival complement"
     );
 }
@@ -6990,17 +6985,17 @@ fn aspect_auxiliaries_select_the_right_participle() {
 }
 
 #[test]
-fn eisner_keeps_polar_single_despite_available_composition() {
-    // With forward composition B now globally available, "does HeLa affect BRCA1"
-    // could be derived a *second* way (`does HeLa ∘ affect` → S[q]/NP, then apply
-    // BRCA1). Eisner normal form blocks that — a `>B` output may not be the functor
-    // of `>` — so the application derivation is the *only* parse. This is the
-    // regression witness that composition didn't reintroduce spurious ambiguity.
+fn eisner_keeps_do_support_single_despite_available_composition() {
+    // With forward composition B globally available, "HeLa does affect BRCA1" could be
+    // derived a *second* way (`does ∘ affect` → (S\NP)/NP, then apply BRCA1). Eisner
+    // normal form blocks that — a `>B` output may not be the functor of `>` — so the
+    // application derivation is the *only* parse. This is the regression witness that
+    // composition didn't reintroduce spurious ambiguity.
     let (_layer, index) = index_over_bootstrap();
     assert_eq!(
-        index.parse("does HeLa affect BRCA1", &Identity).len(),
+        index.parse("HeLa does affect BRCA1", &Identity).len(),
         1,
-        "Eisner NF keeps the polar question a single parse despite B being available"
+        "Eisner NF keeps do-support a single parse despite B being available"
     );
 }
 
@@ -7030,12 +7025,13 @@ fn which_relative_clause_parses() {
     let (_layer, index) = index_over_bootstrap();
     let forest = index.parse("every cell line which affects HeLa is primary", &Identity);
     assert_eq!(forest.len(), 1, "exactly one which-relative parse");
-    // A sentence-initial wh-`which` must NOT be captured by the relativizer (no noun precedes).
+    // A sentence-initial `which` is no relativizer (no noun precedes it), and a question has no
+    // reading.
     assert!(
-        !index
+        index
             .parse("which cell line affects HeLa", &Identity)
             .is_empty(),
-        "sentence-initial wh-which still parses (unaffected by the relativizer extension)"
+        "a sentence-initial `which` is not captured by the relativizer"
     );
 }
 
@@ -7078,11 +7074,11 @@ fn type_raising_keeps_plain_declaratives_single() {
         1,
         "type-raising must not reintroduce a spurious declarative parse"
     );
-    // And the polar question stays single too (T + the 5c composition both available).
+    // And do-support stays single too (T + composition both available).
     assert_eq!(
-        index.parse("does HeLa affect BRCA1", &Identity).len(),
+        index.parse("HeLa does affect BRCA1", &Identity).len(),
         1,
-        "type-raising must not perturb the polar question's single parse"
+        "type-raising must not perturb do-support's single parse"
     );
 }
 

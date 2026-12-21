@@ -20,8 +20,8 @@
 //!    closes as a declarative with `the(Σx:Cutoff. …).1` as the preposition's object.
 //! 2. **Object-gap `which`-clause** («the study reported which cutoff the assay used»):
 //!    closes as a declarative with `the(Σx:Cutoff. used(x, the(Assay))).1`.
-//! 3. **Root `which`-question isolation** («which cutoff is used»): still closes only as
-//!    the root question's answer-property `λx:Cutoff. …` (`cat_q(Cutoff)`), not as a statement.
+//! 3. **No root `which`-clause** («which cutoff is used»): the clause is a noun phrase, and the CNL
+//!    has no questions, so the bare string has no reading.
 
 use std::sync::Arc;
 
@@ -137,15 +137,10 @@ fn object_gap_which_clause_closes_as_definite() {
 }
 
 #[test]
-fn bare_which_clause_still_closes_only_as_a_question() {
+fn bare_which_clause_has_no_reading() {
     let got = sems("which cutoff is used");
-    assert_eq!(
-        got.len(),
-        1,
-        "bare `which cutoff is used` must keep its single root-question reading; got {got:?}"
-    );
     assert!(
-        got[0].starts_with('λ') && !got[0].contains("the(Σ"),
-        "bare `which cutoff is used` must denote the answer-property, not a definite description; got {got:?}"
+        got.is_empty(),
+        "bare `which cutoff is used` is a noun phrase or a question, and neither is a sentence of the CNL; got {got:?}"
     );
 }

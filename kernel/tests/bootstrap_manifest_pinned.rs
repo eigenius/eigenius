@@ -43,6 +43,11 @@
 //! everywhere, and it is the same value the drift check compares, so it fires on exactly the condition
 //! that invalidates stores.
 //!
+//! IT FIRED FOR THE REMOVAL OF QUESTIONS (`2026-12-21`), on two layers: `lexicon` (the `cat_q`
+//! category and the `q` mood) and `closed-class` (the interrogative `what`/`which` entries, the
+//! inverted do-support `does_aux`/`do_aux`/`did_aux`, and their sem terms). The CNL states claims,
+//! and a question states none.
+//!
 //! IT FIRED FOR `unless stated otherwise` (`2026-12-17`), on ONE layer, `closed-class`: four entries
 //! of `otherwise` with a participle of saying, and their sem term `otherwise_stated_sem`.
 //!
@@ -269,9 +274,9 @@ notebook:0ad4665c915db5a156dbeed1fada61175fe193a0a367dbd6360fa59ebad27997
 ingest:5ed296a01d68e83ba1aa2ea2a27628b5ccead88d31d060b5dd94c440246b0447
 reference:dfc95385753cf9d829bb527271bd12ad898f76075b86cd10c4ff3575baaf1852
 logic:1cfcac85b853f552b3e99ef61ce2981e04b3bce5281b8d958c1adbcf723a962e
-lexicon:ad95b42e0dfb5fec07546a5ee74b527a9ddc23377ef8f63ff3f153344261e5fa
+lexicon:efff88ff63afb3661d8f462107b239e248eba6dad300f5fca34acf526a1b0868
 ontology:5fbf7eeab031bf22e84a796afbbe69a4a83dabb99f1baac09936e1888c25ee69
-closed-class:00110577db9c30849a4f585b2cab40cae39cdfe494c58068866e08710426b49f
+closed-class:a15025ed5f0077350e5d9b89881f09bc315d61c3937fc7e169ca9118a6e4eadb
 encoding:a7f623c70b31bd6d213f72294714e9fce84a969508ef10522950ceffd474497e
 ";
 

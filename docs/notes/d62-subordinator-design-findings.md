@@ -217,10 +217,45 @@ cost is Fork A's engine work (threading the hypotheses through the derivation).
    traversal it already ran.
 
    Carried as `HoleKind::ProofObligation`, which `parse/felicity.rs` had already reserved as "a
-   planned future arm". The hole stands at its own clause's proposition, and the D64 resolver cannot
-   fill it: the type pre-filter vetoes every entity candidate and fails closed before the proposer is
-   asked. So a factive clause yields an OPEN parse whose obligations leave the parser, which is what
-   §5 specifies.
+   planned future arm". The hole stood at its own clause's proposition, and the D64 resolver could
+   not fill it: the type pre-filter vetoed every entity candidate and failed closed before the
+   proposer was asked. So a factive clause yielded an OPEN parse that never reached a reading pool.
+
+   **Committed form, decided 2026-12-21: the obligations close under a `Σ` at the root.** On the 740
+   WRN sentences, seven contain `because`, `although` or `while`, and in all seven the intended
+   reading is factive. None of those readings reached a pool: at `b7b3d630` three sentences were cut,
+   three were encoded with readings that dropped words, and one read `while` as a noun. The gate now
+   closes each obligation at the root of its reading, `Σ(h_p:p). Σ(h_q:q). Because(p, q, h_p, h_q)`
+   (`close_obligations`, `kernel/src/dcg/parse/felicity.rs`), and `HoleKind::ProofObligation` is
+   removed.
+
+   - `Σ` over `Prop` is a `Prop`, so the reading is closed. It asserts both clauses and the
+     relation, and it pools and commits like any other reading.
+   - The root is §5's projection. The hypothesis is a closed constant through composition, so
+     negation, the modals and a conditional's antecedent are built over it, and the `Σ` lands
+     outside all of them.
+   - The obligations stay the outer binders of the committed claim, each typed at its clause.
+     Grounding can witness them one at a time, and a false presupposition makes the claim false at a
+     binder grounding can name.
+   - A reading with a pronoun is open on the pronoun alone; its obligations close inside the
+     pronoun's abstraction, since the main clause's obligation may mention the referent.
+   - An obligation whose type mentions a variable bound inside the reading (a factive clause in a
+     quantifier's scope) cannot close at the root, and the gate refuses that reading. Closing it at
+     its binder is local accommodation, which the plug fix below also needs.
+
+   Measured on the 740 sentences (2026-12-21, cost-first, after the close-apposition fix that cut
+   three of them): the six cut sentences encode, each choosing a factive reading; the gerund `while`
+   sentence gains 340 factive readings and its choice moves from `while` as a noun to `While`. No
+   other pool changes, and no reading leaves a pool: 9,284 readings are added. Where a chosen reading
+   is wrong, a clause is: no reading of «RPPA data were not used to call MMR loss» parses the purpose
+   infinitive, with or without the `because` clause.
+
+   Rejected: the erased form (`Because : Prop → Prop → Prop`, obligations recorded beside the claim)
+   reverses Fork A's signature and needs a second output channel; substituting postulated witnesses
+   for the proofs contradicts the proof/grounds separation of `judgements-and-warrants.tex`;
+   `Π`-closure makes each clause a hypothesis of the claim, so the claim holds when a clause is
+   false. Root closure is also not the lexical Σ-conjunction D98 decision 1 rejects: that `Σ` sits in
+   the lexical entry, so a negation built over the meaning negates the presupposition.
 
    Still open from §7: **plugs**. Attitude verbs (`shows`, D63 §8.11) must BIND their complement's
    obligations and do not, so an embedded factive presupposition still projects to the author's

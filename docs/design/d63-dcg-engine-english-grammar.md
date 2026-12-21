@@ -1,8 +1,9 @@
 # D63 — The DCG engine: a categorial grammar of English over EigenTT
 
 *Status: design + active implementation. Built: the engine core, the full WordNet content lexicon, the
-feature set on `Cat`, the determiner/quantifier + coordination + plural-group function words, the full
-question set (subject-wh, polar, object-wh extraction via forward composition + Eisner), the copula +
+feature set on `Cat`, the determiner/quantifier + coordination + plural-group function words, forward
+composition + Eisner (built with the question set, which was removed on 2026-12-21: the CNL has no
+questions, §8.5), the copula +
 predicative/attributive adjectives + (instance) predicate nominals, and forward composition `B¹` (Slices
 1–5 + §8.4; **Slice 3 complete** — copula, predicative + attributive adjectives, instance + kind predicate
 nominals; **negation** — Slice 6-neg; **forward bounded type-raising `T` + restrictive relatives** —
@@ -107,6 +108,7 @@ proper-noun individuals, 33,006 verb/adjective axioms, 204,088 lexical entries �
   (distributive, basic collective, reciprocal), with the left-branching normal form (§8.4).
 - **FraCaS** monotonicity + conjunction-elimination witnesses (§8.4 Phase 5).
 - **Subject wh-questions** (`what`/`which`) — the answer-property `cat_q(T)` (§8.5 Slice 5b).
+  Removed `2026-12-21` with `cat_q` and the `q` mood: the CNL has no questions (§8.5).
 
 **Still missing (the remaining slices):**
 - **Forward bounded type-raising `T`** (+ its Eisner `TypeRaised`-can't-apply clause) and **restrictive
@@ -122,8 +124,8 @@ proper-noun individuals, 33,006 verb/adjective axioms, 204,088 lexical entries �
 
 **The honest current bound:** the engine parses declaratives built from the committed
 determiners/quantifiers, `S`/`VP`/`TV` coordination, NP-coordination groups
-(distributive/collective/reciprocal), and the full **wh + polar question** set (subject-wh, polar
-yes/no, object-wh extraction) — over the demo lexicon and, by construction (the grammar is
+(distributive/collective/reciprocal) — and no questions, which the CNL excludes (§8.5) — over the
+demo lexicon and, by construction (the grammar is
 vocabulary-agnostic), the WordNet content layer. Kernel-confirmed milestones:
 *"every gene affects a cell line"* → `∀g:Gene. ∃c:CellLine. affects(g,c) : Prop`; *"HeLa and BRCA1 form a
 complex"* → `forms_complex([hela, brca1]) : Prop`; *"which cell line affects HeLa"* → `λx:CellLine.
@@ -376,7 +378,8 @@ Each slice ships **with** its check. The order is dependency-forced.
 - **Slice 4 — coordination + plurals** (needs composition). Detailed design in **§8.4**: connectives
   via parser-level generalized conjunction; NP coordination as `List`-groups (distributive /
   reciprocal / basic collective); deep plural semantics deferred.
-- **Slice 5 — wh-questions. ✅ Done** (D63 **§8.5**): **5b subject-wh** (gap adjacent → application-only),
+- **Slice 5 — wh-questions. ✅ Done, then removed `2026-12-21`** (questions are not in the CNL; see
+  **§8.5**). What it built: **5b subject-wh** (gap adjacent → application-only),
   **5a polar** (aux `do`-support + base-form verbs + finiteness root gate, `denote_mood(q)=Prop`), and
   **5c object/embedded wh** (forward composition **B** + object-wh wh-words + **Eisner normal form**). A
   wh-question denotes its **answer-property** `⟦Q(T)⟧ = T→Prop` via a type-carrying `cat_q(T)` category.
@@ -716,6 +719,18 @@ follow-ons.
 4. **Scope** — **surface only**; QR deferred.
 
 ### 8.5 Slice 5 — wh-questions
+
+> **Removed `2026-12-21`: questions are not in the CNL.** The CNL states claims, and a question
+> states none. A polar question denoted the same `Prop` as its declarative, and the root gate admitted
+> any finite `S`, so a polar question that parsed would have been committed as the claim it asks
+> about. Removed: the interrogative `what`/`which` entries (5b, 5c), the inverted do-support (5a), the
+> `cat_q` category, the `q` mood, and the root admission of `cat_q`. Kept: forward composition `B¹`
+> and its Eisner clause (relatives use them, §8.9), the declarative do-support, the finiteness root
+> gate, and the free relatives (`what`/`which` + a gapped declarative → a definite NP). The tests
+> that pinned questions now pin that a question has no reading (`a_question_has_no_reading`), and the
+> Eisner witness below runs on `HeLa does affect BRCA1`
+> (`eisner_keeps_do_support_single_despite_available_composition`). The record below is kept as
+> written.
 
 A question denotes its **answer-property**: `⟦Q(T)⟧ = T → Prop` — the predicate an answer must satisfy.
 The queried type `T` is **carried in the category** (`cat_q : Set → Cat`, `⟦cat_q(T)⟧ = T → Prop`), the

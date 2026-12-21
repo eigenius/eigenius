@@ -446,7 +446,6 @@ fn cat_tag(cat: &Exp) -> String {
         ("cat_n(", "N"),
         ("cat_np(", "NP"),
         ("cat_s(", "S"),
-        ("cat_q(", "Q"),
         ("cat_pp_arg(", "PP"),
         ("cat_pp(", "PP"),
     ] {
