@@ -26,8 +26,25 @@
 //! Costs add up along a derivation, so a grid entry's children give a lower bound on its cost, and an
 //! entry is built only when its bound is the cheapest left.
 //!
-//! Two derivations that differ in shape can have the same structure. Their streams are merged under one
-//! key, so a structure gets one share of the budget however many ways it is derived.
+//! A structure is the skeleton of the category and of the sem's normal form: the sem evaluated and read
+//! back, as the felicity gate reads it. Derivations that reach one meaning by different routes, such as
+//! a type-raised subject applied forward and the plain subject applied backward, have one structure,
+//! and their streams are merged under its key. A member is new only if its category and normal form
+//! are, so the routes give one member and a parent combines each meaning once. Keyed by the printed
+//! term instead, the extractions over the 740 WRN sentences read 1,085,029 root structures whose
+//! readings fell under 117,147 structures, and 943,905 of the 1,117,830 felicity checks spent on them
+//! returned a reading already found (2026-12-20). Keyed by normal form, the extractions find 202,446
+//! structures against 117,142, with 669,753 checks against 1,931,687, and 23 of them reach a cap
+//! against 261.
+//!
+//! The binary rules whose decision reads the sem test only whether it is a coordination (the rule
+//! registry's `escape_hatch_matches_sig` holds them to that), and that test is part of the forest's
+//! packing signature ([`super::forest::node_sig`]), so a node's members pass it alike. What a rule
+//! builds can still depend on the term: [`conjoin_canonical`] sorts restrictors by a partial β-normal
+//! form, so two terms of one meaning can give their conjuncts in two orders, and one member keeps one
+//! order. On the 740 sentences that drops 4 readings of one sentence, each present in the other order.
+//!
+//! [`conjoin_canonical`]: super::super::rules::combinators::conjoin_canonical
 //!
 //! At the root a structure is the reading's, not the derivation's. [`Extractor::best`] hands each root
 //! item to a reading function — the parser's felicity gate, which normalizes the sem — and spends the
@@ -59,6 +76,13 @@ use super::super::rules::registry::{unary_shifts, UnaryKind};
 use super::super::skeleton::skeleton_of;
 use super::derived_combine;
 use super::forest::{node_shape, Edge, Forest, NodeId};
+use crate::nbe::env::Rho;
+use crate::nbe::env_global::Env;
+use crate::nbe::eval::eval_env;
+use crate::nbe::readback::try_readback_val;
+use crate::nbe::subst::free_vars;
+use crate::nbe::term::{Exp, Patt};
+use crate::nbe::val::{Neut, Val};
 
 /// How many member pairs in a row a rule may refuse before a [`Stream`] is given up.
 ///
@@ -69,13 +93,17 @@ use super::forest::{node_shape, Edge, Forest, NodeId};
 /// refusal, at most four refusals later.
 const MAX_REFUSALS: usize = 1024;
 
-/// How many combinations are attempted at one node. The busiest node of the WRN first page needs 3,832.
-/// Sentences of 32 and 39 tokens that reach this limit gave the same readings with twice as much.
+/// How many combinations are attempted at one node. Over the 740 WRN sentences 30 nodes reach it
+/// (2026-12-20): 26 roots of 20 sentences and 4 nodes below a root. At the four roots of the two
+/// sentences "The screening findings show that WRN is …" the rule refuses more than 3,700 of the 4,096
+/// pairs; at most other roots the attempts build members of structures already found.
 const MAX_ATTEMPTS: usize = 2 * DEFAULT_FOREST_CAP;
 
 /// How many root items one [`Extractor::best`] may hand its reading function. Each is a felicity
-/// check — an evaluation, a readback and a type check — and most of what a long sentence's roots hold
-/// are further derivations of readings already found, so the budget alone does not bound the checks.
+/// check — an evaluation, a readback and a type check — and the check can refuse most of what a
+/// sentence's roots hold: 11,091 of 11,902 for "The Avana dataset contains gene dependencies estimated
+/// for each gene and cell line with the algorithm CERES." (2026-12-20). So the budget alone does not
+/// bound the checks.
 pub(crate) const MAX_READING_TRIES: usize = 8 * DEFAULT_FOREST_CAP;
 
 /// What [`Extractor::best`] needs of a reading: its cost, the structure it takes its share of the
@@ -117,6 +145,7 @@ pub(crate) struct Extraction<R> {
 pub(crate) struct Extractor<'a> {
     grammar: &'a Grammar,
     forest: &'a Forest,
+    env: Env,
     nodes: Vec<NodeState>,
     stopped: usize,
 }
@@ -143,7 +172,7 @@ struct NodeState {
 #[derive(Default)]
 struct Structure {
     members: Vec<Arc<Item>>,
-    /// `(category, sem)` of every member, so that two derivations of one reading count once.
+    /// `(category, normal form)` of every member, so that two derivations of one reading count once.
     seen: BTreeSet<Key>,
     /// The streams that feed this structure, each with its next item built.
     heads: BinaryHeap<Reverse<Queued>>,
@@ -180,7 +209,14 @@ struct Queued {
     cost: Cost,
     seq: usize,
     stream: Stream,
-    head: Option<Item>,
+    head: Option<Box<Head>>,
+}
+
+/// A built item and the normal form of its sem. The normal form decides the item's structure and
+/// whether it is a new member of it, so two derivations of one meaning are one member.
+struct Head {
+    item: Item,
+    normal: Exp,
 }
 
 impl PartialEq for Queued {
@@ -219,7 +255,7 @@ pub(crate) fn key(text: std::fmt::Arguments) -> Key {
 
 /// One attempt at a grid entry.
 enum Built {
-    Item(Item),
+    Item(Box<Head>),
     /// The rule does not combine these two members.
     Refused,
     /// The grid is used up, or the search has stopped.
@@ -231,6 +267,7 @@ impl<'a> Extractor<'a> {
         Extractor {
             grammar,
             forest,
+            env: grammar.env(),
             nodes: forest.nodes.iter().map(|_| NodeState::default()).collect(),
             stopped: 0,
         }
@@ -247,11 +284,12 @@ impl<'a> Extractor<'a> {
     ///
     /// Root structures are read cheapest first, each one's first member before any one's second: a
     /// refused member hands its structure on to the next member only after every root structure has
-    /// been read once. On the 740 sentences the function took 1,075,085 of 1,085,029 first members
-    /// and none of the 32,801 later members of refused structures. Read in cost order, those
-    /// retries came before structures not yet read and spent the root's [`MAX_ATTEMPTS`] on them:
-    /// "The Avana dataset contains gene dependencies estimated for each gene and cell line with the
-    /// algorithm CERES." gave 26 structures for 14,337 tries, and 414 for 14,221 in this order.
+    /// been read once. On the 740 sentences, with structures keyed by the printed term (2026-12-19),
+    /// the function took 1,075,085 of 1,085,029 first members and none of the 32,801 later members of
+    /// refused structures. Read in cost order, those retries came before structures not yet read and
+    /// spent the root's [`MAX_ATTEMPTS`] on them: "The Avana dataset contains gene dependencies
+    /// estimated for each gene and cell line with the algorithm CERES." gave 26 structures for 14,337
+    /// tries, and 414 for 14,221 in this order.
     pub(crate) fn best<R: Reading>(
         &mut self,
         roots: &[NodeId],
@@ -447,9 +485,9 @@ impl<'a> Extractor<'a> {
                     self.nodes[node].expand = Some((queued.cost, queued.stream.pair));
                 }
                 match self.step(node, &mut queued.stream) {
-                    Built::Item(item) => {
-                        queued.cost = item.cost();
-                        queued.head = Some(item);
+                    Built::Item(head) => {
+                        queued.cost = head.item.cost();
+                        queued.head = Some(head);
                     }
                     Built::Refused => match self.bound(node, &mut queued.stream) {
                         Some(bound) => queued.cost = bound,
@@ -462,8 +500,8 @@ impl<'a> Extractor<'a> {
             };
             let structure = key(format_args!(
                 "{}|{}",
-                skeleton_of(head.cat()),
-                skeleton_of(head.sem())
+                skeleton_of(head.item.cat()),
+                skeleton_of(&head.normal)
             ));
             let state = &mut self.nodes[node];
             let new = state.structures.len();
@@ -476,25 +514,39 @@ impl<'a> Extractor<'a> {
         }
     }
 
+    /// The normal form of `sem`, as the felicity gate computes it: evaluated and read back, with
+    /// its free variables, the holes a pronoun leaves, read as themselves. A sem that does not
+    /// evaluate stands for itself.
+    fn normal_form(&self, sem: &Exp) -> Exp {
+        let mut rho = Rho::Nil;
+        for name in free_vars(sem) {
+            rho = rho.extend(Patt::Var(name.clone()), Val::Nt(Neut::Gen(0, name)));
+        }
+        eval_env(sem, &rho, &self.env)
+            .ok()
+            .and_then(|val| try_readback_val(0, &val).ok())
+            .unwrap_or_else(|| sem.clone())
+    }
+
     /// Find the structure's next member. `false` when there is none.
     fn next_member(&mut self, node: NodeId, structure: usize) -> bool {
         loop {
             let resting = std::mem::take(&mut self.nodes[node].structures[structure].resting);
             for mut stream in resting {
-                let item = loop {
+                let head = loop {
                     match self.step(node, &mut stream) {
-                        Built::Item(item) => break Some(item),
+                        Built::Item(head) => break Some(head),
                         Built::Refused => {}
                         Built::End => break None,
                     }
                 };
-                if let Some(item) = item {
+                if let Some(head) = head {
                     let state = &mut self.nodes[node];
                     let queued = Queued {
-                        cost: item.cost(),
+                        cost: head.item.cost(),
                         seq: state.seq(),
                         stream,
-                        head: Some(item),
+                        head: Some(head),
                     };
                     state.structures[structure].heads.push(Reverse(queued));
                 }
@@ -517,10 +569,10 @@ impl<'a> Extractor<'a> {
                 return false;
             };
             target.resting.push(queued.stream);
-            let item = queued.head.expect("a structure queues built items");
+            let Head { item, normal } = *queued.head.expect("a structure queues built items");
             if target
                 .seen
-                .insert(key(format_args!("{:?}|{:?}", item.cat(), item.sem())))
+                .insert(key(format_args!("{:?}|{normal:?}", item.cat())))
             {
                 target.members.push(Arc::new(item));
                 return true;
@@ -623,7 +675,8 @@ impl<'a> Extractor<'a> {
         }
         if let Some(item) = self.build(node, stream.pair, li, ri) {
             stream.refusals = 0;
-            return Built::Item(item);
+            let normal = self.normal_form(item.sem());
+            return Built::Item(Box::new(Head { item, normal }));
         }
         stream.refusals += 1;
         if stream.refusals < MAX_REFUSALS {
@@ -970,15 +1023,14 @@ resource lexicon:e_wug_{rank} : lexicon:LexicalEntry {{
         cheapest
     }
 
-    /// The budget is spent on structures of the readings, not of the derivations: derivations whose
-    /// terms differ but normalize to one meaning take one share, so a budget of one per meaning finds
-    /// every meaning at its cheapest. Taken unnormalized, the same budget is partly spent on further
-    /// derivations and misses meanings: «HeLa glorps a zob with blick instability» has 14 structures
-    /// of derivations over 4 meanings, and the 4 cheapest derivations reach 2 of them.
+    /// The budget is spent on meanings, not derivations: a structure of the forest is the skeleton of
+    /// the sem's normal form, so derivations whose terms differ but normalize to one meaning take one
+    /// share, and a budget of one per meaning finds every meaning at its cheapest, whether or not the
+    /// reading function normalizes. «HeLa glorps a zob with blick instability» derives its 4 meanings
+    /// as 14 terms of distinct skeletons.
     #[test]
     fn the_budget_is_spent_on_meanings_not_derivations() {
         let parser = parser();
-        let mut missed_unnormalized = 0;
         let derived_twice = [
             "HeLa glorps a zob with blick instability",
             "a zob glorps HeLa with instability in BRCA1",
@@ -988,36 +1040,74 @@ resource lexicon:e_wug_{rank} : lexicon:LexicalEntry {{
             let read = |it: &Item| normalized(grammar, it);
             let cheapest = cheapest_structures(grammar, &forest, &roots, read);
             let raw = cheapest_structures(grammar, &forest, &roots, |it| Some(it.clone()));
-            assert!(raw.len() >= cheapest.len(), "{text:?}");
+            if text == derived_twice[0] {
+                assert_eq!((raw.len(), cheapest.len()), (14, 4), "{text:?}");
+            } else if derived_twice.contains(&text) {
+                assert!(
+                    raw.len() > cheapest.len(),
+                    "{text:?} derives a meaning twice"
+                );
+            }
             let budget = cheapest.len();
-            let got = Extractor::new(grammar, &forest).best(&roots, budget, read);
-            assert_eq!(
-                (got.items.len(), got.structures),
-                (budget, budget),
-                "{text:?}"
-            );
-            let got: BTreeMap<String, Cost> = got
-                .items
-                .iter()
-                .map(|it| (it.structure(), it.cost()))
-                .collect();
-            assert_eq!(got, cheapest, "{text:?}");
-
-            let unnormalized: BTreeSet<String> = Extractor::new(grammar, &forest)
-                .best(&roots, budget, |it| Some(it.clone()))
-                .items
-                .iter()
-                .filter_map(|it| read(it).map(|it| it.structure()))
-                .collect();
-            if unnormalized.len() < budget {
-                missed_unnormalized += 1;
+            let normalizing = Extractor::new(grammar, &forest).best(&roots, budget, read);
+            let unnormalizing =
+                Extractor::new(grammar, &forest).best(&roots, budget, |it| Some(it.clone()));
+            for got in [normalizing, unnormalizing] {
+                assert_eq!(got.items.len(), budget, "{text:?}");
+                let got: BTreeMap<String, Cost> = got
+                    .items
+                    .iter()
+                    .filter_map(|it| read(it).map(|read| (read.structure(), it.cost())))
+                    .collect();
+                assert_eq!(got, cheapest, "{text:?}");
             }
         }
-        assert_eq!(
-            missed_unnormalized,
-            derived_twice.len(),
-            "a sentence that derives one meaning twice loses meanings to a raw budget"
-        );
+    }
+
+    /// A node's members are its meanings: two derivations with one category and one normal form are
+    /// one member, so a parent combines each meaning once. The roots of «HeLa glorps a zob with blick
+    /// instability» hold 252 terms of 72 meanings.
+    #[test]
+    fn a_meaning_derived_twice_is_one_member() {
+        let parser = parser();
+        for (text, terms, meanings) in [
+            ("HeLa glorps a zob with blick instability", 252, 72),
+            ("a zob glorps HeLa with instability in BRCA1", 180, 18),
+        ] {
+            let (grammar, forest, roots) = parser.forest_of(text);
+            let mut extractor = Extractor::new(grammar, &forest);
+            let mut memo = BTreeMap::new();
+            let (mut found_terms, mut found_meanings) = (0, 0);
+            for &root in &roots {
+                let items = exhaustive(grammar, &forest, root, &mut memo);
+                let meanings: BTreeSet<String> = items
+                    .iter()
+                    .map(|it| format!("{:?}|{:?}", it.cat(), extractor.normal_form(it.sem())))
+                    .collect();
+                let mut members = Vec::new();
+                for structure in 0.. {
+                    if extractor.member(root, structure, 0).is_none() {
+                        break;
+                    }
+                    for at in 0.. {
+                        let Some(member) = extractor.member(root, structure, at) else {
+                            break;
+                        };
+                        members.push(format!(
+                            "{:?}|{:?}",
+                            member.cat(),
+                            extractor.normal_form(member.sem())
+                        ));
+                    }
+                }
+                let distinct: BTreeSet<String> = members.iter().cloned().collect();
+                assert_eq!(distinct.len(), members.len(), "{text:?}: no meaning twice");
+                assert_eq!(distinct, meanings, "{text:?}");
+                found_terms += items.len();
+                found_meanings += meanings.len();
+            }
+            assert_eq!((found_terms, found_meanings), (terms, meanings), "{text:?}");
+        }
     }
 
     /// A reading the function refuses passes its structure on to the next member: every structure
